@@ -1,7 +1,9 @@
 # Simulador de preço × calculadora da Receita (RTC)
 
 Registro das decisões e dos testes da integração do simulador com a calculadora oficial da
-Reforma Tributária. **Ainda não há código**: este documento antecede a spec.
+Reforma Tributária. **Há código** (27/11/2026), na branch `feat/calculadora-preco-rtc`, ainda sem
+commit: a spec é [2026-11-27-simulador-calculadora-rtc-design.md](../../superpowers/specs/2026-11-27-simulador-calculadora-rtc-design.md)
+e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/2026-11-27-simulador-calculadora-rtc.md).
 
 - Calculadora: [calculadora-rtc-regime-regular](https://github.com/ReceitaFederal/calculadora-rtc-regime-regular)
 - Instância do Dev: `http://10.122.65.45:8080/api` (Swagger em `/api/swagger-ui/index.html`,
@@ -332,6 +334,59 @@ anotados.
 - **Calculadora fora do ar:** a tela mostra tudo do legado e um aviso no topo, "Calculadora da
   Receita indisponível; preço novo não calculado". A consulta não trava.
 
+## Implementação (27/11/2026)
+
+**API**
+- Rota `POST /api/simulador-preco/aliquotas-rtc`: `AliquotasRtcService` junta as combinações
+  NCM + CST + classe da página, `CalculadoraRtcHttp` chama a calculadora, e a configuração
+  `CalculadoraRtc` vive no `appsettings.json`.
+- Coluna `SIMPLESNACIONAL` (A10) na `ConsultaPaginada` (D12).
+- Consulta do município da filial: `PCFILIAL` × `PCCIDADE`, por nome + UF (D11, sp20).
+
+**Front**
+- `lib/precoReforma.ts` (as fórmulas), `lib/cenariosReforma.ts` (os 5 cenários e as preferências)
+  e `lib/reformaDaLinha.ts` (a linha da grade para o cenário escolhido).
+- Hooks `useCenariosReforma` e `useAliquotasRtc` (este dentro do `useSimuladorPreco.ts`).
+- Componentes `SeletorDeCenario`, `QuadroDeCenarios`, `CelulasReforma` e `MemoriaReforma`.
+
+**Testes** (em `validacao/`): sp21 (fórmulas e cenários do front), sp22 (a API, sem rede) e os
+casos novos do sp8.
+
+**Regra do IBS municipal achada na implementação:** o IBS municipal usa a redução do IBS
+estadual, a menos que o `gIBSMun` traga o seu próprio `gRed`. Em 2026 o IBS municipal é 0,00 para
+todo produto, por lei, então hoje isso não muda número nenhum.
+
+**Formato do cadastro (revisão final; conferido pelo Gabriel em 27/11/2026):** antes de pedir as
+alíquotas, a tela deixa só os dígitos do NCM e completa com zeros à esquerda o CST (3) e a classe
+(6) quando forem só dígitos (`combinacaoRtcDoProduto`, em `lib/simuladorPreco.ts`). No banco:
+`PCTRIBUTACAO.CST` e `CCLASSTRIB` são `VARCHAR2`, então os zeros à esquerda se mantêm; e **1**
+produto da `PCPRODUT` tem caractere que não é dígito no `NBM`, coberto pela limpeza: o **36118**
+(CR PENT SALON L SOS BOMBA MASCUL 300ML), com `NBM = 33059000AA`, que vai à calculadora como
+`33059000`. Vale corrigir o cadastro.
+
+**Decisões tomadas durante a implementação (27/11/2026)**, com o custo se estiverem erradas:
+- **Arredondamento:** contas intermediárias exatas; CBS e IBS a 2 casas; preço novo e diferenças a
+  3 casas. Custo: centavos contra a planilha, se ela arredondar no meio.
+- **Sem quantidade digitada** (comprada e bonificada zero), o crédito de ICMS fica cheio. A
+  fórmula literal da planilha o zeraria. Custo: nenhum conhecido.
+- **Rateio da bonificação** = comprada ÷ (comprada + bonificada), sem o "máx(1, …)" da planilha.
+  Só difere com quantidades fracionárias menores que 1. Custo: nenhum prático.
+- **Fornecedor do Simples:** o crédito de CBS/IBS usa a base de entrada da própria linha (sem o
+  desconto do ICMS) × alíquota efetiva × % do Simples, como a fórmula da planilha. Custo: conferir
+  com a planilha em `referencia/`.
+- **Custo líquido ≤ 0** (verba maior que o custo): o preço novo vira "—", como no índice ≤ 0. A
+  verba % fica limitada a 0–100.
+- **Base sem preferências no banco (Minas Rural):** o aviso "esta base não guarda preferências"
+  aparece depois da primeira edição, porque a tela não sabe antes se a base grava.
+- **Falha ao buscar as alíquotas:** a tela tenta de novo uma vez (nunca num 400, que é recusa
+  nossa), e uma resposta "indisponível" não fica guardada: a próxima página pergunta outra vez.
+- **Recusa da nossa API** (ex.: filial sem IBGE, PCCIDADE sem grant) aparece com a mensagem dela,
+  sem culpar a calculadora da Receita. Um endereço da calculadora digitado errado no
+  `appsettings` só desliga o preço novo; não derruba o simulador.
+- **Ficaram para depois** (acabamento): o memorial mostra só a redução do IBS estadual; o campo de
+  parâmetro inválido não limpa ao voltar ao padrão; falta um teste próprio do `reformaDaLinha.ts`;
+  o rótulo acessível da caixa PIS/COFINS no quadro de parâmetros.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).
@@ -372,3 +427,13 @@ anotados.
 - [x] Selo "Oficial RFB" no 2026 e aviso de estimativa nos outros cenários (D17).
 - [x] Spec completa: [2026-11-27-simulador-calculadora-rtc-design.md](../../superpowers/specs/2026-11-27-simulador-calculadora-rtc-design.md),
       **aprovada pelo Gabriel em 27/11/2026**.
+- [ ] **Teste 7:** CST 400 e 410 no Swagger.
+- [ ] Colar o **JSON cru do Teste 6**. O parser da API supõe o layout da NF-e
+      (`objetos[].tribCalc.IBSCBS…`) e procura os grupos pelo nome, para tolerar variações.
+- [ ] Copiar a planilha v3 para `referencia/` e acrescentar o caso da planilha ao sp21.
+- [ ] Rodar o sp6 no banco, com `simplesNacional`.
+- [ ] Conferir o `aliquotas-rtc` no Scalar: filial 1 com o NCM do Teste 3 → redução 100 na classe
+      200013; filial 99 → mensagem do IBGE.
+- [ ] Conferir no navegador, pelo roteiro da [spec](../../superpowers/specs/2026-11-27-simulador-calculadora-rtc-design.md)
+      e do [plano](../../superpowers/plans/2026-11-27-simulador-calculadora-rtc.md).
+- [ ] Rodar o sp20 na Minas Rural (já listado acima).

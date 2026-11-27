@@ -1,12 +1,27 @@
 "use client";
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { exigirMesmaBase } from "@/lib/baseDaResposta";
 import { useSessao } from "@/hooks/useSessao";
 import { normalizarCodigo, useFiliais } from "@/hooks/useDreGerencial";
 import type { Filial } from "@/types/dre-gerencial";
-import type { ConsultaSimulador, PedidoDePagina, VinculoDeRegiao } from "@/types/simulador-preco";
+import {
+  chaveRtc,
+  combinacoesRtc,
+  deveTentarDeNovoAliquotas,
+  estadoDasAliquotas,
+  staleTimeDasAliquotas,
+} from "@/lib/simuladorPreco";
+import type {
+  AliquotaRtc,
+  ConsultaSimulador,
+  PedidoDePagina,
+  ProdutoSimulado,
+  RespostaAliquotasRtc,
+  VinculoDeRegiao,
+} from "@/types/simulador-preco";
 
 /**
  * UMA PÁGINA do simulador (spec docs/superpowers/specs/2026-11-24-simulador-paginacao-no-
@@ -88,3 +103,64 @@ export function useFiliaisDoSimulador() {
 
 /** Uma filial do filtro do simulador, com a região do vínculo do comprador. */
 export type FilialDoSimulador = Filial & { numRegiao: number };
+
+const SEM_ALIQUOTAS = new Map<string, AliquotaRtc>();
+
+/**
+ * As alíquotas de CBS e IBS (calculadora RTC, via nossa API) das combinações NCM + CST + classe
+ * das linhas da página — uma chamada por página, não por linha.
+ *
+ * - Sem filial, sem base na sessão ou sem combinação completa: não chama.
+ * - A chave leva a base, a filial e as combinações ORDENADAS: a mesma página não pede de novo.
+ * - A resposta não traz `base` (as alíquotas são da lei, não do banco), então não há
+ *   `exigirMesmaBase`: a barreira é a `baseId` na chave.
+ * - `staleTime` de 1 h só para resposta boa ({@link staleTimeDasAliquotas}): `disponivel: false`
+ *   fica velha na hora, e a próxima página (ou Consultar de novo) tenta outra vez. `gcTime` de
+ *   1 h: voltar a uma página já vista não pede de novo; é dado público.
+ * - Falha de rede/HTTP: o `queryFn` LANÇA, então o React Query não guarda como sucesso e
+ *   refaz as tentativas. O hook converte o erro em `disponivel: false` + `mensagem`
+ *   ({@link estadoDasAliquotas}) — nunca lança para a tela. O erro vai ao `console.error`
+ *   (cancelamento não).
+ * - Mais de 100 combinações (não acontece com uma página): vão as 100 primeiras ordenadas.
+ *
+ * <b>Quem consome DEVE ler `carregando`</b>: enquanto busca, `disponivel` é falso e
+ * `mensagem` é nula — indisponível de verdade é `!carregando && !disponivel`.
+ */
+export function useAliquotasRtc(codFilial: string | null, linhas: ProdutoSimulado[]) {
+  const { data: usuario } = useSessao();
+  const baseId = usuario?.base.id;
+  const { combinacoes } = combinacoesRtc(linhas);
+
+  const consulta = useQuery<RespostaAliquotasRtc, Error>({
+    queryKey: ["simulador-preco", "aliquotas-rtc", baseId, codFilial, combinacoes] as const,
+    enabled: !!codFilial && baseId !== undefined && combinacoes.length > 0,
+    staleTime: (q) => staleTimeDasAliquotas(q.state.data),
+    gcTime: 60 * 60 * 1000,
+    // O 400 da nossa validação (ex.: filial sem código IBGE) não muda tentando de novo.
+    retry: deveTentarDeNovoAliquotas,
+    queryFn: async ({ signal }): Promise<RespostaAliquotasRtc> => {
+      try {
+        return await apiClient.post<RespostaAliquotasRtc>(
+          "/api/simulador-preco/aliquotas-rtc",
+          { codFilial, combinacoes },
+          { signal },
+        );
+      } catch (erro) {
+        if (!signal.aborted) console.error("Falha ao consultar as alíquotas da calculadora RTC.", erro);
+        throw erro;
+      }
+    },
+  });
+
+  const { disponivel, mensagem, validacao } = estadoDasAliquotas(consulta.data, consulta.error);
+  const resposta = consulta.data;
+  const porChave = useMemo(
+    () =>
+      disponivel && resposta
+        ? new Map(resposta.itens.map((i) => [chaveRtc(i.ncm, i.cst, i.cClassTrib), i] as const))
+        : SEM_ALIQUOTAS,
+    [disponivel, resposta],
+  );
+
+  return { porChave, disponivel, mensagem, validacao, carregando: consulta.isFetching };
+}

@@ -40,6 +40,29 @@ public static class SimuladorPrecoQueries
         """;
 
     /// <summary>
+    /// O município da filial para a calculadora da Receita (D11; spec
+    /// 2026-11-27-simulador-calculadora-rtc, seção 1). A <c>PCFILIAL</c> só tem o NOME da cidade e
+    /// a UF; a ligação com a <c>PCCIDADE</c> é por nome + UF, a mesma da sp20 (todas as filiais
+    /// acharam uma cidade só, menos a 99, sem cidade nem UF). O EDI lê a <c>PCCIDADE</c> pelo
+    /// grant da sp20.
+    ///
+    /// <para>Igual ao da spec, mais o <c>TO_CHAR</c> no código IBGE (vai à calculadora e à chave do
+    /// cache como texto, como o <c>CODFILIAL</c> do <see cref="VinculosDeRegiao"/>) e os apelidos
+    /// das colunas. Nenhuma ou mais de uma linha: o serviço recusa.</para>
+    ///
+    /// <para>Um bind: <c>:codFilial</c> (texto, como em todo o Winthor).</para>
+    /// </summary>
+    public const string MunicipioDaFilial = """
+        SELECT TO_CHAR(C.CODIBGE) AS CODIBGE,
+               F.UF               AS UF
+          FROM PCFILIAL F
+          JOIN PCCIDADE C
+            ON UPPER(TRIM(C.NOMECIDADE)) = UPPER(TRIM(F.CIDADE))
+           AND C.UF = F.UF
+         WHERE F.CODIGO = :codFilial
+        """;
+
+    /// <summary>
     /// Os produtos da filial e da região, com impostos, custo, preço futuro e preço final.
     ///
     /// <para><b>Ordem dos 28 binds</b> — o ODP.NET liga por POSIÇÃO, e cada ocorrência é um
@@ -289,6 +312,7 @@ public static class SimuladorPrecoQueries
                   FROM (SELECT C.*,
                                PP.CODFORNEC AS CODFORNEC,
                                FO.FORNECEDOR AS FORNECEDOR,
+                               FO.SIMPLESNACIONAL AS SIMPLESNACIONAL,
                                TO_CHAR(TR2.CCLASSTRIB) AS CCLASSTRIB,
                                TO_CHAR(TR2.CST) AS CST,
                                ROW_NUMBER() OVER (PARTITION BY C.CODPROD, C.CODIGOTRIBUTACAO

@@ -11,7 +11,12 @@ import { FiltroDeClasses } from "@/components/simulador-preco/FiltroDeClasses";
 import { TabelaSimulador } from "@/components/simulador-preco/TabelaSimulador";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
-import { useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
+import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
+import { useCenariosReforma } from "@/hooks/useCenariosReforma";
+import { CENARIOS } from "@/lib/cenariosReforma";
+import type { ContextoReforma } from "@/lib/reformaDaLinha";
+import { SeletorDeCenario } from "@/components/simulador-preco/SeletorDeCenario";
+import { QuadroDeCenarios } from "@/components/simulador-preco/QuadroDeCenarios";
 import { useValorComAtraso } from "@/hooks/useValorComAtraso";
 import { formatarMomentoDaConsulta } from "@/lib/formato";
 import {
@@ -35,7 +40,7 @@ import {
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
-import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
+import { combinacoesRtc, linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import type {
@@ -107,6 +112,8 @@ export default function SimuladorPrecoPage() {
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
   const [rascunhos, setRascunhos] = useState<AjustesPorConsulta>({});
   const [limpando, setLimpando] = useState(false);
+  /** O quadro "Parâmetros" dos cenários da Reforma. */
+  const [parametrosAbertos, setParametrosAbertos] = useState(false);
 
   const { data: usuario } = useSessao();
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
@@ -264,6 +271,32 @@ export default function SimuladorPrecoPage() {
     [dados],
   );
 
+  // ── A Reforma (spec 2026-11-27-simulador-calculadora-rtc) ──
+  // As alíquotas das combinações DESTA página, numa chamada só, depois que a página chega: a
+  // consulta não espera a calculadora. Trocar de cenário não chama a rede.
+  const produtosDaPagina = useMemo(() => dados?.itens ?? [], [dados]);
+  const aliquotas = useAliquotasRtc(aplicado?.codFilial ?? null, produtosDaPagina);
+  const cenarios = useCenariosReforma();
+  const definicaoDoCenario = CENARIOS.find((c) => c.id === cenarios.cenario) ?? CENARIOS[0]!;
+  // Estável entre teclas: as linhas são `memo`, e só redesenham quando o cenário, um parâmetro
+  // ou as alíquotas mudam.
+  const contextoReforma = useMemo<ContextoReforma>(
+    () => ({
+      cenario: cenarios.cenario,
+      mudancas: cenarios.mudancas,
+      creditoSimples: cenarios.creditoSimples,
+      porChave: aliquotas.porChave,
+      carregando: aliquotas.carregando,
+      disponivel: aliquotas.disponivel,
+    }),
+    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas.porChave, aliquotas.carregando, aliquotas.disponivel],
+  );
+  // A faixa só quando a rota foi de fato chamada (há combinação completa na página) e falhou: sem
+  // combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
+  const paginaTemCombinacao = useMemo(() => combinacoesRtc(produtosDaPagina).combinacoes.length > 0, [produtosDaPagina]);
+  const calculadoraIndisponivel =
+    aplicado !== null && paginaTemCombinacao && !aliquotas.carregando && !aliquotas.disponivel;
+
   // A página ficou além do fim (um "Consultar" com o mesmo filtro trouxe menos linhas): volta à 1, em vez
   // de mostrar "nenhum produto" sem barra de páginas. Ajuste durante o render, como o da busca;
   // `isPlaceholderData` de fora, para não reagir à página anterior ainda na tela.
@@ -317,6 +350,18 @@ export default function SimuladorPrecoPage() {
             consultando={consulta.isFetching}
             onConsultar={consultar}
           />
+          {/* O cenário da Reforma, junto dos filtros (D10). A faixa de estimativa (D17) fica aqui,
+              no cartão que não rola com a tabela: sempre visível enquanto o cenário for estimado. */}
+          <div className="mt-3 border-t border-[var(--border)] pt-3">
+            <SeletorDeCenario
+              cenario={cenarios.cenario}
+              onEscolher={cenarios.escolher}
+              onParametros={() => setParametrosAbertos(true)}
+              indisponivel={calculadoraIndisponivel}
+              mensagem={aliquotas.mensagem}
+              validacao={aliquotas.validacao}
+            />
+          </div>
         </section>
 
         {/* A barra de ações: o produto novo não depende de consulta (D23), então ela existe sempre. */}
@@ -553,6 +598,8 @@ export default function SimuladorPrecoPage() {
             novos={novos}
             onAbrirNovo={abrirNovo}
             onRemoverNovo={removerNovo}
+            reforma={contextoReforma}
+            rotuloDoCenario={definicaoDoCenario.rotulo}
           />
         )}
       </div>
@@ -564,6 +611,9 @@ export default function SimuladorPrecoPage() {
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
+          reforma={contextoReforma}
+          rotuloDoCenario={definicaoDoCenario.rotulo}
+          oficial={definicaoDoCenario.oficial}
           onConfirmar={(ajuste) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
             setQuadro(null);
@@ -586,6 +636,19 @@ export default function SimuladorPrecoPage() {
             setQuadro(null);
           }}
           onFechar={() => setQuadro(null)}
+        />
+      )}
+      {parametrosAbertos && (
+        <QuadroDeCenarios
+          cenario={cenarios.cenario}
+          mudancas={cenarios.mudancas}
+          creditoSimples={cenarios.creditoSimples}
+          lembra={cenarios.lembra}
+          aliquotas={aliquotas.porChave}
+          onAlterar={cenarios.alterar}
+          onAlterarCreditoSimples={cenarios.alterarCreditoSimples}
+          onVoltarAoPadrao={cenarios.voltarAoPadrao}
+          onFechar={() => setParametrosAbertos(false)}
         />
       )}
       {limpando && (

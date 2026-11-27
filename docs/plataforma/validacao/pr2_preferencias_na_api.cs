@@ -106,6 +106,13 @@ Conferir("sem a claim → nenhuma", PreferenciasService.MatriculaDo(Token()) is 
 Conferir("claim não numérica → nenhuma",
     PreferenciasService.MatriculaDo(Token(new Claim(GeradorDeToken.ClaimMatricula, "abc"))) is null);
 
+Console.WriteLine("G2 — as telas aceitas: o simulador de preço entra, o DRE continua");
+Conferir("simulador-preco é aceita", PreferenciasService.Telas.Contains("simulador-preco"));
+Conferir("dre-gerencial continua aceita", PreferenciasService.Telas.Contains("dre-gerencial"));
+var (sg, rg) = Montar(ligada: true);
+var g1 = await sg.SalvarAsync(144, "simulador-preco", Json("""{"exibicao":{"av":false}}"""));
+Conferir("salvar em simulador-preco passa e grava", g1.Sucesso && rg.Gravacoes.Count == 1);
+
 Console.WriteLine("H — a configuração das bases (appsettings.json de verdade)");
 var configuracao = new ConfigurationBuilder()
     .AddJsonFile(Path.GetFullPath(Path.Combine("api-new-kpi", "appsettings.json")), optional: false)

@@ -133,6 +133,26 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         return (itens, total);
     }
 
+    public async Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(
+        string codFilial,
+        CancellationToken cancellationToken = default)
+    {
+        // Um bind só, :codFilial, como texto: CODIGO é VARCHAR2 na PCFILIAL.
+        var parametros = new DynamicParameters();
+        parametros.Add("codFilial", codFilial);
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var linhas = await conexao.QueryAsync<MunicipioDaFilial>(
+            new CommandDefinition(
+                SimuladorPrecoQueries.MunicipioDaFilial,
+                parametros,
+                commandTimeout: TempoLimiteSegundos,
+                cancellationToken: cancellationToken));
+
+        return linhas.ToList();
+    }
+
     /// <summary>
     /// <c>%</c> e <c>_</c> digitados na busca são TEXTO, não curinga (spec, casos de borda): o
     /// SQL usa <c>LIKE … ESCAPE '\'</c>, e por isso a própria barra também é escapada.

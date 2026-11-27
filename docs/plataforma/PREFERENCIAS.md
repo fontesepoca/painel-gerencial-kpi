@@ -15,7 +15,7 @@ grant, sinônimo e conferência: [pr0](validacao/pr0_tab_web_preferencia_tela.sq
 | Coluna | |
 |---|---|
 | `MATRICULA` | `PCEMPR.MATRICULA`, vinda do token. Sem FK, de propósito (como a `TAB_WEB_CENTROC_FORNEC`) |
-| `TELA` | a rota da tela: `dre-gerencial` |
+| `TELA` | a rota da tela: `dre-gerencial` ou `simulador-preco` |
 | `PREFERENCIAS` | `CLOB` com check `IS JSON` |
 | `DTCADASTRO` · `DTALTERACAO` | a primeira gravação e a última |
 
@@ -42,6 +42,23 @@ Uma seção por assunto. Só o que a pessoa mexeu fica gravado; o resto segue o 
 
 `ordem` e `filtros` estão **reservadas**: nenhum código as lê ou grava ainda.
 
+A tela `simulador-preco` usa a mesma tabela, com a seção `cenarios` (os parâmetros dos cenários
+da reforma). O formato está na seção 3 da
+[spec de 27/11/2026](../superpowers/specs/2026-11-27-simulador-calculadora-rtc-design.md), "Os
+cenários (D10)":
+
+```json
+{
+  "cenarios": {
+    "2027": { "cbs": 11.2, "ibsUf": 0.05, "ibsMun": 0.05, "pisCofinsAtivo": false, "fatorIcmsSt": 1 },
+    "creditoSimples": 20
+  }
+}
+```
+
+Só o que difere do padrão é gravado. Na base com `PreferenciasNoBanco` desligada, o simulador
+avisa que não lembra, depois da primeira edição.
+
 ## A API
 
 | Rota | |
@@ -50,7 +67,7 @@ Uma seção por assunto. Só o que a pessoa mexeu fica gravado; o resto segue o 
 | `POST /api/preferencias/{tela}` | junta o corpo ao guardado; responde `{ "salvo": true }`, ou `false` na base desligada |
 
 - **A matrícula vem do token**, nunca da URL nem do corpo.
-- `tela` tem de estar em `PreferenciasService.Telas`; o corpo, ser um objeto JSON de até 32 KB.
+- `tela` tem de estar em `PreferenciasService.Telas` (hoje `dre-gerencial` e `simulador-preco`); o corpo, ser um objeto JSON de até 32 KB.
 - A API **não valida o conteúdo das seções** — guardar é dela, interpretar é da tela.
 - A gravação é um `MERGE` com `JSON_MERGEPATCH(... RETURNING CLOB)`: só as chaves enviadas
   mudam, então duas abas não apagam uma a outra. Um `null` no trecho apaga a chave.

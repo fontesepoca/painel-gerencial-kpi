@@ -14,6 +14,7 @@ import {
 } from "@/lib/decimalExato";
 import type {
   AjusteDaLinha,
+  CamposDaReforma,
   CampoPercentual,
   ProdutoNovo,
   ProdutoSimulado,
@@ -222,8 +223,128 @@ export function precoEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefin
 export function ajusteVazio(ajuste: AjusteDaLinha | undefined): boolean {
   return (
     ajuste === undefined ||
-    (ajuste.preco === undefined && ajuste.percentuais === undefined && ajuste.st === undefined)
+    (ajuste.preco === undefined &&
+      ajuste.percentuais === undefined &&
+      ajuste.st === undefined &&
+      reformaPadrao(ajuste.reforma))
   );
+}
+
+/**
+ * Os campos da Reforma estão todos no padrão (ou ausentes)? Padrão: quantidades 0, bonificação
+ * NÃO gera crédito, verba 0 e base NET. Uma `reforma` só com padrões NÃO é simulação — e o
+ * `ajusteVazio` a limpa do armazenamento.
+ */
+export function reformaPadrao(r: CamposDaReforma | undefined): boolean {
+  return (
+    r === undefined ||
+    ((r.qtdComprada ?? 0) === 0 &&
+      (r.qtdBonificada ?? 0) === 0 &&
+      (r.bonifGeraCredito ?? false) === false &&
+      (r.verbaPct ?? 0) === 0 &&
+      (r.verbaFixa ?? 0) === 0 &&
+      (r.baseVerba ?? "NET") === "NET")
+  );
+}
+
+/** A chave de uma combinação fiscal na resposta das alíquotas (NCM, CST e classe tributária). */
+export function chaveRtc(ncm: string, cst: string, cClassTrib: string): string {
+  return `${ncm}|${cst}|${cClassTrib}`;
+}
+
+/** Resposta boa das alíquotas fica fresca 1 h; `disponivel: false` (ou sem dado) fica velha na hora. */
+export function staleTimeDasAliquotas(resposta: { disponivel: boolean } | undefined): number {
+  return resposta?.disponivel === true ? 60 * 60 * 1000 : 0;
+}
+
+/**
+ * O erro é o HTTP 400 da NOSSA rota (ex.: filial sem código IBGE único): validação nossa, não a
+ * calculadora fora do ar. Pelo formato (`status`), e não por `instanceof ApiError`, para esta
+ * função continuar sem React e testável no Node (o `ApiError` usa propriedade no construtor).
+ */
+function erroDeValidacao(erro: unknown): boolean {
+  return erro instanceof Error && (erro as { status?: unknown }).status === 400;
+}
+
+/**
+ * O estado que a tela vê, a partir da resposta e do erro do React Query: erro vira
+ * `disponivel: false` com a mensagem dele; resposta indisponível leva a mensagem da API.
+ * `validacao` = a mensagem é da nossa validação (HTTP 400): a faixa mostra só ela, sem a frase
+ * de "calculadora indisponível".
+ */
+export function estadoDasAliquotas(
+  resposta: { disponivel: boolean; mensagem: string | null } | undefined,
+  erro: unknown,
+): { disponivel: boolean; mensagem: string | null; validacao: boolean } {
+  if (erro) {
+    return {
+      disponivel: false,
+      mensagem: erro instanceof Error && erro.message ? erro.message : "Não foi possível consultar as alíquotas.",
+      validacao: erroDeValidacao(erro),
+    };
+  }
+  return { disponivel: resposta?.disponivel ?? false, mensagem: resposta?.mensagem ?? null, validacao: false };
+}
+
+/**
+ * O `retry` da consulta das alíquotas: o 400 da nossa validação não muda tentando de novo; o
+ * resto (rede, 5xx) tenta uma vez mais.
+ */
+export function deveTentarDeNovoAliquotas(tentativas: number, erro: unknown): boolean {
+  return !erroDeValidacao(erro) && tentativas < 1;
+}
+
+/** O máximo de combinações por pedido: uma página do simulador (100 linhas). */
+export const MAX_COMBINACOES_RTC = 100;
+
+/** Só dígitos com 1 caractere ou mais: o que o TO_CHAR de um NUMBER entrega. */
+const SO_DIGITOS = /^\d+$/;
+
+/** Completa com zeros à esquerda o que é só dígitos; o resto vai como veio (a API diz o erro). */
+function completarComZeros(texto: string | null | undefined, tamanho: number): string {
+  const t = texto?.trim() ?? "";
+  return SO_DIGITOS.test(t) ? t.padStart(tamanho, "0") : t;
+}
+
+/**
+ * A combinação fiscal de um produto, no formato que a calculadora espera — a ÚNICA normalização
+ * do NCM, CST e classe, usada pelo pedido ({@link combinacoesRtc}) e pela chave do produto
+ * (`chaveRtcDoProduto`). Tem de ser a mesma nos dois: a API devolve o que recebe, e é pela chave
+ * que o item da resposta encontra a linha.
+ *
+ * - NCM: só os dígitos (`"3305.10.00"` → `"33051000"`).
+ * - CST: só dígitos → zeros à esquerda até 3 (`"0"` → `"000"`, do TO_CHAR de um NUMBER).
+ * - Classe: só dígitos → zeros à esquerda até 6 (`"1"` → `"000001"`).
+ *
+ * Nula se algum ficar vazio (NCM sem nenhum dígito conta como vazio): nem vai à calculadora.
+ * A API NÃO normaliza: o que sobrar fora do formato volta com o erro de formato dela.
+ */
+export function combinacaoRtcDoProduto(
+  p: Pick<ProdutoSimulado, "ncm" | "cst" | "cClassTrib">,
+): { ncm: string; cst: string; cClassTrib: string } | null {
+  const ncm = (p.ncm ?? "").replace(/\D/g, "");
+  const cst = completarComZeros(p.cst, 3);
+  const cClassTrib = completarComZeros(p.cClassTrib, 6);
+  if (ncm === "" || cst === "" || cClassTrib === "") return null;
+  return { ncm, cst, cClassTrib };
+}
+
+/**
+ * As combinações distintas (NCM, CST, classe) das linhas, normalizadas por
+ * {@link combinacaoRtcDoProduto}, ordenadas (queryKey estável) e sem as que têm algum campo
+ * vazio. Passando de {@link MAX_COMBINACOES_RTC}, fica com as primeiras na ordem e `cortou` avisa.
+ */
+export function combinacoesRtc(
+  linhas: ReadonlyArray<Pick<ProdutoSimulado, "ncm" | "cst" | "cClassTrib">>,
+): { combinacoes: Array<{ ncm: string; cst: string; cClassTrib: string }>; cortou: boolean } {
+  const distintas = new Map<string, { ncm: string; cst: string; cClassTrib: string }>();
+  for (const l of linhas) {
+    const c = combinacaoRtcDoProduto(l);
+    if (c === null) continue;
+    distintas.set(chaveRtc(c.ncm, c.cst, c.cClassTrib), c);
+  }
+  const ordenadas = [...distintas.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v);
+  return { combinacoes: ordenadas.slice(0, MAX_COMBINACOES_RTC), cortou: ordenadas.length > MAX_COMBINACOES_RTC };
 }
 
 /**
@@ -235,8 +356,8 @@ export function stEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined)
 }
 
 /**
- * A linha está simulada — o preço digitado difere do SQL, algum percentual foi trocado, ou o ST
- * digitado difere do ST do SQL.
+ * A linha está simulada — o preço digitado difere do SQL, algum percentual foi trocado, o ST
+ * digitado difere do ST do SQL, ou algum campo da Reforma saiu do padrão.
  */
 export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): boolean {
   if (!ajuste) return false;
@@ -244,7 +365,7 @@ export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefi
   const digitado = lerPreco(ajuste.preco ?? "");
   const preco = digitado !== null && !Number.isNaN(digitado) && digitado !== p.vlUltPCompra;
   const st = ajuste.st !== undefined && ajuste.st !== (p.vlSt ?? 0);
-  return percentuais || preco || st;
+  return percentuais || preco || st || !reformaPadrao(ajuste.reforma);
 }
 
 /**
@@ -263,6 +384,7 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     cClassTrib: null,
     cst: null,
     classeComissao: null,
+    simplesNacional: null,
     descricao: n.descricao,
     classeVenda: null,
     ncm: null,

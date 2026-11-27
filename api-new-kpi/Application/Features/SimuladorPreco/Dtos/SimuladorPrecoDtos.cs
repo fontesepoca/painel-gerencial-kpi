@@ -76,7 +76,9 @@ public record ProdutoSimuladoDto(
     string? Cst,
     // A classe de comissão (PCPRODUT.CLASSE), do SQL v3 (26/11/2026). Só exibida. A de giro de
     // estoque (CLASSE_GIRO_EST no v3) continua em ClasseVenda, lá em cima.
-    string? ClasseComissao);
+    string? ClasseComissao,
+    // O regime do fornecedor (PCFORNEC.SIMPLESNACIONAL): "S", "N" ou nulo sem cadastro.
+    string? SimplesNacional);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A

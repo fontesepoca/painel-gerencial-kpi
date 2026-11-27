@@ -31,6 +31,7 @@ public sealed class PreferenciasService
     public static readonly IReadOnlySet<string> Telas = new HashSet<string>(StringComparer.Ordinal)
     {
         "dre-gerencial",
+        "simulador-preco",
     };
 
     private readonly IPreferenciasRepository _repositorio;

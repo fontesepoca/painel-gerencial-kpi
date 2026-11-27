@@ -89,6 +89,11 @@ export interface ProdutoSimulado {
    * de estoque é a `classeVenda` (no v3, `CLASSE_GIRO_EST`), que ordena e filtra.
    */
   classeComissao: string | null;
+  /**
+   * O regime do fornecedor (`PCFORNEC.SIMPLESNACIONAL`): "S", "N" ou nulo sem cadastro (e no
+   * produto novo).
+   */
+  simplesNacional: string | null;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */
@@ -117,6 +122,76 @@ export interface AjusteDaLinha {
    * simulações salvas antes da v2, que não têm o campo.
    */
   st?: number;
+  /** Os campos da Reforma digitados no quadro (calculadora RTC). Ausente = os padrões. */
+  reforma?: CamposDaReforma;
+}
+
+/**
+ * Os campos da Reforma de uma linha (spec 2026-11-27-simulador-calculadora-rtc, seção 3). Todos
+ * opcionais; ausente = padrão: quantidades 0 (sem rateio), bonificação NÃO gera crédito, verba 0,
+ * base da verba NET.
+ */
+export interface CamposDaReforma {
+  qtdComprada?: number;
+  qtdBonificada?: number;
+  /** D16: a bonificação gera crédito? Padrão NÃO. */
+  bonifGeraCredito?: boolean;
+  /** Verba em % (5 = 5%). */
+  verbaPct?: number;
+  /** Verba fixa, em R$ por unidade. */
+  verbaFixa?: number;
+  /** D13: sobre o que a verba incide. Padrão NET. */
+  baseVerba?: "NET" | "GROSS";
+}
+
+/**
+ * Os parâmetros de um cenário da Reforma (D10). Alíquotas NOMINAIS em % (11,2 = 11,2%), como a
+ * calculadora; a redução de cada combinação vem da calculadora e é aplicada por cima.
+ */
+export interface ParametrosDoCenario {
+  cbs: number;
+  ibsUf: number;
+  ibsMun: number;
+  pisCofinsAtivo: boolean;
+  /** Fator sobre o ICMS e o ST (1 = cheio, 0 = extinto). */
+  fatorIcmsSt: number;
+}
+
+/**
+ * Espelha `AliquotasRtcDtos.cs` (`POST /api/simulador-preco/aliquotas-rtc`), em camelCase. O
+ * `estadoItem` da calculadora, ou o nosso `INCONSISTENCIA_ENTRADA` para combinação fora do formato.
+ */
+export type EstadoRtc = "CALCULADO" | "CALCULO_SIMULADO" | "INCONSISTENCIA_ENTRADA";
+
+/** Um tributo em %: a alíquota CHEIA e a redução de 0 a 100 (0,90 = 0,9%). */
+export interface TributoRtc {
+  aliquota: number;
+  reducao: number;
+}
+
+/** Uma combinação respondida. Com erro, os tributos vêm nulos. */
+export interface AliquotaRtc {
+  ncm: string;
+  cst: string;
+  cClassTrib: string;
+  estado: EstadoRtc;
+  cbs: TributoRtc | null;
+  ibsUf: TributoRtc | null;
+  ibsMun: TributoRtc | null;
+  /** A `memoriaCalculo` do item; nula quando não vem. */
+  fundamento: string | null;
+  /** O `code` da calculadora (ex.: `REG-011`) ou o nosso (`FORMATO_INVALIDO`). */
+  erro: { codigo: string; mensagem: string } | null;
+}
+
+/**
+ * A resposta inteira. `disponivel` falso = a calculadora não respondeu ou recusou o pedido:
+ * `mensagem` diz qual, e `itens` vem vazio.
+ */
+export interface RespostaAliquotasRtc {
+  disponivel: boolean;
+  mensagem: string | null;
+  itens: AliquotaRtc[];
 }
 
 /** Um produto que não existe no cadastro, digitado inteiro no quadro (D23). */

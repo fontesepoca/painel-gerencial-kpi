@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
+import { CabecalhoReforma, CelulasReforma, COLUNAS_DA_REFORMA } from "@/components/simulador-preco/CelulasReforma";
 import { formatarPercentualLivre, formatarValor3 } from "@/lib/formato";
 import {
   calcular,
@@ -13,6 +14,7 @@ import {
   precoEfetivo,
   stEfetivo,
 } from "@/lib/simuladorPreco";
+import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import type { AjusteDaLinha, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -60,11 +62,12 @@ const TH_GRUPO =
  * As colunas depois da do Produto: CL. giro est. e CL. comiss. (2; a de giro desde 24/11/2026,
  * a de comissão do SQL v3, 26/11/2026), Classe Trib., CST (25/11/2026) e NCM · Tributação
  * (26/11/2026) (3), Compra (1), Entrada (5), Custo (3), Saída (5) e Preço (3) — SQL v2:
- * o ST saiu da Entrada e o grupo Preço tem Preço futuro, ST e Preço final.
+ * o ST saiu da Entrada e o grupo Preço tem Preço futuro, ST e Preço final — e o grupo da
+ * Reforma (6, calculadora RTC, 27/11/2026).
  * É o `colSpan` da linha de título dos grupos — com 17 ele criava uma coluna fantasma (revisão
  * final, 23/11/2026). Coluna nova no cabeçalho muda este número junto.
  */
-const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 1 + 5 + 3 + 5 + 3;
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 1 + 5 + 3 + 5 + 3 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
@@ -106,6 +109,8 @@ export function TabelaSimulador({
   novos,
   onAbrirNovo,
   onRemoverNovo,
+  reforma,
+  rotuloDoCenario,
   carregando = false,
   className,
 }: {
@@ -125,6 +130,13 @@ export function TabelaSimulador({
   novos: { produto: ProdutoSimulado; chave: string }[];
   onAbrirNovo: (chave: string) => void;
   onRemoverNovo: (chave: string) => void;
+  /**
+   * O cenário e as alíquotas da página (calculadora RTC). Estável entre teclas (`useMemo` na
+   * página): só trocar de cenário, de parâmetro ou a chegada das alíquotas redesenha as linhas.
+   */
+  reforma: ContextoReforma;
+  /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
+  rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
   className?: string;
@@ -154,6 +166,11 @@ export function TabelaSimulador({
             <th colSpan={3} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Custo</th>
             <th colSpan={5} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Saída</th>
             <th colSpan={3} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>Preço</th>
+            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das colunas de hoje,
+                que não mudam. O título leva o cenário: o número muda com ele. */}
+            <th colSpan={COLUNAS_DA_REFORMA} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
+              Reforma — {rotuloDoCenario}
+            </th>
           </tr>
           <tr className="border-b border-[var(--border-strong)]">
             {/* Código e Produto: UMA célula fixa com duas partes (Gabriel, 24/11/2026). Sem o
@@ -205,6 +222,7 @@ export function TabelaSimulador({
             <th className={cn(TH_NUM, "col-bloco")} title="Sem o ST: o PR_FUTURO do SQL.">Preço futuro</th>
             <th className={cn(TH_NUM, "col-interna")} title="O VLST da tabela de preço da região, em R$. Não depende do preço de compra.">ST</th>
             <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO}>Preço final</th>
+            <CabecalhoReforma />
           </tr>
         </thead>
         <tbody>
@@ -221,6 +239,7 @@ export function TabelaSimulador({
                   onPreco={onPreco}
                   onRedefinir={onRemoverNovo}
                   onAbrir={onAbrirNovo}
+                  reforma={reforma}
                 />
               ))}
               {linhas.length > 0 && (
@@ -245,6 +264,7 @@ export function TabelaSimulador({
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
+              reforma={reforma}
             />
           ))}
         </tbody>
@@ -291,6 +311,7 @@ const Linha = memo(function Linha({
   onPreco,
   onRedefinir,
   onAbrir,
+  reforma: contexto,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -299,6 +320,7 @@ const Linha = memo(function Linha({
   onPreco: (chave: string, texto: string) => void;
   onRedefinir: (chave: string) => void;
   onAbrir: (chave: string) => void;
+  reforma: ContextoReforma;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -306,10 +328,32 @@ const Linha = memo(function Linha({
   const simulado = !novo && linhaSimulada(p, ajuste);
   const trocado = (campo: CampoPercentual) => ajuste?.percentuais?.[campo] !== undefined;
 
-  // Simulado: a nossa conta, com o preço e os percentuais que valem. Senão: o SQL, como veio.
-  const r = useMemo(
-    () => (simulado ? calcular(precoEfetivo(p, ajuste), percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste)) : null),
-    [simulado, p, ajuste],
+  // A nossa conta, com o preço, os percentuais e o ST que valem na linha. É a entrada do preço
+  // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo"); nas colunas de
+  // hoje, só quando a linha está simulada — sem edição, elas mostram o SQL, como veio (A3).
+  const conta = useMemo(
+    () => (novo ? null : calcular(precoEfetivo(p, ajuste), percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste))),
+    [novo, p, ajuste],
+  );
+  const r = simulado ? conta : null;
+
+  // O preço novo: uma vez por linha, e de novo só quando a linha, o cenário ou as alíquotas mudam.
+  // Produto novo fica fora (sem NCM nem classe): "—".
+  const reforma = useMemo(
+    () =>
+      conta === null
+        ? null
+        : reformaDaLinha(
+            {
+              produto: p,
+              linha: conta,
+              percentuais: percentuaisEfetivos(p, ajuste),
+              st: stEfetivo(p, ajuste),
+              campos: ajuste?.reforma,
+            },
+            contexto,
+          ),
+    [conta, p, ajuste, contexto],
   );
   const pc = simulado ? percentuaisEfetivos(p, ajuste) : percentuaisDe(p);
 
@@ -446,7 +490,7 @@ const Linha = memo(function Linha({
           <button
             type="button"
             onClick={() => onRedefinir(chave)}
-            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço e percentuais"}
+            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
             aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
             className={cn(
               FOCO,
@@ -543,6 +587,9 @@ const Linha = memo(function Linha({
           </>
         )}
       </td>
+
+      {/* ── Reforma (calculadora RTC) ── */}
+      <CelulasReforma reforma={reforma} />
     </tr>
   );
 });

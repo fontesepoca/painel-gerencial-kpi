@@ -84,4 +84,10 @@ public class ProdutoSimulado
     /// Só exibida. A classe de giro de estoque continua em <see cref="ClasseVenda"/>.
     /// </summary>
     public string? ClasseComissao { get; init; }
+
+    /// <summary>
+    /// O regime do fornecedor (<c>PCFORNEC.SIMPLESNACIONAL</c>): "S" optante pelo Simples, "N"
+    /// não optante. Nulo sem cadastro de fornecedor. Entra no crédito de CBS/IBS da calculadora.
+    /// </summary>
+    public string? SimplesNacional { get; init; }
 }

@@ -39,4 +39,13 @@ public interface ISimuladorPrecoRepository
         IReadOnlyList<string>? classes,
         IReadOnlyList<string>? codigos,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// O município (código IBGE e UF) da filial, pela ligação nome + UF da <c>PCFILIAL</c> com a
+    /// <c>PCCIDADE</c> (D11, sp20). Devolve todas as linhas que casarem: nenhuma ou mais de uma é
+    /// o serviço que recusa, com a mensagem da spec.
+    /// </summary>
+    Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(
+        string codFilial,
+        CancellationToken cancellationToken = default);
 }

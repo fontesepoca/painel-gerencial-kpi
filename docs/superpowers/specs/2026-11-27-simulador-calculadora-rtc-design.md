@@ -134,6 +134,11 @@ Resposta (no envelope `ApiResponse` de sempre):
   - **com alíquota zero** (o item não paga aquele tributo, ex.: isenção), é **100**, para que a
     conta "nominal do cenário × (1 − redução)" também dê zero nos cenários estimados.
   O Teste 7 confirma qual dos casos a isenção usa; a regra cobre os dois.
+  - **Exceção do IBS municipal** (achado na implementação, 27/11/2026): em 2026 a alíquota do
+    IBS municipal é 0,00 para **todo** produto, por lei, e não por isenção. Por isso a redução do
+    IBS municipal é a do **IBS estadual** da mesma combinação, a menos que o `gIBSMun` traga o
+    seu próprio `gRed`. Sem essa exceção, o IBS municipal sairia zerado em todos os cenários
+    estimados.
 - Um 422 da chamada inteira (erro global: data, UF, município) vira `disponivel: false`
   com a mensagem, e fica no log.
 - **Calculadora fora do ar, lenta (mais de 10 s) ou com erro 5xx:** a rota responde **200** com

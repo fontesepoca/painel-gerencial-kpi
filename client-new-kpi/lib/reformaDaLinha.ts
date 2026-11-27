@@ -1,0 +1,135 @@
+import { parametrosDoCenario, type IdCenario, type MudancasDosCenarios } from "@/lib/cenariosReforma";
+import { calcularReforma, diferencas, type ResultadoReforma } from "@/lib/precoReforma";
+import {
+  chaveRtc,
+  combinacaoRtcDoProduto,
+  type LinhaCalculada,
+  type PercentuaisDaLinha,
+} from "@/lib/simuladorPreco";
+import type {
+  AliquotaRtc,
+  CamposDaReforma,
+  ParametrosDoCenario,
+  ProdutoSimulado,
+} from "@/types/simulador-preco";
+
+/**
+ * O caso de uma linha na reforma (spec 2026-11-27-simulador-calculadora-rtc, seção 3, tabela
+ * "Caso da linha"): o que a grade e o quadro do produto mostram. Sem React — a grade (uma vez por
+ * linha, em `useMemo`) e o quadro (com os valores do rascunho) chamam a mesma função.
+ */
+
+/** O que vale para a página inteira: o cenário escolhido e as alíquotas que chegaram. */
+export interface ContextoReforma {
+  cenario: IdCenario;
+  mudancas: MudancasDosCenarios;
+  creditoSimples: number;
+  /** As alíquotas da página, por {@link chaveRtc}. */
+  porChave: ReadonlyMap<string, AliquotaRtc>;
+  /** As alíquotas estão a caminho (`useAliquotasRtc().carregando`). */
+  carregando: boolean;
+  disponivel: boolean;
+}
+
+export type ReformaDaLinha =
+  /** Sem NCM, CST ou classe no cadastro: a combinação nem vai à calculadora. */
+  | { caso: "semCadastro" }
+  /** As alíquotas ainda não chegaram; o legado já está na tela. */
+  | { caso: "carregando" }
+  /** A calculadora não respondeu (a faixa do topo diz por quê). */
+  | { caso: "indisponivel" }
+  /** A calculadora respondeu, mas sem esta combinação (não deveria acontecer numa página). */
+  | { caso: "semResposta" }
+  /** `INCONSISTENCIA_ENTRADA`: a mensagem é a da Receita (ou a nossa, de formato). */
+  | { caso: "inconsistencia"; mensagem: string; aliquota: AliquotaRtc }
+  | {
+      caso: "calculado";
+      /** `CALCULO_SIMULADO` = a calculadora simulou (data fora da vigência). */
+      simulado: boolean;
+      aliquota: AliquotaRtc;
+      parametros: ParametrosDoCenario;
+      resultado: ResultadoReforma;
+      /** O `prFinal` da mesma linha calculada — o preço de hoje contra o qual se mede. */
+      prFinal: number | null;
+      /** O ST da linha, em R$ (entra no preço novo × fator ICMS/ST). */
+      st: number;
+      difReais: number | null;
+      difPct: number | null;
+    };
+
+/**
+ * A chave da combinação do produto, normalizada por {@link combinacaoRtcDoProduto} — a mesma
+ * função do pedido (`combinacoesRtc`), para bater com a chave do item que a API devolve. Nula se
+ * faltar um campo.
+ */
+export function chaveRtcDoProduto(p: Pick<ProdutoSimulado, "ncm" | "cst" | "cClassTrib">): string | null {
+  const c = combinacaoRtcDoProduto(p);
+  return c === null ? null : chaveRtc(c.ncm, c.cst, c.cClassTrib);
+}
+
+export interface EntradaDaLinha {
+  produto: ProdutoSimulado;
+  /** O `calcular()` da linha COM as edições (preço, percentuais, ST): a mesma linha da tela. */
+  linha: LinhaCalculada;
+  percentuais: PercentuaisDaLinha;
+  st: number;
+  campos: CamposDaReforma | undefined;
+}
+
+export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): ReformaDaLinha {
+  const chave = chaveRtcDoProduto(e.produto);
+  if (chave === null) return { caso: "semCadastro" };
+
+  const aliquota = ctx.porChave.get(chave);
+  if (!aliquota) {
+    if (ctx.carregando) return { caso: "carregando" };
+    return ctx.disponivel ? { caso: "semResposta" } : { caso: "indisponivel" };
+  }
+
+  if (
+    aliquota.estado === "INCONSISTENCIA_ENTRADA" ||
+    aliquota.cbs === null ||
+    aliquota.ibsUf === null ||
+    aliquota.ibsMun === null
+  ) {
+    return {
+      caso: "inconsistencia",
+      mensagem: aliquota.erro?.mensagem ?? "A calculadora da Receita não calculou esta combinação.",
+      aliquota,
+    };
+  }
+
+  const parametros = parametrosDoCenario(ctx.cenario, ctx.mudancas, aliquota);
+  const resultado = calcularReforma({
+    linha: e.linha,
+    percentuais: e.percentuais,
+    st: e.st,
+    campos: e.campos ?? {},
+    simplesNacional: e.produto.simplesNacional,
+    // O CST normalizado (o que foi à calculadora): "0" do cadastro é o "000" da tabela de CST.
+    cst: aliquota.cst,
+    aliquota,
+    cenario: parametros,
+    creditoSimples: ctx.creditoSimples,
+  });
+  const dif = diferencas(resultado.precoNovo, e.linha.prFinal);
+
+  return {
+    caso: "calculado",
+    simulado: aliquota.estado === "CALCULO_SIMULADO",
+    aliquota,
+    parametros,
+    resultado,
+    prFinal: e.linha.prFinal,
+    st: e.st,
+    difReais: dif.reais,
+    difPct: dif.pct,
+  };
+}
+
+/** D12, palavra por palavra. */
+export const AVISO_REGIME =
+  "regime do fornecedor não informado no cadastro; calculado como Regime Regular";
+
+/** A faixa do topo e o "—" da grade, quando a calculadora não responde (spec, seção 2). */
+export const MENSAGEM_INDISPONIVEL = "Calculadora da Receita indisponível; preço novo não calculado.";
