@@ -68,8 +68,8 @@ const TH_GRUPO =
  * É o `colSpan` da linha de título dos grupos — com 17 ele criava uma coluna fantasma (revisão
  * final, 23/11/2026). Coluna nova no cabeçalho muda este número junto.
  */
-// Entrada 6, Custo 2, Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
-const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 1 + 6 + 2 + 6 + 2 + COLUNAS_DA_REFORMA;
+// Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 1 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
@@ -169,7 +169,7 @@ export function TabelaSimulador({
                 vermelho (o rosa do DRE) e Saída azul. Sem o
                 `style` de fundo, que por ser inline venceria a faixa. */}
             <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-2")}>Entrada</th>
-            <th colSpan={2} className={cn(TH_GRUPO, "col-bloco faixa-mes-1")}>Custo</th>
+            <th colSpan={3} className={cn(TH_GRUPO, "col-bloco faixa-mes-1")}>Custo</th>
             <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-3")}>Saída</th>
             <th colSpan={2} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>Preço</th>
             {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das colunas de hoje,
@@ -220,16 +220,24 @@ export function TabelaSimulador({
             {/* Cada grupo termina no seu Totalizador, em R$ (Gabriel, 30/11/2026, opção A): os
                 números são os de antes, só mudaram de lugar e de nome. */}
             <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total da entrada: custo de compra + IPI − ICMS − PIS − COFINS + frete (o CUSTO_ANTES_CBS do SQL).">Totalizador</th>
-            <th className={cn(TH_NUM, "col-bloco")}>CBS</th>
+            {/* A base da CBS à vista (Gabriel, 30/11/2026: todos os cálculos visíveis) — era só a dica
+                da célula da CBS. */}
+            <th className={cn(TH_NUM, "col-bloco")} title="Base da CBS de hoje: custo de compra − ICMS − IPI (o BASE_CBS do SQL).">Base CBS</th>
+            <th className={cn(TH_NUM, "col-interna")}>CBS</th>
             <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total do custo: o total da entrada menos a CBS (o CUSTO_CALC do SQL).">Totalizador</th>
             <th className={cn(TH_NUM, "col-bloco")}>Margem</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
             <th className={cn(TH_NUM, "col-interna")}>PIS</th>
             <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
             <th className={cn(TH_NUM, "col-interna")}>Índice</th>
-            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total da saída: o custo dividido pelo índice (margem e impostos de saída), sem o ST — o PR_FUTURO do SQL.">Totalizador</th>
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="CMV — total da saída: o custo dividido pelo índice (margem e impostos de saída), sem o ST. É o PR_FUTURO do SQL. Nome dado pelo Gabriel em 30/11/2026.">CMV</th>
             <th className={cn(TH_NUM, "col-bloco")} style={TH_FUNDO_PRECO} title="O VLST da tabela de preço da região, em R$. Não depende do custo de compra.">ST</th>
-            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO}>Preço final</th>
+            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO} title="O preço de hoje, antes da Reforma: o PRECOFINAL do SQL (com o ST), já com as edições da linha.">
+              {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
+              Preço antes
+              <br />
+              reforma
+            </th>
             <CabecalhoReforma />
           </tr>
         </thead>
@@ -540,9 +548,9 @@ const Linha = memo(function Linha({
           coluna do Custo, fecha a Entrada — custo de compra + IPI − ICMS − PIS − COFINS + frete. */}
       <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>{numero(vl("custoAntesCbs"))}</td>
 
-      {/* ── Custo ── a CBS e o Totalizador do Custo (CUSTO_CALC). */}
+      {/* ── Custo ── a base da CBS (à vista desde 30/11/2026), a CBS e o Totalizador do Custo (CUSTO_CALC). */}
+      <td className={cn(TD_NUM, "col-bloco text-[var(--text-secondary)]")}>{numero(vl("baseCbs"))}</td>
       <ValorEPercentual
-        bloco
         valor={vl("vlCbs")}
         percentual={pc.percCbs}
         trocado={trocado("percCbs")}

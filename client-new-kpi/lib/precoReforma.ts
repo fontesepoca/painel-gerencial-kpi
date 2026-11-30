@@ -52,6 +52,12 @@ export const CST_IBS_CBS: Readonly<Record<string, { geraCredito: boolean; tribut
 
 const CST_PADRAO = { geraCredito: true, tributaSaida: true } as const;
 
+/** A regra do CST de IBS/CBS (gera crédito? tributa a saída?), para quem precisa MOSTRAR a regra
+ *  usada na conta (o quadro do produto, 30/11/2026). Busca só nas chaves próprias da tabela. */
+export function regraDoCst(cst: string | null): { geraCredito: boolean; tributaSaida: boolean } {
+  return cst !== null && Object.hasOwn(CST_IBS_CBS, cst) ? CST_IBS_CBS[cst]! : CST_PADRAO;
+}
+
 export interface EntradaReforma {
   /** O resultado de `calcular()` com as edições da linha. */
   linha: LinhaCalculada;

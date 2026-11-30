@@ -50,6 +50,15 @@
      (Gabriel, 25/11/2026): bem visível e mais forte que o --primary-dim (8%) da coluna Compra.
      Acima disso começa a parecer linha "selecionada" e compete com o selo Simulado. */
   --linha-editada: color-mix(in srgb, var(--primary) 20%, var(--surface-1));
+  /* As cores das categorias do simulador (Entrada verde, Custo vermelho, Saída azul) para fora da
+     grade — o quadro do produto (30/11/2026). Os MESMOS valores das faixas de mês do DRE
+     (`faixa-mes-N`, mais abaixo): forte no título, leve na linha. */
+  --faixa-verde: rgb(108 239 163 / 0.13);
+  --faixa-verde-leve: rgb(108 239 163 / 0.07);
+  --faixa-vermelha: rgb(239 108 152 / 0.13);
+  --faixa-vermelha-leve: rgb(239 108 152 / 0.07);
+  --faixa-azul: rgb(108 152 239 / 0.13);
+  --faixa-azul-leve: rgb(108 152 239 / 0.07);
   --info: #0ea5e9;
   --sobre-warning: #1a1200;
   /* O texto SOBRE o vermelho de perigo (botão "Sim, limpar"): no escuro o --negative é claro, e
@@ -133,6 +142,13 @@
    ═══════════════════════════════════════════════════════════════ */
 
 html[data-tema="claro"] {
+  /* As cores das categorias do simulador no tema claro: as das faixas de mês do DRE. */
+  --faixa-verde: rgb(0 230 96 / 0.09);
+  --faixa-verde-leve: rgb(0 230 96 / 0.05);
+  --faixa-vermelha: rgb(230 0 76 / 0.09);
+  --faixa-vermelha-leve: rgb(230 0 76 / 0.05);
+  --faixa-azul: rgb(0 77 230 / 0.09);
+  --faixa-azul-leve: rgb(0 77 230 / 0.05);
   --bg: #f8fafc;
   --surface-0: #ffffff;
   --surface-1: #ffffff;
@@ -1988,7 +2004,7 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    título do grupo usa `faixa-mes-N` direto; as colunas são achadas pela POSIÇÃO, porque cada
    célula vem de um componente diferente e a ordem é fixa: 1 = código e produto, 2–6 =
    classes, tributação e NCM, 7 = custo de compra, 8–13 = Entrada (IPI, ICMS, PIS, COFINS,
-   frete e Totalizador), 14–15 = Custo (CBS e Totalizador), 16–21 = Saída (margem, ICMS, PIS,
+   frete e Totalizador), 14–16 = Custo (base da CBS, CBS e Totalizador), 17–22 = Saída (margem, ICMS, PIS,
    COFINS, índice e Totalizador) — os Totalizadores fecham cada grupo desde 30/11/2026. Mudar a ordem
    das colunas em `TabelaSimulador.tsx` exige mudar estes números. As linhas de título de grupo
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
@@ -1996,27 +2012,27 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
 .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 8):nth-child(-n + 13) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 14):nth-child(-n + 15) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 14):nth-child(-n + 16) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 16):nth-child(-n + 21) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 17):nth-child(-n + 22) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
 .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 8):nth-child(-n + 13) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 14):nth-child(-n + 15) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 16):nth-child(-n + 21) { background-color: rgb(108 152 239 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 14):nth-child(-n + 16) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 17):nth-child(-n + 22) { background-color: rgb(108 152 239 / 0.07); }
 html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 8):nth-child(-n + 13) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 14):nth-child(-n + 15) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 14):nth-child(-n + 16) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 16):nth-child(-n + 21) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 17):nth-child(-n + 22) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
 html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 8):nth-child(-n + 13) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 14):nth-child(-n + 15) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 16):nth-child(-n + 21) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 14):nth-child(-n + 16) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 17):nth-child(-n + 22) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──

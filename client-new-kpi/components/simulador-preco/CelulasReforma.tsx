@@ -32,9 +32,14 @@ export function CabecalhoReforma() {
       </th>
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída; 2 casas, como a Receita.">CBS (R$)</th>
       <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída; 2 casas.">IBS (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="Preço base + CBS + IBS + ST × fator do cenário.">Preço novo</th>
-      <th className={cn(TH_NUM, "col-interna")} title="Preço novo − preço final de hoje (já com as edições da linha).">Dif. (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="(Preço novo − preço final de hoje) ÷ preço final de hoje.">Dif. (%)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="O preço depois da Reforma: preço base + CBS + IBS + ST × fator do cenário.">
+        {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
+        Preço depois
+        <br />
+        reforma
+      </th>
+      <th className={cn(TH_NUM, "col-interna")} title="Preço depois reforma − preço antes reforma (já com as edições da linha).">Dif. (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="(Preço depois reforma − preço antes reforma) ÷ preço antes reforma.">Dif. (%)</th>
     </>
   );
 }

@@ -53,6 +53,14 @@ export type ReformaDaLinha =
       prFinal: number | null;
       /** O ST da linha, em R$ (entra no preço novo × fator ICMS/ST). */
       st: number;
+      /** A linha calculada, os percentuais e os campos da Reforma usados: o quadro mostra a alíquota
+       *  de cada passo da decomposição (30/11/2026). */
+      linha: LinhaCalculada;
+      percentuais: PercentuaisDaLinha;
+      campos: CamposDaReforma;
+      /** Regime do fornecedor e % de crédito do Simples: o quadro mostra a regra do crédito. */
+      simplesNacional: string | null;
+      creditoSimples: number;
       difReais: number | null;
       difPct: number | null;
     };
@@ -122,6 +130,11 @@ export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): Reforma
     resultado,
     prFinal: e.linha.prFinal,
     st: e.st,
+    linha: e.linha,
+    percentuais: e.percentuais,
+    campos: e.campos ?? {},
+    simplesNacional: e.produto.simplesNacional,
+    creditoSimples: ctx.creditoSimples,
     difReais: dif.reais,
     difPct: dif.pct,
   };
