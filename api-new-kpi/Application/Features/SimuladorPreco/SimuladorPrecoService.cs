@@ -146,10 +146,17 @@ public sealed class SimuladorPrecoService
             }
         }
 
+        // A região escolhida (30/11/2026): número inválido nem vai ao banco.
+        if (filtro.NumRegiao is <= 0)
+        {
+            return Result<ConsultaSimuladorDto>.Invalido("Região inválida.");
+        }
+
         // ── A região: do vínculo do comprador, nunca digitada (spec 2026-11-25-simulador-regiao-
         // pelo-vinculo-do-comprador). Por ÚLTIMO entre as validações: só vai ao banco um pedido
         // que já passou nas outras. E ANTES da consulta pesada: sem vínculo, ela nem roda.
-        var vinculos = (await _repositorio.ObterVinculosDeRegiaoAsync(matricula, cancellationToken))
+        var cadastro = await _repositorio.ObterVinculosDeRegiaoAsync(matricula, cancellationToken);
+        var vinculos = cadastro
             .Where(v => MesmaFilial(v.CodFilial, codFilial))
             .Select(v => (int)v.NumRegiao)
             .Distinct()
@@ -172,6 +179,19 @@ public sealed class SimuladorPrecoService
         }
 
         var numRegiao = vinculos[0];
+
+        // ── Outra região escolhida pelo comprador (spec 2026-11-30-simulador-escolher-regiao). ──
+        // Vale uma região do cadastro DELE (de qualquer filial) que esteja ativa. A do vínculo da
+        // filial vale sempre, mesmo inativa: é a que a tela abre. A tela não é confiável.
+        if (filtro.NumRegiao is { } escolhida && escolhida != numRegiao)
+        {
+            if (!cadastro.Any(v => (int)v.NumRegiao == escolhida && RegiaoAtiva(v.StatusRegiao)))
+            {
+                return Result<ConsultaSimuladorDto>.Invalido($"A região {escolhida} não está ativa no seu cadastro.");
+            }
+
+            numRegiao = escolhida;
+        }
 
         IReadOnlyList<ProdutoSimulado> linhas = [];
         var total = 0;
@@ -205,7 +225,11 @@ public sealed class SimuladorPrecoService
         var vinculos = await _repositorio.ObterVinculosDeRegiaoAsync(matricula, cancellationToken);
 
         IReadOnlyList<VinculoDeRegiaoDto> dtos = vinculos
-            .Select(v => new VinculoDeRegiaoDto(v.CodFilial.Trim(), (int)v.NumRegiao))
+            .Select(v => new VinculoDeRegiaoDto(
+                v.CodFilial.Trim(),
+                (int)v.NumRegiao,
+                string.IsNullOrWhiteSpace(v.NomeRegiao) ? null : v.NomeRegiao.Trim(),
+                RegiaoAtiva(v.StatusRegiao)))
             .OrderBy(v => int.TryParse(v.CodFilial, out var numero) ? numero : int.MaxValue)
             .ThenBy(v => v.CodFilial, StringComparer.Ordinal)
             .ToList();
@@ -227,6 +251,12 @@ public sealed class SimuladorPrecoService
             ? na == nb
             : string.Equals(a, b, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// <c>PCREGIAO.STATUS = 'A'</c>, sem os espaços que um <c>CHAR</c> traz. Nulo (região sem
+    /// linha na <c>PCREGIAO</c>) não é ativa.
+    /// </summary>
+    internal static bool RegiaoAtiva(string? status) => status?.Trim() == "A";
 
     /// <summary>Linhas por página. Fixo no servidor: a tela não escolhe (spec).</summary>
     public const int TamanhoDaPagina = 100;

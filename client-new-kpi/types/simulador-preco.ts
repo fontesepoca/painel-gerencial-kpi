@@ -9,7 +9,7 @@
 
 export interface FiltroSimulador {
   /**
-   * A região NÃO vai no pedido desde 25/11/2026: a API a tira do vínculo do comprador na
+   * Por padrão a região NÃO vai no pedido (25/11/2026): a API a tira do vínculo do comprador na
    * TAB_REG_PR_FILIAL (spec 2026-11-25-simulador-regiao-pelo-vinculo-do-comprador), e a
    * devolve em `ConsultaSimulador.numRegiao`.
    */
@@ -19,6 +19,11 @@ export interface FiltroSimulador {
    * Vários desde 24/11/2026 (spec 2026-11-24-simulador-varios-fornecedores).
    */
   fornecedores: number[];
+  /**
+   * Outra região ativa do cadastro do comprador (30/11/2026, spec 2026-11-30-simulador-escolher-
+   * regiao). Nula ou ausente = a do vínculo da filial. A API confere sempre.
+   */
+  numRegiao?: number | null;
 }
 
 export interface ProdutoSimulado {
@@ -229,7 +234,7 @@ export interface PaginaSimulador {
 
 export interface ConsultaSimulador {
   pagina: PaginaSimulador;
-  /** A região do vínculo do comprador que a consulta usou (25/11/2026). */
+  /** A região que a consulta usou: a do vínculo do comprador ou a escolhida (30/11/2026). */
   numRegiao: number;
   base: { id: string; rotulo: string } | null;
 }
@@ -238,4 +243,8 @@ export interface ConsultaSimulador {
 export interface VinculoDeRegiao {
   codFilial: string;
   numRegiao: number;
+  /** `PCREGIAO.REGIAO` (30/11/2026). Nulo quando a região não tem linha na PCREGIAO. */
+  nomeRegiao: string | null;
+  /** `PCREGIAO.STATUS = 'A'`. Só as ativas (e a do vínculo da filial) podem ser escolhidas. */
+  ativa: boolean;
 }

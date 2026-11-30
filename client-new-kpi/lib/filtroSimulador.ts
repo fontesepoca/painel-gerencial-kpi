@@ -1,4 +1,4 @@
-import type { AjusteDaLinha, Classe, ProdutoSimulado } from "@/types/simulador-preco";
+import type { AjusteDaLinha, Classe, FiltroSimulador, ProdutoSimulado, VinculoDeRegiao } from "@/types/simulador-preco";
 
 /**
  * A chave da linha e os filtros da paginação no back-end (spec
@@ -96,4 +96,91 @@ export function paginaAoEsvaziar(pagina: number, linhasNaPagina: number): number
 export function classesParaApi(marcadas: readonly Classe[]): Classe[] | null {
   const ordenadas = CLASSES.filter((c) => marcadas.includes(c));
   return ordenadas.length === CLASSES.length ? null : ordenadas;
+}
+
+/**
+ * Duas consultas são a MESMA (e a página anterior pode ficar na tela enquanto a próxima carrega)
+ * só com a mesma filial, os mesmos fornecedores e a mesma região escolhida (30/11/2026). Sem a
+ * região, trocar de região mostraria a tabela da região antiga como se fosse a nova.
+ * Região ausente é o mesmo que nula: a do vínculo.
+ */
+export function mesmaConsulta(a: FiltroSimulador, b: FiltroSimulador): boolean {
+  return (
+    a.codFilial === b.codFilial &&
+    a.fornecedores.join(",") === b.fornecedores.join(",") &&
+    (a.numRegiao ?? null) === (b.numRegiao ?? null)
+  );
+}
+
+/** Uma opção do seletor de região. `vinculo` = a do vínculo do comprador com a filial. */
+export interface RegiaoDoComprador {
+  numRegiao: number;
+  nome: string | null;
+  vinculo: boolean;
+}
+
+/** `"07"` e `"7"` são a mesma filial — o mesmo cuidado do `normalizarCodigo` e do `MesmaFilial` da API. */
+function mesmaFilial(a: string, b: string): boolean {
+  const normalizar = (c: string) => {
+    const texto = c.trim();
+    const numero = Number(texto);
+    return texto === "" || Number.isNaN(numero) ? texto.toUpperCase() : String(numero);
+  };
+  return normalizar(a) === normalizar(b);
+}
+
+/**
+ * As regiões que o comprador pode escolher na filial (spec 2026-11-30-simulador-escolher-regiao):
+ * as `numRegiao` DISTINTAS do cadastro dele, em qualquer filial, que estejam ATIVAS, mais a do
+ * vínculo da filial mesmo inativa — para a tela nunca abrir numa região fora da lista. A do
+ * vínculo vem primeiro; as outras, pelo número. Sem filial, ou filial sem vínculo: nenhuma.
+ *
+ * <b>Filtro de tela.</b> A API confere a região escolhida de novo a cada consulta.
+ */
+export function regioesDoComprador(vinculos: readonly VinculoDeRegiao[], codFilial: string): RegiaoDoComprador[] {
+  if (codFilial.trim() === "") return [];
+  const daFilial = vinculos.filter((v) => mesmaFilial(v.codFilial, codFilial)).map((v) => v.numRegiao);
+  if (daFilial.length === 0) return [];
+  // Mais de uma região na filial a API recusa; aqui vale a de menor número, só para a tela abrir.
+  const vinculo = Math.min(...daFilial);
+
+  const nomes = new Map<number, string | null>();
+  const ativas = new Set<number>();
+  for (const v of vinculos) {
+    if (!nomes.get(v.numRegiao)) nomes.set(v.numRegiao, v.nomeRegiao);
+    if (v.ativa) ativas.add(v.numRegiao);
+  }
+
+  const outras = [...ativas].filter((n) => n !== vinculo).sort((a, b) => a - b);
+  return [vinculo, ...outras].map((numRegiao) => ({
+    numRegiao,
+    nome: nomes.get(numRegiao) ?? null,
+    vinculo: numRegiao === vinculo,
+  }));
+}
+
+/** O texto da opção: "1 — MINAS GERAIS (seu vínculo)", "33 — BAHIA", "50 (seu vínculo)" sem nome. */
+export function rotuloDaRegiao(r: RegiaoDoComprador): string {
+  const texto = r.nome ? `${r.numRegiao} — ${r.nome}` : String(r.numRegiao);
+  return r.vinculo ? `${texto} (seu vínculo)` : texto;
+}
+
+/**
+ * A região que vai no pedido: a do vínculo vira `null` ("a do vínculo"), para que escolhê-la de
+ * novo não mude a chave do React Query nem a do filtro aplicado.
+ */
+export function regiaoParaPedido(escolhida: number | null, vinculoDaFilial: number | null): number | null {
+  return escolhida === null || escolhida === vinculoDaFilial ? null : escolhida;
+}
+
+/**
+ * A região escolhida só vale se ainda estiver entre as opções do seletor (revisão, 30/11/2026):
+ * se os vínculos vieram de novo e ela ficou inativa — ou se as opções ainda não chegaram —, volta
+ * a `null`, a do vínculo. A do vínculo também é `null`. Vale para o que o seletor MOSTRA e para
+ * o que o Consultar ENVIA, para os dois nunca divergirem.
+ */
+export function regiaoNasOpcoes(escolhida: number | null, regioes: readonly RegiaoDoComprador[]): number | null {
+  if (escolhida === null) return null;
+  const opcao = regioes.find((r) => r.numRegiao === escolhida);
+  return opcao && !opcao.vinculo ? escolhida : null;
 }

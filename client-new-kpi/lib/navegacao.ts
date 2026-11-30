@@ -64,11 +64,11 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         codigo: ROTINA_DRE,
         nome: "Simulador de Preço",
         icone: "preco",
-        descricao: "Impostos, custo e preço futuro a partir do preço de compra",
+        descricao: "Impostos, custo e preço futuro a partir do custo de compra",
         // Texto do Gabriel (24/11/2026). Sem falar em "salvar no navegador": a forma de guardar
         // as simulações ainda vai ser revista (localStorage, análise multifilial).
         resumo:
-          "Impostos, custo e preço futuro a partir do preço de compra, com edição por produto, simulação de produtos novos.",
+          "Impostos, custo e preço futuro a partir do custo de compra, com edição por produto, simulação de produtos novos.",
         href: "/simulador-preco",
       },
     ],

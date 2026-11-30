@@ -4,6 +4,9 @@ import { cn } from "@/lib/cn";
 import { formatarPercentualLivre, formatarValor, formatarValor3 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
+import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
+import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
+import { MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
 
 /**
  * A memória de cálculo do preço novo no cenário escolhido (spec 2026-11-27-simulador-calculadora-
@@ -16,11 +19,11 @@ import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/si
 export function MemoriaReforma({
   reforma,
   rotuloDoCenario,
-  oficial,
+  natureza,
 }: {
   reforma: ReformaDaLinha | null;
   rotuloDoCenario: string;
-  oficial: boolean;
+  natureza: NaturezaDoCenario;
 }) {
   return (
     <section aria-label="Memória de cálculo do preço novo" className="flex flex-col gap-2">
@@ -28,15 +31,7 @@ export function MemoriaReforma({
         <h3 className="text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
           Reforma — {rotuloDoCenario}
         </h3>
-        {oficial ? (
-          <span className="rounded-[var(--radius-sm)] border border-[var(--positive)] bg-[var(--positive-glow)] px-1.5 py-0.5 text-[length:var(--fs-apoio)] font-semibold text-[var(--positive)]">
-            Oficial RFB
-          </span>
-        ) : (
-          <span className="rounded-[var(--radius-sm)] border border-[var(--warning)] bg-[var(--warning-glow)] px-1.5 py-0.5 text-[length:var(--fs-apoio)] font-semibold text-[var(--warning)]">
-            Estimativa — não usar para tributação
-          </span>
-        )}
+        <SeloDoCenario natureza={natureza} compacto />
       </div>
       <Corpo reforma={reforma} />
     </section>
@@ -128,7 +123,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
               Preço novo (AR)
             </div>
             {r.precoNovo === null ? (
-              <div className="text-[var(--warning)]">— impostos + margem ≥ 100% no cenário</div>
+              <div className="text-[var(--warning)]">— {MOTIVO_SEM_PRECO[r.semPrecoPor ?? "indice"]}</div>
             ) : (
               <div className="flex items-baseline justify-between gap-2">
                 <span className="tabular text-[length:var(--fs-titulo)] font-semibold">{formatarValor3(r.precoNovo)}</span>

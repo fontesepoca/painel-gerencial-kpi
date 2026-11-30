@@ -19,7 +19,7 @@ public interface ISimuladorPrecoRepository
     /// escolhe (<c>:PCOMPRA</c> nulo — spec A3), já filtrada e ordenada pelo Oracle (spec
     /// 2026-11-24-simulador-paginacao-no-backend).
     /// </summary>
-    /// <param name="numRegiao">A do vínculo do comprador (<see cref="ObterVinculosDeRegiaoAsync"/>), nunca digitada.</param>
+    /// <param name="numRegiao">A do vínculo do comprador (<see cref="ObterVinculosDeRegiaoAsync"/>) ou outra ativa do cadastro dele, já conferida pelo serviço (30/11/2026).</param>
     /// <param name="fornecedores">Códigos de fornecedor. Nulo traz todos (spec 2026-11-24-simulador-varios-fornecedores).</param>
     /// <param name="matricula">De quem está logado: decide a liberação na <c>PCLIB</c> (D3).</param>
     /// <param name="pagina">De 1 em diante.</param>

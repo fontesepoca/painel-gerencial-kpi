@@ -13,6 +13,7 @@ import {
   type MudancasDosCenarios,
 } from "@/lib/cenariosReforma";
 import { lerPercentual } from "@/lib/simuladorPreco";
+import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { AliquotaRtc, ParametrosDoCenario, TributoRtc } from "@/types/simulador-preco";
 
 /**
@@ -133,8 +134,8 @@ export function QuadroDeCenarios({
                     <tr key={c.id} className={linha}>
                       <td className="px-2 py-2 font-medium whitespace-nowrap">
                         {c.rotulo}
-                        <span className="ml-2 rounded-[var(--radius-sm)] border border-[var(--positive)] bg-[var(--positive-glow)] px-1.5 py-0.5 text-[length:var(--fs-apoio)] font-semibold text-[var(--positive)]">
-                          Oficial RFB
+                        <span className="ml-2">
+                          <SeloDoCenario natureza={c.natureza} curto />
                         </span>
                       </td>
                       <td className="px-2 py-2 tabular">{oficiais.cbs}</td>
@@ -154,7 +155,16 @@ export function QuadroDeCenarios({
                 const padrao = c.padrao as ParametrosDoCenario;
                 return (
                   <tr key={id} className={linha}>
-                    <td className="px-2 py-2 font-medium whitespace-nowrap">{c.rotulo}</td>
+                    <td className="px-2 py-2 font-medium whitespace-nowrap">
+                      {c.rotulo}
+                      {/* Só o 2027 tem selo aqui (Referência TCU, 30/11/2026); os estimados já
+                          trazem a faixa no topo da tela. */}
+                      {c.natureza === "referencia" && (
+                        <span className="ml-2">
+                          <SeloDoCenario natureza={c.natureza} curto />
+                        </span>
+                      )}
+                    </td>
                     {(["cbs", "ibsUf", "ibsMun"] as const).map((campo) => (
                       <td key={campo} className="px-2 py-2">
                         <CampoNumero

@@ -201,9 +201,9 @@ export function TabelaSimulador({
             <th
               className={cn(TH, "col-bloco text-center")}
               style={TH_FUNDO_COMPRA}
-              title="Sem edição, mostra o preço da última compra (VLULTPCOMPRA). Digite um valor para simular outro preço."
+              title="Sem edição, mostra o custo da última compra (VLULTPCOMPRA). Digite um valor para simular outro custo."
             >
-              Preço de compra
+              Custo de compra
               <span className="block font-normal normal-case tracking-normal">últ. compra ou digitado</span>
             </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
@@ -220,7 +220,7 @@ export function TabelaSimulador({
             <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
             <th className={cn(TH_NUM, "col-interna")}>Índice</th>
             <th className={cn(TH_NUM, "col-bloco")} title="Sem o ST: o PR_FUTURO do SQL.">Preço futuro</th>
-            <th className={cn(TH_NUM, "col-interna")} title="O VLST da tabela de preço da região, em R$. Não depende do preço de compra.">ST</th>
+            <th className={cn(TH_NUM, "col-interna")} title="O VLST da tabela de preço da região, em R$. Não depende do custo de compra.">ST</th>
             <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO}>Preço final</th>
             <CabecalhoReforma />
           </tr>
@@ -461,7 +461,7 @@ const Linha = memo(function Linha({
             <span className="tabular py-1">{formatarValor3(p.vlUltPCompra ?? 0)}</span>
           ) : (
             <input
-              aria-label={`Preço de compra do produto ${p.codProd}`}
+              aria-label={`Custo de compra do produto ${p.codProd}`}
               inputMode="decimal"
               value={texto}
               placeholder={p.vlUltPCompra === null ? "" : formatarValor3(p.vlUltPCompra)}
@@ -503,7 +503,7 @@ const Linha = memo(function Linha({
           </button>
         </div>
         {invalido && (
-          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Preço inválido</div>
+          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Custo inválido</div>
         )}
         {/* D13: sem última compra o SQL entra com zero, e não com o custo de reposição. */}
         {!novo && !invalido && p.vlUltPCompra === 0 && !simulado && (

@@ -245,8 +245,12 @@ cenário. O quadro diz isso embaixo do campo.
 
 **A conformidade (D17):**
 - Com o 2026 escolhido, o selo **"Oficial RFB"** ao lado do seletor.
-- Com qualquer outro, a faixa **"Estimativa — não usar para tributação"**, sempre visível
-  enquanto ele estiver escolhido.
+- Com o 2027 escolhido, o selo azul **"Referência TCU — aguarda resolução do Senado"** (D18,
+  Gabriel, 30/11/2026): a CBS de 2027 já foi calculada pelo TCU; falta a resolução do Senado.
+- Com 2029, 2033 ou Personalizado, a faixa **"Estimativa — não usar para tributação"**, sempre
+  visível enquanto ele estiver escolhido.
+- Os três selos saem de um componente só, `SeloDoCenario`, e o tipo de cada cenário fica em
+  `CENARIOS[].natureza` (`oficial`, `referencia`, `estimativa`).
 
 **Na grade:** um grupo novo de colunas, **"Reforma — <cenário>"**, depois das colunas de hoje:
 "Situação RFB", "CBS (R$)", "IBS (R$)", "Preço novo", "Dif. (R$)" e "Dif. (%)". As demais
@@ -331,5 +335,10 @@ contas aparecem no quadro do produto (abaixo). As colunas de hoje não mudam.
 
 - Confirmar com o fiscal: a regra de "gera crédito" depende também da classe? A bonificação na
   nota fica sem CBS/IBS? A tabela de CST no `precoReforma.ts` é o único lugar a mudar.
-- A CBS de 11,2% em 2027 e 2029 e de 8,8% em 2033, vindas da planilha: perguntar a quem a montou.
+- ~~A CBS de 11,2% em 2027 e 2029 e de 8,8% em 2033, vindas da planilha: perguntar a quem a
+  montou.~~ **Respondido em 30/11/2026:** o TCU calculou a alíquota de referência da CBS de 2027
+  em 11,3% (Acórdão 2933/2026, 28/10/2026); com a redução de 0,1 ponto de 2027 e 2028, a CBS
+  cobrada em 2027 é **11,2%**, o valor da planilha. Falta a resolução do Senado (prazo citado:
+  15 ou 22/12/2026; sem ela, vale o cálculo do TCU). Os 8,8% de 2033 são uma estimativa antiga.
+  Ver CALCULADORA_RTC.md.
 - sp20 e sp19 na Minas Rural.

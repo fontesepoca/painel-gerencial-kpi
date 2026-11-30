@@ -17,6 +17,7 @@ import {
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
+import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type {
   AjusteDaLinha,
   CamposDaReforma,
@@ -48,7 +49,7 @@ type Props =
       /** O cenário e as alíquotas da página: a memória do preço novo usa os valores do quadro. */
       reforma: ContextoReforma;
       rotuloDoCenario: string;
-      oficial: boolean;
+      natureza: NaturezaDoCenario;
     }
   | {
       modo: "novo";
@@ -210,7 +211,7 @@ export function QuadroSimulacao(props: Props) {
           confirmar();
         }}
       >
-        <header className="flex items-start gap-3 border-b border-[var(--border)] px-5 py-4">
+        <header className="flex items-start gap-3 border-b border-[var(--border)] px-5 py-3">
           <div className="min-w-0 flex-1">
             <h2 id={idTitulo} className="text-[length:var(--fs-base)] font-semibold">
               {p ? (
@@ -241,15 +242,17 @@ export function QuadroSimulacao(props: Props) {
 
         <div
           className={cn(
-            "grid gap-5 p-5 md:grid-cols-[1.3fr_1fr]",
+            "grid gap-4 px-5 py-4 md:grid-cols-[1.3fr_1fr]",
             props.modo === "existente" && "xl:grid-cols-[1.3fr_0.9fr_1.1fr]",
           )}
         >
           {/* ── Os campos ── Em 6 colunas finas (Gabriel, 25/11/2026: o quadro tinha scroll): os
-              percentuais ocupam 2 (três por linha), Preço de compra e ST ocupam 3 (lado a lado).
+              percentuais ocupam 2 (três por linha), Custo de compra e ST ocupam 3 (lado a lado).
               Eram 7 linhas, são 4. Cada Campo é um subgrid de 3 linhas (rótulo, caixa, apoio):
-              um rótulo que quebra em duas linhas não desalinha as caixas vizinhas. */}
-          <div className="grid content-start gap-3 sm:grid-cols-6">
+              um rótulo que quebra em duas linhas não desalinha as caixas vizinhas.
+              30/11/2026 (Gabriel: ainda tinha scroll): as explicações de cada campo foram para a
+              dica do rótulo (ⓘ), e a linha de apoio só mostra erro ou "SQL: …". */}
+          <div className="grid content-start gap-x-3 gap-y-2 sm:grid-cols-6">
             {props.modo === "novo" && (
               <Campo rotulo="Descrição" className="sm:col-span-6" erro={faltaDescricao ? "Informe a descrição." : undefined}>
                 {(id) => (
@@ -265,9 +268,9 @@ export function QuadroSimulacao(props: Props) {
             )}
 
             <Campo
-              rotulo="Preço de compra (R$)"
+              rotulo="Custo de compra (R$)"
               className="sm:col-span-3"
-              erro={precoInvalido ? "Preço inválido." : faltaPreco ? "Informe o preço." : undefined}
+              erro={precoInvalido ? "Custo inválido." : faltaPreco ? "Informe o custo." : undefined}
               alterado={p !== null && !precoInvalido && precoUsado !== referencia.preco}
               original={p ? formatarValor3(referencia.preco ?? 0) : undefined}
               onRedefinir={p ? () => setPreco(paraCampo(referencia.preco)) : undefined}
@@ -287,7 +290,7 @@ export function QuadroSimulacao(props: Props) {
             <Campo
               rotulo="ST (R$)"
               className="sm:col-span-3"
-              info="O VLST da tabela de preço. Não depende do preço de compra; entra só no preço final."
+              info="O VLST da tabela de preço. Não depende do custo de compra; entra só no preço final."
               erro={stInvalido ? "Valor inválido." : undefined}
               alterado={p !== null && !stInvalido && stUsado !== referencia.st}
               original={p ? formatarValor3(referencia.st) : undefined}
@@ -313,13 +316,14 @@ export function QuadroSimulacao(props: Props) {
                   key={c}
                   className="sm:col-span-2"
                   rotulo={`${rotulo} (%)`}
-                  info={info}
-                  // Spec RTC, seção 3: o percCbs é a única edição que NÃO entra no preço novo.
-                  nota={
+                  // Spec RTC, seção 3: o percCbs é a única edição que NÃO entra no preço novo. A
+                  // nota fica curta embaixo do campo; a frase inteira, na dica do rótulo.
+                  info={
                     c === "percCbs" && p !== null
                       ? "Só vale para o preço atual; o novo usa a CBS da Receita ou do cenário"
-                      : undefined
+                      : info
                   }
+                  nota={c === "percCbs" && p !== null ? "Não entra no preço novo" : undefined}
                   erro={invalido ? "Percentual inválido." : undefined}
                   alterado={p !== null && alterado}
                   original={p ? `${paraCampo(referencia.percentuais[c] ?? 0)}%` : undefined}
@@ -342,23 +346,27 @@ export function QuadroSimulacao(props: Props) {
             {/* ── Os campos da Reforma (spec RTC, seção 3): só no produto do cadastro ── */}
             {p !== null && (
               <>
-                <h3 className="mt-2 border-t border-[var(--border)] pt-3 text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)] sm:col-span-6">
+                <h3 className="order-0 mt-1 border-t border-[var(--border)] pt-2 text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)] sm:col-span-6">
                   Reforma — preço novo
                 </h3>
-                {CAMPOS_DA_REFORMA.map(({ campo: c, rotulo, info }) => {
+                {CAMPOS_DA_REFORMA.map(({ campo: c, rotulo, info }, i) => {
                   const lido = lerCampoDaReforma(c, reformaTexto[c]);
                   const invalido = Number.isNaN(lido);
                   const alterado = !invalido && (lido ?? 0) !== 0;
                   return (
                     <Campo
                       key={c}
-                      className="sm:col-span-2"
+                      // Duas linhas de três (30/11/2026): Qtd. comprada, Qtd. bonificada, Bonificação gera
+                      // crédito? | Verba (%), Verba fixa, Base da verba — pela ordem da grade.
+                      className={cn(ORDEM_DA_REFORMA[i], "sm:col-span-2")}
                       rotulo={rotulo}
                       info={info}
                       erro={invalido ? (c === "verbaPct" ? "Percentual entre 0 e 100." : "Valor inválido.") : undefined}
                       alterado={alterado}
                       original="0"
                       textoAlterado="Padrão: 0"
+                      // Bonificada sem comprada: sem rateio (30/11/2026) — o campo pede a comprada.
+                      nota={c === "qtdComprada" && faltaQtdComprada(reformaTexto) ? "Informe para ratear a bonificação" : undefined}
                       onRedefinir={() => setReformaTexto((t) => ({ ...t, [c]: "" }))}
                     >
                       {(id) => (
@@ -375,7 +383,7 @@ export function QuadroSimulacao(props: Props) {
                   );
                 })}
                 <Campo
-                  className="sm:col-span-3"
+                  className="order-3 sm:col-span-2"
                   rotulo="Bonificação gera crédito?"
                   info="D16. Padrão: NÃO."
                   alterado={reformaTexto.bonifGeraCredito}
@@ -395,7 +403,7 @@ export function QuadroSimulacao(props: Props) {
                   )}
                 </Campo>
                 <Campo
-                  className="sm:col-span-3"
+                  className="order-6 sm:col-span-2"
                   rotulo="Base da verba"
                   info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio."
                   alterado={reformaTexto.baseVerba === "GROSS"}
@@ -424,7 +432,7 @@ export function QuadroSimulacao(props: Props) {
               <p className="text-[var(--negative)]">Corrija os campos marcados para ver o resultado.</p>
             ) : (
               <>
-                <Resultado rotulo="Preço de compra" valor={r.vlUltPCompra} />
+                <Resultado rotulo="Custo de compra" valor={r.vlUltPCompra} />
                 <Resultado rotulo="+ IPI" valor={r.vlIpi} />
                 <Resultado rotulo="− ICMS" valor={r.vlIcmsEnt} detalhe={`${paraCampo(r.percIcmCusto)}% de custo`} />
                 <Resultado rotulo="− PIS" valor={r.vlPisEnt} />
@@ -471,13 +479,13 @@ export function QuadroSimulacao(props: Props) {
               <MemoriaReforma
                 reforma={reformaDoQuadro}
                 rotuloDoCenario={props.rotuloDoCenario}
-                oficial={props.oficial}
+                natureza={props.natureza}
               />
             </div>
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
+        <footer className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-2.5">
           <button
             type="button"
             onClick={props.onFechar}
@@ -548,8 +556,20 @@ function Campo({
     // alinhadas mesmo quando um rótulo ou um apoio quebra em duas linhas. O rótulo encosta
     // embaixo (perto da caixa), o apoio encosta em cima.
     <div className={cn("row-span-3 grid min-w-0 grid-rows-subgrid gap-y-1", className)}>
-      <label htmlFor={id} className="self-end text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase">
+      <label
+        htmlFor={id}
+        title={info}
+        className={cn(
+          "self-end text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
+          info && "cursor-help",
+        )}
+      >
         {rotulo}
+        {info && (
+          <span aria-hidden className="ml-1 normal-case tracking-normal">
+            ⓘ
+          </span>
+        )}
       </label>
       {children(id)}
       <div className="flex flex-col gap-0.5 self-start text-[length:var(--fs-apoio)]">
@@ -559,7 +579,8 @@ function Campo({
           ) : alterado ? (
             <span className="text-[var(--primary)]">{textoAlterado ?? `SQL: ${original}`}</span>
           ) : (
-            <span className="text-[var(--text-muted)]">{info}</span>
+            // A explicação fica na dica do rótulo (não ocupa altura); aqui só para leitor de tela.
+            info && <span className="sr-only">{info}</span>
           )}
           {alterado && onRedefinir && (
             <button
@@ -621,6 +642,9 @@ type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
 };
 
 /** Os 4 campos de número, na ordem do quadro. Padrão de todos: 0 (vazio). */
+/** A posição de cada campo numérico da Reforma na grade (os dois select ocupam 3 e 6). */
+const ORDEM_DA_REFORMA = ["order-1", "order-2", "order-4", "order-5"] as const;
+
 const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; info?: string }> = [
   { campo: "qtdComprada", rotulo: "Qtd. comprada", info: "Sem quantidades: sem rateio." },
   { campo: "qtdBonificada", rotulo: "Qtd. bonificada" },
@@ -647,6 +671,13 @@ const lerNaoNegativo = (texto: string): number | null => lerPreco(texto.replace(
  * Um campo da Reforma lido: vazio = `null`, inválido = `NaN`. A verba em % vai de 0 a 100 —
  * acima disso a verba passa do custo e o preço novo não existe (sairia negativo).
  */
+/** Há qtd. bonificada e não há a comprada: o preço médio fica sem rateio, e o quadro avisa. */
+function faltaQtdComprada(t: CamposDaReformaEmTexto): boolean {
+  const comprada = lerCampoDaReforma("qtdComprada", t.qtdComprada);
+  const bonificada = lerCampoDaReforma("qtdBonificada", t.qtdBonificada);
+  return (bonificada ?? 0) > 0 && !((comprada ?? 0) > 0);
+}
+
 function lerCampoDaReforma(campo: CampoNumericoDaReforma, texto: string): number | null {
   const v = lerNaoNegativo(texto);
   return campo === "verbaPct" && v !== null && v > 100 ? Number.NaN : v;

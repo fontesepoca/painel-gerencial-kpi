@@ -32,6 +32,7 @@ e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/202
 | D15 | **ICMS vem do cadastro**, e não da tabela de CST ICMS da planilha: ICMS de entrada (`PCPRODFILIAL.PERCICMS_ENT`), redução de base (`PERC_BASE_RED`), ICMS de saída (`PERCICMS_SAID`) e ST (`PCTABPR.VLST`), todos já no SQL v3. O "Fator ICMS/ST" do cenário multiplica cada um. | Gabriel, 27/11/2026 |
 | D16 | **"Bonificação gera crédito?"**: opção no modal de edição, por produto, com **padrão NÃO**, digitada pelo comprador. Vale **só para o crédito de ICMS e de PIS/COFINS** (colunas R da v3 e o crédito de PIS/COFINS). SIM quando a nota de bonificação do fornecedor vem com o imposto destacado: o crédito por unidade usa o preço cheio. NÃO: o crédito da compra é diluído por `qtd comprada ÷ (comprada + bonificada)`. Exemplo: 100 un a R$ 10,00 + 20 bonificadas, ICMS 12% → NÃO = R$ 1,00/un (R$ 120 no total); SIM = R$ 1,20/un (R$ 144). Padrão NÃO porque não promete crédito que talvez não exista (o preço não sai mais baixo do que deveria). **CBS e IBS não usam essa opção**: a bonificação que consta da nota não tem CBS/IBS, logo não gera crédito (a confirmar com o fiscal). O crédito de CBS/IBS da compra depende do produto (CST e classe), item em aberto. Com bonificação zero, a opção não muda nada. | Gabriel, 27/11/2026 |
 | D17 | **Conformidade com a Receita.** Só o cenário **2026 Oficial RFB** é alinhado com a Receita, porque as alíquotas e reduções vêm da calculadora oficial. A tela mostra: (1) no 2026, o selo **"Oficial RFB"**; (2) nos outros 4 cenários, o aviso **"Estimativa — não usar para tributação"**, sempre visível enquanto um deles estiver selecionado; (3) o **estado por linha** vindo da calculadora (calculado, cálculo simulado, inconsistência de cadastro), para o comprador saber em qual preço confiar. O simulador **não emite nada nem vai para a NF-e**: a proteção contra multa e tributação errada depende do **cadastro fiscal** (NCM, CST, classe) e da **NF-e emitida pelo Winthor**. As inconsistências que a calculadora aponta (ex.: `REG-011`) servem de alerta para corrigir o cadastro. | Gabriel, 27/11/2026 |
+| D18 | **O cenário 2027 leva o selo "Referência TCU — aguarda resolução do Senado"** (azul), no lugar da faixa "Estimativa". O TCU já calculou a CBS de referência de 2027 (11,3%, Acórdão 2933/2026), e a CBS cobrada em 2027 é 11,2%, o valor do cenário; falta o Senado fixá-la. Continua editável. Na tabela de parâmetros aparece curto: "Aguarda Senado". Quando o Senado publicar a resolução, rever se vira "oficial". 2029, 2033 e Personalizado continuam "Estimativa". | Gabriel, 30/11/2026 |
 | ~~D6~~ | ~~**Só 2026 por enquanto.**~~ Substituída pela D8. | Gabriel |
 
 ## Testes feitos pelo Gabriel no Swagger (26/11/2026)
@@ -194,6 +195,17 @@ recalcula a grade inteira, porque as fórmulas buscam o cenário por `VLOOKUP(Pa
 | 2029 Transição | 11,2% | 1,4% | 0,4% | não | **0,9** |
 | 2033 Pleno (est.) | 8,8% | 14% | 3,7% | não | **0** |
 | Personalizado | 12,5% | 1% | 0,5% | não | 1 |
+
+**A CBS de 2027 (conferido em 30/11/2026, pergunta do Gabriel):** o TCU já calculou a alíquota de
+referência da CBS para 2027: **11,3%** (Acórdão 2933/2026, de 28/10/2026; cálculo bruto 11,3468%).
+Em 2027 e 2028 a CBS é cobrada com 0,1 ponto a menos (o 0,1% vai para o IBS de teste), então a
+CBS de 2027 fica em **11,2%**, o mesmo valor da planilha. **Quem fixa é o Senado, por
+resolução**; o prazo citado é 15 ou 22/12/2026, e sem resolução vale o cálculo do TCU. Até
+30/11/2026 não havia resolução publicada. O IBS de 2027 (0,05% UF + 0,05% Mun) já está na LC 214.
+Consequência: o cenário 2027 deixa de ser palpite e passa a ser **referência oficial do TCU,
+aguardando o Senado**. Os 8,8% do 2033 continuam sendo estimativa antiga. Fontes:
+[Senado Notícias, 03/11/2026](https://www12.senado.leg.br/noticias/materias/2026/11/03/senado-deve-receber-calculo-da-cbs-na-proxima-terca-para-definir-aliquota),
+[Contábeis](https://www.contabeis.com.br/artigos/80433/cbs-2027-tcu-propoe-aliquota-de-11-3/).
 
 O "Fator ICMS/ST" multiplica o ICMS de entrada, o ICMS de saída e a ST, e modela a extinção
 gradual do ICMS. **A v3 responde às regras fiscais que estavam em aberto:** PIS e COFINS saem a
@@ -371,6 +383,13 @@ produto da `PCPRODUT` tem caractere que não é dígito no `NBM`, coberto pela l
   fórmula literal da planilha o zeraria. Custo: nenhum conhecido.
 - **Rateio da bonificação** = comprada ÷ (comprada + bonificada), sem o "máx(1, …)" da planilha.
   Só difere com quantidades fracionárias menores que 1. Custo: nenhum prático.
+- **Bonificação sem qtd. comprada** (corrigido em 30/11/2026, achado do Gabriel: "ao adicionar
+  qualquer bnf" o preço novo sumia). Com a comprada vazia, o preço médio dava preço × 0 ÷
+  bonificada = 0, o custo líquido ficava ≤ 0 e a tela mostrava "impostos + margem ≥ 100%". Agora
+  o rateio só acontece **com qtd. comprada maior que zero**; sem ela, o preço médio é o preço, e o
+  campo "Qtd. comprada" mostra "Informe para ratear a bonificação". O "—" sem preço também passou
+  a dizer o motivo certo: "impostos + margem ≥ 100% no cenário" ou "a verba passa do custo
+  (custo líquido ≤ 0)".
 - **Fornecedor do Simples:** o crédito de CBS/IBS usa a base de entrada da própria linha (sem o
   desconto do ICMS) × alíquota efetiva × % do Simples, como a fórmula da planilha. Custo: conferir
   com a planilha em `referencia/`.

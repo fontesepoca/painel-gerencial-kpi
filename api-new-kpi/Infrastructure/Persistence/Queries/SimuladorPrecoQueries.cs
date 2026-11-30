@@ -29,14 +29,23 @@ public static class SimuladorPrecoQueries
     /// nenhuma, e a filial não traz produto. Aqui, vira "sem vínculo". <c>MARCADO</c> não é
     /// filtrado, como na rotina. A tabela é do EPCTI; o EDI a lê por grant e sinônimo (sp19).</para>
     ///
+    /// <para><b>O nome e a situação da região (30/11/2026)</b>, para o comprador escolher outra
+    /// região ativa do cadastro dele (spec 2026-11-30-simulador-escolher-regiao). <c>LEFT JOIN</c>:
+    /// um vínculo com região sem linha na <c>PCREGIAO</c> continua vindo, com nome e situação
+    /// nulos. <b>Não</b> filtra por <c>PCREGIAO.CODFILIAL</c> (não é a filial em que o comprador
+    /// usa a região) nem por <c>STATUS</c>: quem decide o que vale é o serviço.</para>
+    ///
     /// <para>Um bind: <c>:matricula</c>.</para>
     /// </summary>
     public const string VinculosDeRegiao = """
-        SELECT TO_CHAR(CODFILIAL) AS CODFILIAL,
-               NUMREGIAO          AS NUMREGIAO
-          FROM TAB_REG_PR_FILIAL
-         WHERE MATRICULA = :matricula
-           AND NUMREGIAO IS NOT NULL
+        SELECT TO_CHAR(V.CODFILIAL) AS CODFILIAL,
+               V.NUMREGIAO          AS NUMREGIAO,
+               R.REGIAO AS NOMEREGIAO,
+               R.STATUS AS STATUSREGIAO
+          FROM TAB_REG_PR_FILIAL V
+          LEFT JOIN PCREGIAO R ON R.NUMREGIAO = V.NUMREGIAO
+         WHERE V.MATRICULA = :matricula
+           AND V.NUMREGIAO IS NOT NULL
         """;
 
     /// <summary>

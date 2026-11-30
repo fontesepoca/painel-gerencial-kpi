@@ -13,38 +13,46 @@ export type IdCenario = "2026" | "2027" | "2029" | "2033" | "personalizado";
 /** Os cenários que o comprador pode editar: o 2026 é o oficial, vem da calculadora. */
 export type IdCenarioEditavel = Exclude<IdCenario, "2026">;
 
+/** Ver {@link DefinicaoDoCenario.natureza}. */
+export type NaturezaDoCenario = "oficial" | "referencia" | "estimativa";
+
 export interface DefinicaoDoCenario {
   id: IdCenario;
   rotulo: string;
-  oficial: boolean;
+  /**
+   * Como a tela marca o cenário (D17; 2027 em 30/11/2026): "oficial" = alíquotas da calculadora
+   * da Receita; "referencia" = alíquota calculada pelo TCU, aguardando a resolução do Senado;
+   * "estimativa" = números nossos (planilha v3).
+   */
+  natureza: NaturezaDoCenario;
   /** Os valores de partida; `null` no 2026, cujas alíquotas vêm da calculadora. */
   padrao: ParametrosDoCenario | null;
 }
 
 export const CENARIOS: ReadonlyArray<DefinicaoDoCenario> = [
-  { id: "2026", rotulo: "2026 Oficial RFB", oficial: true, padrao: null },
+  { id: "2026", rotulo: "2026 Oficial RFB", natureza: "oficial", padrao: null },
   {
     id: "2027",
     rotulo: "2027 Ref. TCU",
-    oficial: false,
+    natureza: "referencia",
     padrao: { cbs: 11.2, ibsUf: 0.05, ibsMun: 0.05, pisCofinsAtivo: false, fatorIcmsSt: 1 },
   },
   {
     id: "2029",
     rotulo: "2029 Transição",
-    oficial: false,
+    natureza: "estimativa",
     padrao: { cbs: 11.2, ibsUf: 1.4, ibsMun: 0.4, pisCofinsAtivo: false, fatorIcmsSt: 0.9 },
   },
   {
     id: "2033",
     rotulo: "2033 Pleno",
-    oficial: false,
+    natureza: "estimativa",
     padrao: { cbs: 8.8, ibsUf: 14, ibsMun: 3.7, pisCofinsAtivo: false, fatorIcmsSt: 0 },
   },
   {
     id: "personalizado",
     rotulo: "Personalizado",
-    oficial: false,
+    natureza: "estimativa",
     padrao: { cbs: 12.5, ibsUf: 1, ibsMun: 0.5, pisCofinsAtivo: false, fatorIcmsSt: 1 },
   },
 ];

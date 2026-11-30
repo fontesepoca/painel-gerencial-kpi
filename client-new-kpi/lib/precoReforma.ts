@@ -115,7 +115,21 @@ export interface ResultadoReforma {
   precoNovo: number | null;
   /** D12: regime nulo (ou fora de S/N), calculado como Regime Regular — a linha avisa. */
   regimeNaoInformado: boolean;
+  /** Há qtd. bonificada mas não a comprada: sem rateio, e o quadro pede a comprada. */
+  faltaQtdComprada: boolean;
+  /**
+   * Por que o preço novo é nulo, quando há alíquota: "indice" = impostos + margem ≥ 100%;
+   * "custo" = custo líquido ≤ 0 (a verba passa do custo). Nulo quando há preço, ou quando falta
+   * a alíquota (aí quem chama já mostra a situação da calculadora).
+   */
+  semPrecoPor: "indice" | "custo" | null;
 }
+
+/** O texto de cada motivo de não haver preço novo (grade e quadro usam o mesmo). */
+export const MOTIVO_SEM_PRECO: Readonly<Record<"indice" | "custo", string>> = {
+  indice: "impostos + margem ≥ 100% no cenário",
+  custo: "a verba passa do custo (custo líquido ≤ 0)",
+};
 
 // ── Fração exata ──────────────────────────────────────────────────────────────
 // `n / d`, com `d > 0`. O `decimalExato` só divide arredondando; aqui as divisões do meio da
@@ -173,8 +187,8 @@ function efetiva(nominal: number, tributo: TributoRtc): Decimal {
 /**
  * A conta do preço novo, passo a passo, na ordem da tabela da spec (seção 3).
  *
- * Percentual nulo conta como zero (o `NVL` de sempre). Sem quantidades (comprada + bonificada
- * = 0) não há rateio: o preço médio é o preço, e o fator da bonificação é 1.
+ * Percentual nulo conta como zero (o `NVL` de sempre). Sem qtd. comprada não há rateio: o preço
+ * médio é o preço, e o fator da bonificação é 1 (com bonificada e sem comprada, avisa).
  */
 export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const { linha, percentuais: pc, campos, cenario } = e;
@@ -182,7 +196,11 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const comprada = deNumero(campos.qtdComprada ?? 0);
   const bonificada = deNumero(campos.qtdBonificada ?? 0);
   const quantidade = mais(comprada, bonificada);
-  const comQuantidade = quantidade.n > 0n;
+  // O rateio só existe com qtd. COMPRADA (Gabriel, 30/11/2026). Com só a bonificada, o preço
+  // médio daria preço × 0 ÷ bonificada = 0 e o preço novo sumia: sem comprada não há rateio, e
+  // a tela pede a quantidade comprada (`faltaQtdComprada`).
+  const comQuantidade = comprada.n > 0n;
+  const faltaQtdComprada = !comQuantidade && bonificada.n > 0n;
 
   const preco = deNumero(linha.vlUltPCompra);
   const fatorIcmsSt = deNumero(cenario.fatorIcmsSt);
@@ -249,7 +267,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   // Combinação sem algum tributo (INCONSISTENCIA_ENTRADA): a reforma não tem como ser calculada.
   const { cbs: tCbs, ibsUf: tIbsUf, ibsMun: tIbsMun } = e.aliquota;
   if (tCbs === null || tIbsUf === null || tIbsMun === null) {
-    return { ...inicio, ...semAliquota, regimeNaoInformado };
+    return { ...inicio, ...semAliquota, regimeNaoInformado, faltaQtdComprada, semPrecoPor: null };
   }
 
   // Efetiva de cada tributo: nominal do cenário × (1 − redução da combinação). IBS = UF + Mun.
@@ -283,12 +301,21 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     verba: exibir(verba),
     custoLiquido: exibir(custoLiquido),
     regimeNaoInformado,
+    faltaQtdComprada,
   };
 
   // Índice ≤ 0: o preço base em diante é "—", como o preço de hoje. Custo líquido ≤ 0 (verba
   // maior que o custo) também: o preço novo sairia zero ou negativo, e a diferença, absurda.
   if (indice.n <= 0n || custoLiquido.n <= 0n) {
-    return { ...meio, precoBase: null, baseSaida: null, cbs: null, ibs: null, precoNovo: null };
+    return {
+      ...meio,
+      precoBase: null,
+      baseSaida: null,
+      cbs: null,
+      ibs: null,
+      precoNovo: null,
+      semPrecoPor: indice.n <= 0n ? "indice" : "custo",
+    };
   }
 
   // (AJ) Preço base: AD ÷ AI, exato.
@@ -313,6 +340,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     cbs: paraNumero(cbs),
     ibs: paraNumero(ibs),
     precoNovo: paraNumero(precoNovo),
+    semPrecoPor: null,
   };
 }
 

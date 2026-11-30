@@ -4,11 +4,12 @@ import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { CENARIOS, type IdCenario } from "@/lib/cenariosReforma";
 import { MENSAGEM_INDISPONIVEL } from "@/lib/reformaDaLinha";
+import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 
 /**
  * O topo da Reforma, junto dos filtros (spec 2026-11-27-simulador-calculadora-rtc, seção 3, D10
- * e D17): o seletor dos 5 cenários, o selo "Oficial RFB" no 2026 ou a faixa
- * "Estimativa — não usar para tributação" nos outros, o botão "Parâmetros", e a faixa de
+ * e D17): o seletor dos 5 cenários, o selo do cenário ("Oficial RFB" no 2026, "Referência TCU"
+ * no 2027, "Estimativa" nos outros — `SeloDoCenario`), o botão "Parâmetros", e a faixa de
  * calculadora indisponível.
  *
  * Trocar de cenário não chama a rede: a grade recalcula na hora com as alíquotas que já vieram.
@@ -38,7 +39,7 @@ export function SeletorDeCenario({
   validacao: boolean;
 }) {
   const id = useId();
-  const oficial = CENARIOS.find((c) => c.id === cenario)?.oficial ?? false;
+  const natureza = CENARIOS.find((c) => c.id === cenario)?.natureza ?? "estimativa";
   const detalhe = mensagem && mensagem.trim() !== "" && mensagem.trim() !== MENSAGEM_INDISPONIVEL ? mensagem.trim() : null;
 
   return (
@@ -63,23 +64,8 @@ export function SeletorDeCenario({
           ))}
         </select>
 
-        {/* D17: o oficial tem selo; qualquer outro, a faixa fixa enquanto estiver escolhido. */}
-        {oficial ? (
-          <span
-            className="rounded-[var(--radius-sm)] border border-[var(--positive)] bg-[var(--positive-glow)] px-2 py-0.5 text-[length:var(--fs-apoio)] font-semibold text-[var(--positive)]"
-            title="Alíquotas e reduções da calculadora oficial da Receita Federal (CBS e IBS de 2026)."
-          >
-            Oficial RFB
-          </span>
-        ) : (
-          <span
-            role="note"
-            className="rounded-[var(--radius-sm)] border border-[var(--warning)] bg-[var(--warning-glow)] px-2 py-0.5 text-[length:var(--fs-apoio)] font-semibold text-[var(--warning)]"
-            title="As alíquotas nominais deste cenário são nossas (planilha v3), não da Receita. As reduções vêm da calculadora."
-          >
-            Estimativa — não usar para tributação
-          </span>
-        )}
+        {/* D17: o selo do cenário escolhido, sempre visível enquanto ele estiver escolhido. */}
+        <SeloDoCenario natureza={natureza} />
 
         <button
           type="button"

@@ -104,6 +104,21 @@ function entrada(troca = {}) {
   eq(nao.precoMedio, 8.3333333333, "D16: preço médio (N) = 10 × 100 ÷ 120");
   const sim = calcularReforma(entrada({ campos: { qtdBonificada: 20, bonifGeraCredito: true } }));
   eq(sim.creditoIcms, 1.2, "D16 SIM: crédito de ICMS cheio, 1,20");
+  eq(nao.faltaQtdComprada, false, "D16: com qtd. comprada, nada a avisar");
+  eq(nao.semPrecoPor, null, "D16: com bonificação o preço novo existe");
+}
+
+// ── 2b. Bonificação SEM qtd. comprada (Gabriel, 30/11/2026: "ao adicionar qualquer bnf" o preço
+// novo sumia). Comprada 0 dava preço médio 10 × 0 ÷ 20 = 0 e custo líquido ≤ 0. Sem comprada não
+// há rateio: o preço médio é o preço, e a tela pede a qtd. comprada.
+{
+  const r = calcularReforma(entrada({ campos: { qtdComprada: 0, qtdBonificada: 20 } }));
+  eq(r.precoMedio, 10, "só bonificada: sem rateio, preço médio = preço");
+  eq(r.rateio, 0, "só bonificada: rateio zero");
+  eq(r.creditoIcms, 1.2, "só bonificada: crédito de ICMS cheio (fator 1)");
+  eq(r.precoNovo, 12.908, "só bonificada: preço novo = o do caso base");
+  eq(r.faltaQtdComprada, true, "só bonificada: avisa que falta a qtd. comprada");
+  eq(r.semPrecoPor, null, "só bonificada: há preço");
 }
 
 // ── 3. D12: o regime do fornecedor ────────────────────────────────────────────
@@ -188,6 +203,7 @@ function entrada(troca = {}) {
   eq(r.cbs, null, "índice ≤ 0: CBS nula");
   eq(r.ibs, null, "índice ≤ 0: IBS nulo");
   eq(r.precoNovo, null, "índice ≤ 0: preço novo nulo");
+  eq(r.semPrecoPor, "indice", "índice ≤ 0: o motivo é o índice");
   eq(diferencas(r.precoNovo, 11), { reais: null, pct: null }, "índice ≤ 0: diferenças nulas");
 }
 
@@ -196,6 +212,7 @@ function entrada(troca = {}) {
 {
   const r = calcularReforma(entrada({ campos: { verbaPct: 150 } }));
   eq(r.custoLiquido < 0, true, "verba 150%: custo líquido (AD) negativo");
+  eq(r.semPrecoPor, "custo", "custo líquido ≤ 0: o motivo é o custo, não o índice");
   eq(r.precoBase, null, "custo líquido ≤ 0: preço base (AJ) nulo");
   eq(r.baseSaida, null, "custo líquido ≤ 0: base de saída nula");
   eq(r.cbs, null, "custo líquido ≤ 0: CBS nula");
@@ -267,6 +284,13 @@ function entrada(troca = {}) {
   const nenhuma = {};
   eq(CENARIOS.map((c) => c.rotulo), ["2026 Oficial RFB", "2027 Ref. TCU", "2029 Transição", "2033 Pleno", "Personalizado"], "rótulos");
   eq(CREDITO_SIMPLES_PADRAO, 20, "crédito do Simples padrão");
+  // Selo de cada cenário (D17; o 2027 virou "Referência TCU" em 30/11/2026: TCU calculou 11,3%,
+  // CBS de 2027 = 11,2%, falta a resolução do Senado).
+  eq(
+    CENARIOS.map((c) => c.natureza),
+    ["oficial", "referencia", "estimativa", "estimativa", "estimativa"],
+    "natureza dos cenários",
+  );
 
   // Leitura defensiva
   eq(lerCenarios({}), {}, "documento vazio");

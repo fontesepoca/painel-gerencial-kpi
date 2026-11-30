@@ -14,12 +14,15 @@ import type { Classe } from "@/types/simulador-preco";
 export function FiltroDeClasses({
   marcadas,
   onMudar,
+  desabilitado = false,
 }: {
   marcadas: readonly Classe[];
   onMudar: (novas: Classe[]) => void;
+  /** Sem consulta: o filtro fica no lugar, desabilitado (barra de ações de 30/11/2026). */
+  desabilitado?: boolean;
 }) {
   return (
-    <fieldset className="flex items-center gap-1">
+    <fieldset disabled={desabilitado} className={cn("flex items-center gap-1", desabilitado && "opacity-50")}>
       <legend className="sr-only">Classes de venda</legend>
       <span aria-hidden className="mr-1 text-[var(--text-muted)]">CLASSE GIRO EST.</span>
       {CLASSES.map((classe) => {
@@ -30,12 +33,12 @@ export function FiltroDeClasses({
             key={classe}
             title={ultima ? "Ao menos uma classe fica marcada" : `Classe ${classe}`}
             className={cn(
-              "flex h-8 items-center gap-1 rounded-[var(--radius-md)] border px-2 font-medium select-none",
+              "flex h-[var(--altura-controle)] items-center gap-1 rounded-[var(--radius-md)] border px-2 font-medium select-none",
               "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--primary-ring)]",
               marcada
                 ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)]"
                 : "border-[var(--border-strong)] text-[var(--text-secondary)]",
-              ultima ? "cursor-not-allowed" : "cursor-pointer",
+              ultima || desabilitado ? "cursor-not-allowed" : "cursor-pointer",
             )}
           >
             <input

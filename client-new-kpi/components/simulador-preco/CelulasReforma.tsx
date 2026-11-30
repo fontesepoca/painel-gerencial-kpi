@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import { formatarPercentual, formatarValor, formatarValor3 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
 
 /**
  * As 6 colunas da Reforma na grade do simulador (spec 2026-11-27-simulador-calculadora-rtc,
@@ -99,7 +100,7 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
         {r && r.precoNovo !== null ? (
           formatarValor3(r.precoNovo)
         ) : calc ? (
-          <span className="text-[var(--warning)]" title="Índice ≤ 0 no cenário: impostos + margem ≥ 100%.">—</span>
+          <span className="text-[var(--warning)]" title={`Sem preço novo: ${MOTIVO_SEM_PRECO[r?.semPrecoPor ?? "indice"]}.`}>—</span>
         ) : (
           TRACO
         )}

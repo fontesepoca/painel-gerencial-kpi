@@ -14,6 +14,7 @@ import {
   estadoDasAliquotas,
   staleTimeDasAliquotas,
 } from "@/lib/simuladorPreco";
+import { mesmaConsulta } from "@/lib/filtroSimulador";
 import type {
   AliquotaRtc,
   ConsultaSimulador,
@@ -33,8 +34,8 @@ import type {
  *   cancelado — e o BFF (`repassarParaApi`) repassa o cancelamento até a API e o Oracle.
  * - Página fora de uso sai do cache em 60 s (`gcTime`): menos dado guardado no navegador.
  * - Enquanto a próxima página carrega, a anterior continua na tela — mas SÓ dentro da mesma
- *   consulta (filial e fornecedores; a região vem da filial). Trocar de filial não pode mostrar a tabela da filial
- *   antiga como se fosse a nova.
+ *   consulta (filial, fornecedores e região escolhida — {@link mesmaConsulta}). Trocar de filial
+ *   ou de região não pode mostrar a tabela antiga como se fosse a nova.
  *
  * <b>A resposta só passa se for da base da sessão</b> — a mesma segunda barreira do DRE.
  */
@@ -58,11 +59,6 @@ export function usePaginaSimulador(pedido: PedidoDePagina | null) {
   });
 }
 
-function mesmaConsulta(a: PedidoDePagina, b: PedidoDePagina): boolean {
-  // Sem a região: ela vem do vínculo da filial (25/11/2026), então a mesma filial é a mesma região.
-  return a.codFilial === b.codFilial && a.fornecedores.join(",") === b.fornecedores.join(",");
-}
-
 /**
  * As filiais do filtro do simulador: as da lista do DRE (já recortada pelo PCLIB da sessão) em
  * que o comprador TAMBÉM tem região vinculada na TAB_REG_PR_FILIAL (Gabriel, 25/11/2026; spec
@@ -70,6 +66,9 @@ function mesmaConsulta(a: PedidoDePagina, b: PedidoDePagina): boolean {
  *
  * <b>Filtro de tela.</b> A API confere o vínculo de novo a cada consulta e recusa filial sem
  * região: quem montar a chamada à mão não passa.
+ *
+ * Devolve também os `vinculos` crus (com nome e situação da região, 30/11/2026): deles a tela
+ * tira as regiões que o comprador pode escolher (`regioesDoComprador`).
  */
 export function useFiliaisDoSimulador() {
   const { data: usuario } = useSessao();
@@ -96,6 +95,7 @@ export function useFiliaisDoSimulador() {
 
   return {
     data,
+    vinculos: vinculos.data,
     isLoading: filiais.isLoading || vinculos.isLoading,
     isError: filiais.isError || vinculos.isError,
   };
