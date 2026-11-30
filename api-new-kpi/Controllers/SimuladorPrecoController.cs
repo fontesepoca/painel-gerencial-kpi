@@ -22,11 +22,16 @@ namespace Epoca.Kpi.Api.Controllers;
 public sealed class SimuladorPrecoController : ControllerBase
 {
     private readonly SimuladorPrecoService _servico;
+    private readonly AliquotasRtcService _servicoRtc;
     private readonly IBaseAtual _baseAtual;
 
-    public SimuladorPrecoController(SimuladorPrecoService servico, IBaseAtual baseAtual)
+    public SimuladorPrecoController(
+        SimuladorPrecoService servico,
+        AliquotasRtcService servicoRtc,
+        IBaseAtual baseAtual)
     {
         _servico = servico;
+        _servicoRtc = servicoRtc;
         _baseAtual = baseAtual;
     }
 
@@ -86,6 +91,39 @@ public sealed class SimuladorPrecoController : ControllerBase
 
         var resultado = await _servico.ObterVinculosAsync(matricula, cancellationToken);
         return Ok(ApiResponse<IReadOnlyList<VinculoDeRegiaoDto>>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// As alíquotas da Reforma Tributária das combinações NCM + CST + classe de uma página, para
+    /// o município da filial (spec 2026-11-27-simulador-calculadora-rtc). A calculadora fora do
+    /// ar NÃO é erro: volta 200 com <c>disponivel: false</c>.
+    /// </summary>
+    [HttpPost("aliquotas-rtc")]
+    public async Task<IActionResult> AliquotasRtc(
+        [FromBody] PedidoAliquotasRtcDto pedido,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Mesma regra do consulta: sessão sem matrícula numérica no token é sessão inválida.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _servicoRtc.ConsultarAsync(pedido, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<RespostaAliquotasRtcDto>.Ok(resultado.Valor!));
     }
 
     private bool PodeAbrir() =>

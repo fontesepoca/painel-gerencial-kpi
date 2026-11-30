@@ -1,6 +1,10 @@
 using Epoca.Kpi.Api.Application.Common;
+using Epoca.Kpi.Api.Configurations;
 using Epoca.Kpi.Api.Domain.Interfaces;
 using Epoca.Kpi.Api.Infrastructure.Persistence.Repositories;
+using Epoca.Kpi.Api.Infrastructure.Services;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Epoca.Kpi.Api.Application.Features.SimuladorPreco;
 
@@ -17,5 +21,25 @@ public sealed class SimuladorPrecoModule : IModuleInstaller
     {
         services.AddScoped<ISimuladorPrecoRepository, SimuladorPrecoRepository>();
         services.AddScoped<SimuladorPrecoService>();
+
+        // Alíquotas da Reforma Tributária (spec 2026-11-27-simulador-calculadora-rtc). O cache
+        // não tem limite de tamanho: o serviço grava sem Size, com prazo de 6 horas.
+        services.AddMemoryCache();
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.Configure<CalculadoraRtcOptions>(configuration.GetSection(CalculadoraRtcOptions.Secao));
+        services.AddHttpClient<ICalculadoraRtc, CalculadoraRtcHttp>((sp, http) =>
+        {
+            var opcoes = sp.GetRequiredService<IOptions<CalculadoraRtcOptions>>().Value;
+            // Malformada vira nula (nunca exceção): "sem resposta", e um aviso no log.
+            http.BaseAddress = CalculadoraRtcHttp.Normalizar(opcoes.UrlBase);
+            if (http.BaseAddress is null && !string.IsNullOrWhiteSpace(opcoes.UrlBase))
+            {
+                CalculadoraRtcHttp.AvisarUrlBaseInvalida(
+                    sp.GetRequiredService<ILoggerFactory>().CreateLogger<CalculadoraRtcHttp>());
+            }
+            http.Timeout = TimeSpan.FromSeconds(opcoes.TimeoutSegundos > 0 ? opcoes.TimeoutSegundos : 10);
+        });
+        services.AddScoped<AliquotasRtcService>();
     }
 }

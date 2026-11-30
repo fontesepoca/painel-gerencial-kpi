@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
+import { CabecalhoReforma, CelulasReforma, COLUNAS_DA_REFORMA } from "@/components/simulador-preco/CelulasReforma";
 import { formatarPercentualLivre, formatarValor3 } from "@/lib/formato";
 import {
   calcular,
@@ -13,6 +14,7 @@ import {
   precoEfetivo,
   stEfetivo,
 } from "@/lib/simuladorPreco";
+import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import type { AjusteDaLinha, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -57,13 +59,17 @@ const TH_NUM = cn(TH, "text-right");
 const TH_GRUPO =
   "px-[var(--celula-x)] pt-3 pb-1 text-center text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)] whitespace-nowrap";
 /**
- * As colunas depois da do Produto: Classe (1, 24/11/2026), Classe de tributação e CST (2,
- * 25/11/2026), Compra (1), Entrada (5), Custo (3), Saída (5) e Preço (3) — SQL v2:
- * o ST saiu da Entrada e o grupo Preço tem Preço futuro, ST e Preço final.
+ * As colunas depois da do Produto: CL. giro est. e CL. comiss. (2; a de giro desde 24/11/2026,
+ * a de comissão do SQL v3, 26/11/2026), Classe Trib., CST (25/11/2026) e NCM · Tributação
+ * (26/11/2026) (3), Compra (1), Entrada (5), Custo (3), Saída (5) e Preço (3) — SQL v2:
+ * o ST saiu da Entrada e o grupo Preço tem ST e Preço final (o Preço futuro virou o Totalizador da
+ * Saída em 30/11/2026) — e o grupo da
+ * Reforma (6, calculadora RTC, 27/11/2026).
  * É o `colSpan` da linha de título dos grupos — com 17 ele criava uma coluna fantasma (revisão
  * final, 23/11/2026). Coluna nova no cabeçalho muda este número junto.
  */
-const COLUNAS_DEPOIS_DO_PRODUTO = 1 + 2 + 1 + 5 + 3 + 5 + 3;
+// Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 1 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
@@ -105,6 +111,8 @@ export function TabelaSimulador({
   novos,
   onAbrirNovo,
   onRemoverNovo,
+  reforma,
+  rotuloDoCenario,
   carregando = false,
   className,
 }: {
@@ -124,6 +132,13 @@ export function TabelaSimulador({
   novos: { produto: ProdutoSimulado; chave: string }[];
   onAbrirNovo: (chave: string) => void;
   onRemoverNovo: (chave: string) => void;
+  /**
+   * O cenário e as alíquotas da página (calculadora RTC). Estável entre teclas (`useMemo` na
+   * página): só trocar de cenário, de parâmetro ou a chegada das alíquotas redesenha as linhas.
+   */
+  reforma: ContextoReforma;
+  /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
+  rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
   className?: string;
@@ -142,17 +157,26 @@ export function TabelaSimulador({
         carregando && "opacity-60",
       )}
     >
-      <table className="w-full border-collapse text-[length:var(--fs-base)]">
+      {/* `tabela-simulador`: as faixas de cor de Entrada, Custo e Saída (globals.css, 30/11/2026). */}
+      <table className="tabela-simulador w-full border-collapse text-[length:var(--fs-base)]">
         <thead>
           <tr className="border-b border-[var(--border)]">
             <th className="celula-descricao largura-codigo-e-produto" style={TH_FUNDO_GRUPO} />
-            {/* Sobre Classe, Classe de tributação e CST: sem título de grupo. */}
-            <th colSpan={3} style={TH_FUNDO_GRUPO} />
+            {/* Sobre as duas classes, Classe Trib., CST e NCM · Tributação: sem título de grupo. */}
+            <th colSpan={5} style={TH_FUNDO_GRUPO} />
             <th className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
-            <th colSpan={5} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Entrada</th>
-            <th colSpan={3} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Custo</th>
-            <th colSpan={5} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Saída</th>
-            <th colSpan={3} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>Preço</th>
+            {/* As cores das faixas de mês do DRE (Gabriel, 30/11/2026): Entrada verde, Custo
+                vermelho (o rosa do DRE) e Saída azul. Sem o
+                `style` de fundo, que por ser inline venceria a faixa. */}
+            <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-2")}>Entrada</th>
+            <th colSpan={3} className={cn(TH_GRUPO, "col-bloco faixa-mes-1")}>Custo</th>
+            <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-3")}>Saída</th>
+            <th colSpan={2} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>Preço</th>
+            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das colunas de hoje,
+                que não mudam. O título leva o cenário: o número muda com ele. */}
+            <th colSpan={COLUNAS_DA_REFORMA} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
+              Reforma — {rotuloDoCenario}
+            </th>
           </tr>
           <tr className="border-b border-[var(--border-strong)]">
             {/* Código e Produto: UMA célula fixa com duas partes (Gabriel, 24/11/2026). Sem o
@@ -165,23 +189,27 @@ export function TabelaSimulador({
             </th>
             {/* A classe de venda (A, B, C) em coluna própria (Gabriel, 24/11/2026): a lista vem
                 ordenada por ela, e o filtro é por ela. */}
-            <th className={cn(TH, "text-center")}>Classe</th>
+            {/* As duas classes do SQL v3 (Gabriel, 26/11/2026): a de giro de estoque (CLASSEVENDA,
+                que ordena e filtra) e a de comissão (CLASSE, só exibida). Sem dica, por pedido. */}
+            <th className={cn(TH, "text-center")}>CL. giro est.</th>
+            <th className={cn(TH, "col-interna text-center")}>CL. comiss.</th>
             {/* Da PCTRIBUTACAO, só exibidas (spec 2026-11-25-simulador-classe-de-tributacao-e-cst). */}
             <th className={cn(TH, "col-interna text-center")} title="CCLASSTRIB da PCTRIBUTACAO, pela tributação do NCM.">
-              Classe de tributação
+              Classe Trib
             </th>
             <th className={cn(TH, "col-interna text-center")} title="CST da PCTRIBUTACAO. Não é o ST da coluna Preço.">
               CST
             </th>
+            <th className={cn(TH, "col-interna text-left")}>NCM · Trib</th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
                 digitado: só a célula sem edição mostra a última compra (VLULTPCOMPRA). */}
             <th
               className={cn(TH, "col-bloco text-center")}
               style={TH_FUNDO_COMPRA}
-              title="Sem edição, mostra o preço da última compra (VLULTPCOMPRA). Digite um valor para simular outro preço."
+              title="Sem edição, mostra o custo da última compra (VLULTPCOMPRA). Digite um valor para simular outro custo."
             >
-              Preço de compra
+              Custo de compra
               <span className="block font-normal normal-case tracking-normal">últ. compra ou digitado</span>
             </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
@@ -189,17 +217,28 @@ export function TabelaSimulador({
             <th className={cn(TH_NUM, "col-interna")}>PIS</th>
             <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
             <th className={cn(TH_NUM, "col-interna")}>Frete FOB</th>
-            <th className={cn(TH_NUM, "col-bloco")}>Antes da CBS</th>
+            {/* Cada grupo termina no seu Totalizador, em R$ (Gabriel, 30/11/2026, opção A): os
+                números são os de antes, só mudaram de lugar e de nome. */}
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total da entrada: custo de compra + IPI − ICMS − PIS − COFINS + frete (o CUSTO_ANTES_CBS do SQL).">Totalizador</th>
+            {/* A base da CBS à vista (Gabriel, 30/11/2026: todos os cálculos visíveis) — era só a dica
+                da célula da CBS. */}
+            <th className={cn(TH_NUM, "col-bloco")} title="Base da CBS de hoje: custo de compra − ICMS − IPI (o BASE_CBS do SQL).">Base CBS</th>
             <th className={cn(TH_NUM, "col-interna")}>CBS</th>
-            <th className={cn(TH_NUM, "col-interna")}>Custo</th>
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total do custo: o total da entrada menos a CBS (o CUSTO_CALC do SQL).">Totalizador</th>
             <th className={cn(TH_NUM, "col-bloco")}>Margem</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
             <th className={cn(TH_NUM, "col-interna")}>PIS</th>
             <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
             <th className={cn(TH_NUM, "col-interna")}>Índice</th>
-            <th className={cn(TH_NUM, "col-bloco")} title="Sem o ST: o PR_FUTURO do SQL.">Preço futuro</th>
-            <th className={cn(TH_NUM, "col-interna")} title="O VLST da tabela de preço da região, em R$. Não depende do preço de compra.">ST</th>
-            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO}>Preço final</th>
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="CMV — total da saída: o custo dividido pelo índice (margem e impostos de saída), sem o ST. É o PR_FUTURO do SQL. Nome dado pelo Gabriel em 30/11/2026.">CMV</th>
+            <th className={cn(TH_NUM, "col-bloco")} style={TH_FUNDO_PRECO} title="O VLST da tabela de preço da região, em R$. Não depende do custo de compra.">ST</th>
+            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO} title="O preço de hoje, antes da Reforma: o PRECOFINAL do SQL (com o ST), já com as edições da linha.">
+              {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
+              Preço antes
+              <br />
+              reforma
+            </th>
+            <CabecalhoReforma />
           </tr>
         </thead>
         <tbody>
@@ -216,6 +255,7 @@ export function TabelaSimulador({
                   onPreco={onPreco}
                   onRedefinir={onRemoverNovo}
                   onAbrir={onAbrirNovo}
+                  reforma={reforma}
                 />
               ))}
               {linhas.length > 0 && (
@@ -240,6 +280,7 @@ export function TabelaSimulador({
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
+              reforma={reforma}
             />
           ))}
         </tbody>
@@ -286,6 +327,7 @@ const Linha = memo(function Linha({
   onPreco,
   onRedefinir,
   onAbrir,
+  reforma: contexto,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -294,6 +336,7 @@ const Linha = memo(function Linha({
   onPreco: (chave: string, texto: string) => void;
   onRedefinir: (chave: string) => void;
   onAbrir: (chave: string) => void;
+  reforma: ContextoReforma;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -301,10 +344,32 @@ const Linha = memo(function Linha({
   const simulado = !novo && linhaSimulada(p, ajuste);
   const trocado = (campo: CampoPercentual) => ajuste?.percentuais?.[campo] !== undefined;
 
-  // Simulado: a nossa conta, com o preço e os percentuais que valem. Senão: o SQL, como veio.
-  const r = useMemo(
-    () => (simulado ? calcular(precoEfetivo(p, ajuste), percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste)) : null),
-    [simulado, p, ajuste],
+  // A nossa conta, com o preço, os percentuais e o ST que valem na linha. É a entrada do preço
+  // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo"); nas colunas de
+  // hoje, só quando a linha está simulada — sem edição, elas mostram o SQL, como veio (A3).
+  const conta = useMemo(
+    () => (novo ? null : calcular(precoEfetivo(p, ajuste), percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste))),
+    [novo, p, ajuste],
+  );
+  const r = simulado ? conta : null;
+
+  // O preço novo: uma vez por linha, e de novo só quando a linha, o cenário ou as alíquotas mudam.
+  // Produto novo fica fora (sem NCM nem classe): "—".
+  const reforma = useMemo(
+    () =>
+      conta === null
+        ? null
+        : reformaDaLinha(
+            {
+              produto: p,
+              linha: conta,
+              percentuais: percentuaisEfetivos(p, ajuste),
+              st: stEfetivo(p, ajuste),
+              campos: ajuste?.reforma,
+            },
+            contexto,
+          ),
+    [conta, p, ajuste, contexto],
   );
   const pc = simulado ? percentuaisEfetivos(p, ajuste) : percentuaisDe(p);
 
@@ -374,17 +439,36 @@ const Linha = memo(function Linha({
             <span className="line-clamp-2 text-[var(--text-primary)] group-hover:text-[var(--primary)]">
               {p.descricao}
             </span>
-            <span className="mt-0.5 block text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-              {novo ? "Produto hipotético · percentuais digitados" : <>NCM {p.ncm ?? "—"}{p.descricaoTributacao && ` · ${p.descricaoTributacao}`}</>}
-            </span>
+            {/* O NCM e a tributação saíram daqui para coluna própria, depois do CST (Gabriel,
+                26/11/2026). Fica só o aviso do produto hipotético, que não tem NCM. */}
+            {novo && (
+              <span className="mt-0.5 block text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                Produto hipotético · percentuais digitados
+              </span>
+            )}
           </span>
         </button>
       </td>
 
       <td className={cn(TD, "text-center font-semibold text-[var(--text-secondary)]")}>{novo ? "—" : (p.classeVenda ?? "—")}</td>
+      <td className={cn(TD, "col-interna text-center font-semibold text-[var(--text-secondary)]")}>{novo ? "—" : (p.classeComissao ?? "—")}</td>
       {/* Divisória fina (col-interna) entre Classe, Classe de tributação e CST (Gabriel, 25/11/2026). */}
       <td className={cn(TD, "col-interna tabular text-center whitespace-nowrap text-[var(--text-secondary)]")}>{p.cClassTrib ?? "—"}</td>
       <td className={cn(TD, "col-interna tabular text-center whitespace-nowrap text-[var(--text-secondary)]")}>{p.cst ?? "—"}</td>
+      {/* NCM e a tributação de CBS do NCM, em coluna própria (Gabriel, 26/11/2026). Antes
+          ficavam embaixo do nome do produto. Tributação longa quebra em até duas linhas. */}
+      <td className={cn(TD, "col-interna text-left text-[length:var(--fs-apoio)] text-[var(--text-secondary)]")}>
+        {novo ? (
+          "—"
+        ) : (
+          <span className="block w-44">
+            <span className="tabular block whitespace-nowrap">NCM {p.ncm ?? "—"}</span>
+            <span className="line-clamp-2 text-[var(--text-muted)]" title={p.descricaoTributacao ?? undefined}>
+              {p.descricaoTributacao ?? "sem tributação de CBS"}
+            </span>
+          </span>
+        )}
+      </td>
 
       {/* ── Compra: o único campo editável da célula (D10) ── */}
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
@@ -393,7 +477,7 @@ const Linha = memo(function Linha({
             <span className="tabular py-1">{formatarValor3(p.vlUltPCompra ?? 0)}</span>
           ) : (
             <input
-              aria-label={`Preço de compra do produto ${p.codProd}`}
+              aria-label={`Custo de compra do produto ${p.codProd}`}
               inputMode="decimal"
               value={texto}
               placeholder={p.vlUltPCompra === null ? "" : formatarValor3(p.vlUltPCompra)}
@@ -422,7 +506,7 @@ const Linha = memo(function Linha({
           <button
             type="button"
             onClick={() => onRedefinir(chave)}
-            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço e percentuais"}
+            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
             aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
             className={cn(
               FOCO,
@@ -435,7 +519,7 @@ const Linha = memo(function Linha({
           </button>
         </div>
         {invalido && (
-          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Preço inválido</div>
+          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Custo inválido</div>
         )}
         {/* D13: sem última compra o SQL entra com zero, e não com o custo de reposição. */}
         {!novo && !invalido && p.vlUltPCompra === 0 && !simulado && (
@@ -460,8 +544,12 @@ const Linha = memo(function Linha({
       <ValorEPercentual valor={vl("vlCofinsEnt")} percentual={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsEnt} />
       <ValorEPercentual valor={vl("vlFreteFobEnt")} percentual={pc.percFreteFob} trocado={trocado("percFreteFob")} original={p.percFreteFobEnt} />
 
-      {/* ── Custo ── */}
-      <td className={cn(TD_NUM, "col-bloco")}>{numero(vl("custoAntesCbs"))}</td>
+      {/* Totalizador da Entrada (Gabriel, 30/11/2026, opção A): o CUSTO_ANTES_CBS, que era a 1ª
+          coluna do Custo, fecha a Entrada — custo de compra + IPI − ICMS − PIS − COFINS + frete. */}
+      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>{numero(vl("custoAntesCbs"))}</td>
+
+      {/* ── Custo ── a base da CBS (à vista desde 30/11/2026), a CBS e o Totalizador do Custo (CUSTO_CALC). */}
+      <td className={cn(TD_NUM, "col-bloco text-[var(--text-secondary)]")}>{numero(vl("baseCbs"))}</td>
       <ValorEPercentual
         valor={vl("vlCbs")}
         percentual={pc.percCbs}
@@ -477,13 +565,17 @@ const Linha = memo(function Linha({
       <Percentual valor={pc.perPis} trocado={trocado("perPis")} original={p.perPisSaid} />
       <Percentual valor={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsSaid} />
       <td className={cn(TD_NUM, "col-interna")}>{indice === null ? "—" : indice.toFixed(6).replace(".", ",")}</td>
-
-      {/* ── Preço (SQL v2): futuro sem ST, o ST da tabela de preço, e o FINAL em destaque (V1) ── */}
-      <td className={cn(TD_NUM, "col-bloco")}>
+      {/* Totalizador da Saída (30/11/2026, opção A): o PR_FUTURO — o custo dividido pelo índice,
+          sem o ST —, que era a 1ª coluna do Preço. */}
+      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>
         {semPreco ? <span className="text-[var(--warning)]">—</span> : numero(prFuturo)}
       </td>
+
+      {/* ── Preço (SQL v2): o ST da tabela de preço e o FINAL em destaque (V1) ── */}
       <td
-        className={cn(TD_NUM, "col-interna", ajuste?.st !== undefined ? "font-medium text-[var(--primary)]" : "text-[var(--text-secondary)]")}
+        // O fundo do grupo Preço também no ST (Gabriel, 30/11/2026): o grupo inteiro de uma cor.
+        style={TD_FUNDO_PRECO}
+        className={cn(TD_NUM, "col-bloco", ajuste?.st !== undefined ? "font-medium text-[var(--primary)]" : "text-[var(--text-secondary)]")}
         title={
           ajuste?.st !== undefined
             ? `Alterado no quadro · SQL: ${numero(p.vlSt)}`
@@ -519,6 +611,9 @@ const Linha = memo(function Linha({
           </>
         )}
       </td>
+
+      {/* ── Reforma (calculadora RTC) ── */}
+      <CelulasReforma reforma={reforma} />
     </tr>
   );
 });

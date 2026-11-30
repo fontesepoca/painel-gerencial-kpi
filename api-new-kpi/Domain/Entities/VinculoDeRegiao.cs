@@ -12,4 +12,10 @@ public class VinculoDeRegiao
 
     /// <summary>A região. A consulta já descarta as linhas com região nula.</summary>
     public decimal NumRegiao { get; init; }
+
+    /// <summary><c>PCREGIAO.REGIAO</c>. Nulo quando a região não tem linha na <c>PCREGIAO</c>.</summary>
+    public string? NomeRegiao { get; init; }
+
+    /// <summary><c>PCREGIAO.STATUS</c>: <c>A</c> ativa, <c>I</c> inativa. Nulo sem linha na <c>PCREGIAO</c>.</summary>
+    public string? StatusRegiao { get; init; }
 }

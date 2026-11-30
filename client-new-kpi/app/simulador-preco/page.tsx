@@ -7,21 +7,31 @@ import {
   type EstadoDosFiltros,
 } from "@/components/simulador-preco/FiltrosSimulador";
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
-import { FiltroDeClasses } from "@/components/simulador-preco/FiltroDeClasses";
+import { AcoesDaSimulacao, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { TabelaSimulador } from "@/components/simulador-preco/TabelaSimulador";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
-import { useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
+import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
+import { useCenariosReforma } from "@/hooks/useCenariosReforma";
+import { CENARIOS } from "@/lib/cenariosReforma";
+import { MENSAGEM_INDISPONIVEL, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { QuadroDeCenarios } from "@/components/simulador-preco/QuadroDeCenarios";
 import { useValorComAtraso } from "@/hooks/useValorComAtraso";
 import { formatarMomentoDaConsulta } from "@/lib/formato";
 import {
   ATRASO_DA_BUSCA_MS,
   CLASSES,
   LIMITE_DE_CODIGOS,
+  TAMANHO_MAXIMO_DA_BUSCA,
   chaveDaLinha,
   classesParaApi,
+  codigosNaoEncontrados,
   codigosSimulados,
+  lerListaDeCodigos,
+  mesmaConsulta,
   paginaAoEsvaziar,
+  regiaoNasOpcoes,
+  regioesDoComprador,
 } from "@/lib/filtroSimulador";
 import {
   type AjustesPorConsulta,
@@ -32,7 +42,7 @@ import {
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
-import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
+import { combinacoesRtc, linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import type {
@@ -71,23 +81,30 @@ const BOTAO =
   "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 " +
   FOCO;
 
+/** Os botões da paginação, mais baixos: moram na linha fina de informações (30/11/2026). */
+const BOTAO_PAGINA =
+  "h-7 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-2 text-[var(--text-secondary)] " +
+  "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 " +
+  FOCO;
+
 /** O que está aberto no quadro: um produto da consulta, um produto novo, ou nada. */
 type Quadro = { tipo: "existente"; chave: string } | { tipo: "novo"; id: string | null } | null;
 
 const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
   codFilial: f.codFilial,
-  // Sem região: a API a tira do vínculo do comprador com a filial (25/11/2026).
   // Ordenados e sem repetição: a mesma lista em outra ordem é a mesma consulta.
   fornecedores: [...new Set(f.fornecedores.map((x) => x.codFornec))].sort((a, b) => a - b),
+  // Nula = a do vínculo do comprador com a filial, que a API tira da TAB_REG_PR_FILIAL
+  // (25/11/2026). Outra região só quando o comprador escolheu (30/11/2026).
+  numRegiao: f.numRegiao,
 });
-
-const mesmoFiltro = (a: FiltroSimulador, b: FiltroSimulador) =>
-  a.codFilial === b.codFilial && a.fornecedores.join(",") === b.fornecedores.join(",");
 
 export default function SimuladorPrecoPage() {
   const [filtros, setFiltros] = useState<EstadoDosFiltros>({
     codFilial: "",
     fornecedores: [],
+    // A escolha de região não é lembrada: a tela abre na do vínculo (30/11/2026).
+    numRegiao: null,
   });
   /** O filtro do último Consultar — não o dos campos, que a pessoa pode já ter mudado. */
   const [aplicado, setAplicado] = useState<FiltroSimulador | null>(null);
@@ -104,6 +121,8 @@ export default function SimuladorPrecoPage() {
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
   const [rascunhos, setRascunhos] = useState<AjustesPorConsulta>({});
   const [limpando, setLimpando] = useState(false);
+  /** O quadro "Parâmetros" dos cenários da Reforma. */
+  const [parametrosAbertos, setParametrosAbertos] = useState(false);
 
   const { data: usuario } = useSessao();
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
@@ -136,21 +155,39 @@ export default function SimuladorPrecoPage() {
   const dados = consulta.data?.pagina;
   /** A região do vínculo que a API usou (25/11/2026). Só existe com a resposta na mão. */
   const regiaoUsada = consulta.data?.numRegiao ?? null;
+  /** As regiões do seletor, na filial dos CAMPOS (ainda não consultada). */
+  const regioes = useMemo(
+    () => regioesDoComprador(filiais.vinculos ?? [], filtros.codFilial),
+    [filiais.vinculos, filtros.codFilial],
+  );
+  /**
+   * A região da resposta: o nome (quando os vínculos já chegaram) e se foi escolhida. "Escolhida"
+   * sai do PEDIDO aplicado — `numRegiao` nulo é a do vínculo —, e não da lista de vínculos: com
+   * ela ainda carregando ou em erro, a linha diria "(escolhida)" para a região do vínculo.
+   */
+  const regiaoDaConsulta = useMemo(() => {
+    if (!aplicado || regiaoUsada === null) return null;
+    return {
+      nome: filiais.vinculos?.find((v) => v.numRegiao === regiaoUsada && v.nomeRegiao)?.nomeRegiao ?? null,
+      escolhida: aplicado.numRegiao != null && aplicado.numRegiao === regiaoUsada,
+    };
+  }, [aplicado, regiaoUsada, filiais.vinculos]);
 
   /**
    * A consulta que ESTÁ na tela, como chave da simulação guardada: filial + região. O fornecedor
    * saiu da chave em 24/11/2026, e a edição acompanha o produto em qualquer combinação.
    *
-   * Desde 25/11/2026 a região é a que VEIO NA RESPOSTA (o vínculo do comprador), não uma
-   * digitada. Sem resposta não há tabela, e portanto nada a editar: a chave nula não perde nada.
+   * Desde 25/11/2026 a região é a que VEIO NA RESPOSTA (o vínculo do comprador ou, desde
+   * 30/11/2026, a escolhida), não a dos campos: cada região guarda as suas edições. Sem resposta não há tabela, e portanto nada a editar: a chave nula não perde nada.
    * As simulações salvas antes (ex.: `12|1`) continuam valendo, porque o formato é o mesmo.
    */
   const consultaAtual = aplicado && regiaoUsada !== null ? chaveDaConsulta(aplicado.codFilial, regiaoUsada) : null;
 
   const consultar = () => {
-    const filtro = paraFiltro(filtros);
+    // A região escolhida que saiu das opções vai como nula (a do vínculo), como o seletor a mostra.
+    const filtro = paraFiltro({ ...filtros, numRegiao: regiaoNasOpcoes(filtros.numRegiao, regioes) });
     // O mesmo filtro de antes: a chave do React Query não muda, então pede de novo à mão.
-    if (aplicado && mesmoFiltro(aplicado, filtro)) {
+    if (aplicado && mesmaConsulta(aplicado, filtro)) {
       void consulta.refetch();
       return;
     }
@@ -261,6 +298,32 @@ export default function SimuladorPrecoPage() {
     [dados],
   );
 
+  // ── A Reforma (spec 2026-11-27-simulador-calculadora-rtc) ──
+  // As alíquotas das combinações DESTA página, numa chamada só, depois que a página chega: a
+  // consulta não espera a calculadora. Trocar de cenário não chama a rede.
+  const produtosDaPagina = useMemo(() => dados?.itens ?? [], [dados]);
+  const aliquotas = useAliquotasRtc(aplicado?.codFilial ?? null, produtosDaPagina);
+  const cenarios = useCenariosReforma();
+  const definicaoDoCenario = CENARIOS.find((c) => c.id === cenarios.cenario) ?? CENARIOS[0]!;
+  // Estável entre teclas: as linhas são `memo`, e só redesenham quando o cenário, um parâmetro
+  // ou as alíquotas mudam.
+  const contextoReforma = useMemo<ContextoReforma>(
+    () => ({
+      cenario: cenarios.cenario,
+      mudancas: cenarios.mudancas,
+      creditoSimples: cenarios.creditoSimples,
+      porChave: aliquotas.porChave,
+      carregando: aliquotas.carregando,
+      disponivel: aliquotas.disponivel,
+    }),
+    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas.porChave, aliquotas.carregando, aliquotas.disponivel],
+  );
+  // A faixa só quando a rota foi de fato chamada (há combinação completa na página) e falhou: sem
+  // combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
+  const paginaTemCombinacao = useMemo(() => combinacoesRtc(produtosDaPagina).combinacoes.length > 0, [produtosDaPagina]);
+  const calculadoraIndisponivel =
+    aplicado !== null && paginaTemCombinacao && !aliquotas.carregando && !aliquotas.disponivel;
+
   // A página ficou além do fim (um "Consultar" com o mesmo filtro trouxe menos linhas): volta à 1, em vez
   // de mostrar "nenhum produto" sem barra de páginas. Ajuste durante o render, como o da busca;
   // `isPlaceholderData` de fora, para não reagir à página anterior ainda na tela.
@@ -282,6 +345,14 @@ export default function SimuladorPrecoPage() {
       .map((n) => ({ produto: linhaDeProdutoNovo(n), chave: n.id }));
   }, [novosNaTela, buscaAtrasada]);
 
+  // A busca por lista de códigos (Gabriel, 25/11/2026): quais da lista NÃO vieram. Só com todas
+  // as linhas na mão (página 1, total cabendo nela) e com a resposta desta busca, não a anterior.
+  const listaDaBusca = useMemo(() => lerListaDeCodigos(buscaAtrasada), [buscaAtrasada]);
+  const faltandoDaLista =
+    listaDaBusca && dados && !consulta.isPlaceholderData
+      ? codigosNaoEncontrados(listaDaBusca, dados.itens.map((p) => p.codProd), pagina, dados.totalItens)
+      : null;
+
   const temConsulta = aplicado !== null && dados !== undefined;
   const totalItens = dados?.totalItens ?? 0;
   const totalPaginas = dados?.totalPaginas ?? 0;
@@ -296,189 +367,138 @@ export default function SimuladorPrecoPage() {
     // A CASCA DO DRE (23/11/2026): mesma trilha, mesma largura máxima, mesmo cartão de filtros —
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell trilha={["Época Analytics", "Simulador de Preço"]}>
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[110rem] flex-col gap-3">
-        <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-[var(--shadow-card)]">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[110rem] flex-col gap-2">
+        <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
           <FiltrosSimulador
             filtros={filtros}
             onMudar={setFiltros}
             filiais={filiais.data ?? []}
+            regioes={regioes}
             carregandoFiliais={filiais.isLoading}
             consultando={consulta.isFetching}
             onConsultar={consultar}
-          />
-        </section>
-
-        {/* A barra de ações: o produto novo não depende de consulta (D23), então ela existe sempre. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-          {temConsulta && (
-            <>
-              <span className="rounded-[var(--radius-sm)] bg-[var(--surface-3)] px-2 py-0.5 font-medium text-[var(--text-primary)]">
-                {consulta.data?.base?.rotulo}
-              </span>
-              <span className="tabular">
-                {totalItens.toLocaleString("pt-BR")} produto{totalItens === 1 ? "" : "s"}
-                {filtrando && " no filtro"}
-                {simulados > 0 && (
-                  <>
-                    {" · "}
-                    <b className="text-[var(--primary)]" title={`Códigos: ${codigos.join(", ")}`}>
-                      {/* "nesta filial e região" (Gabriel, 24/11/2026): a simulação acompanha o
-                          produto, então conta as edições de TODOS os fornecedores, e não só os
-                          do filtro. */}
-                      {simulados} simulado{simulados === 1 ? "" : "s"} nesta filial e região
-                    </b>
-                  </>
-                )}
-              </span>
-              {/* O dado envelhece: sem a hora, alguém simularia sobre o custo da manhã achando que
-                  é o de agora numa tela deixada aberta por horas. Para atualizar, o "Consultar" com o
-                  mesmo filtro busca de novo (o botão "Consultar de novo" saiu em 24/11/2026, redundante). */}
-              <span className="tabular">
-                {consulta.dataUpdatedAt > 0 && formatarMomentoDaConsulta(new Date(consulta.dataUpdatedAt).toISOString())}
-              </span>
-              {/* A região não é escolhida: vem do vínculo do comprador com a filial, na
-                  TAB_REG_PR_FILIAL (Gabriel, 25/11/2026). Mostrada para ninguém ter de adivinhar. */}
-              {regiaoUsada !== null && (
-                <span title="A região vem do vínculo do comprador com a filial (TAB_REG_PR_FILIAL), como na rotina em operação.">
-                  Região {regiaoUsada} (vínculo do comprador)
-                </span>
-              )}
-            </>
-          )}
-
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {temConsulta && (
-              <>
-                <FiltroDeClasses
-                  marcadas={classes}
-                  onMudar={(novas) => {
+            // O cenário da Reforma (D10) e o "Novo produto" (D23) na mesma linha dos filtros
+            // (Gabriel, 30/11/2026: compactar a tela). O selo curto do cenário fica no rótulo do
+            // campo, no cartão que não rola com a tabela: sempre visível (D17).
+            cenario={cenarios.cenario}
+            onEscolherCenario={cenarios.escolher}
+            onParametros={() => setParametrosAbertos(true)}
+            onNovoProduto={() => setQuadro({ tipo: "novo", id: null })}
+            // A busca de produto sobe para o espaço que sobra nesta linha, só depois de consultar
+            // (Gabriel, 30/11/2026).
+            busca={temConsulta ? <CampoDeBusca busca={busca} onBusca={setBusca} /> : undefined}
+            // As ações da simulação na MESMA linha dos filtros (Gabriel, 30/11/2026: tudo numa
+            // linha à esquerda): só depois de consultar — ou, sem consulta, com produto novo ou
+            // alteração não salva, para o "Salvar simulação" seguir ao alcance.
+            acoes={
+              temConsulta || temNovos || pendencias > 0 ? (
+                <AcoesDaSimulacao
+                  temConsulta={temConsulta}
+                  natureza={definicaoDoCenario.natureza}
+                  classes={classes}
+                  onClasses={(novas) => {
                     setClasses(novas);
                     setPagina(1);
                   }}
-                />
-                <input
-                  type="search"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  maxLength={60}
-                  placeholder="Buscar produto ou código"
-                  aria-label="Buscar produto ou código (consulta ao parar de digitar)"
-                  className="h-8 w-56 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none"
-                />
-                {simulados > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      // Vale para a filial e a região inteiras, de todos os fornecedores, inclusive
-                      // edições que não estão na tela (Gabriel, 24/11/2026): por isso pergunta antes.
-                      if (!consultaAtual) return;
-                      const quantos = simulados === 1 ? "o produto simulado" : `os ${simulados} produtos simulados`;
-                      if (
-                        !window.confirm(
-                          `Voltar ao SQL ${quantos} nesta filial e região, de todos os fornecedores? Só fica gravado no Salvar.`,
-                        )
-                      ) {
-                        return;
-                      }
-                      setRascunhos((r) => ({ ...r, [consultaAtual]: {} }));
-                    }}
-                    title="Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
-                    className={BOTAO}
-                  >
-                    Desfazer todas
-                  </button>
-                )}
-              </>
-            )}
-            {temAlgoParaLimpar && (
-              <button type="button" onClick={() => setLimpando(true)} className={BOTAO}>
-                Limpar simulações
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setQuadro({ tipo: "novo", id: null })}
-              className={`h-8 rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary-dim)] px-3 font-medium text-[var(--primary)] hover:bg-[var(--primary-glow)] ${FOCO}`}
-            >
-              + Simular novo produto
-            </button>
-            {/* Edições da tabela E produtos novos esperam o Salvar (24/11/2026). O botão existe
-                também sem consulta, porque o produto novo não depende dela (D23). */}
-            {(temConsulta || temNovos || pendencias > 0) && (
-              <span className="flex items-center gap-2">
-                <span aria-live="polite" className="tabular text-[var(--warning)]">
-                  {pendencias > 0 &&
-                    `${pendencias} ${pendencias === 1 ? "alteração não salva" : "alterações não salvas"}`}
-                </span>
-                {/* À esquerda do Salvar (Gabriel, 24/11/2026): os dois tratam do que foi simulado. */}
-                {temConsulta && (
-                  <button
-                    type="button"
-                    aria-pressed={soSimulados !== null}
-                    disabled={soSimulados === null && (codigos.length === 0 || codigos.length > LIMITE_DE_CODIGOS)}
-                    title={
-                      codigos.length > LIMITE_DE_CODIGOS
-                        ? `Mais de ${LIMITE_DE_CODIGOS} produtos simulados: use a busca`
-                        : codigos.length === 0 && soSimulados === null
-                          ? "Nenhum produto simulado nesta consulta"
-                          : "Mostra só os produtos que você alterou"
+                  simulados={simulados}
+                  codigos={codigos}
+                  soSimuladosLigado={soSimulados !== null}
+                  // Sem o "Consulte para…": o "Só simulados" só aparece com consulta (30/11/2026).
+                  motivoSemSoSimulados={
+                    codigos.length > LIMITE_DE_CODIGOS
+                      ? `Mais de ${LIMITE_DE_CODIGOS} produtos simulados: use a busca`
+                      : codigos.length === 0
+                        ? "Nenhum produto simulado nesta consulta"
+                        : null
+                  }
+                  onAlternarSoSimulados={() => {
+                    setSoSimulados(soSimulados === null ? codigos : null);
+                    setPagina(1);
+                  }}
+                  onDesfazerTodas={() => {
+                    // Vale para a filial e a região inteiras, de todos os fornecedores, inclusive edições
+                    // que não estão na tela (Gabriel, 24/11/2026): por isso pergunta antes.
+                    if (!consultaAtual) return;
+                    const quantos = simulados === 1 ? "o produto simulado" : `os ${simulados} produtos simulados`;
+                    if (
+                      !window.confirm(
+                        `Voltar ao SQL ${quantos} nesta filial e região, de todos os fornecedores? Só fica gravado no Salvar.`,
+                      )
+                    ) {
+                      return;
                     }
-                    onClick={() => {
-                      setSoSimulados(soSimulados === null ? codigos : null);
-                      setPagina(1);
-                    }}
-                    className={
-                      soSimulados !== null
-                        ? `h-8 rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary-dim)] px-3 font-medium text-[var(--primary)] ${FOCO}`
-                        : BOTAO
-                    }
-                  >
-                    Ver só os simulados
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={salvar}
-                  disabled={pendencias === 0}
-                  title={pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador"}
-                  className={`h-8 rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary)] px-3 font-medium text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 ${FOCO}`}
-                >
-                  Salvar simulação
-                </button>
-              </span>
-            )}
-          </div>
-        </div>
+                    setRascunhos((r) => ({ ...r, [consultaAtual]: {} }));
+                  }}
+                  temAlgoParaLimpar={temAlgoParaLimpar}
+                  onLimpar={() => setLimpando(true)}
+                  pendencias={pendencias}
+                  onSalvar={salvar}
+                />
+              ) : undefined
+            }
+          />
 
-        {temConsulta && totalPaginas > 1 && (
-          <nav aria-label="Páginas da tabela" className="flex items-center justify-end gap-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-            <button
-              type="button"
-              onClick={() => setPagina(pagina - 1)}
-              disabled={pagina <= 1 || consulta.isPlaceholderData}
-              className={BOTAO}
-            >
-              ‹ Anterior
-            </button>
-            <span className="tabular" aria-live="polite">
-              Página {pagina} de {totalPaginas}
-              {consulta.isPlaceholderData && " — carregando…"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPagina(pagina + 1)}
-              disabled={pagina >= totalPaginas || consulta.isPlaceholderData}
-              className={BOTAO}
-            >
-              Próxima ›
-            </button>
-          </nav>
+          {/* As informações da consulta, numa linha fina no pé deste cartão (Gabriel, 30/11/2026:
+              tudo numa linha à esquerda — menos altura que um cartão à parte). A paginação fica na
+              ponta direita dela — era uma linha só para ela. */}
+          {temConsulta && (
+            <LinhaDeInformacoes
+              info={{
+                base: consulta.data?.base?.rotulo ?? null,
+                totalItens,
+                filtrando,
+                momento:
+                  consulta.dataUpdatedAt > 0
+                    ? formatarMomentoDaConsulta(new Date(consulta.dataUpdatedAt).toISOString())
+                    : null,
+                regiao: regiaoUsada,
+                regiaoNome: regiaoDaConsulta?.nome ?? null,
+                regiaoEscolhida: regiaoDaConsulta?.escolhida ?? false,
+              }}
+              simulados={simulados}
+              paginacao={
+                totalPaginas > 1 ? (
+                  <nav aria-label="Páginas da tabela" className="flex items-center gap-2 text-[var(--text-secondary)]">
+                    <button
+                      type="button"
+                      onClick={() => setPagina(pagina - 1)}
+                      disabled={pagina <= 1 || consulta.isPlaceholderData}
+                      title="Página anterior"
+                      className={BOTAO_PAGINA}
+                    >
+                      ‹ Anterior
+                    </button>
+                    <span className="tabular" aria-live="polite">
+                      Página {pagina} de {totalPaginas}
+                      {consulta.isPlaceholderData && " — carregando…"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPagina(pagina + 1)}
+                      disabled={pagina >= totalPaginas || consulta.isPlaceholderData}
+                      title="Próxima página"
+                      className={BOTAO_PAGINA}
+                    >
+                      Próxima ›
+                    </button>
+                  </nav>
+                ) : null
+              }
+            />
+          )}
+        </section>
+
+        {/* A faixa da calculadora indisponível, logo acima da tabela (Gabriel, 30/11/2026:
+            compactar a tela) — saiu do cartão dos filtros com os mesmos textos e a mesma regra. */}
+        {calculadoraIndisponivel && (
+          <FaixaDaCalculadora mensagem={aliquotas.mensagem} validacao={aliquotas.validacao} />
         )}
+
 
         {aplicado === null && (
           <Aviso>
             Escolha a filial e clique em <b>Consultar</b>. A região é a do seu vínculo com a filial,
-            como na rotina em operação. Depois, digite o preço de compra
+            como na rotina em operação. Depois, digite o custo de compra
             de qualquer produto, ou clique nele para ajustar também os impostos: custo e preço futuro
             mudam na hora, sem consultar de novo. Clique em <b>Salvar simulação</b> para guardá-la
             neste navegador.
@@ -503,6 +523,17 @@ export default function SimuladorPrecoPage() {
             : aplicado.fornecedores.length > 1
               ? " com estes fornecedores"
               : ""}.</Aviso>
+        )}
+
+        {/* Os códigos da lista que não vieram (Gabriel, 25/11/2026): quem cola 20 códigos sabe na
+            hora quais faltam. Com resultado nenhum, o aviso de baixo já diz; este fica para o
+            caso de PARTE da lista não vir. */}
+        {temConsulta && totalItens > 0 && faltandoDaLista !== null && faltandoDaLista.length > 0 && (
+          <Aviso>
+            Sem resultado para {faltandoDaLista.length === 1 ? "o código" : "os códigos"}{" "}
+            <b className="tabular">{faltandoDaLista.join(", ")}</b> nesta filial e região
+            {soSimulados !== null ? " entre os simulados" : ""}.
+          </Aviso>
         )}
 
         {temConsulta && totalItens === 0 && filtrando && (
@@ -530,6 +561,8 @@ export default function SimuladorPrecoPage() {
             novos={novos}
             onAbrirNovo={abrirNovo}
             onRemoverNovo={removerNovo}
+            reforma={contextoReforma}
+            rotuloDoCenario={definicaoDoCenario.rotulo}
           />
         )}
       </div>
@@ -541,6 +574,9 @@ export default function SimuladorPrecoPage() {
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
+          reforma={contextoReforma}
+          rotuloDoCenario={definicaoDoCenario.rotulo}
+          natureza={definicaoDoCenario.natureza}
           onConfirmar={(ajuste) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
             setQuadro(null);
@@ -565,6 +601,19 @@ export default function SimuladorPrecoPage() {
           onFechar={() => setQuadro(null)}
         />
       )}
+      {parametrosAbertos && (
+        <QuadroDeCenarios
+          cenario={cenarios.cenario}
+          mudancas={cenarios.mudancas}
+          creditoSimples={cenarios.creditoSimples}
+          lembra={cenarios.lembra}
+          aliquotas={aliquotas.porChave}
+          onAlterar={cenarios.alterar}
+          onAlterarCreditoSimples={cenarios.alterarCreditoSimples}
+          onVoltarAoPadrao={cenarios.voltarAoPadrao}
+          onFechar={() => setParametrosAbertos(false)}
+        />
+      )}
       {limpando && (
         <QuadroLimpar
           temEdicoes={temEdicoes}
@@ -580,6 +629,31 @@ export default function SimuladorPrecoPage() {
         />
       )}
     </AppShell>
+  );
+}
+
+/**
+ * A faixa vermelha da calculadora da Receita (spec 2026-11-27-simulador-calculadora-rtc). Era o
+ * pé do antigo `SeletorDeCenario`, que saiu na compactação da tela (Gabriel, 30/11/2026).
+ * `validacao`: a falha é da NOSSA validação (HTTP 400 da nossa rota, ex.: filial sem código IBGE),
+ * e a faixa mostra só a mensagem da API, sem a frase de "calculadora indisponível" — ela não caiu.
+ */
+function FaixaDaCalculadora({ mensagem, validacao }: { mensagem: string | null; validacao: boolean }) {
+  const detalhe = mensagem && mensagem.trim() !== "" && mensagem.trim() !== MENSAGEM_INDISPONIVEL ? mensagem.trim() : null;
+  return (
+    <p
+      role="alert"
+      className="rounded-[var(--radius-md)] border border-[var(--negative)] bg-[var(--negative-glow)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--negative)]"
+    >
+      {validacao && detalhe ? (
+        detalhe
+      ) : (
+        <>
+          {MENSAGEM_INDISPONIVEL}
+          {detalhe && <span className="ml-1 text-[var(--text-secondary)]">({detalhe})</span>}
+        </>
+      )}
+    </p>
   );
 }
 

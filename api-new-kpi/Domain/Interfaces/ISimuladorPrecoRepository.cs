@@ -19,7 +19,7 @@ public interface ISimuladorPrecoRepository
     /// escolhe (<c>:PCOMPRA</c> nulo — spec A3), já filtrada e ordenada pelo Oracle (spec
     /// 2026-11-24-simulador-paginacao-no-backend).
     /// </summary>
-    /// <param name="numRegiao">A do vínculo do comprador (<see cref="ObterVinculosDeRegiaoAsync"/>), nunca digitada.</param>
+    /// <param name="numRegiao">A do vínculo do comprador (<see cref="ObterVinculosDeRegiaoAsync"/>) ou outra ativa do cadastro dele, já conferida pelo serviço (30/11/2026).</param>
     /// <param name="fornecedores">Códigos de fornecedor. Nulo traz todos (spec 2026-11-24-simulador-varios-fornecedores).</param>
     /// <param name="matricula">De quem está logado: decide a liberação na <c>PCLIB</c> (D3).</param>
     /// <param name="pagina">De 1 em diante.</param>
@@ -38,5 +38,14 @@ public interface ISimuladorPrecoRepository
         string? busca,
         IReadOnlyList<string>? classes,
         IReadOnlyList<string>? codigos,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// O município (código IBGE e UF) da filial, pela ligação nome + UF da <c>PCFILIAL</c> com a
+    /// <c>PCCIDADE</c> (D11, sp20). Devolve todas as linhas que casarem: nenhuma ou mais de uma é
+    /// o serviço que recusa, com a mensagem da spec.
+    /// </summary>
+    Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(
+        string codFilial,
         CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,150 @@
+"use client";
+
+import { cn } from "@/lib/cn";
+import { formatarPercentual, formatarValor, formatarValor3 } from "@/lib/formato";
+import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
+
+/**
+ * As 6 colunas da Reforma na grade do simulador (spec 2026-11-27-simulador-calculadora-rtc,
+ * seção 3, "Na grade"): "Situação RFB", "CBS (R$)", "IBS (R$)", "Preço novo", "Dif. (R$)" e
+ * "Dif. (%)". O cálculo é da `reformaDaLinha` (feito uma vez por linha, na `Linha`); aqui é só o
+ * desenho de cada caso da tabela "Caso da linha".
+ *
+ * Mesmas classes de célula da `TabelaSimulador` (`col-bloco` abre o grupo, `col-interna` separa).
+ */
+
+/** Quantas colunas o grupo tem — entra no `COLUNAS_DEPOIS_DO_PRODUTO` da tabela. */
+export const COLUNAS_DA_REFORMA = 6;
+
+const TH =
+  "px-[var(--celula-x)] py-1.5 text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
+const TH_NUM = cn(TH, "text-right");
+const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
+const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
+
+/** A segunda linha do cabeçalho: os nomes das 6 colunas. */
+export function CabecalhoReforma() {
+  return (
+    <>
+      <th className={cn(TH, "col-bloco text-left")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
+        Situação RFB
+      </th>
+      <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída; 2 casas, como a Receita.">CBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída; 2 casas.">IBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="O preço depois da Reforma: preço base + CBS + IBS + ST × fator do cenário.">
+        {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
+        Preço depois
+        <br />
+        reforma
+      </th>
+      <th className={cn(TH_NUM, "col-interna")} title="Preço depois reforma − preço antes reforma (já com as edições da linha).">Dif. (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="(Preço depois reforma − preço antes reforma) ÷ preço antes reforma.">Dif. (%)</th>
+    </>
+  );
+}
+
+/** Triângulo de aviso, na cor do texto (`currentColor`): vale nos dois temas. */
+export function IconeAviso({ titulo, className }: { titulo: string; className?: string }) {
+  return (
+    <svg
+      role="img"
+      aria-label={titulo}
+      viewBox="0 0 16 16"
+      className={cn("inline-block size-3.5 shrink-0 align-[-2px] text-[var(--warning)]", className)}
+      fill="currentColor"
+    >
+      <title>{titulo}</title>
+      <path d="M8.9 1.6a1 1 0 0 0-1.8 0L.6 13.4A1 1 0 0 0 1.5 15h13a1 1 0 0 0 .9-1.6L8.9 1.6ZM8 5.2c.4 0 .8.3.8.8v3.6a.8.8 0 0 1-1.6 0V6c0-.5.4-.8.8-.8Zm0 8.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" />
+    </svg>
+  );
+}
+
+/** O indicador discreto de "alíquotas a caminho". */
+export function IndicadorCarregando({ titulo = "Consultando a calculadora da Receita…" }: { titulo?: string }) {
+  return (
+    <span role="status" title={titulo} className="inline-flex items-center gap-1.5 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+      <span
+        aria-hidden
+        className="inline-block size-3 animate-spin rounded-full border-2 border-[var(--border-strong)] border-t-[var(--primary)] motion-reduce:animate-none"
+      />
+      <span className="sr-only">{titulo}</span>
+    </span>
+  );
+}
+
+/** Diferença com sinal explícito e cor neutra (como a variação do preço final: sem julgar). */
+export function textoDiferenca(valor: number, sufixo = ""): string {
+  if (valor === 0) return `0,000${sufixo}`;
+  const absoluto = sufixo === "%" ? formatarPercentual(Math.abs(valor), 3) : formatarValor3(Math.abs(valor));
+  return `${valor > 0 ? "+" : "−"}${absoluto}${sufixo}`;
+}
+
+const TRACO = <span className="text-[var(--text-muted)]">—</span>;
+
+/** As 6 células de uma linha. `null` = produto novo (fora do escopo): "—" em todas. */
+export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) {
+  const situacao = reforma === null ? TRACO : <Situacao reforma={reforma} />;
+  const calc = reforma?.caso === "calculado" ? reforma : null;
+  const titulo =
+    reforma?.caso === "indisponivel"
+      ? MENSAGEM_INDISPONIVEL
+      : reforma?.caso === "semResposta"
+        ? "A calculadora não devolveu esta combinação."
+        : undefined;
+  const r = calc?.resultado;
+
+  return (
+    <>
+      <td className={cn(TD, "col-bloco text-[length:var(--fs-apoio)]")} title={titulo}>
+        <span className="block w-32">{situacao}</span>
+      </td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor(r.cbs) : TRACO}</td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor(r.ibs) : TRACO}</td>
+      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={titulo}>
+        {r && r.precoNovo !== null ? (
+          formatarValor3(r.precoNovo)
+        ) : calc ? (
+          <span className="text-[var(--warning)]" title={`Sem preço novo: ${MOTIVO_SEM_PRECO[r?.semPrecoPor ?? "indice"]}.`}>—</span>
+        ) : (
+          TRACO
+        )}
+      </td>
+      <td
+        className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}
+        title={calc && calc.prFinal !== null ? `Preço final de hoje: ${formatarValor3(calc.prFinal)}` : titulo}
+      >
+        {calc && calc.difReais !== null ? textoDiferenca(calc.difReais) : TRACO}
+      </td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} title={titulo}>
+        {calc && calc.difPct !== null ? textoDiferenca(calc.difPct, "%") : TRACO}
+      </td>
+    </>
+  );
+}
+
+function Situacao({ reforma }: { reforma: ReformaDaLinha }) {
+  switch (reforma.caso) {
+    case "carregando":
+      return <IndicadorCarregando />;
+    case "semCadastro":
+      return <span className="text-[var(--text-muted)]">Sem tributação RTC no cadastro</span>;
+    case "indisponivel":
+    case "semResposta":
+      return TRACO;
+    case "inconsistencia":
+      return (
+        <span className="inline-flex items-start gap-1 text-[var(--warning)]" title={reforma.mensagem}>
+          <IconeAviso titulo={reforma.mensagem} className="mt-0.5" />
+          <span>Inconsistência</span>
+        </span>
+      );
+    case "calculado":
+      return (
+        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+          {reforma.simulado ? "Simulado" : "Calculado"}
+          {reforma.resultado.regimeNaoInformado && <IconeAviso titulo={AVISO_REGIME} />}
+        </span>
+      );
+  }
+}

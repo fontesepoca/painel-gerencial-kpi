@@ -78,4 +78,16 @@ public class ProdutoSimulado
 
     /// <summary>O CST da tributação (<c>PCTRIBUTACAO.CST</c>). Nulo sem tributação para o NCM.</summary>
     public string? Cst { get; init; }
+
+    /// <summary>
+    /// A classe de comissão (<c>PCPRODUT.CLASSE</c>, <c>CLASSE_COMISSAO</c> no SQL v3, 26/11/2026).
+    /// Só exibida. A classe de giro de estoque continua em <see cref="ClasseVenda"/>.
+    /// </summary>
+    public string? ClasseComissao { get; init; }
+
+    /// <summary>
+    /// O regime do fornecedor (<c>PCFORNEC.SIMPLESNACIONAL</c>): "S" optante pelo Simples, "N"
+    /// não optante. Nulo sem cadastro de fornecedor. Entra no crédito de CBS/IBS da calculadora.
+    /// </summary>
+    public string? SimplesNacional { get; init; }
 }

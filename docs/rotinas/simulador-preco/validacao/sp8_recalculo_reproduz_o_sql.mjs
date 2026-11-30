@@ -34,10 +34,28 @@ import {
   linhaSimulada,
   percentuaisDe,
   ajusteVazio,
+  chaveRtc,
+  estadoDasAliquotas,
+  staleTimeDasAliquotas,
+  combinacoesRtc,
+  combinacaoRtcDoProduto,
+  deveTentarDeNovoAliquotas,
+  reformaPadrao,
   percentuaisEfetivos,
   precoEfetivo,
   stEfetivo,
 } from "@/lib/simuladorPreco.ts";
+import { chaveRtcDoProduto } from "@/lib/reformaDaLinha.ts";
+
+// O `ApiError` de verdade (services/apiClient.ts) usa propriedade no construtor, que o
+// --experimental-strip-types não aceita: aqui, um erro com o mesmo formato (nome e status).
+class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 let conferencias = 0;
 let falhas = 0;
@@ -165,6 +183,72 @@ eq(Number.isNaN(lerPercentual("x")), true, "percentual inválido");
   eq(ajusteVazio({ preco: undefined, st: 9 }), false, "apagar o preço (Esc) mantém o ST");
   eq(ajusteVazio({ preco: "12" }), false, "ajuste só com preço não é vazio");
   eq(ajusteVazio({ percentuais: { margem: 25 } }), false, "ajuste só com percentual não é vazio");
+
+  // Calculadora RTC (Task 7): os campos da Reforma contam como simulação só se saírem do padrão.
+  eq(ajusteVazio({ reforma: { qtdBonificada: 10 } }), false, "reforma com campo fora do padrão: não vazio");
+  eq(linhaSimulada(sql, { reforma: { qtdBonificada: 10 } }), true, "reforma com campo fora do padrão: simulada");
+  eq(ajusteVazio({ reforma: { baseVerba: "NET" } }), true, "reforma só com o padrão (NET): vazio");
+  eq(linhaSimulada(sql, { reforma: { baseVerba: "NET" } }), false, "reforma só com o padrão: não simulada");
+  eq(ajusteVazio({ reforma: {} }), true, "reforma vazia: vazio");
+  eq(ajusteVazio({ reforma: { qtdComprada: 0, qtdBonificada: 0, bonifGeraCredito: false, verbaPct: 0, verbaFixa: 0, baseVerba: "NET" } }),
+    true, "reforma com todos os padrões explícitos: vazio");
+  eq(ajusteVazio({ reforma: { baseVerba: "GROSS" } }), false, "base GROSS sai do padrão");
+  eq(ajusteVazio({ reforma: { bonifGeraCredito: true } }), false, "bonificação gera crédito sai do padrão");
+  eq(ajusteVazio({ reforma: { verbaPct: 5 } }), false, "verba % sai do padrão");
+  eq(ajusteVazio({ reforma: { verbaFixa: 1 } }), false, "verba fixa sai do padrão");
+  eq(ajusteVazio({ reforma: { qtdComprada: 3 } }), false, "quantidade comprada sai do padrão");
+  eq(ajusteVazio({ st: 9, reforma: { baseVerba: "NET" } }), false, "ST mantém o ajuste mesmo com reforma padrão");
+  eq(reformaPadrao({ qtdComprada: 0, baseVerba: "NET" }), true, "reformaPadrao: só padrões");
+  eq(reformaPadrao(undefined), true, "reformaPadrao: ausente");
+
+  // A chave e as combinações que vão à calculadora.
+  eq(chaveRtc("2106.90.10", "000", "000001"), "2106.90.10|000|000001", "chave da combinação");
+  const L = (ncm, cst, cClassTrib) => ({ ncm, cst, cClassTrib });
+  eq(combinacoesRtc([L("22", "1", "2"), L("11", "1", "2"), L("22", "1", "2"), L(null, "1", "2"), L("33", " ", "2"), L("44", "1", "")]).combinacoes,
+    [{ ncm: "11", cst: "001", cClassTrib: "000002" }, { ncm: "22", cst: "001", cClassTrib: "000002" }],
+    "combinações: distintas, ordenadas, sem campo vazio");
+  eq(combinacoesRtc([L(" 11 ", "1 ", " 2")]).combinacoes, [{ ncm: "11", cst: "001", cClassTrib: "000002" }], "combinações: aparadas");
+
+  // O formato do cadastro: NCM com pontuação ("3305.10.00") e CST/classe que o TO_CHAR de um
+  // NUMBER entrega sem os zeros à esquerda ("0", "1"). A MESMA normalização vale no pedido e na
+  // chave do produto — a API devolve o que recebe, e a chave do item tem de bater com a do produto.
+  eq(combinacoesRtc([L("3305.10.00", "0", "1")]).combinacoes, [{ ncm: "33051000", cst: "000", cClassTrib: "000001" }],
+    "formato: NCM só dígitos, CST com 3 e classe com 6");
+  eq(combinacaoRtcDoProduto(L("3305.10.00", "0", "1")), { ncm: "33051000", cst: "000", cClassTrib: "000001" },
+    "formato: a combinação do produto é a normalizada");
+  eq(combinacaoRtcDoProduto(L("..", "0", "1")), null, "formato: NCM sem nenhum dígito conta como vazio");
+  eq(combinacaoRtcDoProduto(L("33051000", "0A", "1")), { ncm: "33051000", cst: "0A", cClassTrib: "000001" },
+    "formato: CST com letra não é completado (a API devolve o erro de formato)");
+  eq(chaveRtcDoProduto(L("3305.10.00", "0", "1")), chaveRtc("33051000", "000", "000001"),
+    "formato: a chave do produto bate com a do item da resposta");
+  eq(chaveRtcDoProduto(L(" 3305.10.00 ", " 000 ", "000001")), chaveRtc("33051000", "000", "000001"),
+    "formato: valor já no formato fica igual");
+  const muitas = Array.from({ length: 130 }, (_, i) => L(String(1000 + i), "1", "2"));
+  const cortadas = combinacoesRtc(muitas);
+  eq([cortadas.combinacoes.length, cortadas.cortou], [100, true], "combinações: no máximo 100, avisa que cortou");
+  eq(combinacoesRtc([]).combinacoes, [], "combinações: sem linhas, nenhuma");
+
+  // Falha transitória não pode ficar fresca por 1 h.
+  eq(staleTimeDasAliquotas({ disponivel: true }), 3600000, "resposta boa: 1 h");
+  eq(staleTimeDasAliquotas({ disponivel: false }), 0, "disponivel false: velha na hora");
+  eq(staleTimeDasAliquotas(undefined), 0, "sem dado: 0");
+  eq(estadoDasAliquotas(undefined, new Error("rede caiu")), { disponivel: false, mensagem: "rede caiu", validacao: false }, "erro vira indisponível com a mensagem");
+  eq(estadoDasAliquotas({ disponivel: true, mensagem: null }, undefined), { disponivel: true, mensagem: null, validacao: false }, "resposta boa");
+  eq(estadoDasAliquotas({ disponivel: false, mensagem: "fora" }, undefined), { disponivel: false, mensagem: "fora", validacao: false }, "API indisponível: mensagem dela");
+  eq(estadoDasAliquotas(undefined, undefined), { disponivel: false, mensagem: null, validacao: false }, "carregando: indisponível sem mensagem");
+  eq(estadoDasAliquotas({ disponivel: true, mensagem: null }, new Error("x")).disponivel, false, "erro vence dado antigo");
+  // HTTP 400 da NOSSA rota (ex.: filial sem código IBGE): é validação nossa, não calculadora fora.
+  const semIbge = "A filial 7 não tem um código IBGE único no cadastro (PCFILIAL × PCCIDADE).";
+  eq(estadoDasAliquotas(undefined, new ApiError(semIbge, 400)), { disponivel: false, mensagem: semIbge, validacao: true },
+    "400 da nossa API: validação, com a mensagem dela");
+  eq(estadoDasAliquotas(undefined, new ApiError("Erro interno.", 500)).validacao, false, "500 não é validação");
+  eq(estadoDasAliquotas(undefined, new ApiError("Sessão expirada.", 401)).validacao, false, "401 não é validação");
+
+  // Nova tentativa: o 400 da nossa validação não muda tentando de novo; o resto tenta uma vez.
+  eq(deveTentarDeNovoAliquotas(0, new ApiError(semIbge, 400)), false, "retry: 400 não tenta de novo");
+  eq(deveTentarDeNovoAliquotas(0, new ApiError("Erro interno.", 500)), true, "retry: 500 tenta uma vez");
+  eq(deveTentarDeNovoAliquotas(1, new ApiError("Erro interno.", 500)), false, "retry: só uma vez");
+  eq(deveTentarDeNovoAliquotas(0, new Error("rede caiu")), true, "retry: falha de rede tenta uma vez");
 }
 
 // ── 1e. O produto novo vira uma linha com a mesma conta (D26) ─────────────────
