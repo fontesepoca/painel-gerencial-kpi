@@ -4,55 +4,48 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
 import { FiltroDeClasses } from "@/components/simulador-preco/FiltroDeClasses";
+import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
+import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { Classe } from "@/types/simulador-preco";
 
 /**
- * A barra de ações do simulador (Gabriel, 30/11/2026: "não está tão visual"). Antes era uma linha
- * só, com as informações da consulta misturadas a seis botões de texto, todos do mesmo cinza, que
- * apareciam e sumiam conforme o estado. Agora são três grupos fixos:
+ * As ações da simulação (Gabriel, 30/11/2026: "não está tão visual"): o "Giro", o "Só simulados"
+ * (liga/desliga, com a contagem dentro), "Desfazer", o menu "⋯" com o "Limpar simulações" — ação
+ * que apaga, fora da vista e com a confirmação de sempre —, o selo inteiro do cenário e o "Salvar
+ * simulação", o único botão cheio, com o aviso de alterações não salvas ao lado.
  *
- * - <b>Encontrar</b>: a busca (com lupa), a classe de giro e o "Só simulados" (liga/desliga, com a
- *   contagem dentro);
- * - <b>Simular</b>: "Novo produto", "Desfazer" e o menu "⋯" com o "Limpar simulações" — ação que
- *   apaga, fora da vista e com a confirmação de sempre;
- * - <b>Salvar</b>: o único botão cheio, com o aviso de alterações não salvas logo acima.
+ * <b>Gabriel, 30/11/2026: tudo numa linha à esquerda.</b> Deixou de ser um cartão à parte: as ações
+ * entram na linha dos filtros (`FiltrosSimulador`, encaixe `acoes`), entre a busca e o "Novo
+ * produto". `AcoesDaSimulacao` devolve um fragmento, para cada controle ser um item da linha e
+ * quebrar sozinho em tela estreita. As informações da consulta (`LinhaDeInformacoes`) ficam numa
+ * linha fina no pé do cartão dos filtros. Ícones desenhados aqui (traço de 1,6 na grade de 20,
+ * como `components/layout/Icones.tsx`). Cada botão tem a sua dica no `title`, como no DRE.
  *
- * As informações (base, total, hora, região) ficam numa linha fina embaixo. Os botões ficam
- * SEMPRE no lugar: sem uso possível, desabilitados com o motivo na dica — a barra não muda de
- * forma. Ícones desenhados aqui (traço de 1,6 na grade de 20, como `components/layout/Icones.tsx`).
+ * A página só monta as ações depois de uma consulta — ou, sem consulta, com produto novo ou
+ * alteração não salva, para o "Salvar simulação" seguir ao alcance —, e então sem o Giro, o "Só
+ * simulados" e o selo, que dependem da consulta.
  */
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 
-/** Botão de contorno, na altura dos filtros de cima. */
+/** Botão de contorno, na altura dos filtros. */
 const BOTAO = cn(
-  "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 font-medium text-[var(--text-secondary)]",
+  "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 font-medium whitespace-nowrap text-[var(--text-secondary)]",
   "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
   FOCO,
 );
 
-/** Estado ligado (o "Só simulados" ativo) e o "Novo produto": contorno e fundo azuis. */
+/** Estado ligado (o "Só simulados" ativo): contorno e fundo azuis. */
 const BOTAO_AZUL =
   "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)] hover:bg-[var(--primary-glow)] hover:text-[var(--primary)]";
 
-export interface PropsDaBarraDeAcoes {
+export interface PropsDasAcoes {
+  /** Com consulta na tela. Sem ela, só Desfazer, "⋯" e Salvar. */
   temConsulta: boolean;
-  /** A linha de informações; nula sem consulta. */
-  info: {
-    base: string | null;
-    totalItens: number;
-    filtrando: boolean;
-    momento: string | null;
-    regiao: number | null;
-    /** O nome da região (PCREGIAO.REGIAO), quando há. */
-    regiaoNome: string | null;
-    /** Uma região escolhida pelo comprador, e não a do vínculo da filial (30/11/2026). */
-    regiaoEscolhida: boolean;
-  } | null;
+  /** A natureza do cenário da Reforma escolhido: o selo inteiro vai na linha (D17). */
+  natureza: NaturezaDoCenario;
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
-  busca: string;
-  onBusca: (texto: string) => void;
   /** Produtos simulados nesta filial e região (de todos os fornecedores). */
   simulados: number;
   /** Os códigos simulados, para a dica. */
@@ -61,7 +54,6 @@ export interface PropsDaBarraDeAcoes {
   /** Nulo = pode ligar; senão, o motivo de não poder (vai na dica). */
   motivoSemSoSimulados: string | null;
   onAlternarSoSimulados: () => void;
-  onNovoProduto: () => void;
   onDesfazerTodas: () => void;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
@@ -69,38 +61,15 @@ export interface PropsDaBarraDeAcoes {
   onSalvar: () => void;
 }
 
-export function BarraDeAcoes(p: PropsDaBarraDeAcoes) {
+export function AcoesDaSimulacao(p: PropsDasAcoes) {
   const podeDesfazer = p.temConsulta && p.simulados > 0;
 
   return (
-    <section
-      aria-label="Ações da simulação"
-      className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
-    >
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 p-3">
-        {/* ── Encontrar ── */}
-        <Grupo titulo="Encontrar">
-          <label className="relative flex items-center">
-            <span className="sr-only">
-              Buscar produto, código ou vários códigos separados por vírgula (consulta ao parar de digitar)
-            </span>
-            <IconeLupa className="pointer-events-none absolute left-2.5 size-4 text-[var(--text-muted)]" />
-            <input
-              type="search"
-              value={p.busca}
-              onChange={(e) => p.onBusca(e.target.value)}
-              disabled={!p.temConsulta}
-              maxLength={TAMANHO_MAXIMO_DA_BUSCA}
-              placeholder={p.temConsulta ? "Produto, código ou códigos com vírgula" : "Consulte para buscar"}
-              title="Um produto pelo nome ou código, ou vários códigos separados por vírgula: 49555,49556,66635"
-              className={cn(
-                "h-[var(--altura-controle)] w-72 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] pr-3 pl-8",
-                "text-[length:var(--fs-base)] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
-                "disabled:cursor-not-allowed disabled:opacity-50",
-              )}
-            />
-          </label>
-          <FiltroDeClasses marcadas={p.classes} onMudar={p.onClasses} desabilitado={!p.temConsulta} />
+    <>
+      {/* Giro e "Só simulados": só com consulta, filtram a consulta. */}
+      {p.temConsulta && (
+        <>
+          <FiltroDeClasses marcadas={p.classes} onMudar={p.onClasses} />
           <button
             type="button"
             aria-pressed={p.soSimuladosLigado}
@@ -121,127 +90,156 @@ export function BarraDeAcoes(p: PropsDaBarraDeAcoes) {
               {p.simulados}
             </span>
           </button>
-        </Grupo>
-
-        {/* ── Simular ── */}
-        <Grupo titulo="Simular">
-          <button type="button" onClick={p.onNovoProduto} className={cn(BOTAO, BOTAO_AZUL)} title="Simula um produto que não está no cadastro">
-            <IconeMais className="size-4" />
-            Novo produto
-          </button>
-          <button
-            type="button"
-            onClick={p.onDesfazerTodas}
-            disabled={!podeDesfazer}
-            title={
-              podeDesfazer
-                ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
-                : "Nenhum produto simulado nesta filial e região"
-            }
-            className={BOTAO}
-          >
-            <IconeDesfazer className="size-4" />
-            Desfazer
-          </button>
-          <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
-        </Grupo>
-
-        {/* ── Salvar ── à direita; o aviso fica em cima, para o botão não andar quando ele aparece. */}
-        <div className="ml-auto flex flex-col items-end gap-1">
-          <span aria-live="polite" className="tabular min-h-4 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]">
-            {p.pendencias > 0 &&
-              `${p.pendencias} ${p.pendencias === 1 ? "alteração não salva" : "alterações não salvas"}`}
-          </span>
-          <button
-            type="button"
-            onClick={p.onSalvar}
-            disabled={p.pendencias === 0}
-            title={p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador"}
-            className={cn(
-              "relative inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold text-white",
-              "hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
-              FOCO,
-            )}
-          >
-            <IconeSalvar className="size-4" />
-            Salvar simulação
-            {p.pendencias > 0 && (
-              <span
-                aria-hidden
-                className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-[var(--surface-1)] bg-[var(--warning)]"
-              />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ── As informações da consulta, numa linha fina ── */}
-      {p.info && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-          {p.info.base && (
-            <span className="rounded-[var(--radius-sm)] bg-[var(--surface-3)] px-2 py-0.5 font-medium text-[var(--text-primary)]">
-              {p.info.base}
-            </span>
-          )}
-          <span className="tabular">
-            {p.info.totalItens.toLocaleString("pt-BR")} produto{p.info.totalItens === 1 ? "" : "s"}
-            {p.info.filtrando && " no filtro"}
-          </span>
-          {p.simulados > 0 && (
-            <>
-              <Ponto />
-              {/* "nesta filial e região" (Gabriel, 24/11/2026): a simulação acompanha o produto,
-                  então conta as edições de TODOS os fornecedores, e não só os do filtro. */}
-              <b className="font-medium text-[var(--primary)]">
-                {p.simulados} simulado{p.simulados === 1 ? "" : "s"} nesta filial e região
-              </b>
-            </>
-          )}
-          {/* O dado envelhece: sem a hora, alguém simularia sobre o custo da manhã achando que é
-              o de agora. Para atualizar, o "Consultar" com o mesmo filtro busca de novo. */}
-          {p.info.momento && (
-            <>
-              <Ponto />
-              <span className="tabular">{p.info.momento}</span>
-            </>
-          )}
-          {/* A região: a do vínculo do comprador com a filial (TAB_REG_PR_FILIAL, 25/11/2026) ou
-              outra ativa do cadastro dele, escolhida no filtro (30/11/2026). */}
-          {p.info.regiao !== null && (
-            <>
-              <Ponto />
-              <span
-                title={
-                  p.info.regiaoEscolhida
-                    ? "Região escolhida no filtro, entre as ativas do seu cadastro."
-                    : "A região vem do vínculo do comprador com a filial (TAB_REG_PR_FILIAL), como na rotina em operação."
-                }
-              >
-                Região {p.info.regiao}
-                {p.info.regiaoNome && ` — ${p.info.regiaoNome}`} ({p.info.regiaoEscolhida ? "escolhida" : "vínculo"})
-              </span>
-            </>
-          )}
-        </p>
+        </>
       )}
-    </section>
+
+      <button
+        type="button"
+        onClick={p.onDesfazerTodas}
+        disabled={!podeDesfazer}
+        title={
+          podeDesfazer
+            ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
+            : !p.temConsulta
+              ? // Sem consulta, as ações só existem por produto novo ou alteração não salva (30/11/2026).
+                "Consulte para desfazer edições"
+              : "Nenhum produto simulado nesta filial e região"
+        }
+        className={BOTAO}
+      >
+        <IconeDesfazer className="size-4" />
+        Desfazer
+      </button>
+      <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
+
+      {/* D17: o selo INTEIRO do cenário, junto dos preços; o curto fica no campo do cenário. Na
+          altura dos controles, para o `items-end` da linha centralizá-lo com os botões. */}
+      {p.temConsulta && (
+        <div className="flex h-[var(--altura-controle)] items-center">
+          <SeloDoCenario natureza={p.natureza} compacto className="whitespace-nowrap" />
+        </div>
+      )}
+
+      {/* Salvar, com o aviso logo à esquerda; sem `ml-auto` (Gabriel, 30/11/2026: tudo numa linha
+          à esquerda). */}
+      <div className="flex h-[var(--altura-controle)] items-center gap-2">
+        {/* Sempre montado, vazio sem pendências: o `aria-live` só anuncia se já existir. */}
+        <span aria-live="polite" className="tabular text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)] empty:hidden">
+          {p.pendencias > 0 &&
+            `${p.pendencias} ${p.pendencias === 1 ? "alteração não salva" : "alterações não salvas"}`}
+        </span>
+        <button
+          type="button"
+          onClick={p.onSalvar}
+          disabled={p.pendencias === 0}
+          title={p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador"}
+          className={cn(
+            "relative inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
+            "hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
+            FOCO,
+          )}
+        >
+          <IconeSalvar className="size-4" />
+          Salvar simulação
+          {p.pendencias > 0 && (
+            <span
+              aria-hidden
+              className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-[var(--surface-1)] bg-[var(--warning)]"
+            />
+          )}
+        </button>
+      </div>
+    </>
   );
 }
 
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+export interface InformacoesDaConsulta {
+  base: string | null;
+  totalItens: number;
+  filtrando: boolean;
+  momento: string | null;
+  regiao: number | null;
+  /** O nome da região (PCREGIAO.REGIAO), quando há. */
+  regiaoNome: string | null;
+  /** Uma região escolhida pelo comprador, e não a do vínculo da filial (30/11/2026). */
+  regiaoEscolhida: boolean;
+}
+
+/**
+ * As informações da consulta, numa linha fina no pé do cartão dos filtros, separada por uma borda
+ * (Gabriel, 30/11/2026: tudo numa linha à esquerda — gasta menos altura que um cartão à parte).
+ * Os `-mx-4 -mb-3` desfazem o `px-4 py-3` do cartão, para a borda ir de ponta a ponta.
+ */
+export function LinhaDeInformacoes({
+  info,
+  simulados,
+  paginacao,
+}: {
+  info: InformacoesDaConsulta;
+  simulados: number;
+  /** Os botões de página, na ponta direita. Nulo = uma página só. */
+  paginacao?: ReactNode;
+}) {
   return (
-    <div role="group" aria-label={titulo} className="flex flex-col gap-1">
-      <span className="text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
-        {titulo}
+    // `div`, e não `p`: a paginação traz um `nav`, que não pode ficar dentro de parágrafo.
+    <div className="-mx-4 mt-3 -mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] px-4 py-1.5 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+      {info.base && (
+        <span className="rounded-[var(--radius-sm)] bg-[var(--surface-3)] px-2 py-0.5 font-medium text-[var(--text-primary)]">
+          {info.base}
+        </span>
+      )}
+      <span className="tabular">
+        {info.totalItens.toLocaleString("pt-BR")} produto{info.totalItens === 1 ? "" : "s"}
+        {info.filtrando && " no filtro"}
       </span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      {simulados > 0 && (
+        <>
+          <Ponto />
+          {/* "nesta filial e região" (Gabriel, 24/11/2026): a simulação acompanha o produto,
+              então conta as edições de TODOS os fornecedores, e não só os do filtro. */}
+          <b className="font-medium text-[var(--primary)]">
+            {simulados} simulado{simulados === 1 ? "" : "s"} nesta filial e região
+          </b>
+        </>
+      )}
+      {/* O dado envelhece: sem a hora, alguém simularia sobre o custo da manhã achando que é
+          o de agora. Para atualizar, o "Consultar" com o mesmo filtro busca de novo. */}
+      {info.momento && (
+        <>
+          <Ponto />
+          <span className="tabular">{info.momento}</span>
+        </>
+      )}
+      {/* A região: a do vínculo do comprador com a filial (TAB_REG_PR_FILIAL, 25/11/2026) ou
+          outra ativa do cadastro dele, escolhida no filtro (30/11/2026). */}
+      {info.regiao !== null && (
+        <>
+          <Ponto />
+          <span
+            title={
+              info.regiaoEscolhida
+                ? "Região escolhida no filtro, entre as ativas do seu cadastro."
+                : "A região vem do vínculo do comprador com a filial (TAB_REG_PR_FILIAL), como na rotina em operação."
+            }
+          >
+            Região {info.regiao}
+            {info.regiaoNome && ` — ${info.regiaoNome}`} ({info.regiaoEscolhida ? "escolhida" : "vínculo"})
+          </span>
+        </>
+      )}
+      {/* A paginação, na ponta direita da linha (30/11/2026: era uma linha só para ela). */}
+      {paginacao && <span className="ml-auto">{paginacao}</span>}
     </div>
   );
 }
 
 const Ponto = () => <span aria-hidden>·</span>;
 
-/** O "⋯": hoje só o "Limpar simulações" — ação que apaga, fora da vista. */
+/**
+ * O "⋯": hoje só o "Limpar simulações" — ação que apaga, fora da vista. O painel abre para a
+ * DIREITA do botão (`left-0`): com tudo numa linha à esquerda (Gabriel, 30/11/2026), o "⋯" fica no
+ * meio da linha e há espaço depois dele.
+ */
 function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean; onLimpar: () => void }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -268,7 +266,7 @@ function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean;
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Mais ações"
-        title="Mais ações"
+        title="Mais ações: limpar as simulações salvas"
         className={cn(BOTAO, "px-2.5", aberto && "border-[var(--primary)] text-[var(--text-primary)]")}
       >
         <IconeReticencias className="size-4" />
@@ -276,7 +274,7 @@ function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean;
       {aberto && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-64 rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
+          className="absolute top-full left-0 z-30 mt-1 w-64 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
         >
           <button
             type="button"
@@ -286,7 +284,7 @@ function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean;
               setAberto(false);
               onLimpar();
             }}
-            title={temAlgoParaLimpar ? undefined : "Nada salvo para limpar"}
+            title={temAlgoParaLimpar ? "Apaga o que estiver salvo, com confirmação" : "Nada salvo para limpar"}
             className={cn(
               "flex w-full items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--negative)]",
               "hover:bg-[var(--negative-glow)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
@@ -333,12 +331,6 @@ const IconeLupa = ({ className }: { className?: string }) => (
   </Traco>
 );
 
-const IconeMais = ({ className }: { className?: string }) => (
-  <Traco className={className}>
-    <path d="M10 4v12M4 10h12" />
-  </Traco>
-);
-
 const IconeDesfazer = ({ className }: { className?: string }) => (
   <Traco className={className}>
     <path d="M7 5 3.5 8.5 7 12" />
@@ -374,3 +366,32 @@ const IconeEstrela = ({ className, cheia }: { className?: string; cheia: boolean
     />
   </Traco>
 );
+
+/**
+ * A busca de produto (nome, código ou vários códigos com vírgula). Desde 30/11/2026 mora na
+ * linha dos filtros, com 14rem (Gabriel, 30/11/2026: tudo numa linha à esquerda), e só aparece depois de consultar (Gabriel: subir o
+ * cabeçalho). Ocupa a largura que receber.
+ */
+export function CampoDeBusca({ busca, onBusca, id }: { busca: string; onBusca: (texto: string) => void; id?: string }) {
+  return (
+    <label className="relative flex w-full items-center">
+      <span className="sr-only">
+        Buscar produto, código ou vários códigos separados por vírgula (consulta ao parar de digitar)
+      </span>
+      <IconeLupa className="pointer-events-none absolute left-2.5 size-4 text-[var(--text-muted)]" />
+      <input
+        id={id}
+        type="search"
+        value={busca}
+        onChange={(e) => onBusca(e.target.value)}
+        maxLength={TAMANHO_MAXIMO_DA_BUSCA}
+        placeholder="Buscar produto"
+        title="Um produto pelo nome ou código, ou vários códigos separados por vírgula: 49555,49556,66635"
+        className={cn(
+          "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] pr-3 pl-8",
+          "text-[length:var(--fs-base)] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+        )}
+      />
+    </label>
+  );
+}

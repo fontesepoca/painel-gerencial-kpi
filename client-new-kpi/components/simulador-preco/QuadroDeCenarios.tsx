@@ -28,7 +28,7 @@ import type { AliquotaRtc, ParametrosDoCenario, TributoRtc } from "@/types/simul
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 const TH =
-  "px-2 py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
+  "px-2 py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]";
 const BOTAO_PEQUENO = cn(
   "h-8 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)] whitespace-nowrap",
   "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40",
@@ -132,10 +132,10 @@ export function QuadroDeCenarios({
                 if (c.id === "2026") {
                   return (
                     <tr key={c.id} className={linha}>
-                      <td className="px-2 py-2 font-medium whitespace-nowrap">
+                      <td className="px-2 py-2 font-medium">
                         {c.rotulo}
-                        <span className="ml-2">
-                          <SeloDoCenario natureza={c.natureza} curto />
+                        <span className="mt-1 block">
+                          <SeloDoCenario natureza={c.natureza} curto className="inline-block whitespace-nowrap" />
                         </span>
                       </td>
                       <td className="px-2 py-2 tabular">{oficiais.cbs}</td>
@@ -155,13 +155,13 @@ export function QuadroDeCenarios({
                 const padrao = c.padrao as ParametrosDoCenario;
                 return (
                   <tr key={id} className={linha}>
-                    <td className="px-2 py-2 font-medium whitespace-nowrap">
+                    <td className="px-2 py-2 font-medium">
                       {c.rotulo}
                       {/* Só o 2027 tem selo aqui (Referência TCU, 30/11/2026); os estimados já
                           trazem a faixa no topo da tela. */}
                       {c.natureza === "referencia" && (
-                        <span className="ml-2">
-                          <SeloDoCenario natureza={c.natureza} curto />
+                        <span className="mt-1 block">
+                          <SeloDoCenario natureza={c.natureza} curto className="inline-block whitespace-nowrap" />
                         </span>
                       )}
                     </td>
@@ -206,10 +206,12 @@ export function QuadroDeCenarios({
                         type="button"
                         disabled={!mudou}
                         onClick={() => onVoltarAoPadrao(id)}
-                        title={mudou ? `Volta o ${c.rotulo} aos valores da planilha v3` : "Já está no padrão"}
-                        className={BOTAO_PEQUENO}
+                        title={mudou ? `Voltar ao padrão: o ${c.rotulo} volta aos valores da planilha v3` : "Já está no padrão"}
+                        aria-label={`Voltar o ${c.rotulo} ao padrão`}
+                        // Só o ↺ (30/11/2026: o texto alargava a tabela e criava rolagem lateral).
+                        className={cn(BOTAO_PEQUENO, "px-2.5 text-[length:var(--fs-base)]")}
                       >
-                        Voltar ao padrão
+                        ↺
                       </button>
                     </td>
                   </tr>
@@ -349,7 +351,7 @@ function CampoNumero({
           }}
           title={`Padrão: ${paraCampo(padrao)}${sufixo ?? ""} · de ${paraCampo(min)} a ${paraCampo(max)}`}
           className={cn(
-            "tabular h-8 w-[6em] rounded-[var(--radius-sm)] border bg-[var(--surface-1)] px-2 text-right",
+            "tabular h-8 w-[5em] rounded-[var(--radius-sm)] border bg-[var(--surface-1)] px-2 text-right",
             "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
             invalido
               ? "border-[var(--negative)] text-[var(--negative)]"

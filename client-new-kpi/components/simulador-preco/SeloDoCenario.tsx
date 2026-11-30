@@ -33,7 +33,7 @@ const COR: Readonly<Record<NaturezaDoCenario, string>> = {
 /** O texto curto, para a tabela de parâmetros (o completo fica na dica): não alarga a tabela. */
 const TEXTO_CURTO: Readonly<Record<NaturezaDoCenario, string>> = {
   oficial: "Oficial RFB",
-  referencia: "Aguarda Senado",
+  referencia: "Aguardando Senado",
   estimativa: "Estimativa",
 };
 
@@ -41,9 +41,12 @@ export function SeloDoCenario({
   natureza,
   compacto = false,
   curto = false,
+  className,
 }: {
   natureza: NaturezaDoCenario;
   compacto?: boolean;
+  /** Para quem precisa encaixar o selo num lugar (ex.: a coluna do botão "Parâmetros"). */
+  className?: string;
   /** Texto curto: na tabela de parâmetros, que não pode ganhar barra de rolagem. */
   curto?: boolean;
 }) {
@@ -55,6 +58,7 @@ export function SeloDoCenario({
         "rounded-[var(--radius-sm)] border py-0.5 text-[length:var(--fs-apoio)] font-semibold",
         compacto || curto ? "px-1.5" : "px-2",
         COR[natureza],
+        className,
       )}
     >
       {curto ? TEXTO_CURTO[natureza] : TEXTO_DO_SELO[natureza]}
