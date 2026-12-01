@@ -26,7 +26,10 @@ filtro e consultar de novo para cada um.
 - **Front.** O `FiltrosSimulador` usa o mesmo `SelecaoDeFornecedores` do DRE, hoje travado em um
   (`lista.at(-1)`). O filtro passa a guardar a lista inteira.
 - **API.** `SimuladorPrecoFiltroDto.CodFornec` vira `Fornecedores: IReadOnlyList<int>?`. Lista
-  vazia ou nula = todos.
+  vazia ou nula = todos. **Revisto em 01/12/2026 (Gabriel): o fornecedor é obrigatório** — a API
+  recusa a lista vazia ou nula ("Escolha ao menos um fornecedor.") e o Consultar fica desligado sem
+  um. O SQL não mudou (o caminho "todos" do bind continua lá, só não é mais pedido). Testes: sp23
+  (API, seção F2) e sp6 (contra o banco).
 - **SQL.** A linha `F.CODFORNEC = DECODE(NVL(:codFornec1,0),0,P.CODFORNEC,:codFornec2)` vira
   `(:fornecedoresNulo IS NULL OR INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0)`,
   a mesma técnica do filtro de classes.

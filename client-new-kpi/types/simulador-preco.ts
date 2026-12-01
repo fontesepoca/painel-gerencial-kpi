@@ -15,7 +15,7 @@ export interface FiltroSimulador {
    */
   codFilial: string;
   /**
-   * Os códigos de fornecedor, ORDENADOS (234,500 e 500,234 são a mesma consulta). Vazio = todos.
+   * Os códigos de fornecedor, ORDENADOS (234,500 e 500,234 são a mesma consulta). Ao menos um (obrigatório desde 01/12/2026).
    * Vários desde 24/11/2026 (spec 2026-11-24-simulador-varios-fornecedores).
    */
   fornecedores: number[];

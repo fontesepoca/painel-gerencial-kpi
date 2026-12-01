@@ -4,7 +4,7 @@ import { memo, useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma, COLUNAS_DA_REFORMA } from "@/components/simulador-preco/CelulasReforma";
-import { formatarPercentualLivre, formatarValor3 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarPercentualLivre3, formatarValor4 } from "@/lib/formato";
 import {
   calcular,
   lerPreco,
@@ -13,6 +13,7 @@ import {
   percentuaisEfetivos,
   precoEfetivo,
   stEfetivo,
+  valoresDaSaida,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
@@ -406,6 +407,8 @@ const Linha = memo(function Linha({
   const indice = vl("indice");
   // D16: índice ≤ 0 (impostos + margem ≥ 100%) não tem preço que faça sentido.
   const semPreco = indice === null || indice <= 0 || prFuturo === null;
+  // Saída em R$ (Gabriel, 01/12/2026): o CMV × alíquota, "por dentro"; só exibição (sp25).
+  const saida = valoresDaSaida(semPreco ? null : prFuturo, pc);
   const variacao =
     simulado && !semPreco && p.prFinal !== null && prFinal !== null ? prFinal - p.prFinal : null;
 
@@ -514,13 +517,13 @@ const Linha = memo(function Linha({
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-center gap-1">
           {novo ? (
-            <span className="tabular py-1">{formatarValor3(p.vlUltPCompra ?? 0)}</span>
+            <span className="tabular py-1">{formatarValor4(p.vlUltPCompra ?? 0)}</span>
           ) : (
             <input
               aria-label={`Custo de compra do produto ${p.codProd}`}
               inputMode="decimal"
               value={texto}
-              placeholder={p.vlUltPCompra === null ? "" : formatarValor3(p.vlUltPCompra)}
+              placeholder={p.vlUltPCompra === null ? "" : formatarValor4(p.vlUltPCompra)}
               data-campo-preco
               onChange={(e) => onPreco(chave, e.target.value)}
               onKeyDown={(e) => {
@@ -600,10 +603,10 @@ const Linha = memo(function Linha({
       <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>{numero(vl("custoCalc"))}</td>
 
       {/* ── Saída ── */}
-      <Percentual valor={pc.margem} trocado={trocado("margem")} original={p.margem} bloco />
-      <Percentual valor={pc.percIcmsSaid} trocado={trocado("percIcmsSaid")} original={p.percIcmsSaid} />
-      <Percentual valor={pc.perPis} trocado={trocado("perPis")} original={p.perPisSaid} />
-      <Percentual valor={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsSaid} />
+      <ValorEPercentual valor={saida.margem} percentual={pc.margem} trocado={trocado("margem")} original={p.margem} bloco />
+      <ValorEPercentual valor={saida.icms} percentual={pc.percIcmsSaid} trocado={trocado("percIcmsSaid")} original={p.percIcmsSaid} />
+      <ValorEPercentual valor={saida.pis} percentual={pc.perPis} trocado={trocado("perPis")} original={p.perPisSaid} />
+      <ValorEPercentual valor={saida.cofins} percentual={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsSaid} />
       <td className={cn(TD_NUM, "col-interna")}>{indice === null ? "—" : indice.toFixed(6).replace(".", ",")}</td>
       {/* Totalizador da Saída (30/11/2026, opção A): o PR_FUTURO — o custo dividido pelo índice,
           sem o ST —, que era a 1ª coluna do Preço. */}
@@ -630,7 +633,7 @@ const Linha = memo(function Linha({
         {semPreco ? (
           <span
             className="text-[var(--warning)]"
-            title={`Impostos + margem ≥ 100%: o índice é ${indice ?? "nulo"}. O resultado da conta é ${prFinal === null ? "nulo" : formatarValor3(prFinal)}.`}
+            title={`Impostos + margem ≥ 100%: o índice é ${indice ?? "nulo"}. O resultado da conta é ${prFinal === null ? "nulo" : formatarValor4(prFinal)}.`}
           >
             — <span className="text-[length:var(--fs-apoio)]">impostos + margem ≥ 100%</span>
           </span>
@@ -645,7 +648,7 @@ const Linha = memo(function Linha({
                 title={`SQL: ${numero(p.prFinal)}`}
               >
                 {variacao > 0 ? "▲ +" : "▼ −"}
-                {formatarValor3(Math.abs(variacao))}
+                {formatarValor4(Math.abs(variacao))}
               </div>
             )}
           </>
@@ -677,19 +680,19 @@ function irParaOutroPreco(atual: HTMLInputElement, passo: 1 | -1) {
 }
 
 function numero(valor: number | null): string {
-  return valor === null ? "—" : formatarValor3(valor);
+  return valor === null ? "—" : formatarValor4(valor);
 }
 
 /**
  * Quantidade de estoque (Gabriel, 01/12/2026): sem moeda, até três casas, com separador de
  * milhar e sinal de menos. Nulo vira célula em branco (pedido do Gabriel), e não "—".
  */
-const QUANTIDADE = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+const QUANTIDADE = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 function quantidade(valor: number | null): string {
   return valor === null ? "" : QUANTIDADE.format(valor);
 }
 
-const percentual = (v: number | null) => (v === null ? "—" : `${formatarPercentualLivre(v)}%`);
+const percentual = (v: number | null) => (v === null ? "—" : `${formatarPercentualLivre3(v)}%`);
 
 /**
  * Valor em reais e, embaixo, o percentual que o gerou. Percentual trocado no quadro fica em azul,
@@ -721,31 +724,6 @@ function ValorEPercentual({
       <div className={cn("text-[length:var(--fs-apoio)]", trocado ? "font-medium text-[var(--primary)]" : "text-[var(--text-muted)]")}>
         {percentual(pct)}
       </div>
-    </td>
-  );
-}
-
-function Percentual({
-  valor,
-  trocado,
-  original,
-  bloco,
-}: {
-  valor: number | null;
-  trocado?: boolean;
-  original?: number | null;
-  bloco?: boolean;
-}) {
-  return (
-    <td
-      className={cn(
-        TD_NUM,
-        bloco ? "col-bloco" : "col-interna",
-        trocado ? "font-medium text-[var(--primary)]" : "text-[var(--text-secondary)]",
-      )}
-      title={trocado ? `Alterado no quadro · SQL: ${percentual(original ?? null)}` : undefined}
-    >
-      {percentual(valor)}
     </td>
   );
 }

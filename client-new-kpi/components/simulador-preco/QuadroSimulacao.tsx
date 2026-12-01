@@ -302,7 +302,8 @@ export function QuadroSimulacao(props: Props) {
   // (Gabriel, 30/11/2026: quadro sem rolagem — no produto do cadastro eles vão em grupos.)
   const campoPreco = (className?: string) => (
     <Campo
-      rotulo="Custo de compra (R$)"
+      rotulo="Custo (R$)"
+      rotuloCompleto="Custo de compra (R$)"
       className={className}
       erro={precoInvalido ? "Custo inválido." : faltaPreco ? "Informe o custo." : undefined}
       alterado={p !== null && !precoInvalido && precoUsado !== referencia.preco}
@@ -392,7 +393,7 @@ export function QuadroSimulacao(props: Props) {
 
   // Os 4 campos numéricos da Reforma (só no produto do cadastro).
   const camposReformaNum = Object.fromEntries(
-    CAMPOS_DA_REFORMA.map(({ campo: c, rotulo, info }) => {
+    CAMPOS_DA_REFORMA.map(({ campo: c, rotulo, rotuloCompleto, info }) => {
       const lido = lerCampoDaReforma(c, reformaTexto[c]);
       const invalido = Number.isNaN(lido);
       const alterado = !invalido && (lido ?? 0) !== 0;
@@ -414,7 +415,8 @@ export function QuadroSimulacao(props: Props) {
       if (travado !== null) {
         return [
           c,
-          <Campo key={c} rotulo={rotulo} info={travado.dica} nota="do total" notaDica={travado.dica}>
+          <Campo key={c} rotulo={rotulo}
+          rotuloCompleto={rotuloCompleto} info={travado.dica} nota="do total" notaDica={travado.dica}>
             {(id) => (
               <input
                 id={id}
@@ -435,6 +437,7 @@ export function QuadroSimulacao(props: Props) {
         <Campo
           key={c}
           rotulo={rotulo}
+          rotuloCompleto={rotuloCompleto}
           info={info}
           erro={invalido ? (c === "verbaPct" ? "Percentual entre 0 e 100." : "Valor inválido.") : undefined}
           alterado={alterado}
@@ -481,6 +484,9 @@ export function QuadroSimulacao(props: Props) {
       )}
     >
       <form
+        // Sem o autocompletar do navegador nos campos de número (01/12/2026): a lista "123" que ele
+        // abria por cima do campo cobria o quadro.
+        autoComplete="off"
         onSubmit={(e) => {
           e.preventDefault();
           confirmar();
@@ -595,7 +601,9 @@ export function QuadroSimulacao(props: Props) {
             // cor do PRÓPRIO campo (as cores das tabelas logo abaixo); o grupo é só semântico
             // (`display: contents`), sem largura nenhuma. Continua grudado no topo ao rolar.
             <div className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] py-2">
-              <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-1.5">
+              {/* `gap-y-5`: o espaço entre as linhas recebe o estado de cada campo (SQL, Padrão, erro, nota),
+                  que fica embaixo do campo sem empurrar nada (Gabriel, 01/12/2026). */}
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-x-1.5 gap-y-5 pb-4">
                 <Grupo nome="Compra" cor="compra">
                   {campoPreco()}
                   {campoSt()}
@@ -620,7 +628,7 @@ export function QuadroSimulacao(props: Props) {
                   {camposReformaNum.qtdComprada}
                   {camposReformaNum.qtdBonificada}
                   <Campo
-                    rotulo="Bonif. gera crédito?"
+                    rotulo="Bonif. crédito?"
                     rotuloCompleto="Bonificação gera crédito?"
                     info="D16. Padrão: NÃO."
                     alterado={reformaTexto.bonifGeraCredito}
@@ -644,7 +652,8 @@ export function QuadroSimulacao(props: Props) {
                   {/* D13 sem padrão (Gabriel, 01/12/2026): começa vazio, e com verba % o comprador
                       TEM de escolher — sem a base, o Confirmar fica travado. */}
                   <Campo
-                    rotulo="Base da verba"
+                    rotulo="Base verba"
+                    rotuloCompleto="Base da verba"
                     info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio. Sem padrão: obrigatória quando há verba %."
                     erro={faltaBaseVerba ? "escolha NET ou GROSS" : undefined}
                   >
@@ -683,6 +692,8 @@ export function QuadroSimulacao(props: Props) {
               {negociacao !== null && familia !== null && (
                 <p
                   title={textoDaFamilia(familia, negociacao.resumo, participa).extenso}
+                  // O `pb-4` da grade acima abre o espaço do texto embaixo dos campos da última linha
+                  // (SQL, Padrão, nota), que antes ficava por cima desta linha (Gabriel, 01/12/2026).
                   className="min-w-0 truncate text-[length:var(--fs-apoio)] text-[var(--text-muted)]"
                 >
                   Totais da negociação: {textoDaFamilia(familia, negociacao.resumo, participa).curto}
@@ -846,8 +857,11 @@ function Campo({
   const extenso = rotuloCompleto ?? rotulo;
   const textoDoEstado = erro ?? (alterado ? (textoAlterado ?? `SQL ${original}`) : undefined);
   return (
+    // `relative`: o estado do campo (SQL x ↺, Padrão x, erro, nota) fica EMBAIXO do campo, por cima
+    // do espaço entre as linhas da grade (Gabriel, 01/12/2026) — não empurra nada nem disputa a
+    // linha do rótulo, que antes cortava ("CUSTO DE COM…", "Q… informe p/ ratear").
     <div
-      className={cn("flex min-w-0 flex-col gap-1", fundo !== null && "rounded-[var(--radius-md)] p-1.5", className)}
+      className={cn("relative flex min-w-0 flex-col gap-1", fundo !== null && "rounded-[var(--radius-md)] p-1.5", className)}
       style={fundo !== null ? { backgroundColor: fundo } : undefined}
     >
       <div className="flex min-w-0 items-center gap-x-1.5 leading-tight">
@@ -855,29 +869,34 @@ function Campo({
           htmlFor={id}
           title={info ? `${extenso} — ${info}` : extenso}
           className={cn(
-            "min-w-0 truncate text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
+            "flex min-w-0 items-center text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
             info && "cursor-help",
           )}
         >
-          {extenso !== rotulo ? (
-            <>
-              <span aria-hidden>{rotulo}</span>
-              <span className="sr-only">{extenso}</span>
-            </>
-          ) : (
-            rotulo
-          )}
+          {/* O texto encolhe com reticências; o ⓘ fica sempre inteiro ao lado. */}
+          <span className="min-w-0 truncate">
+            {extenso !== rotulo ? (
+              <>
+                <span aria-hidden>{rotulo}</span>
+                <span className="sr-only">{extenso}</span>
+              </>
+            ) : (
+              rotulo
+            )}
+          </span>
           {info && (
-            <span aria-hidden className="ml-1 normal-case tracking-normal">
+            <span aria-hidden className="ml-1 shrink-0 normal-case tracking-normal">
               ⓘ
             </span>
           )}
         </label>
         {/* A explicação fica na dica do rótulo (não ocupa altura); aqui só para leitor de tela. */}
         {info && <span className="sr-only">{info}</span>}
-        {temEstado && (
-          // Não encolhe enquanto o rótulo puder encolher; no limite, nunca passa da largura do campo.
-          <span className="ml-auto flex max-w-full min-w-0 shrink-0 items-center gap-x-1 whitespace-nowrap text-[length:var(--fs-rotulo)]">
+        {/* (o estado do campo saiu daqui: vai embaixo, ver o fim do componente) */}
+      </div>
+      {children(id)}
+      {temEstado && (
+          <span className="absolute inset-x-1.5 top-full z-[1] mt-px flex min-w-0 items-center gap-x-1 whitespace-nowrap text-[length:var(--fs-rotulo)] leading-tight">
             {textoDoEstado !== undefined && (
               <span
                 title={textoDoEstado}
@@ -902,9 +921,7 @@ function Campo({
               </span>
             )}
           </span>
-        )}
-      </div>
-      {children(id)}
+      )}
     </div>
   );
 }
@@ -945,8 +962,8 @@ const COR_DO_GRUPO = {
 
 /** Os rótulos abreviados dos percentuais (Gabriel, 01/12/2026: uma linha só); o inteiro vai na dica. */
 const ROTULO_CURTO: Partial<Record<CampoPercentual, string>> = {
-  percIcmsEnt: "ICMS entrada",
-  percBaseRedEnt: "Red. base ICMS",
+  percIcmsEnt: "ICMS ent.",
+  percBaseRedEnt: "Red. ICMS",
   percIcmsSaid: "ICMS saída",
 };
 
@@ -995,12 +1012,12 @@ type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
 
 /** Os 4 campos de número, na ordem do quadro. Padrão de todos: 0 (vazio). */
 
-const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; info?: string }> = [
+const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; rotuloCompleto?: string; info?: string }> = [
   // "Qtd. negociada", e não "comprada" (Gabriel, 01/12/2026). O campo interno segue `qtdComprada`.
   { campo: "qtdComprada", rotulo: "Qtd. negociada", info: "As unidades pagas na negociação. Sem quantidades: sem rateio." },
   { campo: "qtdBonificada", rotulo: "Qtd. bonificada" },
   { campo: "verbaPct", rotulo: "Verba (%)" },
-  { campo: "verbaFixa", rotulo: "Verba fixa (R$/un)" },
+  { campo: "verbaFixa", rotulo: "Verba R$/un", rotuloCompleto: "Verba fixa (R$/un)" },
 ];
 
 function paraTextoDaReforma(r: CamposDaReforma | undefined): CamposDaReformaEmTexto {

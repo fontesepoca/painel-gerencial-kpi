@@ -440,6 +440,16 @@ Pedido do Gabriel: além da bonificação e da verba **por produto**, a negocia�
   quando o comprador confirma o quadro. Os ajustes antigos não têm família e **ficam fora dos
   totais** até o produto ser reaberto e confirmado.
 
+### Casas decimais e Saída em R$ (01/12/2026)
+
+- **Uma casa a mais** (Gabriel): grade com R$ em 4 casas e % em 3 a 5; CBS/IBS da Reforma em 3;
+  NET, GROSS e diferenças em 4; no quadro, o total das tabelas e o NET/GROSS em 4. Só exibição —
+  as colunas do SQL continuam arredondadas em 3, então a 4ª casa delas sai 0.
+- **Saída em R$ na grade** (Gabriel): Margem, ICMS, PIS e COFINS de saída mostram o valor em cima
+  e o % embaixo, como a Entrada. Valor = preço futuro (CMV, sem o ST) × alíquota ÷ 100, 3 casas
+  ("por dentro"); PIS/COFINS mantêm o sinal. Não é coluna do SQL. Conta: `valoresDaSaida` em
+  `lib/simuladorPreco.ts`; teste: sp25.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

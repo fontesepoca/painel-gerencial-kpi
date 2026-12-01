@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentualLivre, formatarValor, formatarValor3 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor3, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
@@ -86,7 +86,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
   }
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
-  const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${formatarPercentualLivre(v)}%`);
+  const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${pctTabela(v)}%`);
   const n = (v: number | null | undefined) => v ?? 0;
   const simNao = (b: boolean) => (b ? "sim" : "não");
 
@@ -215,7 +215,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
   const maxLinhas = Math.max(...categorias.map((c) => c.itens.length));
   const total = r.precoNovo;
   const peso = (v: number | null | undefined) =>
-    total === null || total === 0 || v === null || v === undefined ? "" : `${formatarPercentualLivre(Math.round((v / total) * 10000) / 100)}%`;
+    total === null || total === 0 || v === null || v === undefined ? "" : `${pctTabela((v / total) * 100, 3)}%`;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
@@ -265,7 +265,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
                       um número: assim nenhum valor some nem invade a coluna vizinha. */}
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right">{i.aliquota ?? ""}</td>
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right whitespace-nowrap">
-                    {i.valor === null || i.valor === undefined ? "" : i.casas === 2 ? formatarValor(i.valor) : formatarValor3(i.valor)}
+                    {i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, i.casas === 2 ? 3 : 4)}
                   </td>
                   <td className="border-l border-[var(--border)] tabular py-px pr-2 pl-1 text-right whitespace-nowrap">{i.semPeso ? "" : peso(i.valor)}</td>
                 </tr>
@@ -290,7 +290,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 rounded-[var(--radius-md)] bg-[var(--positive-glow)] px-3 py-1">
         <span className="flex items-baseline gap-3 font-semibold">
           <span>= Preço depois reforma (AR)</span>
-          <span className="tabular text-[length:var(--fs-titulo)] leading-tight">{total === null ? "" : formatarValor3(total)}</span>
+          <span className="tabular text-[length:var(--fs-titulo)] leading-tight">{total === null ? "" : formatarValor4(total)}</span>
           {total !== null && <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">100%</span>}
         </span>
         {total === null ? (
@@ -299,7 +299,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
           reforma.difReais !== null && (
             <span
               className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]"
-              title={reforma.prFinal === null ? undefined : `Preço antes reforma: ${formatarValor3(reforma.prFinal)}`}
+              title={reforma.prFinal === null ? undefined : `Preço antes reforma: ${formatarValor4(reforma.prFinal)}`}
             >
               Contra o preço antes reforma: {textoDiferenca(reforma.difReais)}
               {reforma.difPct !== null && ` (${textoDiferenca(reforma.difPct, "%")})`}
@@ -321,7 +321,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         ).map(([rotulo, valor, dica]) => (
           <div key={rotulo} className="flex items-baseline gap-1.5" title={dica}>
             <dt className="text-[var(--text-muted)]">{rotulo}</dt>
-            <dd className="tabular font-semibold text-[var(--text-primary)]">{valor === null ? "" : formatarValor3(valor)}</dd>
+            <dd className="tabular font-semibold text-[var(--text-primary)]">{valor === null ? "" : formatarValor4(valor)}</dd>
           </div>
         ))}
       </dl>
@@ -398,3 +398,26 @@ const COR_DA_CATEGORIA = {
   azul: { forte: "var(--faixa-azul)", leve: "var(--faixa-azul-leve)" },
   preco: { forte: "var(--positive-glow)", leve: "transparent" },
 } as const;
+
+/**
+ * Os números das tabelas do quadro com UMA CASA A MAIS (Gabriel, 01/12/2026): R$ com 4 casas
+ * (CBS e IBS com 3 — a Receita arredonda a 2, então a terceira mostra esse arredondamento),
+ * alíquotas de 3 a 5 casas e o "% sobre preço final" com 3. Só exibição: a conta continua exata.
+ * Negativo entre parênteses, como o resto do simulador.
+ */
+const FORMATOS_VALOR = new Map<number, Intl.NumberFormat>();
+function valorTabela(valor: number, casas: number): string {
+  let f = FORMATOS_VALOR.get(casas);
+  if (!f) {
+    f = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    FORMATOS_VALOR.set(casas, f);
+  }
+  const texto = f.format(Math.abs(valor));
+  return valor < 0 ? `(${texto})` : texto;
+}
+
+const PCT_LIVRE = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
+function pctTabela(valor: number, casasFixas?: number): string {
+  const texto = casasFixas === undefined ? PCT_LIVRE.format(Math.abs(valor)) : valorTabela(Math.abs(valor), casasFixas);
+  return valor < 0 ? `(${texto})` : texto;
+}

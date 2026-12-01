@@ -183,6 +183,32 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
   };
 }
 
+/** A margem e os tributos de saída em R$ (nulos quando não há preço futuro). */
+export interface ValoresDaSaida {
+  margem: number | null;
+  icms: number | null;
+  pis: number | null;
+  cofins: number | null;
+}
+
+/**
+ * Os valores em R$ da Saída na grade (Gabriel, 01/12/2026). Os tributos de saída são "por dentro":
+ * cada parcela é o preço futuro (o CMV, sem o ST) × a alíquota ÷ 100, com 3 casas. PIS e COFINS
+ * mantêm o sinal, como no índice. Só exibição: não é coluna do SQL, a `sp8` não confere. Teste: sp25.
+ */
+export function valoresDaSaida(prFuturo: number | null, pc: PercentuaisDaLinha): ValoresDaSaida {
+  if (prFuturo === null) return { margem: null, icms: null, pis: null, cofins: null };
+  const preco = de(prFuturo);
+  const parcela = (pct: number | null | undefined) =>
+    paraNumero(arredondar(porCento(multiplicar(preco, nvl0(pct))), 3));
+  return {
+    margem: parcela(pc.margem),
+    icms: parcela(pc.percIcmsSaid),
+    pis: parcela(pc.perPis),
+    cofins: parcela(pc.perCofins),
+  };
+}
+
 /** As colunas que {@link calcular} produz — é o que a `sp8` confere contra o SQL. */
 export const COLUNAS_CALCULADAS = [
   "vlUltPCompra",

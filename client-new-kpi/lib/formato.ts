@@ -31,7 +31,7 @@ export function formatarValor(valor: number): string {
  * casa de uma variação percentual não muda decisão nenhuma. `19,5` guarda a ordem de
  * grandeza e o sentido do arredondamento, que é o que se lê num relatório impresso.
  */
-export function formatarPercentual(valor: number | null, casas: 0 | 1 | 2 | 3 = 3): string {
+export function formatarPercentual(valor: number | null, casas: 0 | 1 | 2 | 3 | 4 = 3): string {
   if (valor === null) return "";
   const texto = valor.toFixed(casas).replace(".", ",").replace("-", "");
   return valor < 0 ? `(${texto})` : texto;
@@ -107,4 +107,29 @@ export function formatarDuracao(ms: number): string {
   if (segundos < 60) return `${segundos} s`;
   const minutos = Math.floor(segundos / 60);
   return `${minutos} min ${segundos % 60} s`;
+}
+
+const DEZ_MILESIMOS = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 4,
+});
+
+/**
+ * Valor com QUATRO casas, negativo entre parênteses — o simulador de preço com uma casa a mais
+ * (Gabriel, 01/12/2026). Nas colunas que vêm do SQL (arredondadas em 3), a quarta casa sai 0.
+ */
+export function formatarValor4(valor: number): string {
+  const texto = DEZ_MILESIMOS.format(Math.abs(valor));
+  return valor < 0 ? `(${texto})` : texto;
+}
+
+const PERCENTUAL_LIVRE_3 = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 5,
+});
+
+/** Percentual de três a cinco casas (o `formatarPercentualLivre` com uma casa a mais, 01/12/2026). */
+export function formatarPercentualLivre3(valor: number): string {
+  const texto = PERCENTUAL_LIVRE_3.format(Math.abs(valor));
+  return valor < 0 ? `(${texto})` : texto;
 }
