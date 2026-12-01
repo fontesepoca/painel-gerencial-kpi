@@ -125,16 +125,21 @@ export interface ResultadoReforma {
   faltaQtdComprada: boolean;
   /**
    * Por que o preço novo é nulo, quando há alíquota: "indice" = impostos + margem ≥ 100%;
-   * "custo" = custo líquido ≤ 0 (a verba passa do custo). Nulo quando há preço, ou quando falta
-   * a alíquota (aí quem chama já mostra a situação da calculadora).
+   * "custo" = custo líquido ≤ 0 (a verba passa do custo); "baseVerba" = há verba % e nenhuma base
+   * (NET ou GROSS) escolhida — D13, sem padrão desde 01/12/2026. Nulo quando há preço, ou quando
+   * falta a alíquota (aí quem chama já mostra a situação da calculadora).
    */
-  semPrecoPor: "indice" | "custo" | null;
+  semPrecoPor: MotivoSemPreco | null;
 }
 
+/** Por que não há preço novo. */
+export type MotivoSemPreco = "indice" | "custo" | "baseVerba";
+
 /** O texto de cada motivo de não haver preço novo (grade e quadro usam o mesmo). */
-export const MOTIVO_SEM_PRECO: Readonly<Record<"indice" | "custo", string>> = {
+export const MOTIVO_SEM_PRECO: Readonly<Record<MotivoSemPreco, string>> = {
   indice: "impostos + margem ≥ 100% no cenário",
   custo: "a verba passa do custo (custo líquido ≤ 0)",
+  baseVerba: "escolha NET ou GROSS para a verba",
 };
 
 // ── Fração exata ──────────────────────────────────────────────────────────────
@@ -291,8 +296,25 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const custoNet = menos(menos(baseEntrada, creditoCbs), creditoIbs);
 
   // (AC) Verba (D13): NET = Y × verba% + fixa; GROSS = N × verba% + fixa. Nunca muda a base de crédito.
+  // A base NÃO tem padrão (Gabriel, 01/12/2026): com verba % e sem base escolhida, não há verba
+  // nem preço novo — o quadro pede a escolha. A verba fixa não depende da base.
+  const verbaPct = deNumero(campos.verbaPct ?? 0);
+  if (verbaPct.n > 0n && campos.baseVerba !== "NET" && campos.baseVerba !== "GROSS") {
+    return {
+      ...inicio,
+      ...semAliquota,
+      efetivaCbs: paraNumero(efetivaCbs),
+      efetivaIbs: paraNumero(efetivaIbs),
+      creditoCbs: exibir(creditoCbs),
+      creditoIbs: exibir(creditoIbs),
+      custoNet: exibir(custoNet),
+      regimeNaoInformado,
+      faltaQtdComprada,
+      semPrecoPor: "baseVerba",
+    };
+  }
   const baseDaVerba = campos.baseVerba === "GROSS" ? precoMedio : custoNet;
-  const verba = mais(vezes(baseDaVerba, pct(deNumero(campos.verbaPct ?? 0))), deNumero(campos.verbaFixa ?? 0));
+  const verba = mais(vezes(baseDaVerba, pct(verbaPct)), deNumero(campos.verbaFixa ?? 0));
 
   // (AD) Custo líquido: Y − AC.
   const custoLiquido = menos(custoNet, verba);
@@ -365,4 +387,22 @@ export function diferencas(
     reais: paraNumero(arredondar(diferenca, 3)),
     pct: paraNumero(dividirArredondando(multiplicar(diferenca, de(100)), de(prFinal), 3)),
   };
+}
+
+/**
+ * O preço NET ANTES da reforma (Gabriel, 01/12/2026: NET sem tributos, GROSS com todos): o preço
+ * futuro do SQL v2 sem o ICMS, o PIS, a COFINS e a CBS de saída — ou seja, custo + margem.
+ * `custoCalc × (1 − tributos de saída) ÷ índice`, com o índice CRU, como o `PR_FUTURO`; 3 casas.
+ * Nulo quando o índice é ≤ 0 (o preço de hoje também não existe). O GROSS antes é o `prFinal`.
+ *
+ * Depois da reforma, o NET é a base de saída (`ResultadoReforma.baseSaida`): custo líquido +
+ * margem; o GROSS é o `precoNovo`.
+ */
+export function netAntesDaReforma(linha: LinhaCalculada, pc: PercentuaisDaLinha): number | null {
+  const v = (x: number | null) => de(x ?? 0);
+  const tributos = somar(somar(somar(v(pc.percIcmsSaid), v(pc.perPis)), v(pc.perCofins)), v(pc.percCbs));
+  const indice = subtrair(de(1), porCento(somar(v(pc.margem), tributos)));
+  if (indice.m <= 0n) return null;
+  const semTributos = multiplicar(v(linha.custoCalc), subtrair(de(1), porCento(tributos)));
+  return paraNumero(dividirArredondando(semTributos, indice, 3));
 }

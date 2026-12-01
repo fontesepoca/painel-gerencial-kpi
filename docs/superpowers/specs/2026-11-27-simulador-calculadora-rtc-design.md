@@ -269,7 +269,8 @@ contas aparecem no quadro do produto (abaixo). As colunas de hoje não mudam.
 **No quadro do produto (o modal de edição):**
 - **Campos novos**, por linha: quantidade comprada, quantidade bonificada,
   "Bonificação gera crédito?" (padrão NÃO), verba %, verba fixa (R$/un), base da verba
-  NET/GROSS (padrão NET).
+  NET/GROSS (~~padrão NET~~ sem padrão desde 01/12/2026, Gabriel: começa vazia e é obrigatória
+  quando há verba %; sem ela, o Confirmar trava e o preço novo vira "—").
 - **A memória de cálculo** do cenário escolhido, passo a passo, como a aba
   `Simulador_Individual`, com o fundamento legal da calculadora quando houver.
 - Os campos novos entram no `AjusteDaLinha`, e seguem o mesmo caminho das edições de hoje:

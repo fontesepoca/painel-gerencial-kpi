@@ -9,6 +9,7 @@
  *   - a ordem da spec e o OFFSET/FETCH;
  *   - o ESCAPE da busca (% e _ digitados são texto, não curinga);
  *   - os LEFT JOIN de fora do SQL v2: fornecedor (24/11) e classe de tributação + CST (25/11).
+ *   - o LEFT JOIN da PCEST (estoque, 01/12/2026), também por fora e fora da numeração.
  *
  * E, o mais importante: que a sequência de `:binds` do texto final é IGUAL à sequência de
  * `parametros.Add(...)` em `ConsultarPaginaAsync`. O ODP.NET liga por POSIÇÃO; um Add fora de
@@ -97,6 +98,18 @@ if (paginada !== undefined) {
     "liga PCTRIBUTACAO por LEFT JOIN pelo código de tributação, no nível que numera");
   ok(/TO_CHAR\(TR2\.CCLASSTRIB\) AS CCLASSTRIB\b/.test(p) && /TO_CHAR\(TR2\.CST\) AS CST\b/.test(p),
     "traz CCLASSTRIB e CST com aliases que o Dapper casa");
+
+  // O estoque (Gabriel, 01/12/2026): LEFT JOIN PCEST por produto + filial, por fora do SQL v3 e
+  // fora do ROW_NUMBER. Uma linha por CODPROD + CODFILIAL na PCEST: o join não repete produto.
+  ok(/LEFT JOIN PCEST ES ON ES\.CODPROD = C\.CODPROD AND ES\.CODFILIAL = C\.CODFILIAL\b/.test(p),
+    "liga PCEST por LEFT JOIN pelo produto e pela filial da linha");
+  ok(/ES\.QTESTGER AS QTESTGER\b/.test(p) && /ES\.QTRESERV AS QTRESERV\b/.test(p) &&
+      /ES\.QTBLOQUEADA AS QTBLOQUEADA\b/.test(p),
+    "traz QTESTGER, QTRESERV e QTBLOQUEADA com aliases que o Dapper casa");
+  ok(/CASE WHEN ES\.CODPROD IS NULL THEN NULL ELSE NVL\(ES\.QTESTGER,0\) - NVL\(ES\.QTRESERV,0\) - NVL\(ES\.QTBLOQUEADA,0\) END AS ESTOQUEDISPONIVEL\b/.test(p),
+    "o disponível é ger. - reserv. - bloq., e nulo sem linha na PCEST");
+  ok(!ordemDaNumeracao.includes("ES.") && !ordemDaNumeracao.includes("ESTOQUE"),
+    "o estoque não entra na numeração das repetições");
 }
 
 // ── A ordem dos binds ─────────────────────────────────────────────────────────

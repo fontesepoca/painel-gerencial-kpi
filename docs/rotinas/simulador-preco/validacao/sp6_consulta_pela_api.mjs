@@ -13,7 +13,7 @@
 //   - as recusas: página 0, classe "D", busca de 61 caracteres, 501 códigos, fornecedor 0 ou
 //     negativo, 51 fornecedores;
 //   - vários fornecedores (24/11/2026): com dois ou mais na linha de comando ("234,500"), o
-//     total da lista é a soma dos totais de cada um; sem nenhum, a lista vazia = todos;
+//     total da lista é a soma dos totais de cada um; a lista vazia é recusada (fornecedor obrigatório desde 01/12/2026);
 //   - coluna sempre nula ou zero (alias que o Dapper não casou — armadilha 4 da 9815);
 //   - a REGIÃO DO VÍNCULO (25/11/2026, spec 2026-11-25-simulador-regiao-pelo-vinculo-do-
 //     comprador): a região não vai mais no pedido. A resposta traz `numRegiao`, e ela tem de
@@ -29,9 +29,9 @@
 //
 //   node --env-file=.env.validacao \
 //     --import ./docs/rotinas/9815-dre-gerencial/validacao/_autenticar.mjs \
-//     docs/rotinas/simulador-preco/validacao/sp6_consulta_pela_api.mjs <filial> [fornecedores, ex.: 234,500 ou -] [filial sem vínculo]
+//     docs/rotinas/simulador-preco/validacao/sp6_consulta_pela_api.mjs <filial> <fornecedores, ex.: 234,500> [filial sem vínculo]
 //
-// Use "-" no lugar dos fornecedores para "todos" quando for passar a filial sem vínculo.
+// Os fornecedores são obrigatórios desde 01/12/2026 (antes, "-" era "todos").
 // ============================================================================
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,8 +42,8 @@ const API = process.env.API ?? "http://localhost:5207";
 const [codFilial, argFornecedores, filialSemVinculo] = process.argv.slice(2);
 const fornecedor = argFornecedores && argFornecedores !== "-" ? argFornecedores : undefined;
 
-if (!codFilial) {
-  console.error("Uso: sp6_consulta_pela_api.mjs <filial> [fornecedores, ex.: 234,500 ou -] [filial sem vínculo]");
+if (!codFilial || !fornecedor) {
+  console.error("Uso: sp6_consulta_pela_api.mjs <filial> <fornecedores, ex.: 234,500> [filial sem vínculo]");
   process.exit(2);
 }
 
@@ -81,7 +81,9 @@ if (p1.erro) {
   process.exit(1);
 }
 const regiao = p1.numRegiao;
-const ehAMedicao = codFilial === "7" && regiao === 90 && !fornecedor;
+// Com o fornecedor obrigatório (01/12/2026) a consulta inteira da filial não existe mais, e as
+// medições de 24/11 (9.811, VANISH 32, classe A 1.102) deixam de ser conferidas: só impressas.
+const ehAMedicao = false;
 console.log(`Base: ${p1.base?.rotulo} · filial ${codFilial} · região ${regiao} (do vínculo)` +
   (fornecedor ? ` · fornecedores ${fornecedor}` : ""));
 console.log(`Página 1: ${p1.segundos} s · ${p1.pagina.itens.length} linhas · total ${p1.pagina.totalItens} · ${p1.pagina.totalPaginas} páginas\n`);
@@ -191,9 +193,9 @@ if (filtro.fornecedores.length >= 2) {
   ok(soma === p1.pagina.totalItens, "o total da lista = a soma dos totais de cada fornecedor",
     `lista ${p1.pagina.totalItens}, soma ${soma}`);
 }
-if (filtro.fornecedores.length === 0) {
+{
   const vazia = await pedir({ pagina: 1, fornecedores: [] });
-  ok(!vazia.erro && vazia.pagina.totalItens === p1.pagina.totalItens, "lista vazia de fornecedores = todos");
+  ok(vazia.erro === "Escolha ao menos um fornecedor.", "lista vazia de fornecedores é recusada (obrigatório)", vazia.erro ?? "veio sucesso");
 }
 
 // ── Recusas ──────────────────────────────────────────────────────────────────

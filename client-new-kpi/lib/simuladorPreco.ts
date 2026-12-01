@@ -183,6 +183,32 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
   };
 }
 
+/** A margem e os tributos de saída em R$ (nulos quando não há preço futuro). */
+export interface ValoresDaSaida {
+  margem: number | null;
+  icms: number | null;
+  pis: number | null;
+  cofins: number | null;
+}
+
+/**
+ * Os valores em R$ da Saída na grade (Gabriel, 01/12/2026). Os tributos de saída são "por dentro":
+ * cada parcela é o preço futuro (o CMV, sem o ST) × a alíquota ÷ 100, com 3 casas. PIS e COFINS
+ * mantêm o sinal, como no índice. Só exibição: não é coluna do SQL, a `sp8` não confere. Teste: sp25.
+ */
+export function valoresDaSaida(prFuturo: number | null, pc: PercentuaisDaLinha): ValoresDaSaida {
+  if (prFuturo === null) return { margem: null, icms: null, pis: null, cofins: null };
+  const preco = de(prFuturo);
+  const parcela = (pct: number | null | undefined) =>
+    paraNumero(arredondar(porCento(multiplicar(preco, nvl0(pct))), 3));
+  return {
+    margem: parcela(pc.margem),
+    icms: parcela(pc.percIcmsSaid),
+    pis: parcela(pc.perPis),
+    cofins: parcela(pc.perCofins),
+  };
+}
+
 /** As colunas que {@link calcular} produz — é o que a `sp8` confere contra o SQL. */
 export const COLUNAS_CALCULADAS = [
   "vlUltPCompra",
@@ -232,8 +258,9 @@ export function ajusteVazio(ajuste: AjusteDaLinha | undefined): boolean {
 
 /**
  * Os campos da Reforma estão todos no padrão (ou ausentes)? Padrão: quantidades 0, bonificação
- * NÃO gera crédito, verba 0 e base NET. Uma `reforma` só com padrões NÃO é simulação — e o
- * `ajusteVazio` a limpa do armazenamento.
+ * NÃO gera crédito e verba 0. A base da verba (D13) não tem padrão desde 01/12/2026 (Gabriel):
+ * com verba % 0 ela não importa e não conta; com verba % > 0 a verba já tira do padrão. Uma
+ * `reforma` só com padrões NÃO é simulação — e o `ajusteVazio` a limpa do armazenamento.
  */
 export function reformaPadrao(r: CamposDaReforma | undefined): boolean {
   return (
@@ -242,8 +269,7 @@ export function reformaPadrao(r: CamposDaReforma | undefined): boolean {
       (r.qtdBonificada ?? 0) === 0 &&
       (r.bonifGeraCredito ?? false) === false &&
       (r.verbaPct ?? 0) === 0 &&
-      (r.verbaFixa ?? 0) === 0 &&
-      (r.baseVerba ?? "NET") === "NET")
+      (r.verbaFixa ?? 0) === 0)
   );
 }
 
@@ -385,6 +411,13 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     cst: null,
     classeComissao: null,
     simplesNacional: null,
+    // Produto novo fica fora dos totais da negociação, como do resto da Reforma.
+    codFornecPrinc: null,
+    // Produto novo não tem estoque (Gabriel, 01/12/2026): as células ficam em branco.
+    qtEstGer: null,
+    qtReserv: null,
+    qtBloqueada: null,
+    estoqueDisponivel: null,
     descricao: n.descricao,
     classeVenda: null,
     ncm: null,

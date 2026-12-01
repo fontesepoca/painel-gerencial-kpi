@@ -53,7 +53,9 @@ VinculoDeRegiao[] Cadastro() =>
     return (new SimuladorPrecoService(repo), repo);
 }
 
-static SimuladorPrecoFiltroDto F(string filial, int? regiao) => new(filial, null, NumRegiao: regiao);
+// Fornecedor obrigatório desde 01/12/2026: todo pedido válido leva um.
+int[] Fornecedor = [815];
+SimuladorPrecoFiltroDto F(string filial, int? regiao) => new(filial, Fornecedor, NumRegiao: regiao);
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 Console.WriteLine("A — sem região no pedido: a do vínculo da filial, como hoje");
@@ -65,7 +67,7 @@ Console.WriteLine("A — sem região no pedido: a do vínculo da filial, como ho
     Conferir("a resposta devolve a região 1", r.Valor?.NumRegiao == 1);
 
     var (s2, repo2) = Montar();
-    var r2 = await s2.ConsultarAsync(new SimuladorPrecoFiltroDto("12", null), Matricula);
+    var r2 = await s2.ConsultarAsync(new SimuladorPrecoFiltroDto("12", Fornecedor), Matricula);
     Conferir("o pedido de antes (sem o campo) continua valendo", r2.Sucesso && r2.Valor!.NumRegiao == 1 && repo2.RegioesConsultadas.SequenceEqual([1]));
 }
 
@@ -151,9 +153,22 @@ Console.WriteLine("F — as recusas de hoje continuam");
     Conferir("nenhuma foi à consulta pesada", repo.RegioesConsultadas.Count == 0 && repo2.RegioesConsultadas.Count == 0);
 
     var (s3, repo3) = Montar();
-    var paginaRuim = await s3.ConsultarAsync(new SimuladorPrecoFiltroDto("7", null, Pagina: 0, NumRegiao: 3), Matricula);
+    var paginaRuim = await s3.ConsultarAsync(new SimuladorPrecoFiltroDto("7", Fornecedor, Pagina: 0, NumRegiao: 3), Matricula);
     Conferir("página inválida recusada antes da região (sem ler os vínculos)",
         paginaRuim.Erro == "Página inválida." && repo3.LeiturasDeVinculos == 0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("F2 — fornecedor obrigatório (Gabriel, 01/12/2026)");
+{
+    var (s, repo) = Montar();
+    var nulo = await s.ConsultarAsync(new SimuladorPrecoFiltroDto("7", null), Matricula);
+    var vazio = await s.ConsultarAsync(new SimuladorPrecoFiltroDto("7", []), Matricula);
+    Conferir("sem fornecedor (nulo) recusado",
+        nulo.Falha && nulo.TipoErro == ResultErrorType.Validacao && nulo.Erro == "Escolha ao menos um fornecedor.");
+    Conferir("lista vazia recusada (não é mais \"todos\")",
+        vazio.Falha && vazio.Erro == "Escolha ao menos um fornecedor.");
+    Conferir("nenhuma foi ao banco", repo.RegioesConsultadas.Count == 0 && repo.LeiturasDeVinculos == 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────

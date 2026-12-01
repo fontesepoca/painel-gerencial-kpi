@@ -1,12 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentualLivre, formatarValor, formatarValor3 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor3, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
-import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
+import { MOTIVO_SEM_PRECO, netAntesDaReforma, regraDoCst } from "@/lib/precoReforma";
 
 /**
  * A memória de cálculo do preço novo no cenário escolhido (spec 2026-11-27-simulador-calculadora-
@@ -32,7 +32,7 @@ export function MemoriaReforma({
   cabecalhoNoTitulo?: boolean;
 }) {
   return (
-    <section aria-label="Memória de cálculo do preço novo" className="flex flex-col gap-2">
+    <section aria-label="Memória de cálculo do preço novo" className="flex min-w-0 flex-col gap-2">
       {cabecalhoNoTitulo ? (
         <h3 className="sr-only">Reforma — {rotuloDoCenario}</h3>
       ) : (
@@ -86,7 +86,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
   }
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
-  const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${formatarPercentualLivre(v)}%`);
+  const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${pctTabela(v)}%`);
   const n = (v: number | null | undefined) => v ?? 0;
   const simNao = (b: boolean) => (b ? "sim" : "não");
 
@@ -121,25 +121,29 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
       itens: [
         // A linha "Qtd. comprada · bonificada" saiu (Gabriel, 30/11/2026: quadro sem rolagem): os
         // dois campos estão logo acima, no grupo Reforma.
+        // Gabriel, 01/12/2026: sem rolagem lateral — rótulos curtos, de uma linha; a explicação
+        // inteira vai na dica (`title`) da linha. Todos os valores continuam à vista.
         { rotulo: "Custo de compra", valor: linha.vlUltPCompra },
-        { rotulo: "Rateio da bonificação (M)", aliquota: pctTexto(r.rateio * 100), apagado: true, semPeso: true },
+        { rotulo: "Rateio bonificação (M)", dica: "Rateio da bonificação (M)", aliquota: pctTexto(r.rateio * 100), apagado: true, semPeso: true },
         { rotulo: "= Preço médio (N)", valor: r.precoMedio, forte: true },
         { rotulo: "+ IPI", aliquota: pctTexto(n(pc.percIpi)), valor: (r.precoMedio * n(pc.percIpi)) / 100 },
         { rotulo: "+ Frete FOB", aliquota: pctTexto(n(pc.percFreteFob)), valor: (r.precoMedio * n(pc.percFreteFob)) / 100 },
         {
-          rotulo: `Fator de crédito da bonificação (gera crédito: ${simNao(!!campos.bonifGeraCredito)})`,
+          rotulo: "Fator crédito bonificação",
+          dica: `Fator de crédito da bonificação (gera crédito: ${simNao(!!campos.bonifGeraCredito)})`,
           aliquota: pctTexto(fatorBonif * 100),
           apagado: true,
           semPeso: true,
         },
         {
-          rotulo: `− Crédito de ICMS (R)${simples ? " · Simples: zero" : ""}`,
+          rotulo: "− Crédito ICMS (R)",
+          dica: `− Crédito de ICMS (R)${simples ? " · Simples: zero" : ""}`,
           aliquota: simples ? "0%" : pctTexto(n(linha.percIcmCusto) * fator),
           valor: r.creditoIcms,
         },
-        { rotulo: "− Crédito de PIS", aliquota: pctTexto(Math.abs(n(pc.perPis)) * ativo), valor: n(linha.vlPisEnt) * ativo * fatorBonif },
-        { rotulo: "− Crédito de COFINS", aliquota: pctTexto(Math.abs(n(pc.perCofins)) * ativo), valor: n(linha.vlCofinsEnt) * ativo * fatorBonif },
-        { rotulo: "= Base RTC de entrada (V)", valor: r.baseEntrada, forte: true },
+        { rotulo: "− Crédito PIS", dica: "− Crédito de PIS", aliquota: pctTexto(Math.abs(n(pc.perPis)) * ativo), valor: n(linha.vlPisEnt) * ativo * fatorBonif },
+        { rotulo: "− Crédito COFINS", dica: "− Crédito de COFINS", aliquota: pctTexto(Math.abs(n(pc.perCofins)) * ativo), valor: n(linha.vlCofinsEnt) * ativo * fatorBonif },
+        { rotulo: "= Base RTC entrada (V)", dica: "= Base RTC de entrada (V)", valor: r.baseEntrada, forte: true },
       ],
     },
     {
@@ -147,17 +151,20 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
       cor: "vermelha",
       itens: [
         {
-          rotulo: `Crédito de CBS/IBS aproveitado${!cst.geraCredito ? " · CST não gera crédito" : simples ? " · fornecedor do Simples" : ""}`,
+          rotulo: "Crédito CBS/IBS aproveitado",
+          dica: `Crédito de CBS/IBS aproveitado${!cst.geraCredito ? " · CST não gera crédito" : simples ? " · fornecedor do Simples" : ""}`,
           aliquota: pctTexto(fatorCredito),
           apagado: true,
           semPeso: true,
         },
-        { rotulo: "− Crédito de CBS (W)", aliquota: pctTexto(r.efetivaCbs), valor: r.creditoCbs },
-        { rotulo: "− Crédito de IBS estadual", aliquota: pctTexto(efUf), valor: parteDoIbs(efUf) },
-        { rotulo: "− Crédito de IBS municipal", aliquota: pctTexto(efMun), valor: parteDoIbs(efMun) },
+        { rotulo: "− Crédito CBS (W)", dica: "− Crédito de CBS (W)", aliquota: pctTexto(r.efetivaCbs), valor: r.creditoCbs },
+        { rotulo: "− Crédito IBS est.", dica: "− Crédito de IBS estadual", aliquota: pctTexto(efUf), valor: parteDoIbs(efUf) },
+        { rotulo: "− Crédito IBS mun.", dica: "− Crédito de IBS municipal", aliquota: pctTexto(efMun), valor: parteDoIbs(efMun) },
         { rotulo: "= Custo NET (Y)", valor: r.custoNet, forte: true },
         {
-          rotulo: `− Verba (AC, base ${campos.baseVerba === "GROSS" ? "GROSS" : "NET"})`,
+          // D13 sem padrão (01/12/2026): sem base escolhida, o rótulo não finge NET.
+          rotulo: campos.baseVerba ? `− Verba (AC, ${campos.baseVerba})` : "− Verba (AC, base não escolhida)",
+          dica: `− Verba (AC, base ${campos.baseVerba ?? "não escolhida"})`,
           aliquota: campos.verbaFixa ? `${pctTexto(n(campos.verbaPct))} + ${formatarValor3(campos.verbaFixa)}` : pctTexto(n(campos.verbaPct)),
           valor: r.verba,
         },
@@ -169,78 +176,108 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
       cor: "azul",
       itens: [
         { rotulo: "+ Margem", aliquota: pctTexto(n(pc.margem)), valor: saida(n(pc.margem)) },
-        { rotulo: `+ ICMS de saída (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: saida(n(pc.percIcmsSaid) * fator) },
-        { rotulo: `+ PIS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida), valor: saida(pisSaida) },
-        { rotulo: `+ COFINS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(cofinsSaida), valor: saida(cofinsSaida) },
-        { rotulo: "Índice (AI): 1 − margem − impostos", aliquota: pctTexto(Math.round(r.indice * 1000000) / 10000), apagado: true, semPeso: true },
-        { rotulo: "= Preço base (AJ): custo líquido ÷ índice", valor: r.precoBase, forte: true },
-        { rotulo: "Base de saída (AK): preço base − ICMS − PIS/COFINS", valor: r.baseSaida, apagado: true, semPeso: true },
+        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: saida(n(pc.percIcmsSaid) * fator) },
+        { rotulo: "+ PIS saída", dica: `+ PIS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida), valor: saida(pisSaida) },
+        { rotulo: "+ COFINS saída", dica: `+ COFINS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(cofinsSaida), valor: saida(cofinsSaida) },
+        { rotulo: "Índice (AI)", dica: "Índice (AI): 1 − margem − impostos", aliquota: pctTexto(Math.round(r.indice * 1000000) / 10000), apagado: true, semPeso: true },
+        { rotulo: "= Preço base (AJ)", dica: "= Preço base (AJ): custo líquido ÷ índice", valor: r.precoBase, forte: true },
+        { rotulo: "Base de saída (AK)", dica: "Base de saída (AK): preço base − ICMS − PIS/COFINS", valor: r.baseSaida, apagado: true, semPeso: true },
       ],
     },
     {
       titulo: "Reforma e preço",
       cor: "preco",
       itens: [
-        { rotulo: "CBS nominal do cenário", aliquota: pctTexto(c.cbs), apagado: true, semPeso: true },
-        { rotulo: "Redução da classe (CBS)", aliquota: pctTexto(a.cbs?.reducao), apagado: true, semPeso: true },
-        { rotulo: "IBS nominal (estadual + municipal)", aliquota: `${pctTexto(c.ibsUf)} + ${pctTexto(c.ibsMun)}`, apagado: true, semPeso: true },
+        { rotulo: "CBS nominal", dica: "CBS nominal do cenário", aliquota: pctTexto(c.cbs), apagado: true, semPeso: true },
+        { rotulo: "Redução CBS", dica: "Redução da classe (CBS)", aliquota: pctTexto(a.cbs?.reducao), apagado: true, semPeso: true },
+        { rotulo: "IBS nominal (est. + mun.)", dica: "IBS nominal (estadual + municipal)", aliquota: `${pctTexto(c.ibsUf)} + ${pctTexto(c.ibsMun)}`, apagado: true, semPeso: true },
         {
-          rotulo: "Redução da classe (IBS est. · mun.)",
+          rotulo: "Redução IBS (est. · mun.)",
+          dica: "Redução da classe (IBS estadual · municipal)",
           aliquota: `${pctTexto(a.ibsUf?.reducao)} · ${pctTexto(a.ibsMun?.reducao)}`,
           apagado: true,
           semPeso: true,
         },
         {
-          rotulo: `+ CBS por fora (AM)${cst.tributaSaida ? "" : " · CST não tributa a saída"}`,
+          rotulo: "+ CBS por fora (AM)",
+          dica: `+ CBS por fora (AM)${cst.tributaSaida ? "" : " · CST não tributa a saída"}`,
           aliquota: pctTexto(r.efetivaCbs),
           valor: r.cbs,
           casas: 2,
         },
-        { rotulo: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs, casas: 2 },
-        { rotulo: `+ ST (${formatarValor3(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
+        { rotulo: "+ IBS por fora (AO)", dica: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs, casas: 2 },
+        // O "×" e o fator presos por espaço inseparável: a alíquota quebra só entre as partes.
+        { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor3(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
       ],
     },
   ];
+  /** A categoria com mais linhas dita a altura de todas (01/12/2026). */
+  const maxLinhas = Math.max(...categorias.map((c) => c.itens.length));
   const total = r.precoNovo;
   const peso = (v: number | null | undefined) =>
-    total === null || total === 0 || v === null || v === undefined ? "—" : `${formatarPercentualLivre(Math.round((v / total) * 10000) / 100)}%`;
+    total === null || total === 0 || v === null || v === undefined ? "" : `${pctTabela((v / total) * 100, 3)}%`;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       {/* As quatro categorias lado a lado, na ordem da conta (Gabriel, 30/11/2026): Entrada, Custo,
-          Saída e Reforma e preço. Duas a duas no espaço médio; uma embaixo da outra no estreito. */}
-      <div className="grid gap-2 @2xl:grid-cols-2 @6xl:grid-cols-4">
+          Saída e Reforma e preço. Gabriel, 01/12/2026: sem rolagem lateral — grade `auto-fit`
+          (quantas couberem por linha, nunca mais larga que o quadro) e tabelas `table-fixed`,
+          com as colunas de número de largura fixa e o item com o resto, cortado com reticências. */}
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(19rem,100%),1fr))] gap-2">
         {categorias.map((cat) => (
           <table
             key={cat.titulo}
             // Gabriel, 30/11/2026: quadro sem rolagem — linhas com 1px de respiro e entrelinha curta.
-            className="w-full self-start border-collapse overflow-hidden rounded-[var(--radius-md)] text-[length:var(--fs-apoio)] leading-tight"
+            // 01/12/2026: linhas verticais leves entre as colunas, no mesmo `--border` fino das
+            // divisórias internas da grade — separam sem competir com os números.
+            className="h-full w-full min-w-0 table-fixed border-collapse overflow-hidden rounded-[var(--radius-md)] text-[length:var(--fs-apoio)] leading-tight"
             style={{ backgroundColor: COR_DA_CATEGORIA[cat.cor].leve }}
           >
+            <colgroup>
+              <col />
+              <col className="w-[5rem]" />
+              <col className="w-[5rem]" />
+              <col className="w-[4.25rem]" />
+            </colgroup>
             <thead>
               <tr
                 className="text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]"
                 style={{ backgroundColor: COR_DA_CATEGORIA[cat.cor].forte }}
               >
-                <th className="py-0.5 pr-1 pl-2 text-left">{cat.titulo}</th>
-                <th className="px-1 py-0.5 text-right font-medium text-[var(--text-muted)]" title="O percentual aplicado no item">Alíq.</th>
-                <th className="px-1 py-0.5 text-right font-medium text-[var(--text-muted)]">R$</th>
-                <th className="py-0.5 pr-2 pl-1 text-right font-medium text-[var(--text-muted)]" title="Quanto o item representa do preço depois da reforma">% preço</th>
+                <th className="break-words px-1 py-0.5 text-center" title={cat.titulo}>{cat.titulo}</th>
+                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="O percentual aplicado no item">Alíq.</th>
+                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="O valor do item em R$, dentro do preço final">R$ sobre preço final</th>
+                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="Quanto o item representa do preço final depois da reforma">% sobre preço final</th>
               </tr>
             </thead>
             <tbody>
               {cat.itens.map((i) => (
                 <tr
                   key={i.rotulo}
-                  title={i.dica}
-                  className={cn(i.forte && "border-t border-[var(--border)] font-semibold text-[var(--text-primary)]", i.apagado && "text-[var(--text-muted)]")}
+                  title={i.dica ?? i.rotulo}
+                  // Uma linha leve embaixo de cada linha (01/12/2026), no `--border` das divisórias.
+                  // Texto que não cabe quebra de linha (01/12/2026), em vez de cortar com reticências; os
+                  // números não quebram. As tabelas esticam até a mais alta (`h-full` na grade).
+                  className={cn("border-b border-[var(--border)]", i.forte && "border-t font-semibold text-[var(--text-primary)]", i.apagado && "text-[var(--text-muted)]")}
                 >
-                  <td className="py-px pr-1 pl-2">{i.rotulo}</td>
-                  <td className="tabular px-1 py-px text-right whitespace-nowrap">{i.aliquota ?? "—"}</td>
-                  <td className="tabular px-1 py-px text-right whitespace-nowrap">
-                    {i.valor === null || i.valor === undefined ? "—" : i.casas === 2 ? formatarValor(i.valor) : formatarValor3(i.valor)}
+                  <td className="break-words py-px pr-1 pl-2">{i.rotulo}</td>
+                  {/* A alíquota composta ("0,1% + 0,9%") pode quebrar ENTRE as partes, nunca dentro de
+                      um número: assim nenhum valor some nem invade a coluna vizinha. */}
+                  <td className="border-l border-[var(--border)] tabular px-1 py-px text-right">{i.aliquota ?? ""}</td>
+                  <td className="border-l border-[var(--border)] tabular px-1 py-px text-right whitespace-nowrap">
+                    {i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, i.casas === 2 ? 3 : 4)}
                   </td>
-                  <td className="tabular py-px pr-2 pl-1 text-right whitespace-nowrap">{i.semPeso ? "—" : peso(i.valor)}</td>
+                  <td className="border-l border-[var(--border)] tabular py-px pr-2 pl-1 text-right whitespace-nowrap">{i.semPeso ? "" : peso(i.valor)}</td>
+                </tr>
+              ))}
+              {/* Linhas vazias até a altura da maior categoria (01/12/2026): as quatro tabelas ficam
+                  com a mesma altura e as linhas se alinham de uma tabela para a outra. */}
+              {Array.from({ length: maxLinhas - cat.itens.length }, (_, k) => (
+                <tr key={`vazia-${k}`} aria-hidden className="border-b border-[var(--border)]">
+                  <td className="py-px pl-2">&nbsp;</td>
+                  <td className="border-l border-[var(--border)] py-px" />
+                  <td className="border-l border-[var(--border)] py-px" />
+                  <td className="border-l border-[var(--border)] py-px" />
                 </tr>
               ))}
             </tbody>
@@ -253,7 +290,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 rounded-[var(--radius-md)] bg-[var(--positive-glow)] px-3 py-1">
         <span className="flex items-baseline gap-3 font-semibold">
           <span>= Preço depois reforma (AR)</span>
-          <span className="tabular text-[length:var(--fs-titulo)] leading-tight">{total === null ? "—" : formatarValor3(total)}</span>
+          <span className="tabular text-[length:var(--fs-titulo)] leading-tight">{total === null ? "" : formatarValor4(total)}</span>
           {total !== null && <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">100%</span>}
         </span>
         {total === null ? (
@@ -262,7 +299,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
           reforma.difReais !== null && (
             <span
               className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]"
-              title={reforma.prFinal === null ? undefined : `Preço antes reforma: ${formatarValor3(reforma.prFinal)}`}
+              title={reforma.prFinal === null ? undefined : `Preço antes reforma: ${formatarValor4(reforma.prFinal)}`}
             >
               Contra o preço antes reforma: {textoDiferenca(reforma.difReais)}
               {reforma.difPct !== null && ` (${textoDiferenca(reforma.difPct, "%")})`}
@@ -270,6 +307,24 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
           )
         )}
       </div>
+
+      {/* NET e GROSS, antes e depois da reforma (Gabriel, 01/12/2026): NET = sem tributos de saída
+          (custo + margem); GROSS = com todos, inclusive o ST. Uma linha, como o preço acima. */}
+      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-0.5 px-3 text-[length:var(--fs-apoio)]">
+        {(
+          [
+            ["NET antes reforma", netAntesDaReforma(linha, pc), "Sem ICMS, PIS, COFINS e CBS de saída: custo + margem, no preço de hoje."],
+            ["GROSS antes reforma", reforma.prFinal, "O preço de hoje com todos os tributos, inclusive o ST (o PRECOFINAL)."],
+            ["NET depois reforma", r.baseSaida, "Sem tributos: custo líquido + margem (a base de saída, AK)."],
+            ["GROSS depois reforma", total, "Com todos os tributos: preço base + CBS + IBS + ST × fator (AR)."],
+          ] as const
+        ).map(([rotulo, valor, dica]) => (
+          <div key={rotulo} className="flex items-baseline gap-1.5" title={dica}>
+            <dt className="text-[var(--text-muted)]">{rotulo}</dt>
+            <dd className="tabular font-semibold text-[var(--text-primary)]">{valor === null ? "" : formatarValor4(valor)}</dd>
+          </div>
+        ))}
+      </dl>
 
       {/* As notas num parágrafo corrido de texto miúdo (Gabriel, 30/11/2026: quadro sem rolagem):
           situação, regime e a regra do CST lado a lado; o fundamento em até duas linhas, com o
@@ -311,7 +366,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
 /** Uma linha da decomposição do preço depois da reforma. */
 interface ItemDaDecomposicao {
   rotulo: string;
-  /** O percentual aplicado no item, já formatado. Ausente = "—". */
+  /** O percentual aplicado no item, já formatado. Ausente = vazio. */
   aliquota?: string;
   valor?: number | null;
   /** A explicação no `title` da linha (ex.: nominal e redução da CBS). */
@@ -343,3 +398,26 @@ const COR_DA_CATEGORIA = {
   azul: { forte: "var(--faixa-azul)", leve: "var(--faixa-azul-leve)" },
   preco: { forte: "var(--positive-glow)", leve: "transparent" },
 } as const;
+
+/**
+ * Os números das tabelas do quadro com UMA CASA A MAIS (Gabriel, 01/12/2026): R$ com 4 casas
+ * (CBS e IBS com 3 — a Receita arredonda a 2, então a terceira mostra esse arredondamento),
+ * alíquotas de 3 a 5 casas e o "% sobre preço final" com 3. Só exibição: a conta continua exata.
+ * Negativo entre parênteses, como o resto do simulador.
+ */
+const FORMATOS_VALOR = new Map<number, Intl.NumberFormat>();
+function valorTabela(valor: number, casas: number): string {
+  let f = FORMATOS_VALOR.get(casas);
+  if (!f) {
+    f = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    FORMATOS_VALOR.set(casas, f);
+  }
+  const texto = f.format(Math.abs(valor));
+  return valor < 0 ? `(${texto})` : texto;
+}
+
+const PCT_LIVRE = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
+function pctTabela(valor: number, casasFixas?: number): string {
+  const texto = casasFixas === undefined ? PCT_LIVRE.format(Math.abs(valor)) : valorTabela(Math.abs(valor), casasFixas);
+  return valor < 0 ? `(${texto})` : texto;
+}

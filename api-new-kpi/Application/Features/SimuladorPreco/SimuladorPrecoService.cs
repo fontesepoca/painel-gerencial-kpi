@@ -29,17 +29,22 @@ public sealed class SimuladorPrecoService
             return Result<ConsultaSimuladorDto>.Invalido("Escolha uma filial.");
         }
 
-        // Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores). Vazio = todos.
-        IReadOnlyList<int>? fornecedores = null;
-        if (filtro.Fornecedores is { Count: > 0 })
+        // Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores). Ao menos um:
+        // obrigatório desde 01/12/2026 (Gabriel) — antes, a lista vazia era "todos".
+        if (filtro.Fornecedores is not { Count: > 0 })
+        {
+            return Result<ConsultaSimuladorDto>.Invalido("Escolha ao menos um fornecedor.");
+        }
+
+        IReadOnlyList<int> fornecedores;
         {
             if (filtro.Fornecedores.Count > LimiteDeFornecedores)
             {
                 return Result<ConsultaSimuladorDto>.Invalido(
-                    $"Mais de {LimiteDeFornecedores} fornecedores: consulte sem filtro de fornecedor.");
+                    $"Mais de {LimiteDeFornecedores} fornecedores: divida a consulta.");
             }
 
-            // Zero ou negativo é recusado, e não lido como "todos": "todos" é a lista vazia.
+            // Zero ou negativo é recusado.
             if (filtro.Fornecedores.Any(f => f <= 0))
             {
                 return Result<ConsultaSimuladorDto>.Invalido("Código de fornecedor inválido.");
@@ -292,7 +297,7 @@ public sealed class SimuladorPrecoService
     /// <summary>Acima disso, a lista de códigos não cabe com folga num VARCHAR2 de bind.</summary>
     private const int LimiteDeCodigos = 500;
 
-    /// <summary>Fornecedores por consulta (decisão de 24/11/2026). Acima disso, consulte todos.</summary>
+    /// <summary>Fornecedores por consulta (decisão de 24/11/2026). Acima disso, divida a consulta.</summary>
     private const int LimiteDeFornecedores = 50;
 
     /// <summary>As classes de venda medidas na sp14 (24/11/2026): só A, B e C.</summary>
@@ -308,5 +313,6 @@ public sealed class SimuladorPrecoService
         p.CustoAntesCbs, p.PercCbs, p.BaseCbs, p.VlCbs, p.CustoCalc,
         p.Margem, p.PercIcmsSaid, p.PerPisSaid, p.PerCofinsSaid, p.Indice, p.PrFuturo, p.PrFinal,
         (int)p.Ocorrencia, p.CodFornec, p.Fornecedor, p.CClassTrib, p.Cst, p.ClasseComissao,
-        p.SimplesNacional);
+        p.SimplesNacional, p.CodFornecPrinc,
+        p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel);
 }

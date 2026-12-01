@@ -90,4 +90,31 @@ public class ProdutoSimulado
     /// não optante. Nulo sem cadastro de fornecedor. Entra no crédito de CBS/IBS da calculadora.
     /// </summary>
     public string? SimplesNacional { get; init; }
+
+    /// <summary>
+    /// O fornecedor principal do fornecedor do produto (<c>PCFORNEC.CODFORNECPRINC</c>, o mesmo
+    /// que o DRE lê). Nulo = o fornecedor é a sua própria família. A tela usa
+    /// <c>CODFORNECPRINC ?? CODFORNEC</c> como a família dos totais da negociação (Gabriel,
+    /// 01/12/2026).
+    /// </summary>
+    public decimal? CodFornecPrinc { get; init; }
+
+    // ── Estoque (Gabriel, 01/12/2026) ──
+    // Da PCEST da filial da linha, por LEFT JOIN fora do SQL v3 (ConsultaPaginada). Os quatro
+    // vêm nulos quando o produto não tem linha na PCEST.
+
+    /// <summary>O estoque gerencial (<c>PCEST.QTESTGER</c>).</summary>
+    public decimal? QtEstGer { get; init; }
+
+    /// <summary>A quantidade reservada (<c>PCEST.QTRESERV</c>).</summary>
+    public decimal? QtReserv { get; init; }
+
+    /// <summary>A quantidade bloqueada (<c>PCEST.QTBLOQUEADA</c>).</summary>
+    public decimal? QtBloqueada { get; init; }
+
+    /// <summary>
+    /// O estoque disponível: <c>NVL(QTESTGER,0) - NVL(QTRESERV,0) - NVL(QTBLOQUEADA,0)</c>. Pode
+    /// ser negativo. Nulo só quando não há linha na <c>PCEST</c>.
+    /// </summary>
+    public decimal? EstoqueDisponivel { get; init; }
 }

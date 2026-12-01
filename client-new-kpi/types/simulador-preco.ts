@@ -15,7 +15,7 @@ export interface FiltroSimulador {
    */
   codFilial: string;
   /**
-   * Os códigos de fornecedor, ORDENADOS (234,500 e 500,234 são a mesma consulta). Vazio = todos.
+   * Os códigos de fornecedor, ORDENADOS (234,500 e 500,234 são a mesma consulta). Ao menos um (obrigatório desde 01/12/2026).
    * Vários desde 24/11/2026 (spec 2026-11-24-simulador-varios-fornecedores).
    */
   fornecedores: number[];
@@ -99,6 +99,21 @@ export interface ProdutoSimulado {
    * produto novo).
    */
   simplesNacional: string | null;
+  /**
+   * O fornecedor principal (`PCFORNEC.CODFORNECPRINC`), nulo quando o fornecedor não tem um (e no
+   * produto novo). A família dos totais da negociação é `codFornecPrinc ?? codFornec` (spec
+   * 2026-12-01-simulador-totais-da-negociacao; Gabriel, 01/12/2026).
+   */
+  codFornecPrinc: number | null;
+  /**
+   * O estoque da filial, da `PCEST` (Gabriel, 01/12/2026): gerencial (`QTESTGER`), reservado
+   * (`QTRESERV`), bloqueado (`QTBLOQUEADA`) e o disponível (ger. − reserv. − bloq.; pode ser
+   * negativo). Os quatro nulos quando o produto não tem linha na `PCEST` (e no produto novo).
+   */
+  qtEstGer: number | null;
+  qtReserv: number | null;
+  qtBloqueada: number | null;
+  estoqueDisponivel: number | null;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */
@@ -145,9 +160,34 @@ export interface CamposDaReforma {
   verbaPct?: number;
   /** Verba fixa, em R$ por unidade. */
   verbaFixa?: number;
-  /** D13: sobre o que a verba incide. Padrão NET. */
+  /**
+   * D13: sobre o que a verba % incide. SEM padrão (Gabriel, 01/12/2026): obrigatória quando há
+   * verba %, e sem ela não há preço novo. Com verba % 0 não importa.
+   */
   baseVerba?: "NET" | "GROSS";
+  /**
+   * A família de fornecedor do produto (`codFornecPrinc ?? codFornec`), guardada junto com a
+   * edição no quadro (Gabriel, 01/12/2026): a divisão dos totais da negociação soma as negociadas
+   * da família inteira, inclusive de produtos fora da página aberta. NÃO é simulação: sozinha não
+   * tira a reforma do padrão (`reformaPadrao` não a olha).
+   */
+  familia?: number;
 }
+
+/**
+ * Os totais da negociação de UMA família de fornecedor, numa filial e região (spec
+ * 2026-12-01-simulador-totais-da-negociacao). Ausente = vazio: cada produto como foi digitado, e
+ * o total mostrado é a soma. Zero é um total informado.
+ */
+export interface TotaisDaFamilia {
+  /** Bonificação total, em unidades (pode ser fracionada). */
+  bonificacao?: number;
+  /** Verba total, em R$. */
+  verba?: number;
+}
+
+/** Os totais por família de fornecedor (a chave é a família em texto: `"815"`). */
+export type TotaisPorFamilia = Record<string, TotaisDaFamilia>;
 
 /**
  * Os parâmetros de um cenário da Reforma (D10). Alíquotas NOMINAIS em % (11,2 = 11,2%), como a

@@ -1,6 +1,6 @@
 import { ajusteVazio } from "@/lib/simuladorPreco";
 import type { SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
-import type { AjusteDaLinha, ProdutoNovo } from "@/types/simulador-preco";
+import type { AjusteDaLinha, ProdutoNovo, TotaisPorFamilia } from "@/types/simulador-preco";
 
 /**
  * O rascunho da simulação e o "Salvar simulação" (spec 2026-11-23-simulador-salvar-limpar,
@@ -17,6 +17,13 @@ import type { AjusteDaLinha, ProdutoNovo } from "@/types/simulador-preco";
 
 /** Por consulta (`chaveDaConsulta`), e dentro dela por linha (`chaveDaLinha`). */
 export type AjustesPorConsulta = Record<string, Record<string, AjusteDaLinha>>;
+
+/**
+ * Os totais da negociação (spec 2026-12-01-simulador-totais-da-negociacao): por consulta e, dentro
+ * dela, por família de fornecedor. O mesmo formato das edições — por isso `ajustesNaTela`,
+ * `contarPendencias` e `salvarRascunhos` servem aos dois (Gabriel, 01/12/2026).
+ */
+export type TotaisPorConsulta = Record<string, TotaisPorFamilia>;
 
 /**
  * A consulta que a simulação acompanha: filial e região. O fornecedor saiu da chave em
@@ -49,11 +56,11 @@ export function juntarChavesAntigas(consultas: AjustesPorConsulta): AjustesPorCo
 }
 
 /** O que a tela mostra: o rascunho da consulta, se houver; senão o salvo; senão nada. */
-export function ajustesNaTela(
-  salvos: AjustesPorConsulta,
-  rascunhos: AjustesPorConsulta,
+export function ajustesNaTela<T>(
+  salvos: Record<string, Record<string, T>>,
+  rascunhos: Record<string, Record<string, T>>,
   consulta: string | null,
-): Record<string, AjusteDaLinha> {
+): Record<string, T> {
   if (consulta === null) return {};
   return rascunhos[consulta] ?? salvos[consulta] ?? {};
 }
@@ -86,7 +93,10 @@ function textoEstavel(valor: unknown): string {
  * Quantas linhas do rascunho diferem do salvo, somando as consultas. Editar e depois desfazer
  * até voltar ao salvo NÃO conta: o contador da tela tem de voltar a zero.
  */
-export function contarPendencias(salvos: AjustesPorConsulta, rascunhos: AjustesPorConsulta): number {
+export function contarPendencias<T>(
+  salvos: Record<string, Record<string, T>>,
+  rascunhos: Record<string, Record<string, T>>,
+): number {
   let total = 0;
   for (const [consulta, rascunho] of Object.entries(rascunhos)) {
     const salvo = salvos[consulta] ?? {};
@@ -116,7 +126,10 @@ export function contarPendenciasDeNovos(salvos: readonly ProdutoNovo[], rascunho
 }
 
 /** O salvo depois do Salvar: o rascunho substitui cada consulta; consulta vazia sai. */
-export function salvarRascunhos(salvos: AjustesPorConsulta, rascunhos: AjustesPorConsulta): AjustesPorConsulta {
+export function salvarRascunhos<T>(
+  salvos: Record<string, Record<string, T>>,
+  rascunhos: Record<string, Record<string, T>>,
+): Record<string, Record<string, T>> {
   const resultado = { ...salvos };
   for (const [consulta, rascunho] of Object.entries(rascunhos)) {
     if (Object.keys(rascunho).length === 0) {
@@ -128,7 +141,10 @@ export function salvarRascunhos(salvos: AjustesPorConsulta, rascunhos: AjustesPo
   return resultado;
 }
 
-/** O "Limpar simulações": apaga de TODAS as consultas o que foi marcado. */
+/**
+ * O "Limpar simulações": apaga de TODAS as consultas o que foi marcado. Os totais da negociação
+ * vão junto com as edições (01/12/2026); simulação salva antes deles, sem o campo, continua sem.
+ */
 export function limparSimulacao(
   s: SimulacaoGuardada,
   o: { edicoes: boolean; novos: boolean },
@@ -137,5 +153,6 @@ export function limparSimulacao(
   return {
     consultas: o.edicoes ? {} : s.consultas,
     novos: o.novos ? [] : s.novos,
+    ...(s.totais !== undefined && { totais: o.edicoes ? {} : s.totais }),
   };
 }

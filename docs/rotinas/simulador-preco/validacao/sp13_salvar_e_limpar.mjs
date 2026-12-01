@@ -101,6 +101,34 @@ eq(contarPendenciasDeNovos([novoA, novoB], [novoB]), 1, "novos: um removido, 1")
 eq(contarPendenciasDeNovos([novoA], [{ ...novoA, preco: 11 }]), 1, "novos: um editado, 1");
 eq(contarPendenciasDeNovos([], []), 0, "novos: os dois vazios, 0");
 
+// ── Os totais da negociação (spec 2026-12-01-simulador-totais-da-negociacao) ──
+// Por consulta e, dentro dela, por família de fornecedor: o mesmo formato das edições, com as
+// mesmas funções — rascunho, pendências, Salvar e Limpar.
+{
+  const totaisSalvos = { c: { 815: { bonificacao: 30 } } };
+  eq(ajustesNaTela(totaisSalvos, {}, "c"), { 815: { bonificacao: 30 } }, "totais: sem rascunho, os salvos");
+  eq(ajustesNaTela(totaisSalvos, { c: { 815: { bonificacao: 40 } } }, "c"), { 815: { bonificacao: 40 } }, "totais: o rascunho vence");
+  eq(contarPendencias(totaisSalvos, { c: { 815: { bonificacao: 30 } } }), 0, "totais: igual ao salvo, nada pendente");
+  eq(contarPendencias(totaisSalvos, { c: { 815: { bonificacao: 30, verba: 500 } } }), 1, "totais: verba informada, 1 pendente");
+  eq(contarPendencias(totaisSalvos, { c: {} }), 1, "totais: apagado, 1 pendente");
+  eq(contarPendencias({}, { c: { 815: { verba: 1 }, 900: { bonificacao: 2 } } }), 2, "totais: duas famílias novas, 2");
+  eq(
+    salvarRascunhos(totaisSalvos, { c: { 815: { bonificacao: 30, verba: 500 } } }),
+    { c: { 815: { bonificacao: 30, verba: 500 } } },
+    "totais: o Salvar grava o rascunho",
+  );
+  eq(salvarRascunhos(totaisSalvos, { c: {} }), {}, "totais: consulta sem totais sai do salvo");
+
+  const comTotais = { consultas: { c: { a: { preco: "1" } } }, novos: [n1], totais: totaisSalvos };
+  eq(limparSimulacao(comTotais, { edicoes: true, novos: false }), { consultas: {}, novos: [n1], totais: {} }, "totais: o Limpar das edições os apaga");
+  eq(
+    limparSimulacao(comTotais, { edicoes: false, novos: true }),
+    { consultas: { c: { a: { preco: "1" } } }, novos: [], totais: totaisSalvos },
+    "totais: o Limpar só dos novos os mantém",
+  );
+  eq(limparSimulacao(s, { edicoes: true, novos: false }).totais, undefined, "totais: simulação antiga, sem o campo, continua sem");
+}
+
 console.log(falhas === 0
   ? `sp13: ${conferencias} conferências, todas passaram.`
   : `sp13: ${falhas} de ${conferencias} conferências FALHARAM.`);

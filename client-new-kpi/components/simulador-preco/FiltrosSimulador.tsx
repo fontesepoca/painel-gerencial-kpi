@@ -47,7 +47,7 @@ export const CAMPO =
 
 export interface EstadoDosFiltros {
   codFilial: string;
-  /** Vários desde 24/11/2026; vazio = todos. */
+  /** Vários desde 24/11/2026; ao menos um, obrigatório desde 01/12/2026 (Gabriel). */
   fornecedores: Fornecedor[];
   /** A região escolhida (30/11/2026). Nula = a do vínculo da filial. */
   numRegiao: number | null;
@@ -56,6 +56,8 @@ export interface EstadoDosFiltros {
 /** Por que o Consultar está desligado — ou `null` se pode consultar. */
 export function motivoParaNaoConsultar(f: EstadoDosFiltros): string | null {
   if (f.codFilial === "") return "Escolha uma filial.";
+  // Fornecedor obrigatório (Gabriel, 01/12/2026): a API recusa a lista vazia também.
+  if (f.fornecedores.length === 0) return "Escolha ao menos um fornecedor.";
   return null;
 }
 
@@ -175,11 +177,11 @@ export function FiltrosSimulador({
       </Campo>
 
       {/* A busca do DRE, com VÁRIOS fornecedores (24/11/2026): código + Enter vira ficha, e o
-          próximo código entra junto. Vazio é "todos". */}
+          próximo código entra junto. Obrigatório desde 01/12/2026 (Gabriel). */}
       <Campo
         rotulo="Fornecedor"
         className="w-full sm:w-[17rem]"
-        dica="Opcional: digite o código e tecle Enter para incluir um fornecedor; vazio = todos"
+        dica="Obrigatório: digite o código e tecle Enter para incluir um fornecedor (pode incluir vários)"
       >
         {() => (
           <SelecaoDeFornecedores

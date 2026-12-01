@@ -83,7 +83,18 @@ public record ProdutoSimuladoDto(
     // estoque (CLASSE_GIRO_EST no v3) continua em ClasseVenda, lá em cima.
     string? ClasseComissao,
     // O regime do fornecedor (PCFORNEC.SIMPLESNACIONAL): "S", "N" ou nulo sem cadastro.
-    string? SimplesNacional);
+    string? SimplesNacional,
+    // O fornecedor principal (PCFORNEC.CODFORNECPRINC), nulo quando o fornecedor não tem um. A
+    // família dos totais da negociação é CodFornecPrinc ?? CodFornec (Gabriel, 01/12/2026). No
+    // JSON: "codFornecPrinc".
+    decimal? CodFornecPrinc,
+    // O estoque da filial (PCEST; Gabriel, 01/12/2026): gerencial, reservado, bloqueado e o
+    // disponível (ger. - reserv. - bloq.). Os quatro nulos sem linha na PCEST. No JSON:
+    // "qtEstGer", "qtReserv", "qtBloqueada" e "estoqueDisponivel".
+    decimal? QtEstGer,
+    decimal? QtReserv,
+    decimal? QtBloqueada,
+    decimal? EstoqueDisponivel);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A
