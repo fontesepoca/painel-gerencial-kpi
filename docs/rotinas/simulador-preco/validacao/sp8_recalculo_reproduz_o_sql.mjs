@@ -90,8 +90,8 @@ eq(paraTexto(de(1e-7)), "0.0000001", "notação científica");
 //   CUSTO_ANTES_CBS = 100 + 10 − 18 − 1,353 − 6,232 = 84,415
 //   BASE_CBS = 100 − 18 − 10 = 72 · VLCBS = 0,648 · CUSTO_CALC = 83,767
 //   ÍNDICE = 1 − (20 + 18 + 1,65 + 7,6 + 0,9)/100 = 0,5185
-//   PR_FUTURO = 83,767 / 0,5185 = 161,5564… → 161,556
-//   SQL v2: com ST = 5 (o VLST da tabela de preço), PRECOFINAL = ROUND(161,5564… + 5; 3) = 166,556
+//   PR_FUTURO = 83,767 / 0,5185 = 161,5564… → 161,556413 (6 casas desde 01/12/2026; eram 3)
+//   SQL v2: com ST = 5 (o VLST da tabela de preço), PRECOFINAL = ROUND(161,5564… + 5; 6) = 166,556413
 //   — o ST entra só no fim, e NÃO no custo nem na base da CBS.
 const base = {
   percIpi: 10, percIcmsEnt: 18, percBaseRedEnt: 0, perPis: 1.65, perCofins: 7.6,
@@ -100,7 +100,7 @@ const base = {
 eq(calcular(100, base, 5), {
   vlUltPCompra: 100, vlIpi: 10, vlSt: 5, percIcmCusto: 18, vlIcmsEnt: 18, vlPisEnt: 1.353,
   vlCofinsEnt: 6.232, vlFreteFobEnt: 0, custoAntesCbs: 84.415, baseCbs: 72, vlCbs: 0.648,
-  custoCalc: 83.767, indice: 0.5185, prFuturo: 161.556, prFinal: 166.556,
+  custoCalc: 83.767, indice: 0.5185, prFuturo: 161.556413, prFinal: 166.556413,
 }, "linha conferida à mão (v2, ST 5)");
 
 // O ARREDONDAMENTO DA v2 (achado por busca em 23/11/2026): com P = 10,001 e os mesmos
@@ -109,7 +109,7 @@ eq(calcular(100, base, 5), {
 eq(calcular(10.001, base, 0).custoAntesCbs, 8.442, "v2: custo antes da CBS é UM ROUND sobre a soma crua (v1 daria 8,443)");
 
 // VLST nulo na PCTABPR: o SQL faz NVL(TP.VLST, 0), e o preço final é o preço futuro.
-eq(calcular(100, base, 0).prFinal, 161.556, "ST zero: preço final = preço futuro");
+eq(calcular(100, base, 0).prFinal, 161.556413, "ST zero: preço final = preço futuro");
 
 // Base reduzida: 18% × 61,11% = 10,9998, SEM arredondar (o SQL não arredonda PERCICM_CUSTO).
 eq(calcular(100, { ...base, percBaseRedEnt: 61.11 }, 0).percIcmCusto, 10.9998, "PERCICM_CUSTO com base reduzida não arredonda");
@@ -258,10 +258,10 @@ eq(Number.isNaN(lerPercentual("x")), true, "percentual inválido");
 // ── 1e. O produto novo vira uma linha com a mesma conta (D26) ─────────────────
 {
   const linha = linhaDeProdutoNovo({ id: "a", descricao: "Teste", preco: 100, percentuais: { ...base } });
-  eq(linha.prFuturo, 161.556, "produto novo: mesma conta da linha conferida à mão");
+  eq(linha.prFuturo, 161.556413, "produto novo: mesma conta da linha conferida à mão");
   eq(linha.perPisSaid, 1.65, "produto novo: PIS de saída é o mesmo da entrada, como no SQL");
   eq(linha.vlSt, 0, "produto novo salvo antes da v2, sem st: ST zero");
-  eq(linhaDeProdutoNovo({ id: "b", descricao: "T", preco: 100, percentuais: { ...base }, st: 5 }).prFinal, 166.556,
+  eq(linhaDeProdutoNovo({ id: "b", descricao: "T", preco: 100, percentuais: { ...base }, st: 5 }).prFinal, 166.556413,
     "produto novo com ST: preço final soma o ST");
 }
 

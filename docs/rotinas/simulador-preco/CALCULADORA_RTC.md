@@ -445,8 +445,15 @@ Pedido do Gabriel: além da bonificação e da verba **por produto**, a negocia�
 - **Uma casa a mais** (Gabriel): grade com R$ em 4 casas e % em 3 a 5; CBS/IBS da Reforma em 3;
   NET, GROSS e diferenças em 4; no quadro, o total das tabelas e o NET/GROSS em 4. Só exibição —
   as colunas do SQL continuam arredondadas em 3, então a 4ª casa delas sai 0.
+- **Cálculo com 6 casas, tela com 4** (Gabriel, 01/12/2026, conferido no Winthor: ele usa 6 casas;
+  o SQL de referência arredondava em 3, e a grade e o quadro davam valores diferentes na 4ª casa).
+  Os 11 `ROUND(…,3)` do SQL viram `ROUND(…,6)` (sp5, adaptação A10); o recálculo da tela
+  (`lib/simuladorPreco.ts`) e a Reforma (preço depois, diferenças, NET antes) usam
+  `CASAS_DO_CALCULO = 6`. **Não muda:** CBS e IBS da Reforma em 2 casas (regra da Receita) e o
+  índice, que já era 6. Toda a tela do simulador mostra 4 casas. Testes ajustados: sp8, sp21, sp25.
+  Exemplo da sp8: preço futuro 83,767 ÷ 0,5185 = 161,556413 (antes 161,556).
 - **Saída em R$ na grade** (Gabriel): Margem, ICMS, PIS e COFINS de saída mostram o valor em cima
-  e o % embaixo, como a Entrada. Valor = preço futuro (CMV, sem o ST) × alíquota ÷ 100, 3 casas
+  e o % embaixo, como a Entrada. Valor = preço futuro (CMV, sem o ST) × alíquota ÷ 100, 6 casas
   ("por dentro"); PIS/COFINS mantêm o sinal. Não é coluna do SQL. Conta: `valoresDaSaida` em
   `lib/simuladorPreco.ts`; teste: sp25.
 

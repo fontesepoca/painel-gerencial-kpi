@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentual, formatarValor3, formatarValor4 } from "@/lib/formato";
+import { formatarPercentual, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
 
@@ -30,8 +30,8 @@ export function CabecalhoReforma() {
       <th className={cn(TH, "col-bloco text-left")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
         Situação RFB
       </th>
-      <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 3.">CBS (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 3.">IBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">CBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">IBS (R$)</th>
       {/* NET e GROSS (Gabriel, 01/12/2026): NET sem tributos (custo líquido + margem = a base de
           saída); GROSS com todos (o preço depois da reforma). Títulos em duas linhas. */}
       <th className={cn(TH_NUM, "col-interna")} title="NET depois da Reforma: sem tributos — custo líquido + margem (a base de saída, AK).">
@@ -105,8 +105,8 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
       <td className={cn(TD, "col-bloco text-[length:var(--fs-apoio)]")} title={titulo}>
         <span className="block w-32">{situacao}</span>
       </td>
-      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor3(r.cbs) : TRACO}</td>
-      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor3(r.ibs) : TRACO}</td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor4(r.cbs) : TRACO}</td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>
       {/* NET depois da reforma: a base de saída (AK), sem tributos (01/12/2026). */}
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.baseSaida !== null ? formatarValor4(r.baseSaida) : TRACO}</td>
       <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={titulo}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentualLivre, formatarValor3, formatarValor4 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
@@ -165,7 +165,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
           // D13 sem padrão (01/12/2026): sem base escolhida, o rótulo não finge NET.
           rotulo: campos.baseVerba ? `− Verba (AC, ${campos.baseVerba})` : "− Verba (AC, base não escolhida)",
           dica: `− Verba (AC, base ${campos.baseVerba ?? "não escolhida"})`,
-          aliquota: campos.verbaFixa ? `${pctTexto(n(campos.verbaPct))} + ${formatarValor3(campos.verbaFixa)}` : pctTexto(n(campos.verbaPct)),
+          aliquota: campos.verbaFixa ? `${pctTexto(n(campos.verbaPct))} + ${formatarValor4(campos.verbaFixa)}` : pctTexto(n(campos.verbaPct)),
           valor: r.verba,
         },
         { rotulo: "= Custo líquido (AD)", valor: r.custoLiquido, forte: true },
@@ -181,7 +181,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         { rotulo: "+ COFINS saída", dica: `+ COFINS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(cofinsSaida), valor: saida(cofinsSaida) },
         { rotulo: "Índice (AI)", dica: "Índice (AI): 1 − margem − impostos", aliquota: pctTexto(Math.round(r.indice * 1000000) / 10000), apagado: true, semPeso: true },
         { rotulo: "= Preço base (AJ)", dica: "= Preço base (AJ): custo líquido ÷ índice", valor: r.precoBase, forte: true },
-        { rotulo: "Base de saída (AK)", dica: "Base de saída (AK): preço base − ICMS − PIS/COFINS", valor: r.baseSaida, apagado: true, semPeso: true },
+        { rotulo: "Base de saída (AK)", dica: "Preço base sem ICMS (Preço CBS, IBS não incidem sobre ICMS)", valor: r.baseSaida, apagado: true, semPeso: true },
       ],
     },
     {
@@ -207,7 +207,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         },
         { rotulo: "+ IBS por fora (AO)", dica: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs, casas: 2 },
         // O "×" e o fator presos por espaço inseparável: a alíquota quebra só entre as partes.
-        { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor3(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
+        { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor4(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
       ],
     },
   ];

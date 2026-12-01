@@ -17,6 +17,8 @@
 //        2026-11-24-simulador-varios-fornecedores). Só escolhe os produtos; nenhuma conta muda;
 //   A9 — só na v3: o SELECT de fora (CCLASSTRIB/CST, LEFT JOIN TR2) sai da referência, porque a
 //        API o faz na ConsultaPaginada (26/11/2026).
+//   A10 — os ROUND de 3 casas viram 6 (Gabriel, 01/12/2026: o Winthor calcula com 6 casas; a
+//        tela mostra 4). São as 11 colunas de valor; o ÍNDICE já era 6.
 //
 // Desde 26/11/2026 a referência é a sql-v3.sql.
 //
@@ -60,6 +62,15 @@ r = r.replace(
   "(:fornecedoresNulo IS NULL OR INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0)",
 );
 
+// A10 (01/12/2026): ROUND(…,3) → ROUND(…,6). Conta antes, para a referência nova não passar
+// calada com outro número de arredondamentos.
+const rounds3 = r.split(",3)").length - 1;
+if (rounds3 !== 11) {
+  console.log(`A10: a referência tem ${rounds3} ROUND de 3 casas (esperado 11); a adaptação precisa ser revista.`);
+  process.exit(1);
+}
+r = r.replaceAll(",3)", ",6)");
+
 // A1: conta as ocorrências de cada nome e numera quando repete.
 const ocorrencias = new Map();
 for (const [, nome] of r.matchAll(/:([A-Z][A-Z0-9_]*)(?![A-Za-z0-9_])/g)) {
@@ -80,7 +91,7 @@ const esperado = norm(r);
 const constante = norm(cs);
 
 if (constante.includes(esperado)) {
-  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? " e A9" : ""} (${m} matrícula(s)).`);
+  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""} e A10 (${m} matrícula(s)).`);
 } else {
   // Onde começa a divergir: o maior prefixo da referência que a constante contém.
   let lo = 0, hi = esperado.length;
