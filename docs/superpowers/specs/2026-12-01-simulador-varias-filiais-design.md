@@ -1,8 +1,9 @@
 # Simulador de preço: várias filiais na mesma consulta
 
 **Data:** 01/12/2026. **Pedido de:** Gabriel. **Tamanho:** projeto (API, SQL, front). **Branch:**
-nova, a partir da `feat/calculadora-preco-rtc` — ela ainda não foi para a `main` e não pode ir
-agora (Gabriel, 01/12/2026), e o simulador de hoje só existe nela. **Base:** specs
+a própria `feat/calculadora-preco-rtc` (Gabriel, 01/12/2026: sem branch nova).
+**Situação:** implementada em 01/12/2026, sem commit; falta a sp6 com várias filiais e os prints
+com a Leitura ampliada. Desvios do plano registrados no fim, em "Na implementação". **Base:** specs
 2026-11-24-simulador-paginacao-no-backend, 2026-11-25-simulador-regiao-pelo-vinculo-do-comprador,
 2026-11-30-simulador-escolher-regiao, 2026-12-01-simulador-totais-da-negociacao.
 
@@ -163,3 +164,23 @@ filtro e consultar de novo.
 - Somar, comparar ou consolidar filiais (total por produto, diferença entre filiais).
 - Uma região escolhida para várias filiais (F3).
 - Mudar a chave das simulações salvas.
+
+## Na implementação (01/12/2026)
+
+- **A coluna Filial não é uma segunda coluna fixa**: é a terceira parte da célula fixa do produto
+  (código | produto | filial), como o código e o produto em 24/11. Duas colunas `sticky` lado a
+  lado abrem fresta (documentado no `globals.css`). Por isso as faixas de cor **não** andaram uma
+  coluna, ao contrário do que a spec previa.
+- **A divisória entre produtos** é a borda de baixo da última linha de cada produto, só quando a
+  página tem mais de uma filial; com uma filial, a grade fica como antes.
+- **O total de produtos** é `COUNT(DISTINCT CODPROD) OVER ()` no mesmo SELECT do `DENSE_RANK`.
+- **O código da filial no par** sai do vínculo ("07" pedido vira "7", como na PCEST).
+- **O produto novo** ganhou `codFilial` opcional só para identificar a linha; os novos continuam
+  numa lista única (estão fora da Reforma, e a conta não depende da filial).
+- **Salvar e Limpar ficaram como antes** (revisão final): o Salvar grava todos os rascunhos (só existem os
+  das consultas que o comprador mexeu) e o Limpar apaga o que o comprador marcar no quadro dele. A
+  frase da seção "Edições" que os restringia às filiais da consulta não foi implementada: mudaria um
+  comportamento aprovado em 23/11 sem ganho para quem usa. O "Voltar tudo ao SQL" é que atua só nas
+  filiais da consulta.
+- **A tela também aplica o teto de 10 filiais** (o "Todas" do seletor não liga um Consultar que a API
+  recusaria), e uma filial com número enorme é recusada com "Escolha uma filial." em vez de erro 500.

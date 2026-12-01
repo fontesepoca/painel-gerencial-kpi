@@ -3,14 +3,22 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { SelecaoDeFornecedores } from "@/components/dre-gerencial/SelecaoDeFornecedores";
+import { SeletorFiliais } from "@/components/ui/SeletorFiliais";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { CENARIOS, type IdCenario } from "@/lib/cenariosReforma";
-import { regiaoNasOpcoes, regiaoParaPedido, rotuloDaRegiao, type RegiaoDoComprador } from "@/lib/filtroSimulador";
+import {
+  motivoParaNaoConsultar,
+  regiaoNasOpcoes,
+  regiaoParaPedido,
+  rotuloDaRegiao,
+  type RegiaoDoComprador,
+} from "@/lib/filtroSimulador";
 import type { FilialDoSimulador } from "@/hooks/useSimuladorPreco";
 import type { Fornecedor } from "@/types/dre-gerencial";
 
 /**
- * Os filtros do simulador: uma filial e fornecedores opcionais. O desenho é o dos filtros do
+ * Os filtros do simulador: as filiais (VÁRIAS desde 01/12/2026, com o seletor do DRE — spec
+ * 2026-12-01-simulador-varias-filiais) e os fornecedores. O desenho é o dos filtros do
  * DRE (`FiltrosDre.tsx`): mesmo rótulo, mesmo campo, mesmo botão de executar.
  *
  * <b>A região, por padrão, é a do vínculo</b> (spec 2026-11-25-simulador-regiao-pelo-vinculo-
@@ -46,20 +54,16 @@ export const CAMPO =
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
 
 export interface EstadoDosFiltros {
-  codFilial: string;
+  /** Várias desde 01/12/2026 (spec 2026-12-01-simulador-varias-filiais); ao menos uma. */
+  filiais: string[];
   /** Vários desde 24/11/2026; ao menos um, obrigatório desde 01/12/2026 (Gabriel). */
   fornecedores: Fornecedor[];
-  /** A região escolhida (30/11/2026). Nula = a do vínculo da filial. */
+  /** A região escolhida (30/11/2026). Nula = a do vínculo da filial. Só com UMA filial marcada. */
   numRegiao: number | null;
 }
 
-/** Por que o Consultar está desligado — ou `null` se pode consultar. */
-export function motivoParaNaoConsultar(f: EstadoDosFiltros): string | null {
-  if (f.codFilial === "") return "Escolha uma filial.";
-  // Fornecedor obrigatório (Gabriel, 01/12/2026): a API recusa a lista vazia também.
-  if (f.fornecedores.length === 0) return "Escolha ao menos um fornecedor.";
-  return null;
-}
+// O motivo do Consultar desligado mora em lib/filtroSimulador.ts (testado na sp28).
+export { motivoParaNaoConsultar };
 
 export function FiltrosSimulador({
   filtros,
@@ -79,7 +83,10 @@ export function FiltrosSimulador({
   filtros: EstadoDosFiltros;
   onMudar: (f: EstadoDosFiltros) => void;
   filiais: FilialDoSimulador[];
-  /** As regiões que o comprador pode escolher na filial (`regioesDoComprador`): a do vínculo primeiro. */
+  /**
+   * As regiões que o comprador pode escolher (`regioesDoComprador`), a do vínculo primeiro — só
+   * com UMA filial marcada. Com várias, vem vazia: cada filial usa a região do seu vínculo.
+   */
   regioes: RegiaoDoComprador[];
   carregandoFiliais: boolean;
   consultando: boolean;
@@ -102,6 +109,8 @@ export function FiltrosSimulador({
   const motivo = motivoParaNaoConsultar(filtros);
   const pode = motivo === null && !consultando;
   const vinculo = regioes.find((r) => r.vinculo)?.numRegiao ?? null;
+  /** Mais de uma filial marcada: cada uma usa a região do seu vínculo, e o seletor fica desligado. */
+  const varias = filtros.filiais.length > 1;
   const natureza = CENARIOS.find((c) => c.id === cenario)?.natureza ?? "estimativa";
   const idCenario = useId();
 
@@ -121,28 +130,16 @@ export function FiltrosSimulador({
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
       <Campo rotulo="Filial" className="w-full sm:w-[12rem]">
-        {(id) => (
-          <SelectComSeta
-            id={id}
-            value={filtros.codFilial}
-            title="A filial dos custos e preços da consulta"
-            // Trocar de filial volta à região do vínculo dela: a escolha não é lembrada.
-            onChange={(e) => onMudar({ ...filtros, codFilial: e.target.value, numRegiao: null })}
-            disabled={carregandoFiliais}
-          >
-            <option value="">
-              {carregandoFiliais
-                ? "Carregando…"
-                : filiais.length === 0
-                  ? "Nenhuma filial com região vinculada"
-                  : "Escolha a filial"}
-            </option>
-            {filiais.map((f) => (
-              <option key={f.codFilial} value={f.codFilial}>
-                {f.codFilial} — {f.label} · região {f.numRegiao}
-              </option>
-            ))}
-          </SelectComSeta>
+        {() => (
+          // O seletor de filiais do DRE (Gabriel, 01/12/2026: "o mesmo padrão e comportamento"). A
+          // lista é a das filiais com região vinculada, como antes. Trocar de filial volta à região
+          // do vínculo: a escolha de região não é lembrada.
+          <SeletorFiliais
+            filiais={filiais}
+            carregando={carregandoFiliais}
+            selecionadas={filtros.filiais}
+            onMudar={(lista) => onMudar({ ...filtros, filiais: lista, numRegiao: null })}
+          />
         )}
       </Campo>
 
@@ -154,11 +151,13 @@ export function FiltrosSimulador({
             id={id}
             // Uma escolhida que saiu das opções (ficou inativa) aparece como a do vínculo — e é
             // ela que o Consultar envia (a página aplica o mesmo regiaoNasOpcoes).
-            value={regiaoNasOpcoes(filtros.numRegiao, regioes) ?? vinculo ?? ""}
+            value={varias ? "" : (regiaoNasOpcoes(filtros.numRegiao, regioes) ?? vinculo ?? "")}
             onChange={(e) => onMudar({ ...filtros, numRegiao: regiaoParaPedido(Number(e.target.value), vinculo) })}
-            disabled={regioes.length <= 1}
+            disabled={varias || regioes.length <= 1}
             title={
-              regioes.length === 0
+              varias
+                ? "Com várias filiais, cada uma usa a região do seu vínculo."
+                : regioes.length === 0
                 ? "Escolha a filial"
                 : regioes.length === 1
                   ? "A região do seu vínculo com a filial — a única ativa no seu cadastro"
@@ -166,7 +165,9 @@ export function FiltrosSimulador({
             }
             className="disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {regioes.length === 0 && <option value="">Escolha a filial</option>}
+            {/* Curto: "Do vínculo de cada filial" cortava em 12rem (print de 01/12/2026); a frase inteira está no title. */}
+            {varias && <option value="">Do vínculo</option>}
+            {!varias && regioes.length === 0 && <option value="">Escolha a filial</option>}
             {regioes.map((r) => (
               <option key={r.numRegiao} value={r.numRegiao}>
                 {rotuloDaRegiao(r)}

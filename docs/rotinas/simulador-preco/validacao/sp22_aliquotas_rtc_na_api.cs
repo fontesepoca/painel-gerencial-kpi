@@ -553,8 +553,8 @@ sealed class RepositorioFalso(IReadOnlyList<MunicipioDaFilial> municipios) : ISi
     public Task<IReadOnlyList<VinculoDeRegiao>> ObterVinculosDeRegiaoAsync(int matricula, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
 
-    public Task<(IReadOnlyList<ProdutoSimulado> Itens, int Total)> ConsultarPaginaAsync(
-        string codFilial, int numRegiao, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int tamanhoPagina,
+    public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
+        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
         string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
 }

@@ -251,7 +251,7 @@ public static class SimuladorPrecoQueries
                    AND F.SUFRAMA = EXP.SUFRAMA(+)
                    AND F.TIPOPESSOA = EXP.TIPOPESSOA(+)
                    AND P.CODPROD = TP.CODPROD
-                   AND TP.NUMREGIAO = :numRegiao
+                   AND INSTR(:pares, ',' || TO_CHAR(E.CODFILIAL) || ':' || TO_CHAR(TP.NUMREGIAO) || ',') > 0
                    AND REG.NUMREGIAO = TP.NUMREGIAO
                    AND NVL(P.PRECIFICESTRANGEIRA,'N') = 'N'
                    AND P.DTEXCLUSAO IS NULL
@@ -269,7 +269,7 @@ public static class SimuladorPrecoQueries
                                   AND (CODIGON = NVL(P.CODEPTO,CODIGON) OR CODIGON = 9999)
                                   AND CODFUNC = :matricula2
                                   AND CODIGOA IS NOT NULL)
-                   AND E.CODFILIAL IN (:codFilial)
+                   AND INSTR(:filiais, ',' || TO_CHAR(E.CODFILIAL) || ',') > 0
                    AND REGEXP_REPLACE(TO_CHAR(P.NBM),'[^0-9]','') = CBS.NCM_NORMALIZADO(+)) B
           )
         """;
@@ -324,16 +324,20 @@ public static class SimuladorPrecoQueries
     /// quantidade em estoque") vem por <c>LEFT JOIN PCEST ES</c>, também fora da
     /// <see cref="Consulta"/> e fora do <c>ROW_NUMBER</c>: a sp5 continua IDENTICO. A ligação é a
     /// mesma do SQL v3 (<c>PF.CODFILIAL = E.CODFILIAL AND PF.CODPROD = E.CODPROD</c>): produto +
-    /// filial, sem <c>TO_CHAR</c> na coluna da <c>PCEST</c> (como o <c>E.CODFILIAL IN (:codFilial)</c>
-    /// do SQL v3, que compara com texto), para não perder o índice. A <c>PCEST</c> tem UMA linha por
+    /// filial, sem <c>TO_CHAR</c> na coluna da <c>PCEST</c>. (Desde 01/12/2026 a filial da
+    /// <see cref="Consulta"/> é testada por <c>INSTR(:filiais, …)</c> — A11, várias filiais —, sem o
+    /// índice de filial; a sp26 mediu o tempo e ficou igual.) A <c>PCEST</c> tem UMA linha por
     /// <c>CODPROD</c> + <c>CODFILIAL</c>, então o join não repete linha (a conferir pelo Gabriel na
     /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
     /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
     /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
-        SELECT F.*
-          FROM (SELECT N.*, COUNT(*) OVER () AS TOTALITENS
+        SELECT G.*
+          FROM (SELECT F.*,
+                       DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO,
+                       COUNT(DISTINCT F.CODPROD) OVER () AS TOTALPRODUTOS
+          FROM (SELECT N.*, COUNT(*) OVER () AS TOTALLINHAS
                   FROM (SELECT C.*,
                                PP.CODFORNEC AS CODFORNEC,
                                FO.FORNECEDOR AS FORNECEDOR,
@@ -347,7 +351,7 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
-                               ROW_NUMBER() OVER (PARTITION BY C.CODPROD, C.CODIGOTRIBUTACAO
+                               ROW_NUMBER() OVER (PARTITION BY C.CODFILIAL, C.CODPROD, C.CODIGOTRIBUTACAO
                                                   ORDER BY C.DESCRICAO, C.CODFILIAL, C.CLASSEVENDA, C.CLASSECOMISSAO, C.NCM,
                                                            C.DESCRICAOTRIBUTACAO, C.TIPOIMPOSTO, C.VLULTPCOMPRA,
                                                            C.PERCIPI, C.VLIPI, C.PERCST, C.VLST, C.PERCICMSENT,
@@ -368,8 +372,8 @@ public static class SimuladorPrecoQueries
                    AND (:classesNula IS NULL
                         OR INSTR(',' || :classes || ',', ',' || N.CLASSEVENDA || ',') > 0)
                    AND (:codigosNulo IS NULL
-                        OR INSTR(',' || :codigos || ',', ',' || TO_CHAR(N.CODPROD) || ',') > 0)) F
-         ORDER BY CLASSEVENDA NULLS LAST, DESCRICAO, CODPROD, CODIGOTRIBUTACAO NULLS LAST, OCORRENCIA
-        OFFSET :inicio ROWS FETCH NEXT :tamanho ROWS ONLY
+                        OR INSTR(',' || :codigos || ',', ',' || TO_CHAR(N.CODPROD) || ',') > 0)) F) G
+         WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
+         ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
         """;
 }

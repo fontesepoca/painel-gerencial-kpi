@@ -142,7 +142,7 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
   // entra (na v2 ele vai só para o preço final).
   const custoAntesCbs = arredondar(
     somar(subtrair(subtrair(subtrair(somar(P, ipiCru), icmsCru), pisCru), cofinsCru), freteCru),
-    3,
+    CASAS_DO_CALCULO,
   );
 
   // BASE_CBS: ROUND(P − ICMS − IPI, 6), crus. VLCBS: ROUND((P − ICMS − IPI) · CBS / 100, 6).
@@ -407,7 +407,7 @@ export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefi
 export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
   const r = calcular(n.preco, n.percentuais, n.st ?? 0);
   return {
-    codFilial: null,
+    codFilial: n.codFilial ?? null,
     codProd: 0,
     // Não vem do Oracle: a chave do produto novo é o próprio id, nunca `chaveDaLinha`.
     ocorrencia: 1,

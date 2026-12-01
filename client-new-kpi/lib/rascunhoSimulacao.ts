@@ -156,3 +156,45 @@ export function limparSimulacao(
     ...(s.totais !== undefined && { totais: o.edicoes ? {} : s.totais }),
   };
 }
+
+// ── Várias filiais (spec 2026-12-01-simulador-varias-filiais) ─────────────────────────────────
+// A chave de guardar NÃO muda: edições e totais continuam por consulta (`filial|região`). Cada
+// linha da grade é produto × filial e lê/grava na consulta da SUA filial. A tela junta as duas
+// partes numa chave só, `7|90@49555|10`, porque o mesmo produto aparece uma vez por filial.
+
+/** A consulta (`filial|região`) da filial de uma linha, pelas regiões da resposta. Nula se a filial não veio. */
+export function consultaDaLinha(
+  codFilial: string | null,
+  regioes: readonly { codFilial: string; numRegiao: number }[],
+): string | null {
+  if (codFilial === null) return null;
+  const regiao = regioes.find((r) => r.codFilial.trim() === codFilial.trim());
+  return regiao ? chaveDaConsulta(regiao.codFilial.trim(), regiao.numRegiao) : null;
+}
+
+/** A chave de uma linha NA TELA: a consulta da filial e a chave da linha (`chaveDaLinha`). */
+export const chaveNaTela = (consulta: string, linha: string) => `${consulta}@${linha}`;
+
+/** Desfaz a {@link chaveNaTela}. Nula para uma chave sem consulta (produto novo). */
+export function lerChaveNaTela(chave: string): { consulta: string; linha: string } | null {
+  const i = chave.indexOf("@");
+  return i < 0 ? null : { consulta: chave.slice(0, i), linha: chave.slice(i + 1) };
+}
+
+/** O que a tela mostra de CADA consulta (rascunho, senão salvo, senão nada), sem repetir consulta. */
+export function ajustesDasConsultas<T>(
+  salvos: Record<string, Record<string, T>>,
+  rascunhos: Record<string, Record<string, T>>,
+  consultas: readonly string[],
+): Record<string, Record<string, T>> {
+  return Object.fromEntries([...new Set(consultas)].map((c) => [c, ajustesNaTela(salvos, rascunhos, c)]));
+}
+
+/** As linhas de todas as consultas numa lista só, pela {@link chaveNaTela}. */
+export function achatarNaTela<T>(porConsulta: Record<string, Readonly<Record<string, T>>>): Record<string, T> {
+  const resultado: Record<string, T> = {};
+  for (const [consulta, linhas] of Object.entries(porConsulta)) {
+    for (const [linha, valor] of Object.entries(linhas)) resultado[chaveNaTela(consulta, linha)] = valor;
+  }
+  return resultado;
+}

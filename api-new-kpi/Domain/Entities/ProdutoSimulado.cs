@@ -61,8 +61,12 @@ public class ProdutoSimulado
     /// </summary>
     public decimal Ocorrencia { get; init; }
 
-    /// <summary>Quantas linhas passaram nos filtros, em todas as páginas (igual em toda linha).</summary>
-    public decimal TotalItens { get; init; }
+    /// <summary>Quantos PRODUTOS passaram nos filtros, em todas as páginas (igual em toda linha).
+    /// A página é contada em produtos desde 01/12/2026 (várias filiais).</summary>
+    public decimal TotalProdutos { get; init; }
+
+    /// <summary>Quantas LINHAS (produto × filial) passaram nos filtros (igual em toda linha).</summary>
+    public decimal TotalLinhas { get; init; }
 
     /// <summary>O fornecedor do produto (<c>PCPRODUT.CODFORNEC</c>), por fora do SQL v2. Nulo sem cadastro.</summary>
     public decimal? CodFornec { get; init; }

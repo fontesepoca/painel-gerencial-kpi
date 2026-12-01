@@ -103,13 +103,18 @@ eq(calcular(100, base, 5), {
   custoCalc: 83.767, indice: 0.5185, prFuturo: 161.556413, prFinal: 166.556413,
 }, "linha conferida à mão (v2, ST 5)");
 
-// O ARREDONDAMENTO DA v2 (achado por busca em 23/11/2026): com P = 10,001 e os mesmos
-// percentuais, a v1 somava os valores JÁ arredondados e dava custo 8,443; a v2 arredonda a soma
-// crua UMA vez e dá 8,442. Se a conta voltasse à forma da v1, este caso acusaria.
-eq(calcular(10.001, base, 0).custoAntesCbs, 8.442, "v2: custo antes da CBS é UM ROUND sobre a soma crua (v1 daria 8,443)");
+// O ARREDONDAMENTO DA v2 (achado por busca em 23/11/2026): a v1 somava os valores JÁ arredondados; a v2
+// arredonda a soma crua UMA vez. Com 6 casas (01/12/2026) o exemplo de 10,001 deixou de separar as
+// duas (ambas 8,442344); por nova busca, P = 10,0001 separa: v2 8,441584, v1 daria 8,441585. Se a
+// conta voltasse à forma da v1, este caso acusaria.
+eq(calcular(10.0001, base, 0).custoAntesCbs, 8.441584, "v2: custo antes da CBS é UM ROUND sobre a soma crua (v1 daria 8,441585)");
 
 // VLST nulo na PCTABPR: o SQL faz NVL(TP.VLST, 0), e o preço final é o preço futuro.
 eq(calcular(100, base, 0).prFinal, 161.556413, "ST zero: preço final = preço futuro");
+// 6 casas em TODOS os ROUND (01/12/2026): o CUSTO_ANTES_CBS escapou da troca (estava em duas linhas) e a
+// sp8 com o JSON da sp6 pegou 275 de 293 linhas diferentes. Preço 1,0001 e ICMS 12%: 1,0001 − 0,120012.
+eq(calcular(1.0001, { ...base, percIpi: 0, perPis: 0, perCofins: 0, percFreteFob: 0, percIcmsEnt: 12, percBaseRedEnt: 0 }, 0).custoAntesCbs,
+  0.880088, "custo antes da CBS com 6 casas (e não 0,88)");
 
 // Base reduzida: 18% × 61,11% = 10,9998, SEM arredondar (o SQL não arredonda PERCICM_CUSTO).
 eq(calcular(100, { ...base, percBaseRedEnt: 61.11 }, 0).percIcmCusto, 10.9998, "PERCICM_CUSTO com base reduzida não arredonda");

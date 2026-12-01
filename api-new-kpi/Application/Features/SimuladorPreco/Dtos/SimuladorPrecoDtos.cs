@@ -4,8 +4,9 @@ using Epoca.Kpi.Api.Application.Common.Bases;
 namespace Epoca.Kpi.Api.Application.Features.SimuladorPreco.Dtos;
 
 /// <summary>
-/// O pedido de uma página. Os dois primeiros são os filtros do SQL (D5): uma filial e
-/// fornecedores opcionais. <b>A região, por padrão, não vem daqui</b> desde 25/11/2026: ela sai do
+/// O pedido de uma página. Os dois primeiros são os filtros do SQL (D5): as filiais (várias desde
+/// 01/12/2026, spec 2026-12-01-simulador-varias-filiais; ao menos uma, no máximo 10) e os
+/// fornecedores (obrigatórios desde 01/12/2026). <b>A região, por padrão, não vem daqui</b> desde 25/11/2026: ela sai do
 /// vínculo do comprador na TAB_REG_PR_FILIAL, como na rotina em operação (spec
 /// 2026-11-25-simulador-regiao-pelo-vinculo-do-comprador). Os outros são da paginação no
 /// back-end (spec 2026-11-24): a página, a busca, as classes de venda e os códigos do "ver só os
@@ -13,10 +14,11 @@ namespace Epoca.Kpi.Api.Application.Features.SimuladorPreco.Dtos;
 ///
 /// <para><b><see cref="NumRegiao"/> (30/11/2026)</b>: o comprador pode escolher outra região
 /// ativa do cadastro dele (spec 2026-11-30-simulador-escolher-regiao). Nula = a do vínculo da
-/// filial, como antes. O servidor confere sempre: a tela não é confiável.</para>
+/// filial, como antes. O servidor confere sempre: a tela não é confiável. Só com UMA filial: com
+/// várias, cada uma usa a região do seu vínculo, e a escolha é recusada.</para>
 /// </summary>
 public record SimuladorPrecoFiltroDto(
-    string CodFilial,
+    IReadOnlyList<string> Filiais,
     IReadOnlyList<int>? Fornecedores,
     int Pagina = 1,
     string? Busca = null,
@@ -99,14 +101,20 @@ public record ProdutoSimuladoDto(
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A
 /// <see cref="Base"/> volta junto pelo mesmo motivo do DRE: a tela recusa exibir números de uma
-/// base diferente da da sessão (BIFURCACAO_DE_BASES §6). <see cref="NumRegiao"/> é a região que
-/// a consulta usou — a do vínculo do comprador ou a escolhida (30/11/2026): a tela a mostra e a
-/// usa na chave da simulação guardada (<c>filial|região</c>).
+/// base diferente da da sessão (BIFURCACAO_DE_BASES §6). <see cref="Regioes"/> é a região que a
+/// consulta usou em CADA filial — a do vínculo do comprador ou, com uma filial só, a escolhida:
+/// a tela as mostra e as usa na chave da simulação guardada (<c>filial|região</c>) de cada linha.
+/// <c>Pagina.TotalItens</c> conta PRODUTOS (a página é de 100 produtos, com todas as filiais de
+/// cada um); <see cref="TotalLinhas"/> conta as linhas (produto × filial).
 /// </summary>
 public record ConsultaSimuladorDto(
     PagedResult<ProdutoSimuladoDto> Pagina,
-    int NumRegiao,
+    IReadOnlyList<RegiaoDaFilialDto> Regioes,
+    int TotalLinhas,
     BaseDto? Base = null);
+
+/// <summary>Uma filial da consulta e a região que valeu para ela.</summary>
+public record RegiaoDaFilialDto(string CodFilial, int NumRegiao);
 
 /// <summary>
 /// Uma filial em que o comprador tem região vinculada, e qual (spec

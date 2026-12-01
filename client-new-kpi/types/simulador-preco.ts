@@ -11,9 +11,12 @@ export interface FiltroSimulador {
   /**
    * Por padrão a região NÃO vai no pedido (25/11/2026): a API a tira do vínculo do comprador na
    * TAB_REG_PR_FILIAL (spec 2026-11-25-simulador-regiao-pelo-vinculo-do-comprador), e a
-   * devolve em `ConsultaSimulador.numRegiao`.
+   * devolve em `ConsultaSimulador.regioes`.
+   *
+   * VÁRIAS filiais desde 01/12/2026 (spec 2026-12-01-simulador-varias-filiais): ordenadas pelo
+   * número, ao menos uma, no máximo 10. Cada uma usa a região do seu vínculo.
    */
-  codFilial: string;
+  filiais: string[];
   /**
    * Os códigos de fornecedor, ORDENADOS (234,500 e 500,234 são a mesma consulta). Ao menos um (obrigatório desde 01/12/2026).
    * Vários desde 24/11/2026 (spec 2026-11-24-simulador-varios-fornecedores).
@@ -21,7 +24,7 @@ export interface FiltroSimulador {
   fornecedores: number[];
   /**
    * Outra região ativa do cadastro do comprador (30/11/2026, spec 2026-11-30-simulador-escolher-
-   * regiao). Nula ou ausente = a do vínculo da filial. A API confere sempre.
+   * regiao). Nula ou ausente = a do vínculo da filial. A API confere sempre. Só com UMA filial.
    */
   numRegiao?: number | null;
 }
@@ -247,6 +250,12 @@ export interface ProdutoNovo {
   percentuais: Record<CampoPercentual, number>;
   /** O ST em R$ (SQL v2). Opcional: produto novo salvo antes da v2 não tem, e conta como zero. */
   st?: number;
+  /**
+   * A filial do produto novo (várias filiais, 01/12/2026), escolhida no quadro entre as da
+   * consulta. Só identifica a linha: o produto novo fica fora da Reforma, e a conta não depende
+   * dela. Opcional: o salvo antes não tem.
+   */
+  codFilial?: string;
 }
 
 /** As classes de venda (sp14, 24/11/2026: só A, B e C). */
@@ -273,9 +282,15 @@ export interface PaginaSimulador {
 }
 
 export interface ConsultaSimulador {
+  /** `totalItens` conta PRODUTOS desde 01/12/2026: a página é de 100 produtos com todas as filiais. */
   pagina: PaginaSimulador;
-  /** A região que a consulta usou: a do vínculo do comprador ou a escolhida (30/11/2026). */
-  numRegiao: number;
+  /**
+   * A região que a consulta usou em CADA filial (várias filiais, 01/12/2026): a do vínculo do
+   * comprador ou, com uma filial só, a escolhida. Na ordem das filiais.
+   */
+  regioes: RegiaoDaFilial[];
+  /** As linhas (produto × filial) que passaram nos filtros, em todas as páginas. */
+  totalLinhas: number;
   base: { id: string; rotulo: string } | null;
 }
 
@@ -287,4 +302,10 @@ export interface VinculoDeRegiao {
   nomeRegiao: string | null;
   /** `PCREGIAO.STATUS = 'A'`. Só as ativas (e a do vínculo da filial) podem ser escolhidas. */
   ativa: boolean;
+}
+
+/** Uma filial da consulta e a região que valeu para ela (`ConsultaSimulador.regioes`). */
+export interface RegiaoDaFilial {
+  codFilial: string;
+  numRegiao: number;
 }
