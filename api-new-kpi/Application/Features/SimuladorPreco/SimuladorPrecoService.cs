@@ -308,5 +308,6 @@ public sealed class SimuladorPrecoService
         p.CustoAntesCbs, p.PercCbs, p.BaseCbs, p.VlCbs, p.CustoCalc,
         p.Margem, p.PercIcmsSaid, p.PerPisSaid, p.PerCofinsSaid, p.Indice, p.PrFuturo, p.PrFinal,
         (int)p.Ocorrencia, p.CodFornec, p.Fornecedor, p.CClassTrib, p.Cst, p.ClasseComissao,
-        p.SimplesNacional);
+        p.SimplesNacional, p.CodFornecPrinc,
+        p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel);
 }

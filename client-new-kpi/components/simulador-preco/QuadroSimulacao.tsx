@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatarValor3 } from "@/lib/formato";
 import {
@@ -16,6 +16,13 @@ import {
   type PercentuaisDaLinha,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import {
+  camposComTotais,
+  familiaDoProduto,
+  resumoDaFamilia,
+  trocarTotais,
+  type ResumoDaFamilia,
+} from "@/lib/totaisDaNegociacao";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
@@ -25,6 +32,8 @@ import type {
   CampoPercentual,
   ProdutoNovo,
   ProdutoSimulado,
+  TotaisDaFamilia,
+  TotaisPorFamilia,
 } from "@/types/simulador-preco";
 
 /**
@@ -43,9 +52,24 @@ import type {
 type Props =
   | {
       modo: "existente";
+      /** A chave da linha (`chaveDaLinha`): o quadro se põe entre os ajustes da consulta. */
+      chave: string;
       produto: ProdutoSimulado;
       ajuste: AjusteDaLinha | undefined;
-      onConfirmar: (ajuste: AjusteDaLinha | undefined) => void;
+      /**
+       * Os ajustes da consulta (filial e região) e os totais da negociação por família (spec
+       * 2026-12-01-simulador-totais-da-negociacao): a divisão soma as negociadas da família inteira.
+       */
+      ajustesDaConsulta: Readonly<Record<string, AjusteDaLinha>>;
+      totais: Readonly<TotaisPorFamilia>;
+      /**
+       * `totais` só vem quando os totais da família mudaram no quadro: valem para TODOS os produtos
+       * da família, e entram no rascunho junto com o ajuste, no Confirmar.
+       */
+      onConfirmar: (
+        ajuste: AjusteDaLinha | undefined,
+        totais?: { familia: number; valores: TotaisDaFamilia },
+      ) => void;
       onFechar: () => void;
       /** O cenário e as alíquotas da página: a memória do preço novo usa os valores do quadro. */
       reforma: ContextoReforma;
@@ -114,6 +138,38 @@ export function QuadroSimulacao(props: Props) {
     paraTextoDaReforma(props.modo === "existente" ? props.ajuste?.reforma : undefined),
   );
 
+  // Os totais da negociação da família do produto (Gabriel, 01/12/2026): a "memória
+  // compartilhada" — o mesmo valor em todos os quadros da família. Texto, como os outros campos;
+  // vazio = sem total (cada produto à mão). Família nula = produto sem fornecedor: sem a faixa.
+  const familia = props.modo === "existente" ? familiaDoProduto(props.produto) : null;
+  const [totaisIniciais] = useState<TotaisDaFamilia>(() =>
+    props.modo === "existente" && familia !== null ? (props.totais[String(familia)] ?? {}) : {},
+  );
+  const [totaisTexto, setTotaisTexto] = useState(() => ({
+    bonificacao: totaisIniciais.bonificacao === undefined ? "" : paraCampo(totaisIniciais.bonificacao),
+    verba: totaisIniciais.verba === undefined ? "" : paraCampo(totaisIniciais.verba),
+  }));
+
+  // O "Desfazer alterações deste produto" (01/12/2026): o ponto de partida do SQL e dos padrões da
+  // Reforma, e se algum campo está diferente dele agora.
+  const precoDoSql = paraCampo(referencia.preco);
+  const stDoSql = paraCampo(referencia.st);
+  const percentuaisDoSql = Object.fromEntries(
+    CAMPOS_PERCENTUAIS.map(({ campo }) => [campo, paraCampo(referencia.percentuais[campo])]),
+  ) as Record<CampoPercentual, string>;
+  const reformaPadraoTexto = paraTextoDaReforma(undefined);
+  const temAlteracao =
+    preco !== precoDoSql ||
+    st !== stDoSql ||
+    CAMPOS_PERCENTUAIS.some(({ campo }) => percentuais[campo] !== percentuaisDoSql[campo]) ||
+    JSON.stringify(reformaTexto) !== JSON.stringify(reformaPadraoTexto);
+  const desfazerTudo = () => {
+    setPreco(precoDoSql);
+    setSt(stDoSql);
+    setPercentuais(percentuaisDoSql);
+    setReformaTexto(reformaPadraoTexto);
+  };
+
   useEffect(() => {
     dialogo.current?.showModal();
   }, []);
@@ -140,20 +196,60 @@ export function QuadroSimulacao(props: Props) {
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);
   const reformaInvalida = props.modo === "existente" && camposReforma === null;
+  // D13 sem padrão (Gabriel, 01/12/2026): verba % > 0 sem base escolhida trava o Confirmar.
+  const faltaBaseVerba =
+    props.modo === "existente" &&
+    (lerCampoDaReforma("verbaPct", reformaTexto.verbaPct) ?? 0) > 0 &&
+    reformaTexto.baseVerba === "";
+
+  // Os totais lidos: vazio = ausente; inválido = NaN, e trava o Confirmar. Fracionado vale.
+  const totalBonificacao = lerNaoNegativo(totaisTexto.bonificacao);
+  const totalVerba = lerNaoNegativo(totaisTexto.verba);
+  const totaisInvalidos = Number.isNaN(totalBonificacao) || Number.isNaN(totalVerba);
+  const valoresDosTotais: TotaisDaFamilia = {
+    bonificacao: totalBonificacao === null || Number.isNaN(totalBonificacao) ? undefined : totalBonificacao,
+    verba: totalVerba === null || Number.isNaN(totalVerba) ? undefined : totalVerba,
+  };
+  // Os campos que VALEM (com a parte dos totais) e o resumo da família, com o que está no quadro
+  // AGORA: a mesma `camposComTotais` da grade, com este produto no lugar do ajuste salvo.
+  const negociacaoAgora =
+    props.modo === "existente" && familia !== null && camposReforma !== null
+      ? {
+          ...divisaoNoQuadro(props.chave, props.ajustesDaConsulta, props.totais, familia, camposReforma, valoresDosTotais),
+          participa: (camposReforma.qtdComprada ?? 0) > 0,
+        }
+      : null;
+  // Com um campo da Reforma inválido não há divisão nova: a faixa e os campos bloqueados ficam
+  // com a ÚLTIMA divisão válida, em vez de sumir no meio da digitação (revisão de 01/12/2026).
+  // Ajuste DURANTE o render (o padrão do React para "derivar de props/estado"), como na página.
+  const [ultimaNegociacao, setUltimaNegociacao] = useState(negociacaoAgora);
+  if (negociacaoAgora !== null && JSON.stringify(negociacaoAgora) !== JSON.stringify(ultimaNegociacao)) {
+    setUltimaNegociacao(negociacaoAgora);
+  }
+  const negociacao = negociacaoAgora ?? ultimaNegociacao;
+  const participa = negociacao?.participa ?? false;
+  const bonificacaoTravada = negociacao !== null && participa && negociacao.resumo.bonificacaoInformada;
+  const verbaTravada = negociacao !== null && participa && negociacao.resumo.verbaInformada;
 
   // O preço novo com o que está no quadro AGORA (preço, percentuais, ST e campos da Reforma):
   // a mesma `reformaDaLinha` da grade, com a linha calculada do quadro.
   const reformaDoQuadro =
     props.modo === "existente" && r !== null && camposReforma !== null
       ? reformaDaLinha(
-          { produto: props.produto, linha: r, percentuais: lidos, st: stUsado, campos: camposReforma },
+          {
+            produto: props.produto,
+            linha: r,
+            percentuais: lidos,
+            st: stUsado,
+            campos: negociacao?.efetivos ?? camposReforma,
+          },
           props.reforma,
         )
       : null;
 
   const faltaDescricao = props.modo === "novo" && descricao.trim() === "";
   const faltaPreco = props.modo === "novo" && precoLido === null;
-  const podeConfirmar = r !== null && !faltaDescricao && !faltaPreco && !reformaInvalida;
+  const podeConfirmar = r !== null && !faltaDescricao && !faltaPreco && !reformaInvalida && !faltaBaseVerba && !totaisInvalidos;
 
   const confirmar = () => {
     if (!podeConfirmar) return;
@@ -170,8 +266,18 @@ export function QuadroSimulacao(props: Props) {
       if (stUsado !== referencia.st) ajuste.st = stUsado;
       // Só os campos fora do padrão; todos no padrão = sem `reforma` (nunca se guarda uma
       // `reforma` só de padrões — achado adiado da Task 7).
-      if (camposReforma !== null && !reformaPadrao(camposReforma)) ajuste.reforma = semPadroes(camposReforma);
-      props.onConfirmar(Object.keys(ajuste).length > 0 ? ajuste : undefined);
+      // A família vai junto (01/12/2026): a divisão dos totais lê os ajustes de toda a família,
+      // inclusive os de produtos fora da página aberta.
+      if (camposReforma !== null && !reformaPadrao(camposReforma)) {
+        ajuste.reforma = familia === null ? semPadroes(camposReforma) : { ...semPadroes(camposReforma), familia };
+      }
+      const totaisMudaram =
+        familia !== null &&
+        (valoresDosTotais.bonificacao !== totaisIniciais.bonificacao || valoresDosTotais.verba !== totaisIniciais.verba);
+      props.onConfirmar(
+        Object.keys(ajuste).length > 0 ? ajuste : undefined,
+        totaisMudaram ? { familia, valores: valoresDosTotais } : undefined,
+      );
     } else {
       props.onConfirmar({
         id: props.inicial?.id ?? crypto.randomUUID(),
@@ -188,6 +294,9 @@ export function QuadroSimulacao(props: Props) {
   // A variação é do PREÇO FINAL (V1): é ele que está em destaque.
   const variacao =
     p && r && !semPreco && p.prFinal !== null && r.prFinal !== null ? r.prFinal - p.prFinal : null;
+  const linhaDoNcm = p
+    ? `NCM ${p.ncm ?? "—"}${p.descricaoTributacao ? ` · ${p.descricaoTributacao}` : " · sem tributação de CBS para o NCM"}`
+    : "Produto hipotético: percentuais digitados, sem SQL por trás.";
 
   // ── Os campos, montados uma vez e distribuídos pelo layout de cada modo ──
   // (Gabriel, 30/11/2026: quadro sem rolagem — no produto do cadastro eles vão em grupos.)
@@ -240,13 +349,18 @@ export function QuadroSimulacao(props: Props) {
     CAMPOS_PERCENTUAIS.map(({ campo: c, rotulo, info }) => {
       const invalido = invalidos.includes(c);
       const alterado = !invalido && lidos[c] !== (referencia.percentuais[c] ?? 0);
+      // Gabriel, 01/12/2026: sem rolagem lateral — rótulo de uma linha: o curto à vista, o inteiro na dica.
+      const curto = ROTULO_CURTO[c] ?? rotulo;
       return [
         c,
         <Campo
           key={c}
           // No produto novo, três por linha na grade de 6; no do cadastro, cada um numa coluna.
-          className={p === null ? "sm:col-span-2" : undefined}
-          rotulo={`${rotulo} (%)`}
+          // No produto do cadastro, a CBS ocupa DUAS colunas (Gabriel, 01/12/2026): numa só, a nota
+          // "só no preço atual" espremia o rótulo até cortá-lo.
+          className={p === null ? "sm:col-span-2" : c === "percCbs" ? "col-span-2" : undefined}
+          rotulo={`${curto} (%)`}
+          rotuloCompleto={`${rotulo} (%)`}
           // Spec RTC, seção 3: o percCbs é a única edição que NÃO entra no preço novo. A nota
           // fica curta na linha do rótulo; a frase inteira, na dica do rótulo e da nota.
           info={
@@ -282,6 +396,40 @@ export function QuadroSimulacao(props: Props) {
       const lido = lerCampoDaReforma(c, reformaTexto[c]);
       const invalido = Number.isNaN(lido);
       const alterado = !invalido && (lido ?? 0) !== 0;
+      // Total da negociação informado: o campo mostra a parte do produto, bloqueado (01/12/2026).
+      const travado =
+        negociacao === null
+          ? null
+          : c === "qtdBonificada" && bonificacaoTravada
+            ? {
+                valor: negociacao.efetivos.qtdBonificada ?? 0,
+                dica: `Vem da bonificação total da negociação (${quantidade(negociacao.resumo.bonificacaoTotal)} un ÷ ${quantidade(negociacao.resumo.somaNegociadas)} negociadas). Apague o total para voltar ao valor deste produto.`,
+              }
+            : c === "verbaFixa" && verbaTravada
+              ? {
+                  valor: negociacao.efetivos.verbaFixa ?? 0,
+                  dica: `Vem da verba total da negociação (R$ ${formatarValor3(negociacao.resumo.verbaTotal)} ÷ ${quantidade(negociacao.resumo.somaNegociadas)} negociadas). Apague o total para voltar ao valor deste produto.`,
+                }
+              : null;
+      if (travado !== null) {
+        return [
+          c,
+          <Campo key={c} rotulo={rotulo} info={travado.dica} nota="do total" notaDica={travado.dica}>
+            {(id) => (
+              <input
+                id={id}
+                readOnly
+                value={formatarValor3(travado.valor)}
+                title={travado.dica}
+                className={cn(
+                  campo(false, false),
+                  "tabular cursor-not-allowed bg-[var(--surface-3)] text-right text-[var(--text-secondary)]",
+                )}
+              />
+            )}
+          </Campo>,
+        ];
+      }
       return [
         c,
         <Campo
@@ -294,7 +442,7 @@ export function QuadroSimulacao(props: Props) {
           textoAlterado="Padrão 0"
           // Bonificada sem comprada: sem rateio (30/11/2026) — o campo pede a comprada.
           nota={c === "qtdComprada" && faltaQtdComprada(reformaTexto) ? "informe p/ ratear" : undefined}
-          notaDica="Informe a qtd. comprada para ratear a bonificação."
+          notaDica="Informe a qtd. negociada para ratear a bonificação."
           onRedefinir={() => setReformaTexto((t) => ({ ...t, [c]: "" }))}
         >
           {(id) => (
@@ -323,9 +471,12 @@ export function QuadroSimulacao(props: Props) {
       }}
       // Sem barra de rolagem sempre que a tela comporta (Gabriel, 27/11/2026): no produto do
       // cadastro o quadro fica mais largo e a memória do preço novo vai para uma 3ª coluna, ao
-      // lado, em vez de embaixo. O overflow-auto fica só de reserva para telas pequenas.
+      // lado, em vez de embaixo. A rolagem vertical fica só de reserva para telas pequenas.
+      // Gabriel, 01/12/2026: sem rolagem lateral. A causa real era a faixa dos totais (caixas com
+      // `w-full` + `shrink-0` numa linha sem quebra) e os grupos em subgrid; foram refeitos. O
+      // `overflow-x-hidden` é só rede de segurança — nada aqui dentro deve passar da largura.
       className={cn(
-        "m-auto max-h-[calc(100dvh-2rem)] overflow-auto rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50",
+        "m-auto max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50",
         props.modo === "existente" ? "w-[min(100rem,calc(100vw-2rem))]" : "w-[min(60rem,calc(100vw-2rem))]",
       )}
     >
@@ -339,9 +490,15 @@ export function QuadroSimulacao(props: Props) {
             Reforma ao lado (saiu de cima das tabelas), e Cancelar/Confirmar aqui em cima — o
             rodapé deixou de existir. O cabeçalho está DENTRO do <form>: o Confirmar continua
             `type="submit"`, e o Enter num campo continua confirmando. */}
-        <header className="flex items-center gap-3 border-b border-[var(--border)] px-5 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h2 id={idTitulo} className="min-w-0 truncate text-[length:var(--fs-base)] font-semibold">
+        {/* Gabriel, 01/12/2026: sem rolagem lateral. À esquerda o produto e o NCM, que encolhem com
+            reticências (`min-w-0`); à direita o cenário, o selo e os botões, que nunca saem da tela. */}
+        <header className="flex min-w-0 items-center gap-3 border-b border-[var(--border)] px-5 py-2">
+          <div className="flex min-w-0 flex-1 items-baseline gap-x-3">
+            <h2
+              id={idTitulo}
+              title={p ? `${p.codProd} · ${p.descricao}` : undefined}
+              className="min-w-0 truncate text-[length:var(--fs-base)] font-semibold"
+            >
               {p ? (
                 <>
                   <span className="tabular text-[var(--text-muted)]">{p.codProd}</span> · {p.descricao}
@@ -352,20 +509,45 @@ export function QuadroSimulacao(props: Props) {
                 "Simular novo produto"
               )}
             </h2>
-            <p className="min-w-0 flex-1 truncate text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-              {p
-                ? `NCM ${p.ncm ?? "—"}${p.descricaoTributacao ? ` · ${p.descricaoTributacao}` : " · sem tributação de CBS para o NCM"}`
-                : "Produto hipotético: percentuais digitados, sem SQL por trás."}
+            <p title={linhaDoNcm} className="min-w-0 flex-1 truncate text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+              {linhaDoNcm}
             </p>
-            {props.modo === "existente" && (
-              <span className="flex shrink-0 items-center gap-2">
-                <span className="text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
-                  Reforma — {props.rotuloDoCenario}
-                </span>
+          </div>
+          {props.modo === "existente" && (
+            <span className="flex min-w-0 shrink items-center gap-2">
+              <span
+                title={`Reforma — ${props.rotuloDoCenario}`}
+                className="min-w-0 truncate text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]"
+              >
+                Reforma — {props.rotuloDoCenario}
+              </span>
+              <span className="shrink-0">
                 <SeloDoCenario natureza={props.natureza} compacto />
               </span>
-            )}
-          </div>
+            </span>
+          )}
+          {/* "Desfazer alterações deste produto" (Gabriel, 01/12/2026), à esquerda do Cancelar: volta
+              TODOS os campos do quadro ao SQL e aos padrões da Reforma de uma vez — o ↺ de cada campo
+              faz o mesmo, um a um. Como o resto do quadro, só vale no Confirmar. Os totais da
+              negociação ficam: são da família inteira, não deste produto. */}
+          {props.modo === "existente" && (
+            <button
+              type="button"
+              onClick={desfazerTudo}
+              disabled={!temAlteracao}
+              title={
+                temAlteracao
+                  ? "Volta este produto ao SQL: custo de compra, ST, percentuais e campos da Reforma. Vale ao clicar em Confirmar. Os totais da negociação da família não mudam."
+                  : "Este produto já está como no SQL"
+              }
+              className={cn(
+                FOCO,
+                "h-8 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+              )}
+            >
+              ↺ Desfazer alterações deste produto
+            </button>
+          )}
           <button
             type="button"
             onClick={props.onFechar}
@@ -407,78 +589,105 @@ export function QuadroSimulacao(props: Props) {
           }
         >
           {props.modo === "existente" ? (
-            // ── Os campos do produto do cadastro ── Gabriel, 30/11/2026: quadro sem rolagem. Duas
-            // linhas de campos da MESMA largura (9 colunas a partir de 1280px), agrupados pelas
-            // cores das tabelas logo abaixo: Compra · Entrada (verde) · Custo (vermelho) na 1ª,
-            // Saída (azul) · Reforma na 2ª. Cada grupo é um subgrid das 9 colunas (e das 2 linhas
-            // de rótulo e caixa): as caixas ficam alinhadas na linha inteira, mesmo com rótulo em
-            // duas linhas. Em tela estreita os grupos quebram e cada um arruma os seus campos.
-            // Continua grudado no topo ao rolar (a rolagem só sobra em tela pequena).
-            <div className="sticky top-0 z-10 -mx-5 flex flex-wrap gap-1.5 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-2 xl:grid xl:grid-cols-9 xl:gap-x-3 xl:gap-y-1.5">
-              <Grupo nome="Compra" cor="compra" colunas={2}>
-                {campoPreco()}
-                {campoSt()}
-              </Grupo>
-              <Grupo nome="Entrada" cor="entrada" colunas={6}>
-                {camposPct.percIpi}
-                {camposPct.percIcmsEnt}
-                {camposPct.percBaseRedEnt}
-                {camposPct.perPis}
-                {camposPct.perCofins}
-                {camposPct.percFreteFob}
-              </Grupo>
-              <Grupo nome="Custo" cor="custo" colunas={1}>
-                {camposPct.percCbs}
-              </Grupo>
-              <Grupo nome="Saída" cor="saida" colunas={2}>
-                {camposPct.margem}
-                {camposPct.percIcmsSaid}
-              </Grupo>
-              {/* Os campos da Reforma (spec RTC, seção 3), na ordem da grade. */}
-              <Grupo nome="Reforma" cor="reforma" colunas={6}>
-                {camposReformaNum.qtdComprada}
-                {camposReformaNum.qtdBonificada}
-                <Campo
-                  rotulo="Bonificação gera crédito?"
-                  info="D16. Padrão: NÃO."
-                  alterado={reformaTexto.bonifGeraCredito}
-                  textoAlterado="Padrão NÃO"
-                  onRedefinir={() => setReformaTexto((t) => ({ ...t, bonifGeraCredito: false }))}
+            // ── Os campos do produto do cadastro ── Gabriel, 01/12/2026: sem rolagem lateral. UMA
+            // grade corrida para todos os campos (`auto-fill` com mínimo de 8,5rem): ela nunca fica
+            // mais larga que o quadro, só muda o número de colunas. A categoria de cada campo vem na
+            // cor do PRÓPRIO campo (as cores das tabelas logo abaixo); o grupo é só semântico
+            // (`display: contents`), sem largura nenhuma. Continua grudado no topo ao rolar.
+            <div className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] py-2">
+              <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-1.5">
+                <Grupo nome="Compra" cor="compra">
+                  {campoPreco()}
+                  {campoSt()}
+                </Grupo>
+                <Grupo nome="Entrada" cor="entrada">
+                  {camposPct.percIpi}
+                  {camposPct.percIcmsEnt}
+                  {camposPct.percBaseRedEnt}
+                  {camposPct.perPis}
+                  {camposPct.perCofins}
+                  {camposPct.percFreteFob}
+                </Grupo>
+                <Grupo nome="Custo" cor="custo">
+                  {camposPct.percCbs}
+                </Grupo>
+                <Grupo nome="Saída" cor="saida">
+                  {camposPct.margem}
+                  {camposPct.percIcmsSaid}
+                </Grupo>
+                {/* Os campos da Reforma (spec RTC, seção 3), na ordem da grade. */}
+                <Grupo nome="Reforma" cor="reforma">
+                  {camposReformaNum.qtdComprada}
+                  {camposReformaNum.qtdBonificada}
+                  <Campo
+                    rotulo="Bonif. gera crédito?"
+                    rotuloCompleto="Bonificação gera crédito?"
+                    info="D16. Padrão: NÃO."
+                    alterado={reformaTexto.bonifGeraCredito}
+                    textoAlterado="Padrão NÃO"
+                    onRedefinir={() => setReformaTexto((t) => ({ ...t, bonifGeraCredito: false }))}
+                  >
+                    {(id) => (
+                      <select
+                        id={id}
+                        value={reformaTexto.bonifGeraCredito ? "SIM" : "NAO"}
+                        onChange={(e) => setReformaTexto((t) => ({ ...t, bonifGeraCredito: e.target.value === "SIM" }))}
+                        className={campo(false, reformaTexto.bonifGeraCredito)}
+                      >
+                        <option value="NAO">NÃO</option>
+                        <option value="SIM">SIM</option>
+                      </select>
+                    )}
+                  </Campo>
+                  {camposReformaNum.verbaPct}
+                  {camposReformaNum.verbaFixa}
+                  {/* D13 sem padrão (Gabriel, 01/12/2026): começa vazio, e com verba % o comprador
+                      TEM de escolher — sem a base, o Confirmar fica travado. */}
+                  <Campo
+                    rotulo="Base da verba"
+                    info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio. Sem padrão: obrigatória quando há verba %."
+                    erro={faltaBaseVerba ? "escolha NET ou GROSS" : undefined}
+                  >
+                    {(id) => (
+                      <select
+                        id={id}
+                        value={reformaTexto.baseVerba}
+                        aria-invalid={faltaBaseVerba}
+                        onChange={(e) =>
+                          setReformaTexto((t) => ({
+                            ...t,
+                            baseVerba: e.target.value === "GROSS" ? "GROSS" : e.target.value === "NET" ? "NET" : "",
+                          }))
+                        }
+                        className={campo(faltaBaseVerba, false)}
+                      >
+                        <option value="">Escolha…</option>
+                        <option value="NET">NET</option>
+                        <option value="GROSS">GROSS</option>
+                      </select>
+                    )}
+                  </Campo>
+                </Grupo>
+                {negociacao !== null && familia !== null && (
+                  <CamposDosTotais
+                    familia={familia}
+                    resumo={negociacao.resumo}
+                    participa={participa}
+                    texto={totaisTexto}
+                    invalidos={{ bonificacao: Number.isNaN(totalBonificacao), verba: Number.isNaN(totalVerba) }}
+                    onTexto={(campoDoTotal, valor) => setTotaisTexto((t) => ({ ...t, [campoDoTotal]: valor }))}
+                  />
+                )}
+              </div>
+              {/* A família dos totais numa linha miúda embaixo da grade (antes era uma faixa que esticava). */}
+              {negociacao !== null && familia !== null && (
+                <p
+                  title={textoDaFamilia(familia, negociacao.resumo, participa).extenso}
+                  className="min-w-0 truncate text-[length:var(--fs-apoio)] text-[var(--text-muted)]"
                 >
-                  {(id) => (
-                    <select
-                      id={id}
-                      value={reformaTexto.bonifGeraCredito ? "SIM" : "NAO"}
-                      onChange={(e) => setReformaTexto((t) => ({ ...t, bonifGeraCredito: e.target.value === "SIM" }))}
-                      className={campo(false, reformaTexto.bonifGeraCredito)}
-                    >
-                      <option value="NAO">NÃO</option>
-                      <option value="SIM">SIM</option>
-                    </select>
-                  )}
-                </Campo>
-                {camposReformaNum.verbaPct}
-                {camposReformaNum.verbaFixa}
-                <Campo
-                  rotulo="Base da verba"
-                  info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio."
-                  alterado={reformaTexto.baseVerba === "GROSS"}
-                  textoAlterado="Padrão NET"
-                  onRedefinir={() => setReformaTexto((t) => ({ ...t, baseVerba: "NET" }))}
-                >
-                  {(id) => (
-                    <select
-                      id={id}
-                      value={reformaTexto.baseVerba}
-                      onChange={(e) => setReformaTexto((t) => ({ ...t, baseVerba: e.target.value === "GROSS" ? "GROSS" : "NET" }))}
-                      className={campo(false, reformaTexto.baseVerba === "GROSS")}
-                    >
-                      <option value="NET">NET</option>
-                      <option value="GROSS">GROSS</option>
-                    </select>
-                  )}
-                </Campo>
-              </Grupo>
+                  Totais da negociação: {textoDaFamilia(familia, negociacao.resumo, participa).curto}
+                </p>
+              )}
             </div>
           ) : (
             // ── Os campos do produto novo ── Em 6 colunas finas (Gabriel, 25/11/2026): os
@@ -553,7 +762,7 @@ export function QuadroSimulacao(props: Props) {
           {/* ── A memória do preço novo, no cenário escolhido, com os valores do quadro ── A 2ª coluna,
               ao lado dos campos (30/11/2026: a conta atual saiu do quadro); embaixo, em tela estreita. */}
           {props.modo === "existente" && (
-            <div className="@container">
+            <div className="min-w-0">
               {r === null && (
                 <p className="mb-2 text-[var(--negative)]">Corrija os campos marcados para ver o resultado.</p>
               )}
@@ -595,9 +804,14 @@ function campo(invalido: boolean, alterado: boolean) {
  * da caixa. O estado do campo vai na MESMA linha do rótulo, à direita e pequeno: o erro, ou
  * "SQL x" / "Padrão x" com o ↺ quando alterado, e a nota (sempre visível). A explicação do
  * campo continua na dica do rótulo (ⓘ).
+ *
+ * Gabriel, 01/12/2026: sem rolagem lateral — o rótulo é de UMA linha, com reticências, e o texto
+ * inteiro na dica. Se rótulo e estado não cabem juntos, o rótulo encolhe primeiro. Dentro de um
+ * `Grupo`, o campo leva a cor da categoria no próprio fundo.
  */
 function Campo({
   rotulo,
+  rotuloCompleto,
   info,
   erro,
   alterado,
@@ -610,6 +824,8 @@ function Campo({
   children,
 }: {
   rotulo: string;
+  /** O rótulo por extenso, quando o à vista é abreviado: vai na dica e no leitor de tela. */
+  rotuloCompleto?: string;
   info?: string;
   erro?: string;
   alterado?: boolean;
@@ -625,21 +841,32 @@ function Campo({
   children: (id: string) => React.ReactNode;
 }) {
   const id = useId();
+  const fundo = useContext(CorDoGrupo);
   const temEstado = !!erro || !!alterado || !!nota;
+  const extenso = rotuloCompleto ?? rotulo;
+  const textoDoEstado = erro ?? (alterado ? (textoAlterado ?? `SQL ${original}`) : undefined);
   return (
-    // Subgrid de 2 linhas (rótulo, caixa): na mesma linha da grade, as caixas ficam alinhadas
-    // mesmo quando um rótulo quebra em duas linhas. O rótulo encosta embaixo, perto da caixa.
-    <div className={cn("row-span-2 grid min-w-0 grid-rows-subgrid gap-y-1", className)}>
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-1.5 self-end leading-tight">
+    <div
+      className={cn("flex min-w-0 flex-col gap-1", fundo !== null && "rounded-[var(--radius-md)] p-1.5", className)}
+      style={fundo !== null ? { backgroundColor: fundo } : undefined}
+    >
+      <div className="flex min-w-0 items-center gap-x-1.5 leading-tight">
         <label
           htmlFor={id}
-          title={info}
+          title={info ? `${extenso} — ${info}` : extenso}
           className={cn(
-            "text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
+            "min-w-0 truncate text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
             info && "cursor-help",
           )}
         >
-          {rotulo}
+          {extenso !== rotulo ? (
+            <>
+              <span aria-hidden>{rotulo}</span>
+              <span className="sr-only">{extenso}</span>
+            </>
+          ) : (
+            rotulo
+          )}
           {info && (
             <span aria-hidden className="ml-1 normal-case tracking-normal">
               ⓘ
@@ -649,24 +876,28 @@ function Campo({
         {/* A explicação fica na dica do rótulo (não ocupa altura); aqui só para leitor de tela. */}
         {info && <span className="sr-only">{info}</span>}
         {temEstado && (
-          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-1 text-[length:var(--fs-rotulo)]">
-            {erro ? (
-              <span className="text-[var(--negative)]">{erro}</span>
-            ) : (
-              alterado && <span className="tabular text-[var(--primary)]">{textoAlterado ?? `SQL ${original}`}</span>
+          // Não encolhe enquanto o rótulo puder encolher; no limite, nunca passa da largura do campo.
+          <span className="ml-auto flex max-w-full min-w-0 shrink-0 items-center gap-x-1 whitespace-nowrap text-[length:var(--fs-rotulo)]">
+            {textoDoEstado !== undefined && (
+              <span
+                title={textoDoEstado}
+                className={cn("min-w-0 truncate", erro ? "text-[var(--negative)]" : "tabular text-[var(--primary)]")}
+              >
+                {textoDoEstado}
+              </span>
             )}
             {alterado && onRedefinir && (
               <button
                 type="button"
                 onClick={onRedefinir}
                 title={textoAlterado ? "Voltar ao padrão" : "Voltar ao valor do SQL"}
-                className={cn(FOCO, "rounded-[var(--radius-sm)] px-0.5 leading-none text-[var(--text-muted)] hover:text-[var(--text-primary)]")}
+                className={cn(FOCO, "shrink-0 rounded-[var(--radius-sm)] px-0.5 leading-none text-[var(--text-muted)] hover:text-[var(--text-primary)]")}
               >
                 ↺
               </button>
             )}
             {nota && (
-              <span className="text-[var(--text-secondary)]" title={notaDica}>
+              <span className="min-w-0 truncate text-[var(--text-secondary)]" title={notaDica}>
                 {nota}
               </span>
             )}
@@ -678,35 +909,27 @@ function Campo({
   );
 }
 
+/** A cor da categoria para os campos de um `Grupo` (`null` fora de grupo: o produto novo). */
+const CorDoGrupo = createContext<string | null>(null);
+
 /**
- * Um grupo de campos com a cor da categoria das tabelas logo abaixo (Gabriel, 30/11/2026:
- * quadro sem rolagem). A partir de `xl` é um subgrid das 9 colunas e das 2 linhas (rótulo e
- * caixa) do bloco de campos; a margem negativa com o mesmo padding faz o fundo passar um pouco
- * da trilha sem estreitar as caixas das pontas. Abaixo de `xl`, grade própria, e os grupos quebram.
+ * Um grupo de campos com a cor da categoria das tabelas logo abaixo. Gabriel, 01/12/2026: sem
+ * rolagem lateral — o grupo não é mais uma caixa (era subgrid com margem negativa e largura
+ * mínima forçada): é `display: contents`, só o `role="group"` para o leitor de tela. Os campos
+ * vão direto para a grade corrida, e cada um pinta o próprio fundo com a cor do grupo.
  */
 function Grupo({
   nome,
   cor,
-  colunas,
   children,
 }: {
   nome: string;
   cor: keyof typeof COR_DO_GRUPO;
-  colunas: 1 | 2 | 6;
   children: React.ReactNode;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={nome}
-      className={cn(
-        "grid grow grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-x-3 gap-y-1 rounded-[var(--radius-md)] p-1.5",
-        "xl:row-span-2 xl:-mx-1 xl:grid-cols-subgrid xl:grid-rows-subgrid xl:px-1",
-        SPAN_DO_GRUPO[colunas],
-      )}
-      style={{ backgroundColor: COR_DO_GRUPO[cor], flexBasis: `${colunas * 8.5}rem` }}
-    >
-      {children}
+    <div role="group" aria-label={nome} className="contents">
+      <CorDoGrupo value={COR_DO_GRUPO[cor]}>{children}</CorDoGrupo>
     </div>
   );
 }
@@ -720,8 +943,12 @@ const COR_DO_GRUPO = {
   reforma: "var(--surface-2)",
 } as const;
 
-/** Classes literais (o Tailwind só gera o que encontra escrito por inteiro). */
-const SPAN_DO_GRUPO = { 1: "xl:col-span-1", 2: "xl:col-span-2", 6: "xl:col-span-6" } as const;
+/** Os rótulos abreviados dos percentuais (Gabriel, 01/12/2026: uma linha só); o inteiro vai na dica. */
+const ROTULO_CURTO: Partial<Record<CampoPercentual, string>> = {
+  percIcmsEnt: "ICMS entrada",
+  percBaseRedEnt: "Red. base ICMS",
+  percIcmsSaid: "ICMS saída",
+};
 
 function Resultado({
   rotulo,
@@ -762,13 +989,15 @@ type CampoNumericoDaReforma = "qtdComprada" | "qtdBonificada" | "verbaPct" | "ve
 /** Os campos da Reforma como o quadro os guarda: os números em texto (o que volta ao campo). */
 type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
   bonifGeraCredito: boolean;
-  baseVerba: "NET" | "GROSS";
+  /** "" = nenhuma escolhida (D13 sem padrão desde 01/12/2026). */
+  baseVerba: "" | "NET" | "GROSS";
 };
 
 /** Os 4 campos de número, na ordem do quadro. Padrão de todos: 0 (vazio). */
 
 const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; info?: string }> = [
-  { campo: "qtdComprada", rotulo: "Qtd. comprada", info: "Sem quantidades: sem rateio." },
+  // "Qtd. negociada", e não "comprada" (Gabriel, 01/12/2026). O campo interno segue `qtdComprada`.
+  { campo: "qtdComprada", rotulo: "Qtd. negociada", info: "As unidades pagas na negociação. Sem quantidades: sem rateio." },
   { campo: "qtdBonificada", rotulo: "Qtd. bonificada" },
   { campo: "verbaPct", rotulo: "Verba (%)" },
   { campo: "verbaFixa", rotulo: "Verba fixa (R$/un)" },
@@ -782,7 +1011,8 @@ function paraTextoDaReforma(r: CamposDaReforma | undefined): CamposDaReformaEmTe
     verbaPct: texto(r?.verbaPct),
     verbaFixa: texto(r?.verbaFixa),
     bonifGeraCredito: r?.bonifGeraCredito ?? false,
-    baseVerba: r?.baseVerba ?? "NET",
+    // Sem base guardada, o campo abre vazio — inclusive nos ajustes de antes de 01/12/2026.
+    baseVerba: r?.baseVerba ?? "",
   };
 }
 
@@ -807,7 +1037,8 @@ function lerCampoDaReforma(campo: CampoNumericoDaReforma, texto: string): number
 
 /** Os campos lidos, ou `null` se algum número estiver inválido. Vazio = ausente (padrão). */
 function lerCamposDaReforma(t: CamposDaReformaEmTexto): CamposDaReforma | null {
-  const campos: CamposDaReforma = { bonifGeraCredito: t.bonifGeraCredito, baseVerba: t.baseVerba };
+  const campos: CamposDaReforma = { bonifGeraCredito: t.bonifGeraCredito };
+  if (t.baseVerba !== "") campos.baseVerba = t.baseVerba;
   for (const { campo } of CAMPOS_DA_REFORMA) {
     const v = lerCampoDaReforma(campo, t[campo]);
     if (v === null) continue;
@@ -825,6 +1056,129 @@ function semPadroes(r: CamposDaReforma): CamposDaReforma {
   if (r.bonifGeraCredito === true) fora.bonifGeraCredito = true;
   if ((r.verbaPct ?? 0) !== 0) fora.verbaPct = r.verbaPct;
   if ((r.verbaFixa ?? 0) !== 0) fora.verbaFixa = r.verbaFixa;
-  if (r.baseVerba === "GROSS") fora.baseVerba = "GROSS";
+  // A base (NET ou GROSS, sem padrão) só importa com verba %: sem ela, não se guarda.
+  if ((r.verbaPct ?? 0) !== 0 && r.baseVerba !== undefined) fora.baseVerba = r.baseVerba;
   return fora;
+}
+
+// ── Os totais da negociação no quadro (spec 2026-12-01-simulador-totais-da-negociacao) ──────
+
+/** Quantidade com até 3 casas, sem zeros sobrando: "250", "12,5", "3,333". */
+const QUANTIDADE = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+const quantidade = (v: number) => QUANTIDADE.format(v);
+
+/**
+ * A divisão dos totais com o que está no quadro AGORA: este produto (com a família) no lugar do
+ * ajuste salvo, e os totais digitados no lugar dos da família. Devolve os campos efetivos do
+ * produto e o resumo da família.
+ */
+function divisaoNoQuadro(
+  chave: string,
+  ajustes: Readonly<Record<string, AjusteDaLinha>>,
+  totais: Readonly<TotaisPorFamilia>,
+  familia: number,
+  campos: CamposDaReforma,
+  valores: TotaisDaFamilia,
+): { efetivos: CamposDaReforma; resumo: ResumoDaFamilia } {
+  const comEste = { ...ajustes, [chave]: { ...ajustes[chave], reforma: { ...campos, familia } } };
+  const comTotais = trocarTotais(totais, familia, valores);
+  return {
+    efetivos: camposComTotais(chave, comEste, comTotais) ?? campos,
+    resumo: resumoDaFamilia(comEste, familia, comTotais[String(familia)]),
+  };
+}
+
+/** A família dos totais, curta (para a linha miúda) e por extenso (para a dica). */
+function textoDaFamilia(familia: number, resumo: ResumoDaFamilia, participa: boolean) {
+  return {
+    curto:
+      `família ${familia} · ${resumo.produtos} prod. · ${quantidade(resumo.somaNegociadas)} neg.` +
+      (participa ? "" : " · este fora (sem qtd. negociada)"),
+    extenso:
+      `Família do fornecedor ${familia}: ${resumo.produtos} ${resumo.produtos === 1 ? "produto" : "produtos"} com qtd. negociada, ` +
+      `${quantidade(resumo.somaNegociadas)} negociadas no total` +
+      (participa ? "." : ". Este produto, sem qtd. negociada, fica fora dos totais."),
+  };
+}
+
+/**
+ * Os "Totais da negociação" (Gabriel, 01/12/2026): os dois totais da família de fornecedor. É uma
+ * "memória compartilhada": o mesmo valor em todos os quadros da família, que entra no rascunho no
+ * Confirmar. Vazio, o total mostra a soma dos produtos (em cinza, no lugar do texto).
+ *
+ * Gabriel, 01/12/2026: sem rolagem lateral — deixou de ser uma faixa própria (as caixas tinham
+ * `w-full` + `shrink-0` numa linha sem quebra e empurravam o quadro): são dois campos comuns, no
+ * fim da grade corrida; a família vai na dica deles e na linha miúda embaixo da grade.
+ */
+function CamposDosTotais({
+  familia,
+  resumo,
+  participa,
+  texto,
+  invalidos,
+  onTexto,
+}: {
+  familia: number;
+  resumo: ResumoDaFamilia;
+  participa: boolean;
+  texto: { bonificacao: string; verba: string };
+  invalidos: { bonificacao: boolean; verba: boolean };
+  onTexto: (campo: "bonificacao" | "verba", valor: string) => void;
+}) {
+  const { extenso } = textoDaFamilia(familia, resumo, participa);
+  const dicaBonificacao =
+    (resumo.bonificacaoInformada
+      ? "Dividida pela qtd. negociada: total × negociada do produto ÷ soma das negociadas. Apague para informar a qtd. bonificada em cada produto."
+      : `Vazio: cada produto informa a sua qtd. bonificada, e o total é a soma (${quantidade(resumo.bonificacaoTotal)} un). Preencha para dividir pela qtd. negociada.`) +
+    ` ${extenso}`;
+  const dicaVerba =
+    (resumo.verbaInformada
+      ? "Dividida pela qtd. negociada: total ÷ soma das negociadas, a mesma verba fixa por unidade em todos. Apague para informar a verba fixa em cada produto."
+      : `Vazio: cada produto informa a sua verba fixa, e o total é a soma de verba fixa × qtd. negociada (R$ ${formatarValor3(resumo.verbaTotal)}). Preencha para dividir pela qtd. negociada.`) +
+    ` ${extenso}`;
+  return (
+    <Grupo nome="Totais da negociação" cor="reforma">
+      <Campo
+        // "tot." (Gabriel, 01/12/2026): com o ⓘ, "Bonif. total (un)" cortava o último "n" na
+        // leitura ampliada; o nome inteiro segue no `rotuloCompleto` e na dica.
+        rotulo="Bonif. tot. (un)"
+        rotuloCompleto="Bonificação total da negociação (un)"
+        info={dicaBonificacao}
+        erro={invalidos.bonificacao ? "Valor inválido." : undefined}
+      >
+        {(id) => (
+          <input
+            id={id}
+            inputMode="decimal"
+            value={texto.bonificacao}
+            placeholder={quantidade(resumo.bonificacaoTotal)}
+            title={dicaBonificacao}
+            aria-invalid={invalidos.bonificacao}
+            onChange={(e) => onTexto("bonificacao", e.target.value)}
+            className={cn(campo(invalidos.bonificacao, resumo.bonificacaoInformada), "tabular text-right")}
+          />
+        )}
+      </Campo>
+      <Campo
+        // "tot.", como na bonificação (01/12/2026): com o ⓘ, o "(R$)" cortava na leitura ampliada.
+        rotulo="Verba tot. (R$)"
+        rotuloCompleto="Verba total da negociação (R$)"
+        info={dicaVerba}
+        erro={invalidos.verba ? "Valor inválido." : undefined}
+      >
+        {(id) => (
+          <input
+            id={id}
+            inputMode="decimal"
+            value={texto.verba}
+            placeholder={formatarValor3(resumo.verbaTotal)}
+            title={dicaVerba}
+            aria-invalid={invalidos.verba}
+            onChange={(e) => onTexto("verba", e.target.value)}
+            className={cn(campo(invalidos.verba, resumo.verbaInformada), "tabular text-right")}
+          />
+        )}
+      </Campo>
+    </Grupo>
+  );
 }

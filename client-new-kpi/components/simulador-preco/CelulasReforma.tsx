@@ -15,7 +15,7 @@ import { MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
  */
 
 /** Quantas colunas o grupo tem — entra no `COLUNAS_DEPOIS_DO_PRODUTO` da tabela. */
-export const COLUNAS_DA_REFORMA = 6;
+export const COLUNAS_DA_REFORMA = 7;
 
 const TH =
   "px-[var(--celula-x)] py-1.5 text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
@@ -23,7 +23,7 @@ const TH_NUM = cn(TH, "text-right");
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 
-/** A segunda linha do cabeçalho: os nomes das 6 colunas. */
+/** A segunda linha do cabeçalho: os nomes das 7 colunas (NET entrou em 01/12/2026). */
 export function CabecalhoReforma() {
   return (
     <>
@@ -32,9 +32,15 @@ export function CabecalhoReforma() {
       </th>
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída; 2 casas, como a Receita.">CBS (R$)</th>
       <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída; 2 casas.">IBS (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="O preço depois da Reforma: preço base + CBS + IBS + ST × fator do cenário.">
-        {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
-        Preço depois
+      {/* NET e GROSS (Gabriel, 01/12/2026): NET sem tributos (custo líquido + margem = a base de
+          saída); GROSS com todos (o preço depois da reforma). Títulos em duas linhas. */}
+      <th className={cn(TH_NUM, "col-interna")} title="NET depois da Reforma: sem tributos — custo líquido + margem (a base de saída, AK).">
+        NET depois
+        <br />
+        reforma
+      </th>
+      <th className={cn(TH_NUM, "col-interna")} title="GROSS depois da Reforma: com todos os tributos — preço base + CBS + IBS + ST × fator do cenário.">
+        GROSS depois
         <br />
         reforma
       </th>
@@ -82,7 +88,7 @@ export function textoDiferenca(valor: number, sufixo = ""): string {
 
 const TRACO = <span className="text-[var(--text-muted)]">—</span>;
 
-/** As 6 células de uma linha. `null` = produto novo (fora do escopo): "—" em todas. */
+/** As 7 células de uma linha. `null` = produto novo (fora do escopo): "—" em todas. */
 export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) {
   const situacao = reforma === null ? TRACO : <Situacao reforma={reforma} />;
   const calc = reforma?.caso === "calculado" ? reforma : null;
@@ -101,6 +107,8 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
       </td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor(r.cbs) : TRACO}</td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor(r.ibs) : TRACO}</td>
+      {/* NET depois da reforma: a base de saída (AK), sem tributos (01/12/2026). */}
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.baseSaida !== null ? formatarValor3(r.baseSaida) : TRACO}</td>
       <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={titulo}>
         {r && r.precoNovo !== null ? (
           formatarValor3(r.precoNovo)

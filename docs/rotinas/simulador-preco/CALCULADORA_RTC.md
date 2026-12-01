@@ -27,7 +27,7 @@ e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/202
 | D10 | **Seletor com os 5 cenários** da planilha v3 (2026 Oficial RFB, 2027 Ref. TCU, 2029 Transição, 2033 Pleno, Personalizado), no papel da célula D6 do painel. A grade inteira se recalcula para o cenário escolhido. **O 2026 não é editável** (as alíquotas vêm da calculadora). Os outros 4 são editáveis por comprador (D9), com os valores do painel da v3 como ponto de partida, e cada um tem alíquotas, "PIS/COFINS ativo?" e "Fator ICMS/ST". A visão lado a lado da `Comparativo_Transicao` fica para depois. Substitui o "switch 2026/2027" da D8. | Gabriel, 26/11/2026 |
 | D11 | **Destino = o município da filial consultada.** O código IBGE vem do cadastro da filial (tabela e coluna a confirmar no banco). | Gabriel, 26/11/2026 |
 | D12 | **Regime do fornecedor vem do Winthor**, pela coluna `PCFORNEC.SIMPLESNACIONAL` (`VARCHAR2(1)`), encontrada pelo Gabriel em 26/11/2026. Valores na base da Época: `N` = 10.086, `S` = 3.420, nulo = 4. `S` = Simples (crédito de CBS/IBS × % aproveitável, crédito de ICMS zerado), `N` = Regime Regular. **Nulo: a tela avisa na linha** ("regime do fornecedor não informado no cadastro"), porque a categoria pode crescer (Gabriel, 26/11/2026). **Nulo é calculado como Regime Regular** (decisão do Gabriel, 27/11/2026), e o aviso diz isso: "regime do fornecedor não informado no cadastro; calculado como Regime Regular". O fornecedor considerado é o do produto (`CODFORNEC` do SQL v3). | Gabriel, 26/11/2026 |
-| D13 | **Base da verba NET / GROSS**: seletor no modal de edição, junto com o % e o valor fixo da verba, por produto, com **NET como padrão** (coluna Z da planilha v3). | Proposta, Gabriel entendeu a regra |
+| D13 | **Base da verba NET / GROSS**: seletor no modal de edição, junto com o % e o valor fixo da verba, por produto, ~~com **NET como padrão**~~ (coluna Z da planilha v3). **Sem padrão** (Gabriel, 01/12/2026): o seletor começa vazio ("Escolha…") e obriga o comprador a escolher NET ou GROSS **quando há verba %** — sem a base, o campo mostra "escolha NET ou GROSS", o Confirmar trava e o preço novo vira "—" ("escolha NET ou GROSS para a verba"), inclusive nos ajustes guardados antes com verba % e sem base (nada de NET silencioso). Só com verba fixa (ou a parte da verba total), a base não importa e não é pedida. | Proposta, Gabriel entendeu a regra; sem padrão: Gabriel, 01/12/2026 |
 | D14 | **O gestor aprovou** as tabelas "De onde vem cada dado" e "Onde cada cálculo acontece" (enviadas pelo Gabriel como planilha, abas Dados, Cálculos e Legenda). | Gestor, via Gabriel, 27/11/2026 |
 | D15 | **ICMS vem do cadastro**, e não da tabela de CST ICMS da planilha: ICMS de entrada (`PCPRODFILIAL.PERCICMS_ENT`), redução de base (`PERC_BASE_RED`), ICMS de saída (`PERCICMS_SAID`) e ST (`PCTABPR.VLST`), todos já no SQL v3. O "Fator ICMS/ST" do cenário multiplica cada um. | Gabriel, 27/11/2026 |
 | D16 | **"Bonificação gera crédito?"**: opção no modal de edição, por produto, com **padrão NÃO**, digitada pelo comprador. Vale **só para o crédito de ICMS e de PIS/COFINS** (colunas R da v3 e o crédito de PIS/COFINS). SIM quando a nota de bonificação do fornecedor vem com o imposto destacado: o crédito por unidade usa o preço cheio. NÃO: o crédito da compra é diluído por `qtd comprada ÷ (comprada + bonificada)`. Exemplo: 100 un a R$ 10,00 + 20 bonificadas, ICMS 12% → NÃO = R$ 1,00/un (R$ 120 no total); SIM = R$ 1,20/un (R$ 144). Padrão NÃO porque não promete crédito que talvez não exista (o preço não sai mais baixo do que deveria). **CBS e IBS não usam essa opção**: a bonificação que consta da nota não tem CBS/IBS, logo não gera crédito (a confirmar com o fiscal). O crédito de CBS/IBS da compra depende do produto (CST e classe), item em aberto. Com bonificação zero, a opção não muda nada. | Gabriel, 27/11/2026 |
@@ -395,6 +395,9 @@ produto da `PCPRODUT` tem caractere que não é dígito no `NBM`, coberto pela l
   com a planilha em `referencia/`.
 - **Custo líquido ≤ 0** (verba maior que o custo): o preço novo vira "—", como no índice ≤ 0. A
   verba % fica limitada a 0–100.
+- **Base da verba sem padrão** (Gabriel, 01/12/2026, D13): com verba % > 0 e sem NET/GROSS
+  escolhida, verba, custo líquido e preço novo ficam "—" com o motivo "escolha NET ou GROSS para
+  a verba". A base com verba % zero não conta como simulação e não é guardada.
 - **Base sem preferências no banco (Minas Rural):** o aviso "esta base não guarda preferências"
   aparece depois da primeira edição, porque a tela não sabe antes se a base grava.
 - **Falha ao buscar as alíquotas:** a tela tenta de novo uma vez (nunca num 400, que é recusa
@@ -405,6 +408,37 @@ produto da `PCPRODUT` tem caractere que não é dígito no `NBM`, coberto pela l
 - **Ficaram para depois** (acabamento): o memorial mostra só a redução do IBS estadual; o campo de
   parâmetro inválido não limpa ao voltar ao padrão; falta um teste próprio do `reformaDaLinha.ts`;
   o rótulo acessível da caixa PIS/COFINS no quadro de parâmetros.
+
+### Totais da negociação (01/12/2026)
+
+Spec: [2026-12-01-simulador-totais-da-negociacao](../../superpowers/specs/2026-12-01-simulador-totais-da-negociacao-design.md).
+Pedido do Gabriel: além da bonificação e da verba **por produto**, a negociação pode dar uma
+**"Bonificação total (un)"** e uma **"Verba total (R$)"** para todos os produtos de uma vez.
+
+- **Quem participa:** os produtos da mesma **família de fornecedor** — `PCFORNEC.CODFORNECPRINC`,
+  ou o próprio `CODFORNEC` quando não há principal —, na mesma filial e região, com **qtd.
+  negociada maior que zero**. A API traz o `CODFORNECPRINC` na `ConsultaPaginada`, do mesmo
+  `LEFT JOIN PCFORNEC FO` (fora do SQL v3: a sp5 continua IDENTICO).
+- **Divisão pela quantidade**, em decimal exato: bonificação do produto = total × negociada ÷ Σ
+  negociadas; verba fixa = total ÷ Σ negociadas (a mesma por unidade em todos). Exemplo: 100, 100
+  e 50 negociadas, 30 un e R$ 500 → 12, 12 e 6 un e R$ 2,00/un. Fracionado vale (simulação); a
+  parte é guardada com 10 casas e a tela mostra 3.
+- **Nos dois sentidos:** total preenchido → a "Qtd. bonificada" / "Verba fixa (R$/un)" de cada
+  produto fica bloqueada, com a parte dele (e a dica diz que apagar o total devolve o valor
+  digitado no produto); total vazio → cada produto é digitado à mão, e o campo do total mostra a
+  **soma** como dica (Σ bonificadas; Σ verba fixa × negociada). Os dois totais são independentes.
+- **Onde:** a faixa "Totais da negociação" no quadro de cada produto, o mesmo valor em todos os
+  quadros da família. Como o resto do quadro, só vale no **Confirmar** (Cancelar descarta). Vai ao
+  rascunho e ao "Salvar simulação" por filial, região e família; o "Limpar simulações" (Edições) e
+  o "Voltar ao SQL" da filial e região os apagam.
+- **Total órfão:** se nenhum produto da família tiver mais qtd. negociada, o total continua
+  guardado (sem dividir nada) até ser apagado no quadro ou por um dos dois botões acima.
+- **Conta:** `lib/totaisDaNegociacao.ts` (pura); a grade e o quadro usam a mesma função, então o
+  "GROSS depois reforma" de cada linha já sai com a parte dela. Testes: sp24 (a divisão), sp13
+  (rascunho, Salvar e Limpar) e o caso 15 da sp21 (parte do total = mesma bonificação digitada).
+- **Atenção — ajustes salvos antes de 01/12/2026:** a família é guardada no ajuste da linha
+  quando o comprador confirma o quadro. Os ajustes antigos não têm família e **ficam fora dos
+  totais** até o produto ser reaberto e confirmado.
 
 ## Em aberto
 
@@ -441,7 +475,7 @@ produto da `PCPRODUT` tem caractere que não é dígito no `NBM`, coberto pela l
       calculadora.
 - [ ] Rodar a sp20 na Minas Rural.
 - [x] Regime do fornecedor: `PCFORNEC.SIMPLESNACIONAL` (D12). Falta conferir os valores.
-- [x] Base da verba: seletor NET / GROSS no modal, NET como padrão (D13).
+- [x] Base da verba: seletor NET / GROSS no modal, ~~NET como padrão~~ sem padrão e obrigatória com verba % (D13, Gabriel, 01/12/2026).
 - [x] Nulo na `SIMPLESNACIONAL`: aviso na tela e cálculo como Regime Regular (D12, 27/11/2026).
 - [x] Selo "Oficial RFB" no 2026 e aviso de estimativa nos outros cenários (D17).
 - [x] Spec completa: [2026-11-27-simulador-calculadora-rtc-design.md](../../superpowers/specs/2026-11-27-simulador-calculadora-rtc-design.md),

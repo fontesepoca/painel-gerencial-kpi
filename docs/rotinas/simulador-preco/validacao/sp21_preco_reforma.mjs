@@ -9,7 +9,8 @@
  *     docs/rotinas/simulador-preco/validacao/sp21_preco_reforma.mjs
  */
 import { calcular } from "@/lib/simuladorPreco.ts";
-import { CST_IBS_CBS, calcularReforma, diferencas } from "@/lib/precoReforma.ts";
+import { CST_IBS_CBS, MOTIVO_SEM_PRECO, calcularReforma, diferencas, netAntesDaReforma } from "@/lib/precoReforma.ts";
+import { camposComTotais } from "@/lib/totaisDaNegociacao.ts";
 import {
   CENARIOS, CREDITO_SIMPLES_PADRAO, alterarCenario, alterarCreditoSimples, lerCenarios,
   parametrosDoCenario, trechoDosCenarios, voltarAoPadrao,
@@ -95,6 +96,21 @@ function entrada(troca = {}) {
   eq(diferencas(12.908, null), { reais: null, pct: null }, "prFinal nulo: sem diferença");
 }
 
+// ── 1b. NET e GROSS (Gabriel, 01/12/2026): NET = sem tributos de saída; GROSS = com todos ──
+// Depois da reforma, o NET é a base de saída (AK): custo líquido + margem = AJ × (1 − ICMS −
+// PIS/COFINS) = 7,8056 + 21,5% × 11,737744… = 10,329215… O GROSS é o preço depois reforma (AR).
+// Antes da reforma (SQL v2), o NET tira do preço futuro o ICMS, o PIS, a COFINS e a CBS de saída:
+//   custoCalc 8,721 · índice 1 − (21,5 + 12 + 0,9)% = 0,656 · NET = 8,721 × (1 − 12,9%) ÷ 0,656
+//   = 11,579254… → 11,579 (= custo + margem: 8,721 + 21,5% × 13,294207…).
+{
+  const e = entrada();
+  const r = calcularReforma(e);
+  eq(Math.round(r.baseSaida * 1000) / 1000, 10.329, "NET depois da reforma = base de saída (AK)");
+  eq(Math.round((r.custoLiquido + 0.215 * r.precoBase) * 1000) / 1000, 10.329, "NET depois = custo líquido + margem");
+  eq(netAntesDaReforma(e.linha, percentuais), 11.579, "NET antes da reforma = custo + margem, sem ICMS, PIS, COFINS e CBS");
+  eq(netAntesDaReforma(calcular(10, { ...percentuais, margem: 90 }, 0), { ...percentuais, margem: 90 }), null, "NET antes com índice ≤ 0: nulo");
+}
+
 // ── 2. D16: a bonificação gera crédito? ───────────────────────────────────────
 // Comprada 100, bonificada 20: o fator NÃO é 100 ÷ 120, e o crédito de ICMS cai para 1,00.
 {
@@ -151,6 +167,33 @@ function entrada(troca = {}) {
   const comFixa = calcularReforma(entrada({ campos: { verbaPct: 0, verbaFixa: 0.5 } }));
   eq(comFixa.verba, 0.5, "verba fixa em R$/un");
   eq(comFixa.custoLiquido, 7.3056, "custo líquido (AD) = Y − AC");
+}
+
+// ── 4b. D13 (Gabriel, 01/12/2026): a base da verba NÃO tem padrão ──────────────
+// Com verba % e sem base escolhida, não há preço novo — o comprador tem de escolher NET ou GROSS.
+{
+  const sem = calcularReforma(entrada({ campos: { qtdBonificada: 20, verbaPct: 5, verbaFixa: 0 } }));
+  eq(sem.precoNovo, null, "verba % sem base: preço novo nulo");
+  eq(sem.semPrecoPor, "baseVerba", "verba % sem base: o motivo é a base da verba");
+  eq(sem.verba, null, "verba % sem base: verba (AC) nula");
+  eq(sem.custoLiquido, null, "verba % sem base: custo líquido nulo");
+  eq(sem.precoBase, null, "verba % sem base: preço base nulo");
+  eq(sem.baseSaida, null, "verba % sem base: base de saída nula");
+  eq(sem.cbs, null, "verba % sem base: CBS nula");
+  eq(sem.ibs, null, "verba % sem base: IBS nulo");
+  eq(sem.custoNet, 6.5046666667, "verba % sem base: o custo NET (Y) continua calculado");
+  eq(MOTIVO_SEM_PRECO.baseVerba, "escolha NET ou GROSS para a verba", "o texto do motivo");
+  const soFixa = calcularReforma(entrada({ campos: { verbaFixa: 0.5 } }));
+  eq(soFixa.verba, 0.5, "só verba fixa, sem base: calcula");
+  eq(soFixa.custoLiquido, 7.3056, "só verba fixa, sem base: custo líquido de hoje");
+  eq(soFixa.semPrecoPor, null, "só verba fixa, sem base: há preço");
+  eq(soFixa.precoNovo !== null, true, "só verba fixa, sem base: preço novo existe");
+  const net = calcularReforma(entrada({ campos: { qtdBonificada: 20, verbaPct: 5, verbaFixa: 0, baseVerba: "NET" } }));
+  const gross = calcularReforma(entrada({ campos: { qtdBonificada: 20, verbaPct: 5, verbaFixa: 0, baseVerba: "GROSS" } }));
+  eq(net.semPrecoPor, null, "NET escolhida: há preço");
+  eq(gross.semPrecoPor, null, "GROSS escolhida: há preço");
+  eq(net.precoNovo !== null && gross.precoNovo !== null && net.precoNovo !== gross.precoNovo, true,
+    "NET e GROSS escolhidas: preços novos diferentes");
 }
 
 // ── 5. Isento num estimado: redução 100 ───────────────────────────────────────
@@ -210,7 +253,7 @@ function entrada(troca = {}) {
 // ── 8b. Custo líquido ≤ 0 (verba de 150%): mesmo tratamento do índice ≤ 0 ──────
 // Sem isto, o preço novo sairia NEGATIVO: Y − 1,5 × Y < 0, dividido por um índice positivo.
 {
-  const r = calcularReforma(entrada({ campos: { verbaPct: 150 } }));
+  const r = calcularReforma(entrada({ campos: { verbaPct: 150, baseVerba: "NET" } }));
   eq(r.custoLiquido < 0, true, "verba 150%: custo líquido (AD) negativo");
   eq(r.semPrecoPor, "custo", "custo líquido ≤ 0: o motivo é o custo, não o índice");
   eq(r.precoBase, null, "custo líquido ≤ 0: preço base (AJ) nulo");
@@ -220,7 +263,7 @@ function entrada(troca = {}) {
   eq(r.precoNovo, null, "custo líquido ≤ 0: preço novo nulo");
   eq(diferencas(r.precoNovo, 11), { reais: null, pct: null }, "custo líquido ≤ 0: diferenças nulas");
   // Exatamente zero (verba 100% na base NET) também não tem preço.
-  eq(calcularReforma(entrada({ campos: { verbaPct: 100 } })).precoNovo, null, "verba 100%: custo líquido zero, preço novo nulo");
+  eq(calcularReforma(entrada({ campos: { verbaPct: 100, baseVerba: "NET" } })).precoNovo, null, "verba 100%: custo líquido zero, preço novo nulo");
 }
 
 // ── 9. As edições do quadro valem para o preço novo ───────────────────────────
@@ -333,6 +376,25 @@ function entrada(troca = {}) {
   eq(trechoDosCenarios(c1, {}), { cenarios: { creditoSimples: 35 } }, "trecho do crédito do Simples");
   eq(alterarCreditoSimples(c1, 20), {}, "crédito igual ao padrão não é guardado");
   eq(trechoDosCenarios(voltarAoPadrao(c1, "creditoSimples"), c1), { cenarios: { creditoSimples: null } }, "crédito de volta ao padrão: null");
+}
+
+// ── 15. Totais da negociação, de ponta a ponta (spec 2026-12-01; Gabriel, 01/12/2026) ──
+// O preço depois da reforma de um produto que recebe a sua parte dos totais é o MESMO do produto
+// com a bonificação e a verba digitadas à mão. A, B e C (100, 100 e 50 negociadas), 30 un e
+// R$ 500 → A recebe 12 un e R$ 2,00/un.
+{
+  const ajustes = {
+    A: { reforma: { qtdComprada: 100, familia: 815 } },
+    B: { reforma: { qtdComprada: 100, familia: 815 } },
+    C: { reforma: { qtdComprada: 50, familia: 815 } },
+  };
+  const totais = { 815: { bonificacao: 30, verba: 500 } };
+  const comParte = calcularReforma(entrada({ campos: camposComTotais("A", ajustes, totais) }));
+  const aMao = calcularReforma(entrada({ campos: { qtdComprada: 100, qtdBonificada: 12, verbaFixa: 2, familia: 815 } }));
+  eq(comParte.precoNovo, aMao.precoNovo, "totais: preço depois da reforma com a parte = digitado à mão");
+  eq(comParte, aMao, "totais: a memória inteira igual à digitada à mão");
+  eq(comParte.rateio, 0.1071428571, "totais: rateio 12 ÷ 112");
+  eq(comParte.precoNovo === calcularReforma(entrada()).precoNovo, false, "totais: a parte muda o preço novo");
 }
 
 console.log(falhas === 0

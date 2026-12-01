@@ -35,6 +35,7 @@ import {
 } from "@/lib/filtroSimulador";
 import {
   type AjustesPorConsulta,
+  type TotaisPorConsulta,
   ajustesNaTela,
   contarPendencias,
   contarPendenciasDeNovos,
@@ -43,6 +44,7 @@ import {
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
 import { combinacoesRtc, linhaDeProdutoNovo } from "@/lib/simuladorPreco";
+import { camposEfetivosDaConsulta, trocarTotais } from "@/lib/totaisDaNegociacao";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import type {
@@ -51,6 +53,7 @@ import type {
   FiltroSimulador,
   PedidoDePagina,
   ProdutoNovo,
+  TotaisDaFamilia,
 } from "@/types/simulador-preco";
 
 /**
@@ -120,6 +123,11 @@ export default function SimuladorPrecoPage() {
   const [quadro, setQuadro] = useState<Quadro>(null);
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
   const [rascunhos, setRascunhos] = useState<AjustesPorConsulta>({});
+  /**
+   * Os totais da negociação ainda não salvos, por consulta e família de fornecedor (spec
+   * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só o Salvar os guarda.
+   */
+  const [rascunhoTotais, setRascunhoTotais] = useState<TotaisPorConsulta>({});
   const [limpando, setLimpando] = useState(false);
   /** O quadro "Parâmetros" dos cenários da Reforma. */
   const [parametrosAbertos, setParametrosAbertos] = useState(false);
@@ -218,6 +226,28 @@ export default function SimuladorPrecoPage() {
     [consultaAtual, simulacao.consultas],
   );
 
+  /** Os totais da negociação da consulta atual (rascunho ou salvo), por família. */
+  const totaisSalvos = simulacao.totais;
+  const totais = useMemo(
+    () => ajustesNaTela(totaisSalvos ?? {}, rascunhoTotais, consultaAtual),
+    [totaisSalvos, rascunhoTotais, consultaAtual],
+  );
+
+  /** Os campos da Reforma que valem em cada linha: os digitados com a parte dos totais por cima. */
+  const camposReforma = useMemo(() => camposEfetivosDaConsulta(ajustes, totais), [ajustes, totais]);
+
+  /** Troca os totais de uma família da consulta atual — no rascunho, como o `ajustar`. */
+  const ajustarTotais = useCallback(
+    (familia: number, novo: TotaisDaFamilia) => {
+      if (!consultaAtual) return;
+      setRascunhoTotais((r) => {
+        const daConsulta = r[consultaAtual] ?? totaisSalvos?.[consultaAtual] ?? {};
+        return { ...r, [consultaAtual]: trocarTotais(daConsulta, familia, novo) };
+      });
+    },
+    [consultaAtual, totaisSalvos],
+  );
+
   /**
    * Os produtos novos em rascunho (Gabriel, 24/11/2026): como as edições da tabela, só vão ao
    * navegador no "Salvar simulação". `null` = sem rascunho, valem os salvos.
@@ -226,18 +256,23 @@ export default function SimuladorPrecoPage() {
   const novosNaTela = novosRascunho ?? simulacao.novos;
 
   const pendencias = useMemo(
-    () => contarPendencias(simulacao.consultas, rascunhos) + contarPendenciasDeNovos(simulacao.novos, novosRascunho),
-    [simulacao.consultas, simulacao.novos, rascunhos, novosRascunho],
+    () =>
+      contarPendencias(simulacao.consultas, rascunhos) +
+      contarPendencias(totaisSalvos ?? {}, rascunhoTotais) +
+      contarPendenciasDeNovos(simulacao.novos, novosRascunho),
+    [simulacao.consultas, simulacao.novos, totaisSalvos, rascunhos, rascunhoTotais, novosRascunho],
   );
 
   const salvar = useCallback(() => {
     alterar((s) => ({
       consultas: salvarRascunhos(s.consultas, rascunhos),
       novos: novosRascunho ?? s.novos,
+      totais: salvarRascunhos(s.totais ?? {}, rascunhoTotais),
     }));
     setRascunhos({});
+    setRascunhoTotais({});
     setNovosRascunho(null);
-  }, [alterar, rascunhos, novosRascunho]);
+  }, [alterar, rascunhos, rascunhoTotais, novosRascunho]);
 
   /** Troca a lista de produtos novos — no rascunho, partindo do salvo na primeira mudança. */
   const mudarNovos = useCallback(
@@ -356,7 +391,8 @@ export default function SimuladorPrecoPage() {
   const temConsulta = aplicado !== null && dados !== undefined;
   const totalItens = dados?.totalItens ?? 0;
   const totalPaginas = dados?.totalPaginas ?? 0;
-  const temEdicoes = Object.keys(simulacao.consultas).length > 0 || pendencias > 0;
+  const temEdicoes =
+    Object.keys(simulacao.consultas).length > 0 || Object.keys(totaisSalvos ?? {}).length > 0 || pendencias > 0;
   const temNovos = simulacao.novos.length > 0 || novosNaTela.length > 0;
   const temAlgoParaLimpar = temEdicoes || temNovos;
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
@@ -422,12 +458,14 @@ export default function SimuladorPrecoPage() {
                     const quantos = simulados === 1 ? "o produto simulado" : `os ${simulados} produtos simulados`;
                     if (
                       !window.confirm(
-                        `Voltar ao SQL ${quantos} nesta filial e região, de todos os fornecedores? Só fica gravado no Salvar.`,
+                        `Voltar ao SQL ${quantos} nesta filial e região, de todos os fornecedores? Os totais da negociação desta filial e região também são apagados. Só fica gravado no Salvar.`,
                       )
                     ) {
                       return;
                     }
                     setRascunhos((r) => ({ ...r, [consultaAtual]: {} }));
+                    // Os totais da negociação da filial e região vão junto (01/12/2026).
+                    setRascunhoTotais((r) => ({ ...r, [consultaAtual]: {} }));
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
                   onLimpar={() => setLimpando(true)}
@@ -555,6 +593,7 @@ export default function SimuladorPrecoPage() {
             linhas={temConsulta ? linhas : []}
             carregando={consulta.isPlaceholderData}
             ajustes={ajustes}
+            camposReforma={camposReforma}
             onPreco={mudarPreco}
             onRedefinir={redefinir}
             onAbrir={abrir}
@@ -571,14 +610,18 @@ export default function SimuladorPrecoPage() {
       {linhaDoQuadro && (
         <QuadroSimulacao
           key={linhaDoQuadro.chave}
+          chave={linhaDoQuadro.chave}
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
+          ajustesDaConsulta={ajustes}
+          totais={totais}
           reforma={contextoReforma}
           rotuloDoCenario={definicaoDoCenario.rotulo}
           natureza={definicaoDoCenario.natureza}
-          onConfirmar={(ajuste) => {
+          onConfirmar={(ajuste, totaisDoQuadro) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
+            if (totaisDoQuadro) ajustarTotais(totaisDoQuadro.familia, totaisDoQuadro.valores);
             setQuadro(null);
           }}
           onFechar={() => setQuadro(null)}
@@ -620,7 +663,10 @@ export default function SimuladorPrecoPage() {
           temNovos={temNovos}
           onLimpar={(o) => {
             alterar((s) => limparSimulacao(s, o));
-            if (o.edicoes) setRascunhos({});
+            if (o.edicoes) {
+              setRascunhos({});
+              setRascunhoTotais({});
+            }
             if (o.novos) setNovosRascunho(null);
             setQuadro(null);
             setLimpando(false);

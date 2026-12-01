@@ -314,6 +314,22 @@ public static class SimuladorPrecoQueries
     /// para o NCM vem com código nulo e tem de continuar na lista. <c>CODIGO_TRIBUTACAO</c> é único
     /// na tabela (conferido pelo Gabriel em 25/11/2026), então não repete linha. Alias <c>TR2</c>
     /// porque <c>TR</c> já é a <c>PCTRIBUT</c> dentro do SQL v2. <c>TO_CHAR</c> pela A6.</para>
+    ///
+    /// <para><b>O fornecedor principal</b> (<c>FO.CODFORNECPRINC</c>, spec 2026-12-01-simulador-
+    /// totais-da-negociacao; Gabriel, 01/12/2026) vem do mesmo <c>LEFT JOIN PCFORNEC FO</c>, como
+    /// a <c>SIMPLESNACIONAL</c>: fora da <see cref="Consulta"/> e fora do <c>ROW_NUMBER</c>. É a
+    /// família de fornecedor dos totais da negociação. Nenhum bind novo.</para>
+    ///
+    /// <para><b>O estoque</b> (Gabriel, 01/12/2026: "precisamos adicionar a coluna do produto
+    /// quantidade em estoque") vem por <c>LEFT JOIN PCEST ES</c>, também fora da
+    /// <see cref="Consulta"/> e fora do <c>ROW_NUMBER</c>: a sp5 continua IDENTICO. A ligação é a
+    /// mesma do SQL v3 (<c>PF.CODFILIAL = E.CODFILIAL AND PF.CODPROD = E.CODPROD</c>): produto +
+    /// filial, sem <c>TO_CHAR</c> na coluna da <c>PCEST</c> (como o <c>E.CODFILIAL IN (:codFilial)</c>
+    /// do SQL v3, que compara com texto), para não perder o índice. A <c>PCEST</c> tem UMA linha por
+    /// <c>CODPROD</c> + <c>CODFILIAL</c>, então o join não repete linha (a conferir pelo Gabriel na
+    /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
+    /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
+    /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
         SELECT F.*
@@ -322,8 +338,15 @@ public static class SimuladorPrecoQueries
                                PP.CODFORNEC AS CODFORNEC,
                                FO.FORNECEDOR AS FORNECEDOR,
                                FO.SIMPLESNACIONAL AS SIMPLESNACIONAL,
+                               FO.CODFORNECPRINC AS CODFORNECPRINC,
                                TO_CHAR(TR2.CCLASSTRIB) AS CCLASSTRIB,
                                TO_CHAR(TR2.CST) AS CST,
+                               ES.QTESTGER AS QTESTGER,
+                               ES.QTRESERV AS QTRESERV,
+                               ES.QTBLOQUEADA AS QTBLOQUEADA,
+                               CASE WHEN ES.CODPROD IS NULL THEN NULL
+                                    ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
+                               END AS ESTOQUEDISPONIVEL,
                                ROW_NUMBER() OVER (PARTITION BY C.CODPROD, C.CODIGOTRIBUTACAO
                                                   ORDER BY C.DESCRICAO, C.CODFILIAL, C.CLASSEVENDA, C.CLASSECOMISSAO, C.NCM,
                                                            C.DESCRICAOTRIBUTACAO, C.TIPOIMPOSTO, C.VLULTPCOMPRA,
@@ -337,6 +360,7 @@ public static class SimuladorPrecoQueries
                           FROM ({{Consulta}}) C
                           LEFT JOIN PCPRODUT PP ON PP.CODPROD = C.CODPROD
                           LEFT JOIN PCFORNEC FO ON FO.CODFORNEC = PP.CODFORNEC
+                          LEFT JOIN PCEST ES ON ES.CODPROD = C.CODPROD AND ES.CODFILIAL = C.CODFILIAL
                           LEFT JOIN PCTRIBUTACAO TR2 ON TO_CHAR(TR2.CODIGO_TRIBUTACAO) = C.CODIGOTRIBUTACAO) N
                  WHERE (:buscaNula IS NULL
                         OR TO_CHAR(N.CODPROD) = :buscaCodigo

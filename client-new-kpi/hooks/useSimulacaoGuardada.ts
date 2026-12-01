@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { chaveDaSimulacao } from "@/lib/chavesPorBase";
 import { juntarChavesAntigas } from "@/lib/rascunhoSimulacao";
-import type { AjusteDaLinha, ProdutoNovo } from "@/types/simulador-preco";
+import type { AjusteDaLinha, ProdutoNovo, TotaisPorFamilia } from "@/types/simulador-preco";
 
 /**
  * A simulação de preço que "se guarda sozinha" (decisão D22, revista em 18/11/2026): o que a
@@ -23,6 +23,11 @@ export interface SimulacaoGuardada {
   /** Por consulta (`chaveDaConsulta`), e dentro dela por linha (`chaveDaLinha`). */
   consultas: Record<string, Record<string, AjusteDaLinha>>;
   novos: ProdutoNovo[];
+  /**
+   * Os totais da negociação, por consulta e família de fornecedor (spec 2026-12-01-simulador-
+   * totais-da-negociacao). Opcional: a simulação salva antes deles não tem o campo (= nenhum).
+   */
+  totais?: Record<string, TotaisPorFamilia>;
 }
 
 const VAZIA: SimulacaoGuardada = { consultas: {}, novos: [] };
@@ -70,7 +75,11 @@ function ler(chave: string | null): SimulacaoGuardada {
       const lido = JSON.parse(bruto) as Partial<SimulacaoGuardada>;
       // As chaves antigas (com fornecedor) viram filial|região aqui, na leitura; a próxima
       // gravação já sai no formato novo (spec 2026-11-24-simulador-varios-fornecedores).
-      valor = { consultas: juntarChavesAntigas(lido.consultas ?? {}), novos: lido.novos ?? [] };
+      valor = {
+        consultas: juntarChavesAntigas(lido.consultas ?? {}),
+        novos: lido.novos ?? [],
+        totais: lido.totais ?? {},
+      };
     } catch {
       // Texto corrompido (edição à mão, versão antiga): começa limpo em vez de quebrar a tela.
       valor = VAZIA;

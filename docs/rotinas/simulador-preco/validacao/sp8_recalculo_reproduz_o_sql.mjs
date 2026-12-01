@@ -187,12 +187,16 @@ eq(Number.isNaN(lerPercentual("x")), true, "percentual inválido");
   // Calculadora RTC (Task 7): os campos da Reforma contam como simulação só se saírem do padrão.
   eq(ajusteVazio({ reforma: { qtdBonificada: 10 } }), false, "reforma com campo fora do padrão: não vazio");
   eq(linhaSimulada(sql, { reforma: { qtdBonificada: 10 } }), true, "reforma com campo fora do padrão: simulada");
-  eq(ajusteVazio({ reforma: { baseVerba: "NET" } }), true, "reforma só com o padrão (NET): vazio");
-  eq(linhaSimulada(sql, { reforma: { baseVerba: "NET" } }), false, "reforma só com o padrão: não simulada");
+  // D13 (Gabriel, 01/12/2026): a base da verba não tem padrão — sem verba %, ela não importa.
+  eq(ajusteVazio({ reforma: { baseVerba: "NET" } }), true, "reforma só com a base NET, sem verba %: vazio");
+  eq(linhaSimulada(sql, { reforma: { baseVerba: "NET" } }), false, "reforma só com a base, sem verba %: não simulada");
+  eq(linhaSimulada(sql, { reforma: { verbaPct: 5 } }), true, "verba % sem base: simulada (pede a base)");
+  eq(ajusteVazio({ reforma: { verbaPct: 5, baseVerba: "GROSS" } }), false, "verba % com base GROSS: não vazio");
+  eq(reformaPadrao({ verbaPct: 0, baseVerba: "GROSS" }), true, "reformaPadrao: base com verba % zero é padrão");
   eq(ajusteVazio({ reforma: {} }), true, "reforma vazia: vazio");
   eq(ajusteVazio({ reforma: { qtdComprada: 0, qtdBonificada: 0, bonifGeraCredito: false, verbaPct: 0, verbaFixa: 0, baseVerba: "NET" } }),
     true, "reforma com todos os padrões explícitos: vazio");
-  eq(ajusteVazio({ reforma: { baseVerba: "GROSS" } }), false, "base GROSS sai do padrão");
+  eq(ajusteVazio({ reforma: { baseVerba: "GROSS" } }), true, "base GROSS sem verba %: a base não importa, vazio");
   eq(ajusteVazio({ reforma: { bonifGeraCredito: true } }), false, "bonificação gera crédito sai do padrão");
   eq(ajusteVazio({ reforma: { verbaPct: 5 } }), false, "verba % sai do padrão");
   eq(ajusteVazio({ reforma: { verbaFixa: 1 } }), false, "verba fixa sai do padrão");
