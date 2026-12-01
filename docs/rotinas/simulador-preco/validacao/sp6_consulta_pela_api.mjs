@@ -5,6 +5,9 @@
 // paginacao-no-backend). Este script confere, contra o banco de verdade, o que os
 // testes sem banco não alcançam:
 //   - página 1 e página 2 sem linha repetida entre elas (a ordem é estável);
+//   - VÁRIAS FILIAIS (01/12/2026), com "7,27" no 1º argumento: as linhas de cada produto
+//     seguidas e na ordem da filial, a página sem cortar produto, cada filial igual a ela mesma
+//     consultada sozinha, e a região escolhida recusada;
 //   - o total igual ao da consulta inteira de antes (filial 7, região 90: 9.811);
 //   - a página 1 começando na classe A;
 //   - a busca "VANISH" (32 na medição da sp14), a classe A sozinha (1.102) e uma busca
@@ -29,7 +32,7 @@
 //
 //   node --env-file=.env.validacao \
 //     --import ./docs/rotinas/9815-dre-gerencial/validacao/_autenticar.mjs \
-//     docs/rotinas/simulador-preco/validacao/sp6_consulta_pela_api.mjs <filial> <fornecedores, ex.: 234,500> [filial sem vínculo]
+//     docs/rotinas/simulador-preco/validacao/sp6_consulta_pela_api.mjs <filiais, ex.: 7 ou 7,27> <fornecedores, ex.: 234,500> [filial sem vínculo]
 //
 // Os fornecedores são obrigatórios desde 01/12/2026 (antes, "-" era "todos").
 // ============================================================================
@@ -39,17 +42,20 @@ import { join } from "node:path";
 import { postar } from "../../9815-dre-gerencial/validacao/_postar.mjs";
 
 const API = process.env.API ?? "http://localhost:5207";
-const [codFilial, argFornecedores, filialSemVinculo] = process.argv.slice(2);
+// Várias filiais desde 01/12/2026 (spec 2026-12-01-simulador-varias-filiais): "7" ou "7,27".
+const [argFiliais, argFornecedores, filialSemVinculo] = process.argv.slice(2);
+const filiais = argFiliais ? argFiliais.split(",").map((x) => x.trim()).filter(Boolean) : [];
+const codFilial = filiais.join("_");
 const fornecedor = argFornecedores && argFornecedores !== "-" ? argFornecedores : undefined;
 
-if (!codFilial || !fornecedor) {
-  console.error("Uso: sp6_consulta_pela_api.mjs <filial> <fornecedores, ex.: 234,500> [filial sem vínculo]");
+if (filiais.length === 0 || !fornecedor) {
+  console.error("Uso: sp6_consulta_pela_api.mjs <filiais, ex.: 7 ou 7,27> <fornecedores, ex.: 234,500> [filial sem vínculo]");
   process.exit(2);
 }
 
 // Sem numRegiao desde 25/11/2026: a API tira a região do vínculo do comprador.
 const filtro = {
-  codFilial,
+  filiais,
   fornecedores: fornecedor ? fornecedor.split(",").map(Number) : [],
 };
 
@@ -68,11 +74,13 @@ async function pedir(extra) {
   const corpo = await postar(`${API}/api/simulador-preco/consulta`, { ...filtro, ...extra });
   const segundos = ((Date.now() - inicio) / 1000).toFixed(1);
   return corpo?.sucesso
-    ? { pagina: corpo.dados.pagina, base: corpo.dados.base, numRegiao: corpo.dados.numRegiao, segundos }
+    ? { pagina: corpo.dados.pagina, base: corpo.dados.base, regioes: corpo.dados.regioes, totalLinhas: corpo.dados.totalLinhas, segundos }
     : { erro: corpo?.mensagem ?? "sem mensagem", segundos };
 }
 
-const chave = (p) => `${p.codProd}|${p.codigoTributacao ?? "-"}#${p.ocorrencia}`;
+// A filial entra na chave (01/12/2026): o mesmo produto vem uma vez por filial.
+const chave = (p) => `${p.codFilial}@${p.codProd}|${p.codigoTributacao ?? "-"}#${p.ocorrencia}`;
+const chaveSemFilial = (p) => `${p.codProd}|${p.codigoTributacao ?? "-"}#${p.ocorrencia}`;
 
 // ── Páginas sem filtro ────────────────────────────────────────────────────────
 const p1 = await pedir({ pagina: 1 });
@@ -80,19 +88,24 @@ if (p1.erro) {
   console.error(`A página 1 falhou em ${p1.segundos} s: ${p1.erro}`);
   process.exit(1);
 }
-const regiao = p1.numRegiao;
+const regioes = p1.regioes ?? [];
+const regiao = regioes.map((r) => `${r.codFilial}:${r.numRegiao}`).join(",");
 // Com o fornecedor obrigatório (01/12/2026) a consulta inteira da filial não existe mais, e as
 // medições de 24/11 (9.811, VANISH 32, classe A 1.102) deixam de ser conferidas: só impressas.
 const ehAMedicao = false;
-console.log(`Base: ${p1.base?.rotulo} · filial ${codFilial} · região ${regiao} (do vínculo)` +
+console.log(`Base: ${p1.base?.rotulo} · filiais:regiões ${regiao} (do vínculo)` +
   (fornecedor ? ` · fornecedores ${fornecedor}` : ""));
-console.log(`Página 1: ${p1.segundos} s · ${p1.pagina.itens.length} linhas · total ${p1.pagina.totalItens} · ${p1.pagina.totalPaginas} páginas\n`);
+console.log(`Página 1: ${p1.segundos} s · ${p1.pagina.itens.length} linhas · ${p1.pagina.totalItens} produtos · ${p1.totalLinhas} linhas no total · ${p1.pagina.totalPaginas} páginas\n`);
 
 const p2 = await pedir({ pagina: 2 });
 const p50 = await pedir({ pagina: 50 });
 console.log(`Página 2: ${p2.segundos} s · página 50: ${p50.segundos} s`);
 
-ok(p1.pagina.itens.length === Math.min(100, p1.pagina.totalItens), "a página 1 tem 100 linhas (ou o total, se menor)");
+// A página é de PRODUTOS (01/12/2026): 100 produtos, com todas as filiais de cada um.
+const produtosDaP1 = [...new Set(p1.pagina.itens.map((p) => p.codProd))];
+ok(produtosDaP1.length === Math.min(100, p1.pagina.totalItens), "a página 1 tem 100 produtos (ou o total, se menor)",
+  `${produtosDaP1.length} produtos em ${p1.pagina.itens.length} linhas`);
+ok(p1.totalLinhas >= p1.pagina.totalItens, "totalLinhas ≥ totalItens (produtos)", `${p1.totalLinhas} × ${p1.pagina.totalItens}`);
 if (ehAMedicao) ok(p1.pagina.totalItens === 9811, "total = 9.811 (o da consulta inteira, filial 7 região 90)", `veio ${p1.pagina.totalItens}`);
 ok(p1.pagina.itens[0]?.classeVenda === "A", "a página 1 começa na classe A", `veio ${p1.pagina.itens[0]?.classeVenda}`);
 if (!p2.erro) {
@@ -104,7 +117,8 @@ const ocorrencias = p1.pagina.itens.map((p) => p.ocorrencia);
 ok(ocorrencias.every((n) => Number.isInteger(n) && n >= 1), "toda linha tem ocorrência ≥ 1 (o Oracle numerou as repetições)");
 
 // ── A região do vínculo (25/11/2026) ─────────────────────────────────────────
-ok(Number.isInteger(regiao) && regiao > 0, "a resposta traz numRegiao, a região do vínculo", `veio ${regiao}`);
+ok(regioes.length === filiais.length && regioes.every((r) => Number.isInteger(r.numRegiao) && r.numRegiao > 0),
+  "a resposta traz uma região por filial (a do vínculo)", `veio ${regiao}`);
 {
   // O `postar` só faz POST; o GET leva o mesmo token que o _autenticar.mjs entrega a ele.
   const token = globalThis.__kpiObterToken ? await globalThis.__kpiObterToken() : null;
@@ -113,17 +127,19 @@ ok(Number.isInteger(regiao) && regiao > 0, "a resposta traz numRegiao, a região
   }).catch(() => null);
   const corpo = resposta ? await resposta.json().catch(() => null) : null;
   if (corpo?.sucesso) {
-    const daFilial = corpo.dados.filter((v) => Number(v.codFilial) === Number(codFilial));
-    ok(daFilial.length === 1 && daFilial[0].numRegiao === regiao,
-      "a região da consulta é a mesma que GET /vinculos dá para a filial",
-      JSON.stringify(daFilial));
+    for (const r of regioes) {
+      const daFilial = corpo.dados.filter((v) => Number(v.codFilial) === Number(r.codFilial));
+      ok(daFilial.length === 1 && daFilial[0].numRegiao === r.numRegiao,
+        `a região da F${r.codFilial} é a mesma que GET /vinculos dá para ela`,
+        JSON.stringify(daFilial));
+    }
     console.log(`  vínculos da sessão: ${corpo.dados.map((v) => `${v.codFilial}→${v.numRegiao}`).join(", ")}`);
   } else {
     console.log("  (GET /vinculos não conferido: sem a sessão para o GET; confira na tela)");
   }
 }
 if (filialSemVinculo) {
-  const semVinculo = await pedir({ pagina: 1, codFilial: filialSemVinculo });
+  const semVinculo = await pedir({ pagina: 1, filiais: [...filiais, filialSemVinculo] });
   ok(semVinculo.erro?.includes("não tem região vinculada") === true,
     `a filial ${filialSemVinculo}, sem vínculo, é recusada com a mensagem`,
     semVinculo.erro ?? "veio com sucesso");
@@ -183,6 +199,49 @@ ok(!soSimulados.erro && soSimulados.pagina.itens.length > 0 &&
   soSimulados.pagina.itens.every((p) => tres.includes(String(p.codProd))),
   `"só simulados" com ${tres.join(", ")} traz só esses produtos`);
 
+// ── Várias filiais (01/12/2026, spec 2026-12-01-simulador-varias-filiais) ──
+if (filiais.length >= 2) {
+  // As linhas de um produto vêm SEGUIDAS e na ordem da filial (como número).
+  const itens = p1.pagina.itens;
+  const separados = produtosDaP1.filter((cod) => {
+    const posicoes = itens.flatMap((p, i) => (p.codProd === cod ? [i] : []));
+    return posicoes.at(-1) - posicoes[0] + 1 !== posicoes.length;
+  });
+  ok(separados.length === 0, "as linhas de cada produto vêm seguidas", separados.join(", "));
+  const foraDeOrdem = produtosDaP1.filter((cod) => {
+    const doProduto = itens.filter((p) => p.codProd === cod).map((p) => Number(p.codFilial));
+    return doProduto.some((n, i) => i > 0 && n < doProduto[i - 1]);
+  });
+  ok(foraDeOrdem.length === 0, "dentro do produto, as filiais vêm em ordem", foraDeOrdem.join(", "));
+  ok(new Set(itens.map((p) => String(p.codFilial).trim())).size >= 2, "a página 1 traz mais de uma filial");
+  // A página NÃO corta produto: o último produto da página 1 não aparece na 2.
+  if (!p2.erro && itens.length > 0) {
+    const ultimo = itens.at(-1).codProd;
+    ok(!p2.pagina.itens.some((p) => p.codProd === ultimo), "o último produto da página 1 não continua na página 2",
+      `produto ${ultimo}`);
+  }
+  // Cada filial na consulta junta = a mesma filial consultada sozinha (mesma região, mesmos números).
+  for (const fil of filiais) {
+    const sozinha = await pedir({ pagina: 1, filiais: [fil] });
+    if (sozinha.erro) { ok(false, `F${fil} sozinha responde`, sozinha.erro); continue; }
+    const porChave = new Map(sozinha.pagina.itens.map((p) => [chaveSemFilial(p), p]));
+    const juntas = itens.filter((p) => String(p.codFilial).trim() === fil);
+    const comparadas = juntas.filter((p) => porChave.has(chaveSemFilial(p)));
+    const diferentes = comparadas.filter((p) => {
+      const q = porChave.get(chaveSemFilial(p));
+      return ["vlUltPCompra", "custoCalc", "prFuturo", "prFinal", "vlSt", "margem"].some((c) => p[c] !== q[c]);
+    });
+    ok(comparadas.length > 0 && diferentes.length === 0,
+      `F${fil}: as linhas da consulta junta são iguais às da F${fil} sozinha`,
+      `${comparadas.length} comparadas, ${diferentes.length} diferentes${diferentes.length ? ": " + diferentes.slice(0, 5).map(chaveSemFilial).join(", ") : ""}`);
+    ok(sozinha.regioes?.[0]?.numRegiao === regioes.find((r) => r.codFilial === fil)?.numRegiao,
+      `F${fil}: a mesma região sozinha e junta`);
+  }
+  const escolhida = await pedir({ pagina: 1, numRegiao: regioes[0].numRegiao });
+  ok(escolhida.erro === "Com várias filiais, cada uma usa a região do seu vínculo.",
+    "região escolhida com várias filiais é recusada", escolhida.erro ?? "foi aceita");
+}
+
 // ── Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores) ────
 if (filtro.fornecedores.length >= 2) {
   let soma = 0;
@@ -209,6 +268,8 @@ const recusas = [
   [{ pagina: 1, fornecedores: [0] }, "fornecedor 0"],
   [{ pagina: 1, fornecedores: [-1] }, "fornecedor -1"],
   [{ pagina: 1, fornecedores: Array.from({ length: 51 }, (_, i) => i + 1) }, "51 fornecedores"],
+  [{ pagina: 1, filiais: [] }, "nenhuma filial"],
+  [{ pagina: 1, filiais: Array.from({ length: 11 }, (_, i) => String(i + 1)) }, "11 filiais"],
 ];
 for (const [extra, nome] of recusas) {
   const r = await pedir(extra);
@@ -226,7 +287,7 @@ if (todas.length > 0) {
     : `\nSempre nulas ou zero (confira se é o dado ou o mapeamento): ${suspeitas.join(", ")}`);
 }
 
-const arquivo = join(tmpdir(), `sp6_${codFilial}_${regiao}${fornecedor ? "_" + fornecedor : ""}.json`);
+const arquivo = join(tmpdir(), `sp6_${codFilial}_${regiao.replaceAll(/[:,]/g, "-")}${fornecedor ? "_" + fornecedor : ""}.json`);
 writeFileSync(arquivo, JSON.stringify({ produtos: todas }, null, 2));
 console.log(`\n${todas.length} linhas (páginas 1, 2 e 50) gravadas em ${arquivo}`);
 

@@ -17,6 +17,10 @@
 //        2026-11-24-simulador-varios-fornecedores). Só escolhe os produtos; nenhuma conta muda;
 //   A9 — só na v3: o SELECT de fora (CCLASSTRIB/CST, LEFT JOIN TR2) sai da referência, porque a
 //        API o faz na ConsultaPaginada (26/11/2026).
+//   A10 — os ROUND de 3 casas viram 6 (Gabriel, 01/12/2026: o Winthor calcula com 6 casas; a
+//        tela mostra 4). São as 11 colunas de valor; o ÍNDICE já era 6.
+//   A11 — várias filiais (01/12/2026): TP.NUMREGIAO = :NUMREGIAO e E.CODFILIAL IN (:CODFILIAL) viram
+//        os testes do par (:pares, ",7:90,27:12,") e da lista (:filiais, ",7,27,").
 //
 // Desde 26/11/2026 a referência é a sql-v3.sql.
 //
@@ -60,6 +64,32 @@ r = r.replace(
   "(:fornecedoresNulo IS NULL OR INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0)",
 );
 
+// A10 (01/12/2026): ROUND(…,3) → ROUND(…,6). Conta antes, para a referência nova não passar
+// calada com outro número de arredondamentos.
+const rounds3 = r.split(",3)").length - 1;
+if (rounds3 !== 11) {
+  console.log(`A10: a referência tem ${rounds3} ROUND de 3 casas (esperado 11); a adaptação precisa ser revista.`);
+  process.exit(1);
+}
+r = r.replaceAll(",3)", ",6)");
+
+// A11 (01/12/2026, spec 2026-12-01-simulador-varias-filiais), ANTES do A1 como o A8: várias
+// filiais, cada uma com a região do SEU vínculo. A região única e a filial única viram os testes
+// do par e da lista (binds de texto montados por ParesFilialRegiao). Medido na sp26: com uma
+// filial, as mesmas linhas de antes; com 3, o mesmo tempo. Só escolhe as linhas; nenhuma conta muda.
+const trocasA11 = [
+  ["TP.NUMREGIAO = :NUMREGIAO",
+    "INSTR(:pares, ',' || TO_CHAR(E.CODFILIAL) || ':' || TO_CHAR(TP.NUMREGIAO) || ',') > 0"],
+  ["E.CODFILIAL IN (:CODFILIAL)", "INSTR(:filiais, ',' || TO_CHAR(E.CODFILIAL) || ',') > 0"],
+];
+for (const [de, para] of trocasA11) {
+  if (r.split(de).length !== 2) {
+    console.log(`A11: "${de}" não aparece exatamente uma vez na referência; a adaptação precisa ser revista.`);
+    process.exit(1);
+  }
+  r = r.replace(de, para);
+}
+
 // A1: conta as ocorrências de cada nome e numera quando repete.
 const ocorrencias = new Map();
 for (const [, nome] of r.matchAll(/:([A-Z][A-Z0-9_]*)(?![A-Za-z0-9_])/g)) {
@@ -80,7 +110,7 @@ const esperado = norm(r);
 const constante = norm(cs);
 
 if (constante.includes(esperado)) {
-  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? " e A9" : ""} (${m} matrícula(s)).`);
+  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""}, A10 e A11 (${m} matrícula(s)).`);
 } else {
   // Onde começa a divergir: o maior prefixo da referência que a constante contém.
   let lo = 0, hi = esperado.length;

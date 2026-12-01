@@ -117,14 +117,15 @@ eq(
 eq(regiaoNasOpcoes(3, []), null, "sem opções (vínculos carregando ou sem filial): nula");
 
 // ── mesmaConsulta: a região faz parte da consulta ──────────────────────────────
-const f = (codFilial, fornecedores, numRegiao) => ({ codFilial, fornecedores, numRegiao });
+const f = (codFilial, fornecedores, numRegiao) => ({ filiais: [codFilial], fornecedores, numRegiao });
 eq(mesmaConsulta(f("7", [], null), f("7", [], null)), true, "mesma filial, sem região escolhida");
 eq(mesmaConsulta(f("7", [], null), f("7", [], 3)), false, "trocar de região é outra consulta");
 eq(mesmaConsulta(f("7", [], 3), f("7", [], 33)), false, "duas regiões escolhidas diferentes");
 eq(mesmaConsulta(f("7", [], 3), f("7", [], 3)), true, "a mesma região escolhida");
-eq(mesmaConsulta({ codFilial: "7", fornecedores: [] }, f("7", [], null)), true, "campo ausente = nulo");
+eq(mesmaConsulta({ filiais: ["7"], fornecedores: [] }, f("7", [], null)), true, "campo ausente = nulo");
 eq(mesmaConsulta(f("7", [1, 2], null), f("7", [1], null)), false, "fornecedores diferentes");
 eq(mesmaConsulta(f("7", [], null), f("12", [], null)), false, "filiais diferentes");
+eq(mesmaConsulta({ filiais: ["7", "27"], fornecedores: [] }, { filiais: ["7"], fornecedores: [] }), false, "várias filiais: outra lista é outra consulta (01/12/2026)");
 
 // ── a simulação guardada: filial|região, com a região que VEIO na resposta ─────
 eq(chaveDaConsulta("7", 3), "7|3", "filial 7 com a região 3 escolhida: 7|3");

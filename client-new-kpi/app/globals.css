@@ -1115,8 +1115,24 @@ html[data-leitura="ampliada"] .selecao-vazia {
    de referência, e assim o traço não encurta quando outra célula da linha é mais alta. */
 .largura-codigo-e-produto {
   --largura-do-codigo: 8rem;
-  width: calc(18rem + var(--largura-do-codigo));
-  min-width: calc(18rem + var(--largura-do-codigo));
+  /* A FILIAL (01/12/2026, várias filiais): a terceira parte, depois do produto. 4.5rem com
+     recuo de 4px (px-1): o título "FILIAL" da Leitura ampliada pede ~55px — com 3.5rem e o recuo
+     de 1rem dos dois lados, encostava em "CL. GIRO EST." (print do Gabriel, 01/12/2026). */
+  --largura-da-filial: 4.5rem;
+  width: calc(18rem + var(--largura-do-codigo) + var(--largura-da-filial));
+  min-width: calc(18rem + var(--largura-do-codigo) + var(--largura-da-filial));
+}
+
+/* A divisória entre o produto e a filial: o mesmo traço absoluto da do código, pela direita. */
+.largura-codigo-e-produto::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: var(--largura-da-filial);
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
 }
 
 .largura-codigo-e-produto::after {
@@ -1132,12 +1148,20 @@ html[data-leitura="ampliada"] .selecao-vazia {
 
 .codigo-e-produto {
   display: grid;
-  grid-template-columns: var(--largura-do-codigo) minmax(0, 1fr);
+  grid-template-columns: var(--largura-do-codigo) minmax(0, 1fr) var(--largura-da-filial);
+}
+
+/* O GRUPO DE UM PRODUTO com várias filiais (01/12/2026): as linhas das filiais ficam com a
+   divisória fina de sempre, e a última do produto ganha uma mais marcada. `border-strong` existe
+   nos dois temas. Com uma filial só a tela não usa a classe. */
+.tabela-simulador tbody tr.fim-de-produto > td {
+  border-bottom: 2px solid var(--border-strong);
 }
 
 @media (max-width: 767px) {
   .largura-codigo-e-produto {
     --largura-do-codigo: 6rem;
+    --largura-da-filial: 3.5rem;
     width: 75vw;
     min-width: 0;
   }

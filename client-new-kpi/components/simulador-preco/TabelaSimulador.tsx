@@ -115,6 +115,7 @@ export function TabelaSimulador({
   onAbrirNovo,
   onRemoverNovo,
   reforma,
+  reformaPorFilial,
   rotuloDoCenario,
   carregando = false,
   className,
@@ -146,12 +147,19 @@ export function TabelaSimulador({
    * página): só trocar de cenário, de parâmetro ou a chegada das alíquotas redesenha as linhas.
    */
   reforma: ContextoReforma;
+  /**
+   * As alíquotas de CADA filial (várias filiais, 01/12/2026): o IBS municipal depende do município
+   * da filial. A linha usa o da sua filial; sem ele (produto novo), o `reforma`.
+   */
+  reformaPorFilial?: Readonly<Record<string, ContextoReforma>>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
   className?: string;
 }) {
+  // Várias filiais na página (01/12/2026): só então o grupo de cada produto ganha divisória.
+  const variasFiliais = new Set(linhas.map((l) => l.produto.codFilial)).size > 1;
   return (
     // O invólucro existe só para a TELA DE ESPERA POR CIMA (Gabriel, 24/11/2026): ela fica fora da
     // área que rola e fora do esmaecido. Ele repassa o `flex-1 min-h-0` para a `.tabela-rolagem`
@@ -196,6 +204,9 @@ export function TabelaSimulador({
               <span className="codigo-e-produto">
                 <span className="px-[var(--celula-x)]">Código</span>
                 <span className="px-[var(--celula-x)]">Produto</span>
+                {/* A filial (Gabriel, 01/12/2026: "uma coluna ao lado do produto, fixa"): a TERCEIRA
+                    parte da mesma célula fixa — duas colunas fixas abrem fresta (globals.css). */}
+                <span className="px-1 text-center">Filial</span>
               </span>
             </th>
             {/* A classe de venda (A, B, C) em coluna própria (Gabriel, 24/11/2026): a lista vem
@@ -292,8 +303,9 @@ export function TabelaSimulador({
               )}
             </>
           )}
-          {linhas.map(({ produto, chave }) => (
+          {linhas.map(({ produto, chave }, i) => (
             <Linha
+              fimDoProduto={variasFiliais && linhas[i + 1]?.produto.codProd !== produto.codProd}
               key={chave}
               produto={produto}
               chave={chave}
@@ -303,7 +315,7 @@ export function TabelaSimulador({
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
-              reforma={reforma}
+              reforma={(produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma}
             />
           ))}
         </tbody>
@@ -352,6 +364,7 @@ const Linha = memo(function Linha({
   onRedefinir,
   onAbrir,
   reforma: contexto,
+  fimDoProduto = false,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -363,6 +376,11 @@ const Linha = memo(function Linha({
   onRedefinir: (chave: string) => void;
   onAbrir: (chave: string) => void;
   reforma: ContextoReforma;
+  /**
+   * A última linha de um produto com várias filiais (01/12/2026): a divisória de baixo fica mais
+   * marcada, e o grupo do produto se lê junto. Com uma filial só, nunca.
+   */
+  fimDoProduto?: boolean;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -419,7 +437,13 @@ const Linha = memo(function Linha({
     // PONTEIRO"), que o pinta célula a célula — um `hover:bg-…` aqui o dobraria nas células
     // comuns e não chegaria às que têm fundo próprio. A zebra é a do DRE, mas só em linha não
     // simulada: `odd:` tem especificidade maior e apagaria o fundo da simulada.
-    <tr className={cn("group border-b border-[var(--border)]", simulado ? "bg-[var(--linha-editada)]" : "odd:bg-[var(--zebra)]")}>
+    <tr
+      className={cn(
+        "group border-b border-[var(--border)]",
+        simulado ? "bg-[var(--linha-editada)]" : "odd:bg-[var(--zebra)]",
+        fimDoProduto && "fim-de-produto",
+      )}
+    >
       {/*
         UMA COLUNA FIXA SÓ, com o código dentro (spec de 23/11/2026, objetivo 2). Duas colunas
         fixas lado a lado é o defeito documentado no globals.css: o navegador não respeita a
@@ -474,6 +498,11 @@ const Linha = memo(function Linha({
                 Produto hipotético · percentuais digitados
               </span>
             )}
+          </span>
+          {/* A filial da linha (várias filiais, 01/12/2026): o mesmo produto vem uma vez por filial,
+              em linhas seguidas, e cada uma diz a sua. */}
+          <span className="tabular min-w-0 px-1 text-center text-[var(--text-secondary)]">
+            {p.codFilial ? `F${p.codFilial.trim()}` : ""}
           </span>
         </button>
       </td>

@@ -36,19 +36,24 @@ import {
 import {
   type AjustesPorConsulta,
   type TotaisPorConsulta,
-  ajustesNaTela,
+  achatarNaTela,
+  ajustesDasConsultas,
+  chaveNaTela,
+  consultaDaLinha,
+  lerChaveNaTela,
   contarPendencias,
   contarPendenciasDeNovos,
   limparSimulacao,
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
-import { combinacoesRtc, linhaDeProdutoNovo } from "@/lib/simuladorPreco";
+import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { camposEfetivosDaConsulta, trocarTotais } from "@/lib/totaisDaNegociacao";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import type {
   AjusteDaLinha,
+  RegiaoDaFilial,
   Classe,
   FiltroSimulador,
   PedidoDePagina,
@@ -94,17 +99,23 @@ const BOTAO_PAGINA =
 type Quadro = { tipo: "existente"; chave: string } | { tipo: "novo"; id: string | null } | null;
 
 const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
-  codFilial: f.codFilial,
+  // Várias filiais (01/12/2026): sem repetir e ordenadas pelo número — a mesma lista em outra
+  // ordem é a mesma consulta.
+  filiais: [...new Set(f.filiais.map((x) => x.trim()))].sort((a, b) => Number(a) - Number(b)),
   // Ordenados e sem repetição: a mesma lista em outra ordem é a mesma consulta.
   fornecedores: [...new Set(f.fornecedores.map((x) => x.codFornec))].sort((a, b) => a - b),
   // Nula = a do vínculo do comprador com a filial, que a API tira da TAB_REG_PR_FILIAL
   // (25/11/2026). Outra região só quando o comprador escolheu (30/11/2026).
-  numRegiao: f.numRegiao,
+  // Só com UMA filial: com várias, cada uma usa a região do seu vínculo (a API recusa a escolha).
+  numRegiao: f.filiais.length === 1 ? f.numRegiao : null,
 });
+
+/** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
+const SEM_REGIOES: readonly RegiaoDaFilial[] = [];
 
 export default function SimuladorPrecoPage() {
   const [filtros, setFiltros] = useState<EstadoDosFiltros>({
-    codFilial: "",
+    filiais: [],
     fornecedores: [],
     // A escolha de região não é lembrada: a tela abre na do vínculo (30/11/2026).
     numRegiao: null,
@@ -161,25 +172,31 @@ export default function SimuladorPrecoPage() {
   );
   const consulta = usePaginaSimulador(pedido);
   const dados = consulta.data?.pagina;
-  /** A região do vínculo que a API usou (25/11/2026). Só existe com a resposta na mão. */
-  const regiaoUsada = consulta.data?.numRegiao ?? null;
-  /** As regiões do seletor, na filial dos CAMPOS (ainda não consultada). */
+  /**
+   * A região que a API usou em CADA filial (25/11/2026; várias filiais desde 01/12/2026). Só
+   * existe com a resposta na mão.
+   */
+  const regioesDaResposta = consulta.data?.regioes ?? SEM_REGIOES;
+  /** As regiões do seletor, na filial dos CAMPOS (ainda não consultada) — só com UMA filial. */
   const regioes = useMemo(
-    () => regioesDoComprador(filiais.vinculos ?? [], filtros.codFilial),
-    [filiais.vinculos, filtros.codFilial],
+    () => (filtros.filiais.length === 1 ? regioesDoComprador(filiais.vinculos ?? [], filtros.filiais[0]!) : []),
+    [filiais.vinculos, filtros.filiais],
   );
   /**
    * A região da resposta: o nome (quando os vínculos já chegaram) e se foi escolhida. "Escolhida"
    * sai do PEDIDO aplicado — `numRegiao` nulo é a do vínculo —, e não da lista de vínculos: com
    * ela ainda carregando ou em erro, a linha diria "(escolhida)" para a região do vínculo.
    */
-  const regiaoDaConsulta = useMemo(() => {
-    if (!aplicado || regiaoUsada === null) return null;
-    return {
-      nome: filiais.vinculos?.find((v) => v.numRegiao === regiaoUsada && v.nomeRegiao)?.nomeRegiao ?? null,
-      escolhida: aplicado.numRegiao != null && aplicado.numRegiao === regiaoUsada,
-    };
-  }, [aplicado, regiaoUsada, filiais.vinculos]);
+  const regioesDaConsulta = useMemo(
+    () =>
+      regioesDaResposta.map((r) => ({
+        ...r,
+        nome: filiais.vinculos?.find((v) => v.numRegiao === r.numRegiao && v.nomeRegiao)?.nomeRegiao ?? null,
+      })),
+    [regioesDaResposta, filiais.vinculos],
+  );
+  const regiaoEscolhida =
+    aplicado?.numRegiao != null && regioesDaResposta.length === 1 && aplicado.numRegiao === regioesDaResposta[0]!.numRegiao;
 
   /**
    * A consulta que ESTÁ na tela, como chave da simulação guardada: filial + região. O fornecedor
@@ -189,7 +206,13 @@ export default function SimuladorPrecoPage() {
    * 30/11/2026, a escolhida), não a dos campos: cada região guarda as suas edições. Sem resposta não há tabela, e portanto nada a editar: a chave nula não perde nada.
    * As simulações salvas antes (ex.: `12|1`) continuam valendo, porque o formato é o mesmo.
    */
-  const consultaAtual = aplicado && regiaoUsada !== null ? chaveDaConsulta(aplicado.codFilial, regiaoUsada) : null;
+  //
+  // VÁRIAS FILIAIS (01/12/2026): uma consulta (`filial|região`) por filial da resposta. A chave
+  // de guardar não mudou; cada linha lê e grava na consulta da SUA filial (`consultaDaLinha`).
+  const consultasDaTela = useMemo(
+    () => regioesDaResposta.map((r) => chaveDaConsulta(r.codFilial, r.numRegiao)),
+    [regioesDaResposta],
+  );
 
   const consultar = () => {
     // A região escolhida que saiu das opções vai como nula (a do vínculo), como o seletor a mostra.
@@ -205,10 +228,12 @@ export default function SimuladorPrecoPage() {
     setPagina(1);
   };
 
-  const ajustes = useMemo(
-    () => ajustesNaTela(simulacao.consultas, rascunhos, consultaAtual),
-    [simulacao.consultas, rascunhos, consultaAtual],
+  /** As edições de cada consulta da tela, e todas juntas pela chave na tela (`7|90@49555|10`). */
+  const ajustesPorConsulta = useMemo(
+    () => ajustesDasConsultas(simulacao.consultas, rascunhos, consultasDaTela),
+    [simulacao.consultas, rascunhos, consultasDaTela],
   );
+  const ajustes = useMemo(() => achatarNaTela(ajustesPorConsulta), [ajustesPorConsulta]);
 
   /**
    * Troca o ajuste de uma linha da consulta atual — NO RASCUNHO, na memória da aba. Só o
@@ -216,36 +241,48 @@ export default function SimuladorPrecoPage() {
    */
   const ajustar = useCallback(
     (chave: string, mudar: (atual: AjusteDaLinha | undefined) => AjusteDaLinha | undefined) => {
-      if (!consultaAtual) return;
+      // A chave na tela diz a consulta (filial e região) e a linha.
+      const alvo = lerChaveNaTela(chave);
+      if (!alvo) return;
       setRascunhos((r) => {
         // O rascunho nasce do que estava salvo: a primeira edição parte do que a pessoa já via.
-        const daConsulta = r[consultaAtual] ?? simulacao.consultas[consultaAtual] ?? {};
-        return { ...r, [consultaAtual]: trocarAjuste(daConsulta, chave, mudar(daConsulta[chave])) };
+        const daConsulta = r[alvo.consulta] ?? simulacao.consultas[alvo.consulta] ?? {};
+        return { ...r, [alvo.consulta]: trocarAjuste(daConsulta, alvo.linha, mudar(daConsulta[alvo.linha])) };
       });
     },
-    [consultaAtual, simulacao.consultas],
+    [simulacao.consultas],
   );
 
-  /** Os totais da negociação da consulta atual (rascunho ou salvo), por família. */
+  /**
+   * Os totais da negociação de cada consulta (rascunho ou salvo), por família. Por FILIAL: a
+   * mesma família em duas filiais não se soma (spec das várias filiais).
+   */
   const totaisSalvos = simulacao.totais;
-  const totais = useMemo(
-    () => ajustesNaTela(totaisSalvos ?? {}, rascunhoTotais, consultaAtual),
-    [totaisSalvos, rascunhoTotais, consultaAtual],
+  const totaisPorConsulta = useMemo(
+    () => ajustesDasConsultas(totaisSalvos ?? {}, rascunhoTotais, consultasDaTela),
+    [totaisSalvos, rascunhoTotais, consultasDaTela],
   );
 
   /** Os campos da Reforma que valem em cada linha: os digitados com a parte dos totais por cima. */
-  const camposReforma = useMemo(() => camposEfetivosDaConsulta(ajustes, totais), [ajustes, totais]);
+  const camposReforma = useMemo(
+    () =>
+      achatarNaTela(
+        Object.fromEntries(
+          consultasDaTela.map((c) => [c, camposEfetivosDaConsulta(ajustesPorConsulta[c] ?? {}, totaisPorConsulta[c] ?? {})]),
+        ),
+      ),
+    [consultasDaTela, ajustesPorConsulta, totaisPorConsulta],
+  );
 
-  /** Troca os totais de uma família da consulta atual — no rascunho, como o `ajustar`. */
+  /** Troca os totais de uma família de UMA consulta — no rascunho, como o `ajustar`. */
   const ajustarTotais = useCallback(
-    (familia: number, novo: TotaisDaFamilia) => {
-      if (!consultaAtual) return;
+    (consulta: string, familia: number, novo: TotaisDaFamilia) => {
       setRascunhoTotais((r) => {
-        const daConsulta = r[consultaAtual] ?? totaisSalvos?.[consultaAtual] ?? {};
-        return { ...r, [consultaAtual]: trocarTotais(daConsulta, familia, novo) };
+        const daConsulta = r[consulta] ?? totaisSalvos?.[consulta] ?? {};
+        return { ...r, [consulta]: trocarTotais(daConsulta, familia, novo) };
       });
     },
-    [consultaAtual, totaisSalvos],
+    [totaisSalvos],
   );
 
   /**
@@ -328,36 +365,67 @@ export default function SimuladorPrecoPage() {
 
   // As linhas DA PÁGINA. A chave numera a repetição pela `ocorrencia` que o Oracle manda: uma
   // repetição pode estar noutra página, e a chave não pode depender de onde a linha caiu.
+  // Com várias filiais, o mesmo produto aparece uma vez por filial: a chave na tela leva a
+  // consulta (filial e região) da linha.
   const linhas = useMemo(
-    () => (dados?.itens ?? []).map((produto) => ({ produto, chave: chaveDaLinha(produto) })),
-    [dados],
+    () =>
+      (dados?.itens ?? []).map((produto) => {
+        const consulta = consultaDaLinha(produto.codFilial, regioesDaResposta);
+        const linha = chaveDaLinha(produto);
+        return { produto, chave: consulta ? chaveNaTela(consulta, linha) : linha, consulta, linha };
+      }),
+    [dados, regioesDaResposta],
   );
 
   // ── A Reforma (spec 2026-11-27-simulador-calculadora-rtc) ──
   // As alíquotas das combinações DESTA página, numa chamada só, depois que a página chega: a
   // consulta não espera a calculadora. Trocar de cenário não chama a rede.
   const produtosDaPagina = useMemo(() => dados?.itens ?? [], [dados]);
-  const aliquotas = useAliquotasRtc(aplicado?.codFilial ?? null, produtosDaPagina);
+  // Uma chamada por filial (01/12/2026): o IBS municipal depende do município da filial.
+  const filiaisDaResposta = useMemo(() => regioesDaResposta.map((r) => r.codFilial), [regioesDaResposta]);
+  const aliquotas = useAliquotasRtc(filiaisDaResposta, produtosDaPagina);
   const cenarios = useCenariosReforma();
   const definicaoDoCenario = CENARIOS.find((c) => c.id === cenarios.cenario) ?? CENARIOS[0]!;
   // Estável entre teclas: as linhas são `memo`, e só redesenham quando o cenário, um parâmetro
   // ou as alíquotas mudam.
-  const contextoReforma = useMemo<ContextoReforma>(
-    () => ({
-      cenario: cenarios.cenario,
-      mudancas: cenarios.mudancas,
-      creditoSimples: cenarios.creditoSimples,
-      porChave: aliquotas.porChave,
-      carregando: aliquotas.carregando,
-      disponivel: aliquotas.disponivel,
-    }),
-    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas.porChave, aliquotas.carregando, aliquotas.disponivel],
+  // Um contexto por filial: cada linha lê as alíquotas da SUA filial.
+  const reformaPorFilial = useMemo<Record<string, ContextoReforma>>(
+    () =>
+      Object.fromEntries(
+        Object.entries(aliquotas).map(([codFilial, a]) => [
+          codFilial,
+          {
+            cenario: cenarios.cenario,
+            mudancas: cenarios.mudancas,
+            creditoSimples: cenarios.creditoSimples,
+            porChave: a.porChave,
+            carregando: a.carregando,
+            disponivel: a.disponivel,
+          },
+        ]),
+      ),
+    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas],
   );
-  // A faixa só quando a rota foi de fato chamada (há combinação completa na página) e falhou: sem
-  // combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
-  const paginaTemCombinacao = useMemo(() => combinacoesRtc(produtosDaPagina).combinacoes.length > 0, [produtosDaPagina]);
-  const calculadoraIndisponivel =
-    aplicado !== null && paginaTemCombinacao && !aliquotas.carregando && !aliquotas.disponivel;
+  /** O contexto sem filial (produtos novos, Parâmetros): o da 1ª filial, ou sem alíquotas. */
+  const contextoReforma = useMemo<ContextoReforma>(
+    () =>
+      (filiaisDaResposta[0] !== undefined ? reformaPorFilial[filiaisDaResposta[0].trim()] : undefined) ?? {
+        cenario: cenarios.cenario,
+        mudancas: cenarios.mudancas,
+        creditoSimples: cenarios.creditoSimples,
+        porChave: new Map(),
+        carregando: false,
+        disponivel: false,
+      },
+    [filiaisDaResposta, reformaPorFilial, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples],
+  );
+  // A faixa só quando a rota foi de fato chamada (há combinação completa nas linhas da filial) e
+  // falhou: sem combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
+  const falhaDaCalculadora =
+    aplicado === null
+      ? undefined
+      : Object.values(aliquotas).find((a) => a.temCombinacao && !a.carregando && !a.disponivel);
+  const calculadoraIndisponivel = falhaDaCalculadora !== undefined;
 
   // A página ficou além do fim (um "Consultar" com o mesmo filtro trouxe menos linhas): volta à 1, em vez
   // de mostrar "nenhum produto" sem barra de páginas. Ajuste durante o render, como o da busca;
@@ -397,6 +465,7 @@ export default function SimuladorPrecoPage() {
   const temAlgoParaLimpar = temEdicoes || temNovos;
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
   const linhaDoQuadro = quadro?.tipo === "existente" ? linhas.find((l) => l.chave === quadro.chave) : undefined;
+  const consultaDoQuadro = linhaDoQuadro?.consulta ?? null;
   const novoDoQuadro = quadro?.tipo === "novo" && quadro.id ? novosNaTela.find((n) => n.id === quadro.id) : undefined;
 
   return (
@@ -452,20 +521,22 @@ export default function SimuladorPrecoPage() {
                     setPagina(1);
                   }}
                   onDesfazerTodas={() => {
-                    // Vale para a filial e a região inteiras, de todos os fornecedores, inclusive edições
-                    // que não estão na tela (Gabriel, 24/11/2026): por isso pergunta antes.
-                    if (!consultaAtual) return;
+                    // Vale para as filiais e regiões inteiras da consulta, de todos os fornecedores,
+                    // inclusive edições que não estão na tela (Gabriel, 24/11/2026): por isso pergunta antes.
+                    if (consultasDaTela.length === 0) return;
                     const quantos = simulados === 1 ? "o produto simulado" : `os ${simulados} produtos simulados`;
+                    const varias = consultasDaTela.length > 1;
                     if (
                       !window.confirm(
-                        `Voltar ao SQL ${quantos} nesta filial e região, de todos os fornecedores? Os totais da negociação desta filial e região também são apagados. Só fica gravado no Salvar.`,
+                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados. Só fica gravado no Salvar.`,
                       )
                     ) {
                       return;
                     }
-                    setRascunhos((r) => ({ ...r, [consultaAtual]: {} }));
-                    // Os totais da negociação da filial e região vão junto (01/12/2026).
-                    setRascunhoTotais((r) => ({ ...r, [consultaAtual]: {} }));
+                    const vazias = Object.fromEntries(consultasDaTela.map((c) => [c, {}]));
+                    setRascunhos((r) => ({ ...r, ...vazias }));
+                    // Os totais da negociação das filiais e regiões vão junto (01/12/2026).
+                    setRascunhoTotais((r) => ({ ...r, ...vazias }));
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
                   onLimpar={() => setLimpando(true)}
@@ -484,14 +555,14 @@ export default function SimuladorPrecoPage() {
               info={{
                 base: consulta.data?.base?.rotulo ?? null,
                 totalItens,
+                totalLinhas: consulta.data?.totalLinhas ?? totalItens,
                 filtrando,
                 momento:
                   consulta.dataUpdatedAt > 0
                     ? formatarMomentoDaConsulta(new Date(consulta.dataUpdatedAt).toISOString())
                     : null,
-                regiao: regiaoUsada,
-                regiaoNome: regiaoDaConsulta?.nome ?? null,
-                regiaoEscolhida: regiaoDaConsulta?.escolhida ?? false,
+                regioes: regioesDaConsulta,
+                regiaoEscolhida,
               }}
               simulados={simulados}
               paginacao={
@@ -529,7 +600,7 @@ export default function SimuladorPrecoPage() {
         {/* A faixa da calculadora indisponível, logo acima da tabela (Gabriel, 30/11/2026:
             compactar a tela) — saiu do cartão dos filtros com os mesmos textos e a mesma regra. */}
         {calculadoraIndisponivel && (
-          <FaixaDaCalculadora mensagem={aliquotas.mensagem} validacao={aliquotas.validacao} />
+          <FaixaDaCalculadora mensagem={falhaDaCalculadora?.mensagem ?? null} validacao={falhaDaCalculadora?.validacao ?? false} />
         )}
 
 
@@ -556,7 +627,7 @@ export default function SimuladorPrecoPage() {
         )}
 
         {temConsulta && totalItens === 0 && !filtrando && (
-          <Aviso>Nenhum produto para esta filial e região{aplicado.fornecedores.length === 1
+          <Aviso>Nenhum produto para {regioesDaResposta.length > 1 ? "estas filiais" : "esta filial e região"}{aplicado.fornecedores.length === 1
             ? " com este fornecedor"
             : aplicado.fornecedores.length > 1
               ? " com estes fornecedores"
@@ -569,7 +640,7 @@ export default function SimuladorPrecoPage() {
         {temConsulta && totalItens > 0 && faltandoDaLista !== null && faltandoDaLista.length > 0 && (
           <Aviso>
             Sem resultado para {faltandoDaLista.length === 1 ? "o código" : "os códigos"}{" "}
-            <b className="tabular">{faltandoDaLista.join(", ")}</b> nesta filial e região
+            <b className="tabular">{faltandoDaLista.join(", ")}</b> {regioesDaResposta.length > 1 ? "nestas filiais" : "nesta filial e região"}
             {soSimulados !== null ? " entre os simulados" : ""}.
           </Aviso>
         )}
@@ -601,6 +672,7 @@ export default function SimuladorPrecoPage() {
             onAbrirNovo={abrirNovo}
             onRemoverNovo={removerNovo}
             reforma={contextoReforma}
+            reformaPorFilial={reformaPorFilial}
             rotuloDoCenario={definicaoDoCenario.rotulo}
           />
         )}
@@ -610,18 +682,22 @@ export default function SimuladorPrecoPage() {
       {linhaDoQuadro && (
         <QuadroSimulacao
           key={linhaDoQuadro.chave}
-          chave={linhaDoQuadro.chave}
+          // O quadro trabalha DENTRO da consulta da linha (filial e região): a chave da linha e os
+          // ajustes e totais só dessa consulta — a divisão dos totais não soma filiais.
+          chave={linhaDoQuadro.linha}
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
-          ajustesDaConsulta={ajustes}
-          totais={totais}
-          reforma={contextoReforma}
+          ajustesDaConsulta={(consultaDoQuadro && ajustesPorConsulta[consultaDoQuadro]) || {}}
+          totais={(consultaDoQuadro && totaisPorConsulta[consultaDoQuadro]) || {}}
+          reforma={
+            (linhaDoQuadro.produto.codFilial && reformaPorFilial[linhaDoQuadro.produto.codFilial.trim()]) || contextoReforma
+          }
           rotuloDoCenario={definicaoDoCenario.rotulo}
           natureza={definicaoDoCenario.natureza}
           onConfirmar={(ajuste, totaisDoQuadro) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
-            if (totaisDoQuadro) ajustarTotais(totaisDoQuadro.familia, totaisDoQuadro.valores);
+            if (totaisDoQuadro && consultaDoQuadro) ajustarTotais(consultaDoQuadro, totaisDoQuadro.familia, totaisDoQuadro.valores);
             setQuadro(null);
           }}
           onFechar={() => setQuadro(null)}
@@ -632,6 +708,7 @@ export default function SimuladorPrecoPage() {
           key={quadro.id ?? "novo"}
           modo="novo"
           inicial={novoDoQuadro}
+          filiais={filiaisDaResposta}
           onConfirmar={(produto: ProdutoNovo) => {
             // No rascunho: só o "Salvar simulação" leva ao navegador (24/11/2026).
             mudarNovos((lista) =>
@@ -650,7 +727,7 @@ export default function SimuladorPrecoPage() {
           mudancas={cenarios.mudancas}
           creditoSimples={cenarios.creditoSimples}
           lembra={cenarios.lembra}
-          aliquotas={aliquotas.porChave}
+          aliquotas={contextoReforma.porChave}
           onAlterar={cenarios.alterar}
           onAlterarCreditoSimples={cenarios.alterarCreditoSimples}
           onVoltarAoPadrao={cenarios.voltarAoPadrao}

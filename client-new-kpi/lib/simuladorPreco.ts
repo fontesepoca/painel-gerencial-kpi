@@ -57,6 +57,12 @@ export const CAMPOS_PERCENTUAIS: ReadonlyArray<{ campo: CampoPercentual; rotulo:
   { campo: "percIcmsSaid", rotulo: "ICMS de saída" },
 ];
 
+/**
+ * As casas de cada valor calculado (Gabriel, 01/12/2026): o Winthor calcula com 6; o SQL de
+ * referência arredondava em 3 e passou a arredondar em 6 (sp5, adaptação A10). A tela MOSTRA 4.
+ */
+export const CASAS_DO_CALCULO = 6;
+
 /** O resultado da conta, nos mesmos nomes das colunas calculadas da tela. */
 export interface LinhaCalculada {
   vlUltPCompra: number;
@@ -125,28 +131,28 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
   const cofinsCru = porCento(multiplicar(baseSemIcms, absoluto(nvl0(pc.perCofins))));
   const freteCru = porCento(multiplicar(P, nvl0(pc.percFreteFob)));
 
-  // VLIPI, VLICMS, VLPIS, VLCOFINS, VLFRETEFOB: cada um com o seu ROUND(…, 3).
-  const vlIpi = arredondar(ipiCru, 3);
-  const vlIcms = arredondar(icmsCru, 3);
-  const vlPis = arredondar(pisCru, 3);
-  const vlCofins = arredondar(cofinsCru, 3);
-  const vlFrete = arredondar(freteCru, 3);
+  // VLIPI, VLICMS, VLPIS, VLCOFINS, VLFRETEFOB: cada um com o seu ROUND(…, 6) desde 01/12/2026 (era 3).
+  const vlIpi = arredondar(ipiCru, CASAS_DO_CALCULO);
+  const vlIcms = arredondar(icmsCru, CASAS_DO_CALCULO);
+  const vlPis = arredondar(pisCru, CASAS_DO_CALCULO);
+  const vlCofins = arredondar(cofinsCru, CASAS_DO_CALCULO);
+  const vlFrete = arredondar(freteCru, CASAS_DO_CALCULO);
 
-  // CUSTO_ANTES_CBS: ROUND(P + IPI − ICMS − PIS − COFINS + FRETE, 3) sobre as CRUAS. O ST não
+  // CUSTO_ANTES_CBS: ROUND(P + IPI − ICMS − PIS − COFINS + FRETE, 6) sobre as CRUAS. O ST não
   // entra (na v2 ele vai só para o preço final).
   const custoAntesCbs = arredondar(
     somar(subtrair(subtrair(subtrair(somar(P, ipiCru), icmsCru), pisCru), cofinsCru), freteCru),
-    3,
+    CASAS_DO_CALCULO,
   );
 
-  // BASE_CBS: ROUND(P − ICMS − IPI, 3), crus. VLCBS: ROUND((P − ICMS − IPI) · CBS / 100, 3).
+  // BASE_CBS: ROUND(P − ICMS − IPI, 6), crus. VLCBS: ROUND((P − ICMS − IPI) · CBS / 100, 6).
   const semBase = subtrair(subtrair(P, icmsCru), ipiCru);
-  const baseCbs = arredondar(semBase, 3);
-  const vlCbs = arredondar(porCento(multiplicar(semBase, nvl0(pc.percCbs))), 3);
+  const baseCbs = arredondar(semBase, CASAS_DO_CALCULO);
+  const vlCbs = arredondar(porCento(multiplicar(semBase, nvl0(pc.percCbs))), CASAS_DO_CALCULO);
 
-  // CUSTO_CALC: ROUND(CUSTO_ANTES_CBS − VLCBS, 3), com as duas colunas JÁ arredondadas.
+  // CUSTO_CALC: ROUND(CUSTO_ANTES_CBS − VLCBS, 6), com as duas colunas JÁ arredondadas.
   const diferenca = subtrair(custoAntesCbs, vlCbs);
-  const custoCalc = arredondar(diferenca, 3);
+  const custoCalc = arredondar(diferenca, CASAS_DO_CALCULO);
   // 1 − (MARGEM + ICMS saída + PIS + COFINS + CBS) / 100. PIS e COFINS SEM o ABS aqui — o SQL
   // só aplica ABS no valor de entrada.
   const somaSaida = somar(
@@ -156,13 +162,13 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
   const indiceCru = subtrair(de(1), porCento(somaSaida));
   const indice = arredondar(indiceCru, 6);
 
-  // PR_FUTURO: ROUND((CUSTO_ANTES_CBS − VLCBS) / NULLIF(índice NÃO arredondado, 0), 3).
-  // PRECOFINAL: ROUND((CUSTO_ANTES_CBS − VLCBS) / NULLIF(…) + VLST, 3) — o ST somado ANTES do
+  // PR_FUTURO: ROUND((CUSTO_ANTES_CBS − VLCBS) / NULLIF(índice NÃO arredondado, 0), 6).
+  // PRECOFINAL: ROUND((CUSTO_ANTES_CBS − VLCBS) / NULLIF(…) + VLST, 6) — o ST somado ANTES do
   // ROUND, à divisão crua: (diferença + ST · índice) / índice, exato.
-  const prFuturo = ehZero(indiceCru) ? null : paraNumero(dividirArredondando(diferenca, indiceCru, 3));
+  const prFuturo = ehZero(indiceCru) ? null : paraNumero(dividirArredondando(diferenca, indiceCru, CASAS_DO_CALCULO));
   const prFinal = ehZero(indiceCru)
     ? null
-    : paraNumero(dividirArredondando(somar(diferenca, multiplicar(ST, indiceCru)), indiceCru, 3));
+    : paraNumero(dividirArredondando(somar(diferenca, multiplicar(ST, indiceCru)), indiceCru, CASAS_DO_CALCULO));
 
   return {
     vlUltPCompra: paraNumero(P),
@@ -193,14 +199,14 @@ export interface ValoresDaSaida {
 
 /**
  * Os valores em R$ da Saída na grade (Gabriel, 01/12/2026). Os tributos de saída são "por dentro":
- * cada parcela é o preço futuro (o CMV, sem o ST) × a alíquota ÷ 100, com 3 casas. PIS e COFINS
+ * cada parcela é o preço futuro (o CMV, sem o ST) × a alíquota ÷ 100, com 6 casas (CASAS_DO_CALCULO, 01/12/2026). PIS e COFINS
  * mantêm o sinal, como no índice. Só exibição: não é coluna do SQL, a `sp8` não confere. Teste: sp25.
  */
 export function valoresDaSaida(prFuturo: number | null, pc: PercentuaisDaLinha): ValoresDaSaida {
   if (prFuturo === null) return { margem: null, icms: null, pis: null, cofins: null };
   const preco = de(prFuturo);
   const parcela = (pct: number | null | undefined) =>
-    paraNumero(arredondar(porCento(multiplicar(preco, nvl0(pct))), 3));
+    paraNumero(arredondar(porCento(multiplicar(preco, nvl0(pct))), CASAS_DO_CALCULO));
   return {
     margem: parcela(pc.margem),
     icms: parcela(pc.percIcmsSaid),
@@ -401,7 +407,7 @@ export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefi
 export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
   const r = calcular(n.preco, n.percentuais, n.st ?? 0);
   return {
-    codFilial: null,
+    codFilial: n.codFilial ?? null,
     codProd: 0,
     // Não vem do Oracle: a chave do produto novo é o próprio id, nunca `chaveDaLinha`.
     ocorrencia: 1,

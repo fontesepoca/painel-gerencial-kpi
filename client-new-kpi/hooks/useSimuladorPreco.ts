@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { exigirMesmaBase } from "@/lib/baseDaResposta";
 import { useSessao } from "@/hooks/useSessao";
@@ -14,7 +14,7 @@ import {
   estadoDasAliquotas,
   staleTimeDasAliquotas,
 } from "@/lib/simuladorPreco";
-import { mesmaConsulta } from "@/lib/filtroSimulador";
+import { linhasPorFilial, mesmaConsulta } from "@/lib/filtroSimulador";
 import type {
   AliquotaRtc,
   ConsultaSimulador,
@@ -110,6 +110,7 @@ const SEM_ALIQUOTAS = new Map<string, AliquotaRtc>();
  * As alíquotas de CBS e IBS (calculadora RTC, via nossa API) das combinações NCM + CST + classe
  * das linhas da página — uma chamada por página, não por linha.
  *
+ * - Uma chamada POR FILIAL (várias filiais, 01/12/2026), com as combinações das linhas dela.
  * - Sem filial, sem base na sessão ou sem combinação completa: não chama.
  * - A chave leva a base, a filial e as combinações ORDENADAS: a mesma página não pede de novo.
  * - A resposta não traz `base` (as alíquotas são da lei, não do banco), então não há
@@ -126,41 +127,72 @@ const SEM_ALIQUOTAS = new Map<string, AliquotaRtc>();
  * <b>Quem consome DEVE ler `carregando`</b>: enquanto busca, `disponivel` é falso e
  * `mensagem` é nula — indisponível de verdade é `!carregando && !disponivel`.
  */
-export function useAliquotasRtc(codFilial: string | null, linhas: ProdutoSimulado[]) {
+export function useAliquotasRtc(filiais: readonly string[], linhas: ProdutoSimulado[]) {
   const { data: usuario } = useSessao();
   const baseId = usuario?.base.id;
-  const { combinacoes } = combinacoesRtc(linhas);
+  // Várias filiais (01/12/2026): o IBS municipal depende do município da filial, então cada filial
+  // pede as alíquotas das combinações DAS SUAS linhas.
+  const grupos = linhasPorFilial(linhas);
+  const pedidos = filiais.map((codFilial) => ({
+    codFilial,
+    combinacoes: combinacoesRtc(grupos[codFilial.trim()] ?? []).combinacoes,
+  }));
 
-  const consulta = useQuery<RespostaAliquotasRtc, Error>({
-    queryKey: ["simulador-preco", "aliquotas-rtc", baseId, codFilial, combinacoes] as const,
-    enabled: !!codFilial && baseId !== undefined && combinacoes.length > 0,
-    staleTime: (q) => staleTimeDasAliquotas(q.state.data),
-    gcTime: 60 * 60 * 1000,
-    // O 400 da nossa validação (ex.: filial sem código IBGE) não muda tentando de novo.
-    retry: deveTentarDeNovoAliquotas,
-    queryFn: async ({ signal }): Promise<RespostaAliquotasRtc> => {
-      try {
-        return await apiClient.post<RespostaAliquotasRtc>(
-          "/api/simulador-preco/aliquotas-rtc",
-          { codFilial, combinacoes },
-          { signal },
-        );
-      } catch (erro) {
-        if (!signal.aborted) console.error("Falha ao consultar as alíquotas da calculadora RTC.", erro);
-        throw erro;
-      }
-    },
+  const consultas = useQueries({
+    queries: pedidos.map(({ codFilial, combinacoes }) => ({
+      queryKey: ["simulador-preco", "aliquotas-rtc", baseId, codFilial, combinacoes] as const,
+      enabled: !!codFilial && baseId !== undefined && combinacoes.length > 0,
+      staleTime: (q: { state: { data: RespostaAliquotasRtc | undefined } }) => staleTimeDasAliquotas(q.state.data),
+      gcTime: 60 * 60 * 1000,
+      // O 400 da nossa validação (ex.: filial sem código IBGE) não muda tentando de novo.
+      retry: deveTentarDeNovoAliquotas,
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RespostaAliquotasRtc> => {
+        try {
+          return await apiClient.post<RespostaAliquotasRtc>(
+            "/api/simulador-preco/aliquotas-rtc",
+            { codFilial, combinacoes },
+            { signal },
+          );
+        } catch (erro) {
+          if (!signal.aborted) console.error("Falha ao consultar as alíquotas da calculadora RTC.", erro);
+          throw erro;
+        }
+      },
+    })),
   });
 
-  const { disponivel, mensagem, validacao } = estadoDasAliquotas(consulta.data, consulta.error);
-  const resposta = consulta.data;
-  const porChave = useMemo(
-    () =>
-      disponivel && resposta
-        ? new Map(resposta.itens.map((i) => [chaveRtc(i.ncm, i.cst, i.cClassTrib), i] as const))
-        : SEM_ALIQUOTAS,
-    [disponivel, resposta],
-  );
+  // Estável entre renders enquanto as respostas não mudam: as linhas são `memo`.
+  const assinatura =
+    filiais.join(",") + "~" + consultas.map((c) => `${c.dataUpdatedAt}:${c.errorUpdatedAt}:${c.isFetching}`).join("|");
+  return useMemo(() => {
+    const porFilial: Record<string, EstadoDasAliquotasDaFilial> = {};
+    pedidos.forEach(({ codFilial, combinacoes }, i) => {
+      const c = consultas[i]!;
+      const { disponivel, mensagem, validacao } = estadoDasAliquotas(c.data, c.error);
+      porFilial[codFilial.trim()] = {
+        porChave:
+          disponivel && c.data
+            ? new Map(c.data.itens.map((it) => [chaveRtc(it.ncm, it.cst, it.cClassTrib), it] as const))
+            : SEM_ALIQUOTAS,
+        disponivel,
+        mensagem,
+        validacao,
+        carregando: c.isFetching,
+        temCombinacao: combinacoes.length > 0,
+      };
+    });
+    return porFilial;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a assinatura resume as consultas
+  }, [assinatura]);
+}
 
-  return { porChave, disponivel, mensagem, validacao, carregando: consulta.isFetching };
+/** As alíquotas de UMA filial da consulta, no formato que a Reforma de cada linha lê. */
+export interface EstadoDasAliquotasDaFilial {
+  porChave: ReadonlyMap<string, AliquotaRtc>;
+  disponivel: boolean;
+  mensagem: string | null;
+  validacao: boolean;
+  carregando: boolean;
+  /** Há combinação completa nas linhas desta filial (sem ela, o hook nem chama). */
+  temCombinacao: boolean;
 }

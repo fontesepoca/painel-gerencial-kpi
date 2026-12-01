@@ -20,13 +20,31 @@ public sealed class SimuladorPrecoService
         int matricula,
         CancellationToken cancellationToken = default)
     {
-        var codFilial = filtro.CodFilial?.Trim() ?? string.Empty;
+        // ── Várias filiais (spec 2026-12-01-simulador-varias-filiais). Ao menos uma. ──
+        if (filtro.Filiais is not { Count: > 0 })
+        {
+            return Result<ConsultaSimuladorDto>.Invalido("Escolha ao menos uma filial.");
+        }
 
         // Só dígitos: o código vai como bind, então não é questão de injeção — é de não mandar ao
         // Oracle uma consulta de minutos para uma filial que não pode existir.
-        if (codFilial.Length == 0 || !codFilial.All(char.IsAsciiDigit))
+        var digitadas = filtro.Filiais.Select(f => f?.Trim() ?? string.Empty).ToList();
+        // E cabe num int (revisão de 01/12/2026): "99999999999" é só dígitos, mas o int.Parse de
+        // baixo lançaria, e a API devolveria 500 em vez da recusa.
+        if (digitadas.Any(f => f.Length == 0 || !f.All(char.IsAsciiDigit) || !int.TryParse(f, out _)))
         {
             return Result<ConsultaSimuladorDto>.Invalido("Escolha uma filial.");
+        }
+
+        // "7", "07" e " 7 " são a mesma filial (MesmaFilial): uma só, na ordem do número.
+        var filiais = digitadas
+            .GroupBy(f => int.Parse(f))
+            .OrderBy(g => g.Key)
+            .Select(g => g.First())
+            .ToList();
+        if (filiais.Count > LimiteDeFiliais)
+        {
+            return Result<ConsultaSimuladorDto>.Invalido($"Mais de {LimiteDeFiliais} filiais: divida a consulta.");
         }
 
         // Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores). Ao menos um:
@@ -157,53 +175,39 @@ public sealed class SimuladorPrecoService
             return Result<ConsultaSimuladorDto>.Invalido("Região inválida.");
         }
 
+        // Com várias filiais, cada uma usa a região do SEU vínculo (F3): escolher uma região não
+        // vale. A tela não manda; a API não confia na tela.
+        if (filtro.NumRegiao is not null && filiais.Count > 1)
+        {
+            return Result<ConsultaSimuladorDto>.Invalido("Com várias filiais, cada uma usa a região do seu vínculo.");
+        }
+
         // ── A região: do vínculo do comprador, nunca digitada (spec 2026-11-25-simulador-regiao-
         // pelo-vinculo-do-comprador). Por ÚLTIMO entre as validações: só vai ao banco um pedido
         // que já passou nas outras. E ANTES da consulta pesada: sem vínculo, ela nem roda.
         var cadastro = await _repositorio.ObterVinculosDeRegiaoAsync(matricula, cancellationToken);
-        var vinculos = cadastro
-            .Where(v => MesmaFilial(v.CodFilial, codFilial))
-            .Select(v => (int)v.NumRegiao)
-            .Distinct()
-            .ToList();
 
-        if (vinculos.Count == 0)
+        // Filial por filial, com as recusas de hoje. Uma recusa recusa a consulta inteira: meia
+        // grade sem aviso seria pior que nenhuma (spec).
+        var pares = new List<FilialRegiao>(filiais.Count);
+        foreach (var codFilial in filiais)
         {
-            return Result<ConsultaSimuladorDto>.Invalido(
-                $"Você não tem região vinculada na filial {codFilial}. O vínculo é feito na TAB_REG_PR_FILIAL.");
-        }
-
-        // Hoje não acontece (conferido em 25/11/2026), mas a tabela não impede. No join da rotina
-        // em operação, cada produto viria uma vez por região; aqui, recusar é melhor que duplicar
-        // sem ninguém perceber.
-        if (vinculos.Count > 1)
-        {
-            return Result<ConsultaSimuladorDto>.Invalido(
-                $"Mais de uma região vinculada na filial {codFilial} ({string.Join(", ", vinculos.Order())}). " +
-                "Corrija o vínculo na TAB_REG_PR_FILIAL.");
-        }
-
-        var numRegiao = vinculos[0];
-
-        // ── Outra região escolhida pelo comprador (spec 2026-11-30-simulador-escolher-regiao). ──
-        // Vale uma região do cadastro DELE (de qualquer filial) que esteja ativa. A do vínculo da
-        // filial vale sempre, mesmo inativa: é a que a tela abre. A tela não é confiável.
-        if (filtro.NumRegiao is { } escolhida && escolhida != numRegiao)
-        {
-            if (!cadastro.Any(v => (int)v.NumRegiao == escolhida && RegiaoAtiva(v.StatusRegiao)))
+            var resolvida = ResolverRegiao(cadastro, codFilial, filtro.NumRegiao);
+            if (resolvida.Falha)
             {
-                return Result<ConsultaSimuladorDto>.Invalido($"A região {escolhida} não está ativa no seu cadastro.");
+                return Result<ConsultaSimuladorDto>.Invalido(resolvida.Erro!);
             }
 
-            numRegiao = escolhida;
+            pares.Add(resolvida.Valor);
         }
 
         IReadOnlyList<ProdutoSimulado> linhas = [];
-        var total = 0;
+        var totalProdutos = 0;
+        var totalLinhas = 0;
         if (!semResultado)
         {
-            (linhas, total) = await _repositorio.ConsultarPaginaAsync(
-                codFilial, numRegiao, fornecedores, matricula,
+            (linhas, totalProdutos, totalLinhas) = await _repositorio.ConsultarPaginaAsync(
+                pares, fornecedores, matricula,
                 filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
         }
 
@@ -214,9 +218,56 @@ public sealed class SimuladorPrecoService
                 Itens = linhas.Select(ParaDto).ToList(),
                 Pagina = filtro.Pagina,
                 TamanhoPagina = TamanhoDaPagina,
-                TotalItens = total,
+                TotalItens = totalProdutos,
             },
-            numRegiao));
+            pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
+            totalLinhas));
+    }
+
+    /// <summary>
+    /// A região que vale para UMA filial: a do vínculo do comprador (spec 2026-11-25) ou, com uma
+    /// filial só, outra ativa do cadastro dele (spec 2026-11-30). O código da filial sai do
+    /// vínculo ("07" pedido vira "7", como está na TAB_REG_PR_FILIAL e na PCEST).
+    /// </summary>
+    private static Result<FilialRegiao> ResolverRegiao(
+        IReadOnlyList<VinculoDeRegiao> cadastro, string codFilial, int? escolhida)
+    {
+        var daFilial = cadastro.Where(v => MesmaFilial(v.CodFilial, codFilial)).ToList();
+        var vinculos = daFilial.Select(v => (int)v.NumRegiao).Distinct().ToList();
+
+        if (vinculos.Count == 0)
+        {
+            return Result<FilialRegiao>.Invalido(
+                $"Você não tem região vinculada na filial {codFilial}. O vínculo é feito na TAB_REG_PR_FILIAL.");
+        }
+
+        // Hoje não acontece (conferido em 25/11/2026), mas a tabela não impede. No join da rotina
+        // em operação, cada produto viria uma vez por região; aqui, recusar é melhor que duplicar
+        // sem ninguém perceber.
+        if (vinculos.Count > 1)
+        {
+            return Result<FilialRegiao>.Invalido(
+                $"Mais de uma região vinculada na filial {codFilial} ({string.Join(", ", vinculos.Order())}). " +
+                "Corrija o vínculo na TAB_REG_PR_FILIAL.");
+        }
+
+        var numRegiao = vinculos[0];
+        var codigoDoVinculo = daFilial[0].CodFilial.Trim();
+
+        // ── Outra região escolhida pelo comprador (spec 2026-11-30-simulador-escolher-regiao). ──
+        // Vale uma região do cadastro DELE (de qualquer filial) que esteja ativa. A do vínculo da
+        // filial vale sempre, mesmo inativa: é a que a tela abre. A tela não é confiável.
+        if (escolhida is { } outra && outra != numRegiao)
+        {
+            if (!cadastro.Any(v => (int)v.NumRegiao == outra && RegiaoAtiva(v.StatusRegiao)))
+            {
+                return Result<FilialRegiao>.Invalido($"A região {outra} não está ativa no seu cadastro.");
+            }
+
+            numRegiao = outra;
+        }
+
+        return Result<FilialRegiao>.Ok(new FilialRegiao(codigoDoVinculo, numRegiao));
     }
 
     /// <summary>
@@ -263,8 +314,12 @@ public sealed class SimuladorPrecoService
     /// </summary>
     internal static bool RegiaoAtiva(string? status) => status?.Trim() == "A";
 
-    /// <summary>Linhas por página. Fixo no servidor: a tela não escolhe (spec).</summary>
+    /// <summary>PRODUTOS por página (com todas as filiais de cada um, desde 01/12/2026). Fixo no
+    /// servidor: a tela não escolhe (spec).</summary>
     public const int TamanhoDaPagina = 100;
+
+    /// <summary>Filiais por consulta (spec 2026-12-01-simulador-varias-filiais).</summary>
+    private const int LimiteDeFiliais = 10;
 
     private const int TamanhoMaximoDaBusca = 60;
 

@@ -445,10 +445,44 @@ Pedido do Gabriel: além da bonificação e da verba **por produto**, a negocia�
 - **Uma casa a mais** (Gabriel): grade com R$ em 4 casas e % em 3 a 5; CBS/IBS da Reforma em 3;
   NET, GROSS e diferenças em 4; no quadro, o total das tabelas e o NET/GROSS em 4. Só exibição —
   as colunas do SQL continuam arredondadas em 3, então a 4ª casa delas sai 0.
+- **Cálculo com 6 casas, tela com 4** (Gabriel, 01/12/2026, conferido no Winthor: ele usa 6 casas;
+  o SQL de referência arredondava em 3, e a grade e o quadro davam valores diferentes na 4ª casa).
+  Os 11 `ROUND(…,3)` do SQL viram `ROUND(…,6)` (sp5, adaptação A10); o recálculo da tela
+  (`lib/simuladorPreco.ts`) e a Reforma (preço depois, diferenças, NET antes) usam
+  `CASAS_DO_CALCULO = 6`. **Não muda:** CBS e IBS da Reforma em 2 casas (regra da Receita) e o
+  índice, que já era 6. Toda a tela do simulador mostra 4 casas. Testes ajustados: sp8, sp21, sp25.
+  Exemplo da sp8: preço futuro 83,767 ÷ 0,5185 = 161,556413 (antes 161,556).
+  **Correção no mesmo dia:** o `ROUND` do custo antes da CBS no recálculo da tela ficou em 3 casas
+  (estava escrito em duas linhas e escapou da troca); a sp8 com o JSON da sp6 (filiais 7 e 27) achou
+  275 de 293 linhas diferentes do SQL na 4ª a 6ª casa. Corrigido; agora 0 de 293. Só afetava a
+  linha EDITADA (a não editada mostra o SQL).
 - **Saída em R$ na grade** (Gabriel): Margem, ICMS, PIS e COFINS de saída mostram o valor em cima
-  e o % embaixo, como a Entrada. Valor = preço futuro (CMV, sem o ST) × alíquota ÷ 100, 3 casas
+  e o % embaixo, como a Entrada. Valor = preço futuro (CMV, sem o ST) × alíquota ÷ 100, 6 casas
   ("por dentro"); PIS/COFINS mantêm o sinal. Não é coluna do SQL. Conta: `valoresDaSaida` em
   `lib/simuladorPreco.ts`; teste: sp25.
+
+### Várias filiais (01/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-01-simulador-varias-filiais-design.md`; plano
+`docs/superpowers/plans/2026-12-01-simulador-varias-filiais.md`.
+
+- **Filtro:** o seletor de filiais do DRE (saiu para `components/ui/SeletorFiliais.tsx`, o DRE
+  igual). Ao menos uma, no máximo 10. Com várias, o seletor de região fica desligado: **cada filial
+  usa a região do seu vínculo** (F3); a API recusa a região escolhida com várias.
+- **SQL (A11 da sp5):** `TP.NUMREGIAO = :numRegiao` e `E.CODFILIAL IN (:codFilial)` viram
+  `INSTR(:pares, …filial:região…)` e `INSTR(:filiais, …)` (`ParesFilialRegiao`). A `OCORRENCIA`
+  conta por filial (`PARTITION BY C.CODFILIAL, C.CODPROD, …`): com uma filial é a de sempre. A
+  página é de **100 produtos** (`DENSE_RANK`), com todas as filiais de cada um; a resposta traz
+  `Regioes` (uma por filial) e `TotalLinhas`. **Medido na sp26** (Gabriel, 01/12/2026): com uma
+  filial, as mesmas linhas de antes (0 diferenças nos dois sentidos); com 3, o mesmo tempo.
+- **Grade:** uma linha por produto × filial, seguidas. A **Filial** é a terceira parte da célula
+  fixa do produto (código | produto | filial) — duas colunas fixas abrem fresta. Com mais de uma
+  filial, a última linha de cada produto tem a divisória mais marcada.
+- **Edições e totais:** a chave de guardar não mudou (`filial|região`); cada linha lê e grava na
+  da SUA filial (na tela, `7|90@49555|10`). Os totais da negociação não somam filiais. As
+  alíquotas da Receita são pedidas por filial (município). O produto novo escolhe a filial no quadro.
+- **Testes:** sp27 (API, sem banco), sp28 (front), sp5 (A11), sp15 (página por produto), sp23
+  (uma filial), sp6 com várias filiais (`7,27`, com banco).
 
 ## Em aberto
 

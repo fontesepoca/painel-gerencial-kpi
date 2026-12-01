@@ -69,9 +69,15 @@ export function chaveDaLinha(p: Pick<ProdutoSimulado, "codProd" | "codigoTributa
   return p.ocorrencia > 1 ? `${base}#${p.ocorrencia - 1}` : base;
 }
 
-/** Os códigos dos produtos com ajuste — o trecho da chave antes do `|` —, únicos e em ordem. */
+/**
+ * Os códigos dos produtos com ajuste — o trecho da chave antes do `|` —, únicos e em ordem.
+ * Aceita a chave na tela (`7|90@49555|10`, várias filiais desde 01/12/2026): o código é o da
+ * parte depois do `@`.
+ */
 export function codigosSimulados(ajustes: Record<string, AjusteDaLinha>): string[] {
-  const codigos = new Set(Object.keys(ajustes).map((chave) => chave.split("|")[0] ?? ""));
+  const codigos = new Set(
+    Object.keys(ajustes).map((chave) => chave.slice(chave.indexOf("@") + 1).split("|")[0] ?? ""),
+  );
   codigos.delete("");
   return [...codigos].sort((a, b) => Number(a) - Number(b));
 }
@@ -100,13 +106,13 @@ export function classesParaApi(marcadas: readonly Classe[]): Classe[] | null {
 
 /**
  * Duas consultas são a MESMA (e a página anterior pode ficar na tela enquanto a próxima carrega)
- * só com a mesma filial, os mesmos fornecedores e a mesma região escolhida (30/11/2026). Sem a
+ * só com as mesmas filiais (várias desde 01/12/2026, ordenadas), os mesmos fornecedores e a mesma região escolhida (30/11/2026). Sem a
  * região, trocar de região mostraria a tabela da região antiga como se fosse a nova.
  * Região ausente é o mesmo que nula: a do vínculo.
  */
 export function mesmaConsulta(a: FiltroSimulador, b: FiltroSimulador): boolean {
   return (
-    a.codFilial === b.codFilial &&
+    a.filiais.join(",") === b.filiais.join(",") &&
     a.fornecedores.join(",") === b.fornecedores.join(",") &&
     (a.numRegiao ?? null) === (b.numRegiao ?? null)
   );
@@ -183,4 +189,44 @@ export function regiaoNasOpcoes(escolhida: number | null, regioes: readonly Regi
   if (escolhida === null) return null;
   const opcao = regioes.find((r) => r.numRegiao === escolhida);
   return opcao && !opcao.vinculo ? escolhida : null;
+}
+
+/**
+ * As linhas agrupadas por filial, na ordem em que as filiais aparecem (várias filiais, 01/12/2026):
+ * as alíquotas da Receita dependem do município da filial, então cada filial pede as suas.
+ * Linha sem filial fica fora.
+ */
+export function linhasPorFilial<T extends { codFilial: string | null }>(linhas: readonly T[]): Record<string, T[]> {
+  const grupos: Record<string, T[]> = {};
+  for (const linha of linhas) {
+    if (linha.codFilial === null) continue;
+    (grupos[linha.codFilial.trim()] ??= []).push(linha);
+  }
+  return grupos;
+}
+
+/** Filiais por consulta — o mesmo teto da API (`SimuladorPrecoService.LimiteDeFiliais`). */
+export const LIMITE_DE_FILIAIS = 10;
+
+/**
+ * Por que o Consultar está desligado — ou `null` se pode consultar. Saiu do `FiltrosSimulador`
+ * em 01/12/2026 para ser testável (sp28); a revisão final pediu o teto de filiais também na tela,
+ * para o "Todas" do seletor não ligar um Consultar que a API recusa.
+ */
+export function motivoParaNaoConsultar(f: { filiais: readonly string[]; fornecedores: readonly unknown[] }): string | null {
+  if (f.filiais.length === 0) return "Escolha ao menos uma filial.";
+  if (f.filiais.length > LIMITE_DE_FILIAIS) return `Mais de ${LIMITE_DE_FILIAIS} filiais: divida a consulta.`;
+  // Fornecedor obrigatório (Gabriel, 01/12/2026): a API recusa a lista vazia também.
+  if (f.fornecedores.length === 0) return "Escolha ao menos um fornecedor.";
+  return null;
+}
+
+/**
+ * A filial com que o quadro do produto novo abre: a dele, se está entre as da consulta; senão a 1ª
+ * da consulta (revisão de 01/12/2026: reaberto numa consulta sem a filial dele, o select mostrava
+ * uma e o Confirmar gravava outra). Sem consulta, mantém a que tinha.
+ */
+export function filialInicialDoNovo(dele: string | undefined, filiais: readonly string[]): string {
+  if (filiais.length === 0) return dele ?? "";
+  return dele !== undefined && filiais.includes(dele) ? dele : filiais[0]!;
 }

@@ -10,7 +10,7 @@ import {
   somar,
   subtrair,
 } from "@/lib/decimalExato";
-import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
+import { CASAS_DO_CALCULO, type LinhaCalculada, type PercentuaisDaLinha } from "@/lib/simuladorPreco";
 import type {
   AliquotaRtc,
   CamposDaReforma,
@@ -117,7 +117,7 @@ export interface ResultadoReforma {
   cbs: number | null;
   /** (AO), 2 casas. */
   ibs: number | null;
-  /** (AR), 3 casas. */
+  /** (AR), 6 casas (era 3 até 01/12/2026). */
   precoNovo: number | null;
   /** D12: regime nulo (ou fora de S/N), calculado como Regime Regular — a linha avisa. */
   regimeNaoInformado: boolean;
@@ -355,10 +355,10 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const cbs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqCbs), 2) : arredondar(ZERO, 2);
   const ibs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqIbs), 2) : arredondar(ZERO, 2);
 
-  // (AR) Preço novo: AJ (exato) + AM + AO + ST × fator ICMS/ST; 3 casas.
+  // (AR) Preço novo: AJ (exato) + AM + AO + ST × fator ICMS/ST; 6 casas (era 3 até 01/12/2026).
   const precoNovo = arredondarFracao(
     mais(mais(mais(precoBase, fr(cbs)), fr(ibs)), vezes(deNumero(e.st), fatorIcmsSt)),
-    3,
+    CASAS_DO_CALCULO,
   );
 
   return {
@@ -374,7 +374,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
 
 /**
  * (AT) e (AU) A diferença do preço novo contra o `prFinal` da linha (o preço de hoje, já com as
- * edições): em R$ e em %, 3 casas cada. Nulas quando falta um dos dois, ou quando o `prFinal` é
+ * edições): em R$ e em %, 6 casas cada (CASAS_DO_CALCULO). Nulas quando falta um dos dois, ou quando o `prFinal` é
  * zero (o % não existe).
  */
 export function diferencas(
@@ -384,15 +384,15 @@ export function diferencas(
   if (precoNovo === null || prFinal === null || prFinal === 0) return { reais: null, pct: null };
   const diferenca = subtrair(de(precoNovo), de(prFinal));
   return {
-    reais: paraNumero(arredondar(diferenca, 3)),
-    pct: paraNumero(dividirArredondando(multiplicar(diferenca, de(100)), de(prFinal), 3)),
+    reais: paraNumero(arredondar(diferenca, CASAS_DO_CALCULO)),
+    pct: paraNumero(dividirArredondando(multiplicar(diferenca, de(100)), de(prFinal), CASAS_DO_CALCULO)),
   };
 }
 
 /**
  * O preço NET ANTES da reforma (Gabriel, 01/12/2026: NET sem tributos, GROSS com todos): o preço
  * futuro do SQL v2 sem o ICMS, o PIS, a COFINS e a CBS de saída — ou seja, custo + margem.
- * `custoCalc × (1 − tributos de saída) ÷ índice`, com o índice CRU, como o `PR_FUTURO`; 3 casas.
+ * `custoCalc × (1 − tributos de saída) ÷ índice`, com o índice CRU, como o `PR_FUTURO`; 6 casas (CASAS_DO_CALCULO).
  * Nulo quando o índice é ≤ 0 (o preço de hoje também não existe). O GROSS antes é o `prFinal`.
  *
  * Depois da reforma, o NET é a base de saída (`ResultadoReforma.baseSaida`): custo líquido +
@@ -404,5 +404,5 @@ export function netAntesDaReforma(linha: LinhaCalculada, pc: PercentuaisDaLinha)
   const indice = subtrair(de(1), porCento(somar(v(pc.margem), tributos)));
   if (indice.m <= 0n) return null;
   const semTributos = multiplicar(v(linha.custoCalc), subtrair(de(1), porCento(tributos)));
-  return paraNumero(dividirArredondando(semTributos, indice, 3));
+  return paraNumero(dividirArredondando(semTributos, indice, CASAS_DO_CALCULO));
 }

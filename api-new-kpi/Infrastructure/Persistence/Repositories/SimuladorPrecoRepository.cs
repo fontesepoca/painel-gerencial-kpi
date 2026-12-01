@@ -48,13 +48,12 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         return linhas.ToList();
     }
 
-    public async Task<(IReadOnlyList<ProdutoSimulado> Itens, int Total)> ConsultarPaginaAsync(
-        string codFilial,
-        int numRegiao,
+    public async Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
+        IReadOnlyList<FilialRegiao> pares,
         IReadOnlyList<int>? fornecedores,
         int matricula,
         int pagina,
-        int tamanhoPagina,
+        int produtosPorPagina,
         string? busca,
         IReadOnlyList<string>? classes,
         IReadOnlyList<string>? codigos,
@@ -65,8 +64,9 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         // dá ORA-01008 ou, pior, um valor no lugar do outro.
         //
         // A ORDEM DA v2 (a sp5 imprime a mesma lista a partir da referência): os 22 :pCompra vêm
-        // PRIMEIRO, porque estão no SELECT interno; depois :numRegiao, :fornecedoresNulo/:fornecedores (A8),
-        // :matricula1/2 (as duas PCLIB) e :codFilial, no WHERE. Na v1 a ordem era outra.
+        // PRIMEIRO, porque estão no SELECT interno; depois :pares, :fornecedoresNulo/:fornecedores (A8),
+        // :matricula1/2 (as duas PCLIB) e :filiais, no WHERE. Na v1 a ordem era outra. :pares e
+        // :filiais substituem :numRegiao e :codFilial desde 01/12/2026 (várias filiais, A11).
         var parametros = new DynamicParameters();
 
         // NULO em todas: o SQL usa o próprio padrão, NVL(VLULTPCOMPRA, 0), e a primeira tela é a
@@ -77,7 +77,8 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
             parametros.Add($"pCompra{i}", null, DbType.Decimal);
         }
 
-        parametros.Add("numRegiao", numRegiao);
+        // Cada filial com a região do SEU vínculo (A11): ",7:90,27:12,". Texto tipado.
+        parametros.Add("pares", ParesFilialRegiao.Pares(pares), DbType.String);
 
         // A LISTA de fornecedores (A8, 24/11/2026): texto "234,500" para o INSTR; nulo = todos.
         // Como texto tipado, igual às classes: um nulo sem tipo fica ao acaso do Oracle.
@@ -88,8 +89,8 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         parametros.Add("matricula1", matricula);
         parametros.Add("matricula2", matricula);
 
-        // CODFILIAL é texto no Winthor (PCEST, PCFILIAL): vai como texto. Uma vez só na v2.
-        parametros.Add("codFilial", codFilial);
+        // As filiais da consulta (A11): ",7,27,". CODFILIAL é texto no Winthor; o SQL compara texto.
+        parametros.Add("filiais", ParesFilialRegiao.Filiais(pares), DbType.String);
 
         // ── A paginação (ConsultaPaginada), DEPOIS dos 28 da Consulta — a sp15 confere. ──
         // Cada filtro tem um bind "nulo" na frente: nulo = sem esse filtro.
@@ -109,8 +110,10 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         parametros.Add("codigosNulo", listaDeCodigos, DbType.String);
         parametros.Add("codigos", listaDeCodigos, DbType.String);
 
-        parametros.Add("inicio", (pagina - 1) * tamanhoPagina);
-        parametros.Add("tamanho", tamanhoPagina);
+        // A página é uma faixa de PRODUTOS (DENSE_RANK), não de linhas (várias filiais, 01/12/2026):
+        // as filiais de um produto vêm sempre juntas.
+        parametros.Add("primeiro", (pagina - 1) * produtosPorPagina + 1);
+        parametros.Add("ultimo", pagina * produtosPorPagina);
 
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
 
@@ -126,11 +129,12 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
 
         var itens = linhas.ToList();
 
-        // O total vem em toda linha (COUNT(*) OVER ()). Sem linha nenhuma, ou a página está além
-        // do fim ou nada passou nos filtros: o total sai 0 nos dois casos, e a tela trata o
+        // Os totais vêm em toda linha (COUNT … OVER ()). Sem linha nenhuma, ou a página está além
+        // do fim ou nada passou nos filtros: os totais saem 0 nos dois casos, e a tela trata o
         // primeiro voltando à última página.
-        var total = itens.Count == 0 ? 0 : (int)itens[0].TotalItens;
-        return (itens, total);
+        return itens.Count == 0
+            ? (itens, 0, 0)
+            : (itens, (int)itens[0].TotalProdutos, (int)itens[0].TotalLinhas);
     }
 
     public async Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(

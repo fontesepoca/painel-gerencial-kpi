@@ -1,8 +1,9 @@
 "use client";
 
+import { filialInicialDoNovo } from "@/lib/filtroSimulador";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { formatarValor3 } from "@/lib/formato";
+import { formatarValor4 } from "@/lib/formato";
 import {
   CAMPOS_PERCENTUAIS,
   calcular,
@@ -80,6 +81,8 @@ type Props =
       modo: "novo";
       /** Ausente: produto novo do zero. Presente: reabrindo um já confirmado. */
       inicial: ProdutoNovo | undefined;
+      /** As filiais da consulta (várias filiais, 01/12/2026): o produto novo escolhe uma. Vazia sem consulta. */
+      filiais?: readonly string[];
       onConfirmar: (produto: ProdutoNovo) => void;
       onFechar: () => void;
     };
@@ -114,6 +117,11 @@ export function QuadroSimulacao(props: Props) {
 
   // O ponto de partida: o que já está valendo na tabela (ou no produto novo reaberto).
   const [descricao, setDescricao] = useState(props.modo === "novo" ? (props.inicial?.descricao ?? "") : "");
+  /** A filial do produto novo: a dele, se já tinha; senão a 1ª da consulta. */
+  const filiaisDoNovo = props.modo === "novo" ? (props.filiais ?? []) : [];
+  const [filialDoNovo, setFilialDoNovo] = useState(
+    props.modo === "novo" ? filialInicialDoNovo(props.inicial?.codFilial, props.filiais ?? []) : "",
+  );
   const [preco, setPreco] = useState(() => {
     if (props.modo === "existente") return paraCampo(precoEfetivo(props.produto, props.ajuste));
     return props.inicial ? paraCampo(props.inicial.preco) : "";
@@ -285,6 +293,7 @@ export function QuadroSimulacao(props: Props) {
         preco: precoUsado,
         percentuais: lidos,
         st: stUsado,
+        ...(filialDoNovo !== "" ? { codFilial: filialDoNovo } : {}),
       });
     }
   };
@@ -307,7 +316,7 @@ export function QuadroSimulacao(props: Props) {
       className={className}
       erro={precoInvalido ? "Custo inválido." : faltaPreco ? "Informe o custo." : undefined}
       alterado={p !== null && !precoInvalido && precoUsado !== referencia.preco}
-      original={p ? formatarValor3(referencia.preco ?? 0) : undefined}
+      original={p ? formatarValor4(referencia.preco ?? 0) : undefined}
       onRedefinir={p ? () => setPreco(paraCampo(referencia.preco)) : undefined}
     >
       {(id) => (
@@ -330,7 +339,7 @@ export function QuadroSimulacao(props: Props) {
       info="O VLST da tabela de preço. Não depende do custo de compra; entra só no preço final."
       erro={stInvalido ? "Valor inválido." : undefined}
       alterado={p !== null && !stInvalido && stUsado !== referencia.st}
-      original={p ? formatarValor3(referencia.st) : undefined}
+      original={p ? formatarValor4(referencia.st) : undefined}
       onRedefinir={p ? () => setSt(paraCampo(referencia.st)) : undefined}
     >
       {(id) => (
@@ -409,7 +418,7 @@ export function QuadroSimulacao(props: Props) {
             : c === "verbaFixa" && verbaTravada
               ? {
                   valor: negociacao.efetivos.verbaFixa ?? 0,
-                  dica: `Vem da verba total da negociação (R$ ${formatarValor3(negociacao.resumo.verbaTotal)} ÷ ${quantidade(negociacao.resumo.somaNegociadas)} negociadas). Apague o total para voltar ao valor deste produto.`,
+                  dica: `Vem da verba total da negociação (R$ ${formatarValor4(negociacao.resumo.verbaTotal)} ÷ ${quantidade(negociacao.resumo.somaNegociadas)} negociadas). Apague o total para voltar ao valor deste produto.`,
                 }
               : null;
       if (travado !== null) {
@@ -421,7 +430,7 @@ export function QuadroSimulacao(props: Props) {
               <input
                 id={id}
                 readOnly
-                value={formatarValor3(travado.valor)}
+                value={formatarValor4(travado.valor)}
                 title={travado.dica}
                 className={cn(
                   campo(false, false),
@@ -502,12 +511,14 @@ export function QuadroSimulacao(props: Props) {
           <div className="flex min-w-0 flex-1 items-baseline gap-x-3">
             <h2
               id={idTitulo}
-              title={p ? `${p.codProd} · ${p.descricao}` : undefined}
+              title={p ? `${p.codProd} · ${p.descricao}${p.codFilial ? ` — filial ${p.codFilial.trim()}` : ""}` : undefined}
               className="min-w-0 truncate text-[length:var(--fs-base)] font-semibold"
             >
               {p ? (
                 <>
                   <span className="tabular text-[var(--text-muted)]">{p.codProd}</span> · {p.descricao}
+                  {/* A filial da linha (várias filiais, 01/12/2026): o mesmo produto tem um quadro por filial. */}
+                  {p.codFilial && <span className="tabular text-[var(--text-secondary)]"> — F{p.codFilial.trim()}</span>}
                 </>
               ) : props.modo === "novo" && props.inicial ? (
                 "Produto novo simulado"
@@ -691,12 +702,12 @@ export function QuadroSimulacao(props: Props) {
               {/* A família dos totais numa linha miúda embaixo da grade (antes era uma faixa que esticava). */}
               {negociacao !== null && familia !== null && (
                 <p
-                  title={textoDaFamilia(familia, negociacao.resumo, participa).extenso}
+                  title={textoDaFamilia(familia, negociacao.resumo, participa, p?.codFilial).extenso}
                   // O `pb-4` da grade acima abre o espaço do texto embaixo dos campos da última linha
                   // (SQL, Padrão, nota), que antes ficava por cima desta linha (Gabriel, 01/12/2026).
                   className="min-w-0 truncate text-[length:var(--fs-apoio)] text-[var(--text-muted)]"
                 >
-                  Totais da negociação: {textoDaFamilia(familia, negociacao.resumo, participa).curto}
+                  Totais da negociação: {textoDaFamilia(familia, negociacao.resumo, participa, p?.codFilial).curto}
                 </p>
               )}
             </div>
@@ -704,7 +715,11 @@ export function QuadroSimulacao(props: Props) {
             // ── Os campos do produto novo ── Em 6 colunas finas (Gabriel, 25/11/2026): os
             // percentuais ocupam 2 (três por linha), Custo de compra e ST ocupam 3 (lado a lado).
             <div className="grid content-start gap-x-3 gap-y-2 sm:grid-cols-6">
-              <Campo rotulo="Descrição" className="sm:col-span-6" erro={faltaDescricao ? "Informe a descrição." : undefined}>
+              <Campo
+                rotulo="Descrição"
+                className={filiaisDoNovo.length > 0 ? "sm:col-span-4" : "sm:col-span-6"}
+                erro={faltaDescricao ? "Informe a descrição." : undefined}
+              >
                 {(id) => (
                   <input
                     id={id}
@@ -715,6 +730,27 @@ export function QuadroSimulacao(props: Props) {
                   />
                 )}
               </Campo>
+              {/* A filial do produto novo (várias filiais, 01/12/2026): entre as da consulta. */}
+              {filiaisDoNovo.length > 0 && (
+                <Campo rotulo="Filial" className="sm:col-span-2">
+                  {(id) => (
+                    <select
+                      id={id}
+                      value={filialDoNovo}
+                      onChange={(e) => setFilialDoNovo(e.target.value)}
+                      disabled={filiaisDoNovo.length === 1}
+                      title="A filial em que o produto novo aparece na grade"
+                      className={campo(false, false)}
+                    >
+                      {filiaisDoNovo.map((f) => (
+                        <option key={f} value={f}>
+                          F{f}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Campo>
+              )}
               {campoPreco("sm:col-span-3")}
               {campoSt("sm:col-span-3")}
               {CAMPOS_PERCENTUAIS.map(({ campo: c }) => camposPct[c])}
@@ -741,7 +777,7 @@ export function QuadroSimulacao(props: Props) {
                 <Resultado rotulo="Custo calculado" valor={r.custoCalc} forte />
                 <Resultado rotulo="Índice" texto={r.indice.toFixed(6).replace(".", ",")} apagado />
 
-                <Resultado rotulo="Preço futuro (sem ST)" texto={semPreco ? "—" : formatarValor3(r.prFuturo ?? 0)} forte />
+                <Resultado rotulo="Preço futuro (sem ST)" texto={semPreco ? "—" : formatarValor4(r.prFuturo ?? 0)} forte />
                 <Resultado rotulo="+ ST" valor={r.vlSt} />
 
                 <div className="mt-2 rounded-[var(--radius-md)] bg-[var(--positive-glow)] px-3 py-2">
@@ -753,13 +789,13 @@ export function QuadroSimulacao(props: Props) {
                   ) : (
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="tabular text-[length:var(--fs-titulo)] font-semibold">
-                        {formatarValor3(r.prFinal ?? 0)}
+                        {formatarValor4(r.prFinal ?? 0)}
                       </span>
                       {/* D27: produto novo não tem com que comparar. */}
                       {variacao !== null && variacao !== 0 && (
-                        <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]" title={`SQL: ${formatarValor3(p?.prFinal ?? 0)}`}>
+                        <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]" title={`SQL: ${formatarValor4(p?.prFinal ?? 0)}`}>
                           {variacao > 0 ? "▲ +" : "▼ −"}
-                          {formatarValor3(Math.abs(variacao))}
+                          {formatarValor4(Math.abs(variacao))}
                         </span>
                       )}
                     </div>
@@ -994,7 +1030,7 @@ function Resultado({
         {rotulo}
         {detalhe && <span className="ml-1 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">({detalhe})</span>}
       </span>
-      <span className="tabular">{texto ?? formatarValor3(valor ?? 0)}</span>
+      <span className="tabular">{texto ?? formatarValor4(valor ?? 0)}</span>
     </div>
   );
 }
@@ -1106,13 +1142,15 @@ function divisaoNoQuadro(
 }
 
 /** A família dos totais, curta (para a linha miúda) e por extenso (para a dica). */
-function textoDaFamilia(familia: number, resumo: ResumoDaFamilia, participa: boolean) {
+function textoDaFamilia(familia: number, resumo: ResumoDaFamilia, participa: boolean, codFilial?: string | null) {
+  // Os totais são por filial (várias filiais, 01/12/2026): a faixa diz de qual.
+  const naFilial = codFilial ? ` na F${codFilial.trim()}` : "";
   return {
     curto:
-      `família ${familia} · ${resumo.produtos} prod. · ${quantidade(resumo.somaNegociadas)} neg.` +
+      `família ${familia}${naFilial} · ${resumo.produtos} prod. · ${quantidade(resumo.somaNegociadas)} neg.` +
       (participa ? "" : " · este fora (sem qtd. negociada)"),
     extenso:
-      `Família do fornecedor ${familia}: ${resumo.produtos} ${resumo.produtos === 1 ? "produto" : "produtos"} com qtd. negociada, ` +
+      `Família do fornecedor ${familia}${naFilial}: ${resumo.produtos} ${resumo.produtos === 1 ? "produto" : "produtos"} com qtd. negociada, ` +
       `${quantidade(resumo.somaNegociadas)} negociadas no total` +
       (participa ? "." : ". Este produto, sem qtd. negociada, fica fora dos totais."),
   };
@@ -1151,7 +1189,7 @@ function CamposDosTotais({
   const dicaVerba =
     (resumo.verbaInformada
       ? "Dividida pela qtd. negociada: total ÷ soma das negociadas, a mesma verba fixa por unidade em todos. Apague para informar a verba fixa em cada produto."
-      : `Vazio: cada produto informa a sua verba fixa, e o total é a soma de verba fixa × qtd. negociada (R$ ${formatarValor3(resumo.verbaTotal)}). Preencha para dividir pela qtd. negociada.`) +
+      : `Vazio: cada produto informa a sua verba fixa, e o total é a soma de verba fixa × qtd. negociada (R$ ${formatarValor4(resumo.verbaTotal)}). Preencha para dividir pela qtd. negociada.`) +
     ` ${extenso}`;
   return (
     <Grupo nome="Totais da negociação" cor="reforma">
@@ -1188,7 +1226,7 @@ function CamposDosTotais({
             id={id}
             inputMode="decimal"
             value={texto.verba}
-            placeholder={formatarValor3(resumo.verbaTotal)}
+            placeholder={formatarValor4(resumo.verbaTotal)}
             title={dicaVerba}
             aria-invalid={invalidos.verba}
             onChange={(e) => onTexto("verba", e.target.value)}

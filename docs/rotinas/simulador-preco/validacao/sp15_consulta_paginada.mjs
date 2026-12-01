@@ -64,26 +64,36 @@ if (paginada !== undefined) {
   ok(posFimDaNumeracao > posRowNumber && posFiltro > posFimDaNumeracao,
     "os filtros estão no WHERE do SELECT do total (o total conta só o que passou nos filtros)",
     "senão o TOTALITENS seria o da filial inteira, e não o da busca");
-  ok(/PARTITION BY \w*\.?CODPROD, \w*\.?CODIGOTRIBUTACAO/.test(p), "a partição é por CODPROD e CODIGOTRIBUTACAO");
+  // Várias filiais (01/12/2026): a filial entra na partição, senão a F27 vira o "#2" do produto da F7.
+  ok(/PARTITION BY \w*\.?CODFILIAL, \w*\.?CODPROD, \w*\.?CODIGOTRIBUTACAO/.test(p), "a partição é por CODFILIAL, CODPROD e CODIGOTRIBUTACAO");
   ok(/AS OCORRENCIA\b/.test(p), "a coluna da numeração chama OCORRENCIA");
   // A spec: dentro da partição, o desempate e depois TODAS as colunas de valor — senão duas
   // repetições que empatam nas primeiras podem trocar de #n, e a simulação muda de linha.
-  const ordemDaNumeracao = p.match(/PARTITION BY C\.CODPROD, C\.CODIGOTRIBUTACAO ORDER BY ([^)]*)\)/)?.[1] ?? "";
+  const ordemDaNumeracao = p.match(/PARTITION BY C\.CODFILIAL, C\.CODPROD, C\.CODIGOTRIBUTACAO ORDER BY ([^)]*)\)/)?.[1] ?? "";
   // Só o SELECT de fora da Consulta (o que renomeia, A7): até o primeiro "FROM (".
   const selectDeFora = consulta.slice(0, consulta.indexOf("FROM ("));
   const colunasDeValor = (selectDeFora.match(/AS (\w+),?\s*$/gm) ?? [])
     .map((s) => s.replace(/^AS /, "").replace(/,?\s*$/, ""))
-    .filter((c) => !["CODPROD", "CODIGOTRIBUTACAO"].includes(c));
+    .filter((c) => !["CODFILIAL", "CODPROD", "CODIGOTRIBUTACAO"].includes(c));
   const faltando = colunasDeValor.filter((c) => !ordemDaNumeracao.includes(`C.${c}`));
   ok(colunasDeValor.length > 20 && faltando.length === 0,
     "a numeração ordena por todas as colunas da Consulta (menos a própria chave)",
     `faltando: ${faltando.join(", ")}`);
-  ok(/AS TOTALITENS\b/.test(p), "a coluna do total chama TOTALITENS");
+  // Páginas por PRODUTO (várias filiais, 01/12/2026): as filiais de um produto nunca se separam.
+  ok(/AS TOTALLINHAS\b/.test(p), "o total de linhas chama TOTALLINHAS");
+  ok(/COUNT\(DISTINCT \w*\.?CODPROD\) OVER \(\) AS TOTALPRODUTOS\b/.test(p),
+    "o total de produtos é COUNT(DISTINCT CODPROD) OVER () AS TOTALPRODUTOS");
+  const rank = "DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO";
+  ok(p.includes(rank), "o produto é numerado por DENSE_RANK na ordem da tela", `esperado: ${rank}`);
+  ok(p.indexOf(rank) >= 0 && p.indexOf(rank) < posRowNumber,
+    "o DENSE_RANK é de um SELECT por fora do filtrado (numera só o que passou nos filtros)");
+  ok(!/OFFSET/.test(p), "sem OFFSET/FETCH: a página corta por RANKPRODUTO");
 
-  const ordem = "ORDER BY CLASSEVENDA NULLS LAST, DESCRICAO, CODPROD, CODIGOTRIBUTACAO NULLS LAST, OCORRENCIA";
+  const ordem = "ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA";
   ok(p.includes(ordem), "a ordem é a da spec", `esperado: ${ordem}`);
   ok(p.includes("ESCAPE '\\'"), "a busca usa LIKE … ESCAPE '\\'");
-  ok(p.endsWith("OFFSET :inicio ROWS FETCH NEXT :tamanho ROWS ONLY"), "termina em OFFSET :inicio … FETCH NEXT :tamanho");
+  ok(p.endsWith("WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo " + ordem),
+    "termina na faixa de produtos (:primeiro … :ultimo) e na ordem");
 
   // O fornecedor do produto, ligado POR FORA do SQL v2 (spec 2026-11-24-simulador-coluna-codigo-
   // e-fornecedor): LEFT JOIN pela chave, no nível que numera, para o SQL v2 ficar intacto.

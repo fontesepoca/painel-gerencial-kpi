@@ -55,7 +55,8 @@ VinculoDeRegiao[] Cadastro() =>
 
 // Fornecedor obrigatório desde 01/12/2026: todo pedido válido leva um.
 int[] Fornecedor = [815];
-SimuladorPrecoFiltroDto F(string filial, int? regiao) => new(filial, Fornecedor, NumRegiao: regiao);
+// Várias filiais desde 01/12/2026: a sp23 continua com UMA (sp27 cobre as várias).
+SimuladorPrecoFiltroDto F(string filial, int? regiao) => new([filial], Fornecedor, NumRegiao: regiao);
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 Console.WriteLine("A — sem região no pedido: a do vínculo da filial, como hoje");
@@ -64,11 +65,11 @@ Console.WriteLine("A — sem região no pedido: a do vínculo da filial, como ho
     var r = await s.ConsultarAsync(F("7", null), Matricula);
     Conferir("Ok", r.Sucesso);
     Conferir("o SQL recebeu a região 1 (vínculo da filial 7)", repo.RegioesConsultadas.SequenceEqual([1]));
-    Conferir("a resposta devolve a região 1", r.Valor?.NumRegiao == 1);
+    Conferir("a resposta devolve a região 1", r.Valor?.Regioes.Single().NumRegiao == 1);
 
     var (s2, repo2) = Montar();
-    var r2 = await s2.ConsultarAsync(new SimuladorPrecoFiltroDto("12", Fornecedor), Matricula);
-    Conferir("o pedido de antes (sem o campo) continua valendo", r2.Sucesso && r2.Valor!.NumRegiao == 1 && repo2.RegioesConsultadas.SequenceEqual([1]));
+    var r2 = await s2.ConsultarAsync(new SimuladorPrecoFiltroDto(["12"], Fornecedor), Matricula);
+    Conferir("o pedido de antes (sem o campo) continua valendo", r2.Sucesso && r2.Valor!.Regioes.Single().NumRegiao == 1 && repo2.RegioesConsultadas.SequenceEqual([1]));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -78,17 +79,17 @@ Console.WriteLine("B — uma região ativa do cadastro, de outra filial: usada")
     var r = await s.ConsultarAsync(F("7", 3), Matricula);
     Conferir("Ok", r.Sucesso);
     Conferir("o SQL recebeu a região 3, na filial 7", repo.RegioesConsultadas.SequenceEqual([3]) && repo.FiliaisConsultadas.SequenceEqual(["7"]));
-    Conferir("a resposta devolve a região 3", r.Valor?.NumRegiao == 3);
+    Conferir("a resposta devolve a região 3", r.Valor?.Regioes.Single().NumRegiao == 3);
 
     var (s2, repo2) = Montar();
     var r2 = await s2.ConsultarAsync(F("7", 50), Matricula);
     Conferir("STATUS \" A \" (com espaços) é ativa: região 50 usada",
-        r2.Sucesso && r2.Valor!.NumRegiao == 50 && repo2.RegioesConsultadas.SequenceEqual([50]));
+        r2.Sucesso && r2.Valor!.Regioes.Single().NumRegiao == 50 && repo2.RegioesConsultadas.SequenceEqual([50]));
 
     var (s3, repo3) = Montar();
     var r3 = await s3.ConsultarAsync(F("07", 1), Matricula);
     Conferir("a própria região do vínculo, informada (filial \"07\"): usada",
-        r3.Sucesso && r3.Valor!.NumRegiao == 1 && repo3.RegioesConsultadas.SequenceEqual([1]));
+        r3.Sucesso && r3.Valor!.Regioes.Single().NumRegiao == 1 && repo3.RegioesConsultadas.SequenceEqual([1]));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -115,13 +116,13 @@ Console.WriteLine("D — a do vínculo da filial, mesmo inativa: usada");
 {
     var (s, repo) = Montar();
     var nula = await s.ConsultarAsync(F("25", null), Matricula);
-    Conferir("filial 25 sem região no pedido: a 33 (inativa) é usada", nula.Sucesso && nula.Valor!.NumRegiao == 33);
+    Conferir("filial 25 sem região no pedido: a 33 (inativa) é usada", nula.Sucesso && nula.Valor!.Regioes.Single().NumRegiao == 33);
     var informada = await s.ConsultarAsync(F("25", 33), Matricula);
-    Conferir("filial 25 com a 33 informada: usada", informada.Sucesso && informada.Valor!.NumRegiao == 33);
+    Conferir("filial 25 com a 33 informada: usada", informada.Sucesso && informada.Valor!.Regioes.Single().NumRegiao == 33);
     Conferir("o SQL recebeu a 33 nas duas", repo.RegioesConsultadas.SequenceEqual([33, 33]));
 
     var outra = await s.ConsultarAsync(F("25", 1), Matricula);
-    Conferir("filial 25 com a 1 (ativa no cadastro): usada", outra.Sucesso && outra.Valor!.NumRegiao == 1);
+    Conferir("filial 25 com a 1 (ativa no cadastro): usada", outra.Sucesso && outra.Valor!.Regioes.Single().NumRegiao == 1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -153,7 +154,7 @@ Console.WriteLine("F — as recusas de hoje continuam");
     Conferir("nenhuma foi à consulta pesada", repo.RegioesConsultadas.Count == 0 && repo2.RegioesConsultadas.Count == 0);
 
     var (s3, repo3) = Montar();
-    var paginaRuim = await s3.ConsultarAsync(new SimuladorPrecoFiltroDto("7", Fornecedor, Pagina: 0, NumRegiao: 3), Matricula);
+    var paginaRuim = await s3.ConsultarAsync(new SimuladorPrecoFiltroDto(["7"], Fornecedor, Pagina: 0, NumRegiao: 3), Matricula);
     Conferir("página inválida recusada antes da região (sem ler os vínculos)",
         paginaRuim.Erro == "Página inválida." && repo3.LeiturasDeVinculos == 0);
 }
@@ -162,8 +163,8 @@ Console.WriteLine("F — as recusas de hoje continuam");
 Console.WriteLine("F2 — fornecedor obrigatório (Gabriel, 01/12/2026)");
 {
     var (s, repo) = Montar();
-    var nulo = await s.ConsultarAsync(new SimuladorPrecoFiltroDto("7", null), Matricula);
-    var vazio = await s.ConsultarAsync(new SimuladorPrecoFiltroDto("7", []), Matricula);
+    var nulo = await s.ConsultarAsync(new SimuladorPrecoFiltroDto(["7"], null), Matricula);
+    var vazio = await s.ConsultarAsync(new SimuladorPrecoFiltroDto(["7"], []), Matricula);
     Conferir("sem fornecedor (nulo) recusado",
         nulo.Falha && nulo.TipoErro == ResultErrorType.Validacao && nulo.Erro == "Escolha ao menos um fornecedor.");
     Conferir("lista vazia recusada (não é mais \"todos\")",
@@ -222,13 +223,17 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
         return Task.FromResult(vinculos);
     }
 
-    public Task<(IReadOnlyList<ProdutoSimulado> Itens, int Total)> ConsultarPaginaAsync(
-        string codFilial, int numRegiao, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int tamanhoPagina,
+    public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
+        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
         string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
     {
-        FiliaisConsultadas.Add(codFilial);
-        RegioesConsultadas.Add(numRegiao);
-        return Task.FromResult<(IReadOnlyList<ProdutoSimulado>, int)>(([], 0));
+        foreach (var par in pares)
+        {
+            FiliaisConsultadas.Add(par.CodFilial);
+            RegioesConsultadas.Add(par.NumRegiao);
+        }
+
+        return Task.FromResult<(IReadOnlyList<ProdutoSimulado>, int, int)>(([], 0, 0));
     }
 
     public Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(string codFilial, CancellationToken cancellationToken = default) =>

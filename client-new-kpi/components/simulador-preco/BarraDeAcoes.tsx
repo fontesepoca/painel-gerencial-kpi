@@ -155,13 +155,15 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
 
 export interface InformacoesDaConsulta {
   base: string | null;
+  /** PRODUTOS que passaram nos filtros (a página é contada em produtos desde 01/12/2026). */
   totalItens: number;
+  /** Linhas (produto × filial). A tela só as mostra com mais de uma filial. */
+  totalLinhas: number;
   filtrando: boolean;
   momento: string | null;
-  regiao: number | null;
-  /** O nome da região (PCREGIAO.REGIAO), quando há. */
-  regiaoNome: string | null;
-  /** Uma região escolhida pelo comprador, e não a do vínculo da filial (30/11/2026). */
+  /** A região de CADA filial da consulta (várias filiais, 01/12/2026), com o nome quando há. */
+  regioes: { codFilial: string; numRegiao: number; nome: string | null }[];
+  /** Uma região escolhida pelo comprador, e não a do vínculo da filial (30/11/2026). Só com uma filial. */
   regiaoEscolhida: boolean;
 }
 
@@ -190,6 +192,9 @@ export function LinhaDeInformacoes({
       )}
       <span className="tabular">
         {info.totalItens.toLocaleString("pt-BR")} produto{info.totalItens === 1 ? "" : "s"}
+        {/* Com várias filiais, as linhas também (produto × filial): "120 produtos · 240 linhas". */}
+        {info.regioes.length > 1 &&
+          ` · ${info.totalLinhas.toLocaleString("pt-BR")} linha${info.totalLinhas === 1 ? "" : "s"}`}
         {info.filtrando && " no filtro"}
       </span>
       {simulados > 0 && (
@@ -198,7 +203,8 @@ export function LinhaDeInformacoes({
           {/* "nesta filial e região" (Gabriel, 24/11/2026): a simulação acompanha o produto,
               então conta as edições de TODOS os fornecedores, e não só os do filtro. */}
           <b className="font-medium text-[var(--primary)]">
-            {simulados} simulado{simulados === 1 ? "" : "s"} nesta filial e região
+            {simulados} simulado{simulados === 1 ? "" : "s"}{" "}
+            {info.regioes.length > 1 ? "nestas filiais e regiões" : "nesta filial e região"}
           </b>
         </>
       )}
@@ -212,7 +218,8 @@ export function LinhaDeInformacoes({
       )}
       {/* A região: a do vínculo do comprador com a filial (TAB_REG_PR_FILIAL, 25/11/2026) ou
           outra ativa do cadastro dele, escolhida no filtro (30/11/2026). */}
-      {info.regiao !== null && (
+      {/* Com várias filiais (01/12/2026), uma região por filial: "F7 · região 90 — NOME, F27 · …". */}
+      {info.regioes.length === 1 && (
         <>
           <Ponto />
           <span
@@ -222,8 +229,18 @@ export function LinhaDeInformacoes({
                 : "A região vem do vínculo do comprador com a filial (TAB_REG_PR_FILIAL), como na rotina em operação."
             }
           >
-            Região {info.regiao}
-            {info.regiaoNome && ` — ${info.regiaoNome}`} ({info.regiaoEscolhida ? "escolhida" : "vínculo"})
+            Região {info.regioes[0]!.numRegiao}
+            {info.regioes[0]!.nome && ` — ${info.regioes[0]!.nome}`} ({info.regiaoEscolhida ? "escolhida" : "vínculo"})
+          </span>
+        </>
+      )}
+      {info.regioes.length > 1 && (
+        <>
+          <Ponto />
+          <span title="Cada filial usa a região do vínculo do comprador com ela (TAB_REG_PR_FILIAL), como na rotina em operação.">
+            {info.regioes
+              .map((r) => `F${r.codFilial} · região ${r.numRegiao}${r.nome ? ` — ${r.nome}` : ""}`)
+              .join(", ")}
           </span>
         </>
       )}

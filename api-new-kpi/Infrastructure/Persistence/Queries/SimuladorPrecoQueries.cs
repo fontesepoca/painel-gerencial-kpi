@@ -135,16 +135,16 @@ public static class SimuladorPrecoQueries
                B.PERCICM_CUSTO, B.VLICMS AS VLICMS_ENT, B.PERPIS AS PERPIS_ENT, B.VLPIS AS VLPIS_ENT,
                B.PERCOFINS AS PERCOFINS_ENT, B.VLCOFINS AS VLCOFINS_ENT, B.PERCFRETEFOB AS PERCFRETEFOB_ENT,
                B.VLFRETEFOB AS VLFRETEFOB_ENT, B.CUSTO_ANTES_CBS, B.PERC_CBS, B.BASE_CBS, B.VLCBS,
-               ROUND(NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0),3) AS CUSTO_CALC,
+               ROUND(NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0),6) AS CUSTO_CALC,
                B.MARGEM, B.PERCICMS_SAID, B.PERPIS AS PERPIS_SAID, B.PERCOFINS AS PERCOFINS_SAID, B.VLST,
                ROUND(1 - (NVL(B.MARGEM,0) + NVL(B.PERCICMS_SAID,0) + NVL(B.PERPIS,0) +
                      NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,6) AS INDICE,
                ROUND((NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0)) /
                      NULLIF(1 - (NVL(B.MARGEM,0) + NVL(B.PERCICMS_SAID,0) + NVL(B.PERPIS,0) +
-                            NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,0),3) AS PR_FUTURO,
+                            NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,0),6) AS PR_FUTURO,
                ROUND((NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0)) /
                      NULLIF(1 - (NVL(B.MARGEM,0) + NVL(B.PERCICMS_SAID,0) + NVL(B.PERPIS,0) +
-                            NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,0) + NVL(B.VLST,0),3) AS PRECOFINAL
+                            NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,0) + NVL(B.VLST,0),6) AS PRECOFINAL
           FROM (SELECT E.CODFILIAL, P.CODPROD, P.DESCRICAO, P.CLASSEVENDA,P.CLASSE /*COMISSÃO*/, P.NBM AS NCM, CBS.CODIGO_TRIBUTACAO,
                        CBS.DESCRICAO_TRIBUTACAO, PF.CHAVENATURAL AS TIPO_IMPOSTO,
                        NVL(:pCompra1,NVL(E.VLULTPCOMPRA,0)) AS VLULTPCOMPRA,
@@ -152,7 +152,7 @@ public static class SimuladorPrecoQueries
                             THEN NVL(TE.PERIPI,0) ELSE 0 END AS PERCIPI,
                        ROUND(NVL(:pCompra2,NVL(E.VLULTPCOMPRA,0)) *
                              CASE WHEN NVL(F.TIPOFORNEC,'I') = 'I' OR NVL(F.EQUIPINDUSTRIA,'N') = 'S'
-                                  THEN NVL(TE.PERIPI,0) ELSE 0 END / 100,3) AS VLIPI,
+                                  THEN NVL(TE.PERIPI,0) ELSE 0 END / 100,6) AS VLIPI,
                        NVL(TE.PERCST,0) AS PERCST,
                        NVL(PF.PERCICMS_ENT,0) AS PERCICMS_ENT,
                        NVL(PF.PERC_BASE_RED,0) AS PERC_BASE_RED_ENT,
@@ -160,24 +160,24 @@ public static class SimuladorPrecoQueries
                               NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) AS PERCICM_CUSTO,
                        ROUND(NVL(:pCompra3,NVL(E.VLULTPCOMPRA,0)) *
                              DECODE(NVL(PF.PERC_BASE_RED,0),0,NVL(PF.PERCICMS_ENT,0),
-                                    NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) / 100,3) AS VLICMS,
+                                    NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) / 100,6) AS VLICMS,
                        NVL(EXP.PERPIS,NVL(TE.PERPIS,NVL(P.PERPIS,0))) AS PERPIS,
                        ROUND((NVL(:pCompra4,NVL(E.VLULTPCOMPRA,0)) -
                               NVL(:pCompra5,NVL(E.VLULTPCOMPRA,0)) *
                               DECODE(NVL(PF.PERC_BASE_RED,0),0,NVL(PF.PERCICMS_ENT,0),
                                      NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) / 100) *
-                              ABS(NVL(EXP.PERPIS,NVL(TE.PERPIS,NVL(P.PERPIS,0)))) / 100,3) AS VLPIS,
+                              ABS(NVL(EXP.PERPIS,NVL(TE.PERPIS,NVL(P.PERPIS,0)))) / 100,6) AS VLPIS,
                        NVL(EXP.PERCOFINS,NVL(TE.PERCOFINS,NVL(P.PERCOFINS,0))) AS PERCOFINS,
                        ROUND((NVL(:pCompra6,NVL(E.VLULTPCOMPRA,0)) -
                               NVL(:pCompra7,NVL(E.VLULTPCOMPRA,0)) *
                               DECODE(NVL(PF.PERC_BASE_RED,0),0,NVL(PF.PERCICMS_ENT,0),
                                      NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) / 100) *
-                              ABS(NVL(EXP.PERCOFINS,NVL(TE.PERCOFINS,NVL(P.PERCOFINS,0)))) / 100,3) AS VLCOFINS,
+                              ABS(NVL(EXP.PERCOFINS,NVL(TE.PERCOFINS,NVL(P.PERCOFINS,0)))) / 100,6) AS VLCOFINS,
                        DECODE(NVL(F.USAFRETEFOBPORFORNEC,'N'),'S',NVL(FF.PERCFRETEFOB,0),
                               NVL(TE.PERCFRETEFOB,0)) AS PERCFRETEFOB,
                        ROUND(NVL(:pCompra8,NVL(E.VLULTPCOMPRA,0)) *
                              DECODE(NVL(F.USAFRETEFOBPORFORNEC,'N'),'S',NVL(FF.PERCFRETEFOB,0),
-                                    NVL(TE.PERCFRETEFOB,0)) / 100,3) AS VLFRETEFOB,
+                                    NVL(TE.PERCFRETEFOB,0)) / 100,6) AS VLFRETEFOB,
                        NVL(TP.MARGEM,0) AS MARGEM,
                        NVL(PF.PERCICMS_SAID,0) AS PERCICMS_SAID,
                        NVL(TP.VLST,0) AS VLST,
@@ -188,7 +188,7 @@ public static class SimuladorPrecoQueries
                                     NVL(PF.PERCICMS_ENT,0) * NVL(PF.PERC_BASE_RED,0) / 100) / 100 -
                              NVL(:pCompra11,NVL(E.VLULTPCOMPRA,0)) *
                              CASE WHEN NVL(F.TIPOFORNEC,'I') = 'I' OR NVL(F.EQUIPINDUSTRIA,'N') = 'S'
-                                  THEN NVL(TE.PERIPI,0) ELSE 0 END / 100,3) AS BASE_CBS,
+                                  THEN NVL(TE.PERIPI,0) ELSE 0 END / 100,6) AS BASE_CBS,
                        ROUND((NVL(:pCompra12,NVL(E.VLULTPCOMPRA,0)) -
                               NVL(:pCompra13,NVL(E.VLULTPCOMPRA,0)) *
                               DECODE(NVL(PF.PERC_BASE_RED,0),0,NVL(PF.PERCICMS_ENT,0),
@@ -196,7 +196,7 @@ public static class SimuladorPrecoQueries
                               NVL(:pCompra14,NVL(E.VLULTPCOMPRA,0)) *
                               CASE WHEN NVL(F.TIPOFORNEC,'I') = 'I' OR NVL(F.EQUIPINDUSTRIA,'N') = 'S'
                                    THEN NVL(TE.PERIPI,0) ELSE 0 END / 100) *
-                              NVL(CBS.PERC_CBS,0) / 100,3) AS VLCBS,
+                              NVL(CBS.PERC_CBS,0) / 100,6) AS VLCBS,
                        ROUND(NVL(:pCompra15,NVL(E.VLULTPCOMPRA,0)) +
                              NVL(:pCompra16,NVL(E.VLULTPCOMPRA,0)) *
                              CASE WHEN NVL(F.TIPOFORNEC,'I') = 'I' OR NVL(F.EQUIPINDUSTRIA,'N') = 'S'
@@ -216,7 +216,7 @@ public static class SimuladorPrecoQueries
                               ABS(NVL(EXP.PERCOFINS,NVL(TE.PERCOFINS,NVL(P.PERCOFINS,0)))) / 100 +
                              NVL(:pCompra22,NVL(E.VLULTPCOMPRA,0)) *
                              DECODE(NVL(F.USAFRETEFOBPORFORNEC,'N'),'S',NVL(FF.PERCFRETEFOB,0),
-                                    NVL(TE.PERCFRETEFOB,0)) / 100,3) AS CUSTO_ANTES_CBS
+                                    NVL(TE.PERCFRETEFOB,0)) / 100,6) AS CUSTO_ANTES_CBS
                   FROM PCPRODUT P, PCTABTRIBENT TE, PCFILIAL FIL, PCFORNEC F, PCFORNECFILIAL FF,
                        PCPRODFILIAL PF, PCCONSUM CON, PCEST E, PCPRINCIPATIVO PA, PCSECAO S,
                        PCDEPTO D, PCLINHAPROD LP, PCCATEGORIA CAT, PCEXPISCOFINSITEM EXP,
@@ -251,7 +251,7 @@ public static class SimuladorPrecoQueries
                    AND F.SUFRAMA = EXP.SUFRAMA(+)
                    AND F.TIPOPESSOA = EXP.TIPOPESSOA(+)
                    AND P.CODPROD = TP.CODPROD
-                   AND TP.NUMREGIAO = :numRegiao
+                   AND INSTR(:pares, ',' || TO_CHAR(E.CODFILIAL) || ':' || TO_CHAR(TP.NUMREGIAO) || ',') > 0
                    AND REG.NUMREGIAO = TP.NUMREGIAO
                    AND NVL(P.PRECIFICESTRANGEIRA,'N') = 'N'
                    AND P.DTEXCLUSAO IS NULL
@@ -269,7 +269,7 @@ public static class SimuladorPrecoQueries
                                   AND (CODIGON = NVL(P.CODEPTO,CODIGON) OR CODIGON = 9999)
                                   AND CODFUNC = :matricula2
                                   AND CODIGOA IS NOT NULL)
-                   AND E.CODFILIAL IN (:codFilial)
+                   AND INSTR(:filiais, ',' || TO_CHAR(E.CODFILIAL) || ',') > 0
                    AND REGEXP_REPLACE(TO_CHAR(P.NBM),'[^0-9]','') = CBS.NCM_NORMALIZADO(+)) B
           )
         """;
@@ -324,16 +324,20 @@ public static class SimuladorPrecoQueries
     /// quantidade em estoque") vem por <c>LEFT JOIN PCEST ES</c>, também fora da
     /// <see cref="Consulta"/> e fora do <c>ROW_NUMBER</c>: a sp5 continua IDENTICO. A ligação é a
     /// mesma do SQL v3 (<c>PF.CODFILIAL = E.CODFILIAL AND PF.CODPROD = E.CODPROD</c>): produto +
-    /// filial, sem <c>TO_CHAR</c> na coluna da <c>PCEST</c> (como o <c>E.CODFILIAL IN (:codFilial)</c>
-    /// do SQL v3, que compara com texto), para não perder o índice. A <c>PCEST</c> tem UMA linha por
+    /// filial, sem <c>TO_CHAR</c> na coluna da <c>PCEST</c>. (Desde 01/12/2026 a filial da
+    /// <see cref="Consulta"/> é testada por <c>INSTR(:filiais, …)</c> — A11, várias filiais —, sem o
+    /// índice de filial; a sp26 mediu o tempo e ficou igual.) A <c>PCEST</c> tem UMA linha por
     /// <c>CODPROD</c> + <c>CODFILIAL</c>, então o join não repete linha (a conferir pelo Gabriel na
     /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
     /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
     /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
-        SELECT F.*
-          FROM (SELECT N.*, COUNT(*) OVER () AS TOTALITENS
+        SELECT G.*
+          FROM (SELECT F.*,
+                       DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO,
+                       COUNT(DISTINCT F.CODPROD) OVER () AS TOTALPRODUTOS
+          FROM (SELECT N.*, COUNT(*) OVER () AS TOTALLINHAS
                   FROM (SELECT C.*,
                                PP.CODFORNEC AS CODFORNEC,
                                FO.FORNECEDOR AS FORNECEDOR,
@@ -347,7 +351,7 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
-                               ROW_NUMBER() OVER (PARTITION BY C.CODPROD, C.CODIGOTRIBUTACAO
+                               ROW_NUMBER() OVER (PARTITION BY C.CODFILIAL, C.CODPROD, C.CODIGOTRIBUTACAO
                                                   ORDER BY C.DESCRICAO, C.CODFILIAL, C.CLASSEVENDA, C.CLASSECOMISSAO, C.NCM,
                                                            C.DESCRICAOTRIBUTACAO, C.TIPOIMPOSTO, C.VLULTPCOMPRA,
                                                            C.PERCIPI, C.VLIPI, C.PERCST, C.VLST, C.PERCICMSENT,
@@ -368,8 +372,8 @@ public static class SimuladorPrecoQueries
                    AND (:classesNula IS NULL
                         OR INSTR(',' || :classes || ',', ',' || N.CLASSEVENDA || ',') > 0)
                    AND (:codigosNulo IS NULL
-                        OR INSTR(',' || :codigos || ',', ',' || TO_CHAR(N.CODPROD) || ',') > 0)) F
-         ORDER BY CLASSEVENDA NULLS LAST, DESCRICAO, CODPROD, CODIGOTRIBUTACAO NULLS LAST, OCORRENCIA
-        OFFSET :inicio ROWS FETCH NEXT :tamanho ROWS ONLY
+                        OR INSTR(',' || :codigos || ',', ',' || TO_CHAR(N.CODPROD) || ',') > 0)) F) G
+         WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
+         ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
         """;
 }
