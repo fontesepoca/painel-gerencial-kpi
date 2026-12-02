@@ -2294,3 +2294,106 @@ html[data-tema="claro"] .cartao-login {
 @media (prefers-reduced-motion: reduce) {
   .painel-de-modulo { animation: none; }
 }
+
+/* GRUPOS QUE ENCOLHEM (spec 2026-12-02-simulador-grupos-recolhiveis; Gabriel, 02/12/2026). A classe
+   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a última (a coluna-resumo: o
+   Totalizador, ou o Preço final). As células continuam na página, e o nth-child das faixas acima
+   não muda. As posições são as de `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois.
+   A coluna-resumo ganha a divisória de início de bloco, que era da primeira coluna escondida. */
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 15):nth-child(-n + 19),
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 15):nth-child(-n + 19) {
+  display: none;
+}
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(20) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(20) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 21):nth-child(-n + 22),
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 21):nth-child(-n + 22) {
+  display: none;
+}
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(23) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(23) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 24):nth-child(-n + 28),
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 24):nth-child(-n + 28) {
+  display: none;
+}
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(29) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(29) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 30):nth-child(-n + 30),
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 30):nth-child(-n + 30) {
+  display: none;
+}
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(31) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(31) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+
+/* A COLUNA DO PRODUTO ENCOLHIDA (Gabriel, 02/12/2026): fica o código (com o fornecedor) e a filial;
+   some a parte do nome, que vai para a dica. A classe tem especificidade maior que a regra do
+   celular (75vw), e por isso vale lá também. Os dois traços (::before e ::after) caem no mesmo
+   lugar, entre o código e a filial. */
+.tabela-simulador.recolhe-produto .largura-codigo-e-produto {
+  width: calc(var(--largura-do-codigo) + var(--largura-da-filial));
+  min-width: calc(var(--largura-do-codigo) + var(--largura-da-filial));
+}
+.tabela-simulador.recolhe-produto .codigo-e-produto {
+  grid-template-columns: var(--largura-do-codigo) var(--largura-da-filial);
+}
+.tabela-simulador.recolhe-produto .codigo-e-produto > :nth-child(2) {
+  display: none;
+}
+
+/* A BORDA DIREITA DA COLUNA FIXA DO SIMULADOR (Gabriel, 02/12/2026: rolando para o lado, a filial
+   se confundia com as células que passavam por baixo). O `border-right` da `.celula-descricao` é
+   da TABELA com `border-collapse` (ver "A costura das faixas fixas") e não acompanha a célula
+   fixa: o traço vai POR DENTRO, com `inset`, na cor da divisória de bloco. box-shadow não soma
+   entre regras, por isso a marca da linha simulada e os separadores do cabeçalho vêm repetidos. */
+.tabela-simulador tbody td.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador tbody td.celula-descricao.marca-simulada {
+  box-shadow: inset 4px 0 0 var(--primary), inset -2px 0 0 var(--divisor-bloco);
+}
+.tabela-rolagem .tabela-simulador thead tr:not(:last-child) > th.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+
+/* Na linha dos GRUPOS (a de cima do cabeçalho) a célula fixa só tem o título "Produto" com a
+   setinha: sem os traços entre código, nome e filial, que cortavam o título com a coluna
+   encolhida (Gabriel, 02/12/2026). */
+.tabela-simulador thead tr:first-child > .largura-codigo-e-produto::before,
+.tabela-simulador thead tr:first-child > .largura-codigo-e-produto::after {
+  display: none;
+}
+
+/* AS COLUNAS OPCIONAIS escondidas pelo menu "Filtros" (spec 2026-12-02-simulador-menu-de-filtros):
+   Classe Trib (4), CST (5) e NCM · Tributação (6). Mesmo jeito dos grupos que encolhem: a célula
+   fica na página, e o nth-child das faixas não muda. Posições: `lib/gruposRecolhiveis.ts` (sp31). */
+.tabela-simulador.oculta-classeTrib thead tr:nth-child(2) > th:nth-child(4),
+.tabela-simulador.oculta-classeTrib tbody > tr > td:nth-child(4) {
+  display: none;
+}
+.tabela-simulador.oculta-cst thead tr:nth-child(2) > th:nth-child(5),
+.tabela-simulador.oculta-cst tbody > tr > td:nth-child(5) {
+  display: none;
+}
+.tabela-simulador.oculta-ncm thead tr:nth-child(2) > th:nth-child(6),
+.tabela-simulador.oculta-ncm tbody > tr > td:nth-child(6) {
+  display: none;
+}

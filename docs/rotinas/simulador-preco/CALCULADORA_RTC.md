@@ -533,6 +533,24 @@ Qtd. bonificada → Verba → Custo da linha de baixo (Shift+Tab volta). O ↺ e
 saíram do Tab (`tabIndex=-1`; continuam no mouse). **F2** num campo da linha abre o quadro do
 produto. O Enter no custo segue pulando de custo em custo.
 
+### Grupos que encolhem (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-grupos-recolhiveis-design.md`. A setinha no título
+de **Entrada**, **Custo**, **Saída** e **Preço** encolhe o grupo até a coluna-resumo (o Totalizador;
+no Preço, o Preço final) e expande de volta. Começa tudo aberto a cada visita (nada no navegador).
+As células escondidas continuam na página (`display:none` pela classe `recolhe-<grupo>`, no
+`globals.css`), e por isso as faixas de cor por posição não mudam; os `colSpan` que cruzam a
+tabela diminuem junto. Posições e contas: `lib/gruposRecolhiveis.ts`; teste: sp31. A coluna fixa
+do **Produto** também encolhe: fica código, fornecedor e filial, e o nome vai para a dica.
+
+### Menu "Filtros" (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-menu-de-filtros-design.md`. O **Giro** e o **Incluir
+fora de linha** saíram da linha dos filtros para o menu "Filtros" (ícone de três linhas, ao lado do
+"⋯"), que também tem **Exibir Classe Trib / CST / NCM** — esconder essas colunas não vai ao banco.
+O botão fica azul com a quantidade de opções fora do padrão. Tudo volta ao padrão a cada visita.
+Componente `MenuDeFiltros.tsx`; regra e contagem em `lib/gruposRecolhiveis.ts`; teste: sp31.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

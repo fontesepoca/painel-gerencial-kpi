@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
-import { FiltroDeClasses } from "@/components/simulador-preco/FiltroDeClasses";
-import { FiltroForaDeLinha } from "@/components/simulador-preco/FiltroForaDeLinha";
+import { MenuDeFiltros } from "@/components/simulador-preco/MenuDeFiltros";
+import type { ColunaOpcional } from "@/lib/gruposRecolhiveis";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { Classe } from "@/types/simulador-preco";
@@ -50,6 +50,9 @@ export interface PropsDasAcoes {
   /** "Fora de linha" (02/12/2026): falso = só os em linha. */
   foraDeLinha: boolean;
   onForaDeLinha: (incluir: boolean) => void;
+  /** As colunas opcionais escondidas pelo menu "Filtros" (02/12/2026). */
+  colunasOcultas: ReadonlySet<ColunaOpcional>;
+  onColunasOcultas: (novas: ReadonlySet<ColunaOpcional>) => void;
   /** Produtos simulados nesta filial e região (de todos os fornecedores). */
   simulados: number;
   /** Os códigos simulados, para a dica. */
@@ -70,12 +73,10 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
 
   return (
     <>
-      {/* Giro e "Só simulados": só com consulta, filtram a consulta. */}
+      {/* "Só simulados": só com consulta. O Giro e o fora de linha foram para o menu "Filtros",
+          ao lado do "⋯" (Gabriel, 02/12/2026: compactar os filtros). */}
       {p.temConsulta && (
         <>
-          <FiltroDeClasses marcadas={p.classes} onMudar={p.onClasses} />
-          {/* Ao lado do Giro (Gabriel, 02/12/2026). */}
-          <FiltroForaDeLinha incluir={p.foraDeLinha} onMudar={p.onForaDeLinha} />
           <button
             type="button"
             aria-pressed={p.soSimuladosLigado}
@@ -117,6 +118,16 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
         Desfazer
       </button>
       <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
+      {p.temConsulta && (
+        <MenuDeFiltros
+          classes={p.classes}
+          onClasses={p.onClasses}
+          foraDeLinha={p.foraDeLinha}
+          onForaDeLinha={p.onForaDeLinha}
+          ocultas={p.colunasOcultas}
+          onOcultas={p.onColunasOcultas}
+        />
+      )}
 
       {/* D17: o selo INTEIRO do cenário, junto dos preços; o curto fica no campo do cenário. Na
           altura dos controles, para o `items-end` da linha centralizá-lo com os botões. */}

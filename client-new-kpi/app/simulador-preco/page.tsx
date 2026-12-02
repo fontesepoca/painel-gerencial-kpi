@@ -10,6 +10,7 @@ import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { AcoesDaSimulacao, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import type { ColunaOpcional } from "@/lib/gruposRecolhiveis";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
@@ -133,6 +134,8 @@ export default function SimuladorPrecoPage() {
   const [soSimulados, setSoSimulados] = useState<string[] | null>(null);
   /** "Fora de linha" (02/12/2026): falso = "Não", o padrão — só os produtos em linha. */
   const [foraDeLinha, setForaDeLinha] = useState(false);
+  // Classe Trib, CST e NCM escondidas pelo menu "Filtros" (02/12/2026). Tudo à vista a cada visita.
+  const [colunasOcultas, setColunasOcultas] = useState<ReadonlySet<ColunaOpcional>>(() => new Set());
   const [pagina, setPagina] = useState(1);
   const [quadro, setQuadro] = useState<Quadro>(null);
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
@@ -535,6 +538,8 @@ export default function SimuladorPrecoPage() {
                     setForaDeLinha(incluir);
                     setPagina(1);
                   }}
+                  colunasOcultas={colunasOcultas}
+                  onColunasOcultas={setColunasOcultas}
                   simulados={simulados}
                   codigos={codigos}
                   soSimuladosLigado={soSimulados !== null}
@@ -705,6 +710,7 @@ export default function SimuladorPrecoPage() {
             reforma={contextoReforma}
             reformaPorFilial={reformaPorFilial}
             travasDaCompra={travasDaCompra}
+            colunasOcultas={colunasOcultas}
             onCampoDaCompra={mudarCampoDaCompra}
             rotuloDoCenario={definicaoDoCenario.rotulo}
           />
