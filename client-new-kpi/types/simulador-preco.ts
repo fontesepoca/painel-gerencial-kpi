@@ -117,6 +117,13 @@ export interface ProdutoSimulado {
   qtReserv: number | null;
   qtBloqueada: number | null;
   estoqueDisponivel: number | null;
+  /**
+   * Fora de linha (02/12/2026): "S" no cadastro (OBS2 = FL) ou na filial (PCPRODFILIAL), senão
+   * "N". Nulo no produto novo.
+   */
+  foraDeLinha: string | null;
+  /** "CADASTRO", "FILIAL" ou "CADASTRO E FILIAL"; nulo em linha. */
+  motivoForaDeLinha: string | null;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */
@@ -270,6 +277,8 @@ export interface PedidoDePagina extends FiltroSimulador {
   classes: Classe[] | null;
   /** "Ver só os simulados". Nulo = desligado. */
   codigos: string[] | null;
+  /** Fora de linha (02/12/2026): falso (padrão) = só os em linha; verdadeiro = todos. */
+  incluirForaDeLinha: boolean;
 }
 
 /** O `PagedResult` da API. */

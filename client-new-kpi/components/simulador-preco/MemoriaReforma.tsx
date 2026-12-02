@@ -1,12 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
+import { escalaParaCaber, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
+import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
-import { MOTIVO_SEM_PRECO, netAntesDaReforma, regraDoCst } from "@/lib/precoReforma";
+import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
 
 /**
  * A memória de cálculo do preço novo no cenário escolhido (spec 2026-11-27-simulador-calculadora-
@@ -43,12 +44,17 @@ export function MemoriaReforma({
           <SeloDoCenario natureza={natureza} compacto />
         </div>
       )}
-      <Corpo reforma={reforma} />
+      <Corpo reforma={reforma} natureza={natureza} />
     </section>
   );
 }
 
-function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
+/**
+ * O aviso no lugar da conta quando a Reforma não calculou (sem cadastro, carregando, indisponível,
+ * sem resposta, inconsistência) — ou nulo quando calculou. Os dois modos do quadro usam o mesmo
+ * (quadro simplificado, 02/12/2026).
+ */
+export function AvisoDaReforma({ reforma }: { reforma: ReformaDaLinha | null }): React.ReactNode {
   const aviso = (texto: React.ReactNode) => (
     <p className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
       {texto}
@@ -82,8 +88,12 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         </span>,
       );
     case "calculado":
-      break;
+      return null;
   }
+}
+
+function Corpo({ reforma, natureza }: { reforma: ReformaDaLinha | null; natureza: NaturezaDoCenario }) {
+  if (reforma === null || reforma.caso !== "calculado") return <AvisoDaReforma reforma={reforma} />;
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
   const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${pctTabela(v)}%`);
@@ -143,7 +153,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         },
         { rotulo: "− Crédito PIS", dica: "− Crédito de PIS", aliquota: pctTexto(Math.abs(n(pc.perPis)) * ativo), valor: n(linha.vlPisEnt) * ativo * fatorBonif },
         { rotulo: "− Crédito COFINS", dica: "− Crédito de COFINS", aliquota: pctTexto(Math.abs(n(pc.perCofins)) * ativo), valor: n(linha.vlCofinsEnt) * ativo * fatorBonif },
-        { rotulo: "= Base RTC entrada (V)", dica: "= Base RTC de entrada (V)", valor: r.baseEntrada, forte: true },
+        { rotulo: "= Custo após créditos antigos (V)", dica: "= Custo após os créditos de ICMS e PIS/COFINS (V, a base RTC de entrada)", valor: r.baseEntrada, forte: true },
       ],
     },
     {
@@ -246,8 +256,8 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
               >
                 <th className="break-words px-1 py-0.5 text-center" title={cat.titulo}>{cat.titulo}</th>
                 <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="O percentual aplicado no item">Alíq.</th>
-                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="O valor do item em R$, dentro do preço final">R$ sobre preço final</th>
-                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="Quanto o item representa do preço final depois da reforma">% sobre preço final</th>
+                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="O valor do item em R$, dentro do preço final">Valor (R$)</th>
+                <th className="break-words border-l border-[var(--border)] px-1 py-0.5 text-center font-medium text-[var(--text-muted)]" title="Quanto o item representa do preço de venda">% do Preço</th>
               </tr>
             </thead>
             <tbody>
@@ -265,9 +275,9 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
                       um número: assim nenhum valor some nem invade a coluna vizinha. */}
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right">{i.aliquota ?? ""}</td>
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right whitespace-nowrap">
-                    {i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, i.casas === 2 ? 3 : 4)}
+                    <NumeroQueCabe texto={i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, i.casas === 2 ? 3 : 4)} cabe={9} />
                   </td>
-                  <td className="border-l border-[var(--border)] tabular py-px pr-2 pl-1 text-right whitespace-nowrap">{i.semPeso ? "" : peso(i.valor)}</td>
+                  <td className="border-l border-[var(--border)] tabular py-px pr-2 pl-1 text-right whitespace-nowrap"><NumeroQueCabe texto={i.semPeso ? "" : peso(i.valor)} cabe={7} /></td>
                 </tr>
               ))}
               {/* Linhas vazias até a altura da maior categoria (01/12/2026): as quatro tabelas ficam
@@ -289,7 +299,9 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
           linha só (Gabriel, 30/11/2026: quadro sem rolagem); em tela estreita a diferença quebra. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 rounded-[var(--radius-md)] bg-[var(--positive-glow)] px-3 py-1">
         <span className="flex items-baseline gap-3 font-semibold">
-          <span>= Preço depois reforma (AR)</span>
+          <span>= Preço de Venda (AR)</span>
+          {/* O selo do cenário escolhido (Gabriel, 02/12/2026), discreto, ao lado do rótulo. */}
+          <SeloDoCenario natureza={natureza} compacto />
           <span className="tabular text-[length:var(--fs-titulo)] leading-tight">{total === null ? "" : formatarValor4(total)}</span>
           {total !== null && <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">100%</span>}
         </span>
@@ -308,23 +320,7 @@ function Corpo({ reforma }: { reforma: ReformaDaLinha | null }) {
         )}
       </div>
 
-      {/* NET e GROSS, antes e depois da reforma (Gabriel, 01/12/2026): NET = sem tributos de saída
-          (custo + margem); GROSS = com todos, inclusive o ST. Uma linha, como o preço acima. */}
-      <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-0.5 px-3 text-[length:var(--fs-apoio)]">
-        {(
-          [
-            ["NET antes reforma", netAntesDaReforma(linha, pc), "Sem ICMS, PIS, COFINS e CBS de saída: custo + margem, no preço de hoje."],
-            ["GROSS antes reforma", reforma.prFinal, "O preço de hoje com todos os tributos, inclusive o ST (o PRECOFINAL)."],
-            ["NET depois reforma", r.baseSaida, "Sem tributos: custo líquido + margem (a base de saída, AK)."],
-            ["GROSS depois reforma", total, "Com todos os tributos: preço base + CBS + IBS + ST × fator (AR)."],
-          ] as const
-        ).map(([rotulo, valor, dica]) => (
-          <div key={rotulo} className="flex items-baseline gap-1.5" title={dica}>
-            <dt className="text-[var(--text-muted)]">{rotulo}</dt>
-            <dd className="tabular font-semibold text-[var(--text-primary)]">{valor === null ? "" : formatarValor4(valor)}</dd>
-          </div>
-        ))}
-      </dl>
+      <FaixaNetGross reforma={reforma} />
 
       {/* As notas num parágrafo corrido de texto miúdo (Gabriel, 30/11/2026: quadro sem rolagem):
           situação, regime e a regra do CST lado a lado; o fundamento em até duas linhas, com o
@@ -392,7 +388,7 @@ interface CategoriaDaDecomposicao {
  * `--faixa-*` do globals.css, iguais às faixas de mês do DRE) e o verde do grupo Preço. Forte no
  * título, leve nas linhas; cada tema tem os seus valores.
  */
-const COR_DA_CATEGORIA = {
+export const COR_DA_CATEGORIA = {
   verde: { forte: "var(--faixa-verde)", leve: "var(--faixa-verde-leve)" },
   vermelha: { forte: "var(--faixa-vermelha)", leve: "var(--faixa-vermelha-leve)" },
   azul: { forte: "var(--faixa-azul)", leve: "var(--faixa-azul-leve)" },
@@ -406,7 +402,7 @@ const COR_DA_CATEGORIA = {
  * Negativo entre parênteses, como o resto do simulador.
  */
 const FORMATOS_VALOR = new Map<number, Intl.NumberFormat>();
-function valorTabela(valor: number, casas: number): string {
+export function valorTabela(valor: number, casas: number): string {
   let f = FORMATOS_VALOR.get(casas);
   if (!f) {
     f = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -417,7 +413,17 @@ function valorTabela(valor: number, casas: number): string {
 }
 
 const PCT_LIVRE = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 5 });
-function pctTabela(valor: number, casasFixas?: number): string {
+export function pctTabela(valor: number, casasFixas?: number): string {
   const texto = casasFixas === undefined ? PCT_LIVRE.format(Math.abs(valor)) : valorTabela(Math.abs(valor), casasFixas);
   return valor < 0 ? `(${texto})` : texto;
+}
+
+/**
+ * Um número que ENCOLHE para caber na coluna de largura fixa (Gabriel, 02/12/2026: "o % se corta"
+ * quando o valor passa de 2 casas antes da vírgula). `cabe` = os caracteres que a coluna mostra no
+ * tamanho normal; acima, a fonte diminui na proporção (`escalaParaCaber`). As duas visões do quadro usam.
+ */
+export function NumeroQueCabe({ texto, cabe }: { texto: string; cabe: number }) {
+  const escala = escalaParaCaber(texto, cabe);
+  return escala === 1 ? <>{texto}</> : <span style={{ fontSize: `${escala}em` }}>{texto}</span>;
 }

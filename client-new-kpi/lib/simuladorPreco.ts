@@ -424,6 +424,8 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     qtReserv: null,
     qtBloqueada: null,
     estoqueDisponivel: null,
+    foraDeLinha: null,
+    motivoForaDeLinha: null,
     descricao: n.descricao,
     classeVenda: null,
     ncm: null,

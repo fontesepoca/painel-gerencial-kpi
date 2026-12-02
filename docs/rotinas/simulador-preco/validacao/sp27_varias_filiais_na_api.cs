@@ -104,6 +104,15 @@ Console.WriteLine("B — o serviço com várias filiais");
         duasRegioes.Erro!.StartsWith("Mais de uma região vinculada na filial 7 (90, 91)."));
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("C — fora de linha (02/12/2026): o pedido sem o campo é \"Não\"");
+{
+    var (s, repo) = Montar();
+    await s.ConsultarAsync(F(["7"]), Matricula);
+    await s.ConsultarAsync(new SimuladorPrecoFiltroDto(["7"], Fornecedor, IncluirForaDeLinha: true), Matricula);
+    Conferir("sem o campo: não inclui; com true: inclui", repo.Inclusoes.SequenceEqual([false, true]));
+}
+
 Console.WriteLine();
 Console.WriteLine(falhas == 0 ? "sp27 (API): todas as conferências passaram." : $"sp27 (API): {falhas} FALHA(S).");
 return falhas == 0 ? 0 : 1;
@@ -115,6 +124,7 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
     public const int Linhas = 13;
     public int LeiturasDeVinculos { get; private set; }
     public List<IReadOnlyList<FilialRegiao>> Pedidos { get; } = [];
+    public List<bool> Inclusoes { get; } = [];
 
     public Task<IReadOnlyList<VinculoDeRegiao>> ObterVinculosDeRegiaoAsync(int matricula, CancellationToken cancellationToken = default)
     {
@@ -123,10 +133,11 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
     }
 
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
-        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
+        IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
         string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
     {
         Pedidos.Add(pares);
+        Inclusoes.Add(incluirForaDeLinha);
         return Task.FromResult<(IReadOnlyList<ProdutoSimulado>, int, int)>(([], Produtos, Linhas));
     }
 

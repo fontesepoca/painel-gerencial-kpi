@@ -2026,39 +2026,51 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    DRE, com os mesmos valores medidos: Entrada verde, Custo vermelho (o rosa) e Saída azul —
    trocadas a pedido do Gabriel no mesmo dia. O
    título do grupo usa `faixa-mes-N` direto; as colunas são achadas pela POSIÇÃO, porque cada
-   célula vem de um componente diferente e a ordem é fixa: 1 = código e produto, 2–6 =
+   célula vem de um componente diferente e a ordem é fixa: 1 = código, produto e filial, 2–6 =
    classes, tributação e NCM, 7–10 = Estoque (ger., reserv., bloq. e disponível; sem faixa,
-   Gabriel, 01/12/2026 — por isso tudo o que vem depois andou 4 posições), 11 = custo de compra,
-   12–17 = Entrada (IPI, ICMS, PIS, COFINS, frete e Totalizador), 18–20 = Custo (base da CBS, CBS
-   e Totalizador), 21–26 = Saída (margem, ICMS, PIS, COFINS, índice e Totalizador) — os
+   Gabriel, 01/12/2026 — por isso tudo o que vem depois andou 4 posições), 11–14 = Compra (custo,
+   qtd. negociada, qtd. bonificada e verba R$/un; as três editáveis desde 02/12/2026 — mais 3
+   posições), 15–20 = Entrada (IPI, ICMS, PIS, COFINS, frete e Totalizador), 21–23 = Custo (base da
+   CBS, CBS e Totalizador), 24–29 = Saída (margem, ICMS, PIS, COFINS, índice e Totalizador) — os
    Totalizadores fecham cada grupo desde 30/11/2026. Mudar a ordem
    das colunas em `TabelaSimulador.tsx` exige mudar estes números. As linhas de título de grupo
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
    próprio no `style` (linha simulada) fica com o dela. */
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 12):nth-child(-n + 17) {
+/* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
+   zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
+   ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
+   seguidas pedem a separação. Só a `.tabela-simulador`: o DRE continua como está. */
+html[data-leitura="padrao"] .tabela-simulador {
+  --zebra: rgb(255 255 255 / 0.022);
+}
+html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
+  --zebra: rgb(15 23 42 / 0.03);
+}
+
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 15):nth-child(-n + 20) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 18):nth-child(-n + 20) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 23) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 12):nth-child(-n + 17) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 18):nth-child(-n + 20) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 12):nth-child(-n + 17) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 15):nth-child(-n + 20) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 23) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 15):nth-child(-n + 20) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 18):nth-child(-n + 20) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 23) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 12):nth-child(-n + 17) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 18):nth-child(-n + 20) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 15):nth-child(-n + 20) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 23) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──

@@ -121,4 +121,10 @@ public class ProdutoSimulado
     /// ser negativo. Nulo só quando não há linha na <c>PCEST</c>.
     /// </summary>
     public decimal? EstoqueDisponivel { get; init; }
+
+    /// <summary>'S' se está fora de linha no cadastro (OBS2 = 'FL') ou na filial (PCPRODFILIAL); senão 'N' (02/12/2026).</summary>
+    public string? ForaLinha { get; init; }
+
+    /// <summary>Por quê: 'CADASTRO', 'FILIAL' ou 'CADASTRO E FILIAL'. Nulo em linha.</summary>
+    public string? MotivoForaLinha { get; init; }
 }

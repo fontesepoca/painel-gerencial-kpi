@@ -50,6 +50,7 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
 
     public async Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares,
+        bool incluirForaDeLinha,
         IReadOnlyList<int>? fornecedores,
         int matricula,
         int pagina,
@@ -79,6 +80,9 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
 
         // Cada filial com a região do SEU vínculo (A11): ",7:90,27:12,". Texto tipado.
         parametros.Add("pares", ParesFilialRegiao.Pares(pares), DbType.String);
+
+        // Fora de linha (A12, 02/12/2026): 'S' traz também os fora de linha (filial e OBS2 = 'FL').
+        parametros.Add("incluirForaDeLinha", incluirForaDeLinha ? "S" : "N", DbType.String);
 
         // A LISTA de fornecedores (A8, 24/11/2026): texto "234,500" para o INSTR; nulo = todos.
         // Como texto tipado, igual às classes: um nulo sem tipo fica ao acaso do Oracle.

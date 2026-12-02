@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
 import { FiltroDeClasses } from "@/components/simulador-preco/FiltroDeClasses";
+import { FiltroForaDeLinha } from "@/components/simulador-preco/FiltroForaDeLinha";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { Classe } from "@/types/simulador-preco";
@@ -46,6 +47,9 @@ export interface PropsDasAcoes {
   natureza: NaturezaDoCenario;
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
+  /** "Fora de linha" (02/12/2026): falso = só os em linha. */
+  foraDeLinha: boolean;
+  onForaDeLinha: (incluir: boolean) => void;
   /** Produtos simulados nesta filial e região (de todos os fornecedores). */
   simulados: number;
   /** Os códigos simulados, para a dica. */
@@ -70,6 +74,8 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
       {p.temConsulta && (
         <>
           <FiltroDeClasses marcadas={p.classes} onMudar={p.onClasses} />
+          {/* Ao lado do Giro (Gabriel, 02/12/2026). */}
+          <FiltroForaDeLinha incluir={p.foraDeLinha} onMudar={p.onForaDeLinha} />
           <button
             type="button"
             aria-pressed={p.soSimuladosLigado}
@@ -165,6 +171,8 @@ export interface InformacoesDaConsulta {
   regioes: { codFilial: string; numRegiao: number; nome: string | null }[];
   /** Uma região escolhida pelo comprador, e não a do vínculo da filial (30/11/2026). Só com uma filial. */
   regiaoEscolhida: boolean;
+  /** O filtro "Fora de linha" em Sim (02/12/2026). */
+  comForaDeLinha: boolean;
 }
 
 /**
@@ -196,6 +204,7 @@ export function LinhaDeInformacoes({
         {info.regioes.length > 1 &&
           ` · ${info.totalLinhas.toLocaleString("pt-BR")} linha${info.totalLinhas === 1 ? "" : "s"}`}
         {info.filtrando && " no filtro"}
+        {info.comForaDeLinha && " · com fora de linha"}
       </span>
       {simulados > 0 && (
         <>

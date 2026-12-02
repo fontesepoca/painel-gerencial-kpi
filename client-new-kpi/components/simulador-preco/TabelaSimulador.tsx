@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma, COLUNAS_DA_REFORMA } from "@/components/simulador-preco/CelulasReforma";
@@ -16,6 +16,8 @@ import {
   valoresDaSaida,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { lerCampoDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -71,7 +73,8 @@ const TH_GRUPO =
  */
 // Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
-const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 1 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
+// Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 4 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
@@ -116,6 +119,8 @@ export function TabelaSimulador({
   onRemoverNovo,
   reforma,
   reformaPorFilial,
+  travasDaCompra,
+  onCampoDaCompra,
   rotuloDoCenario,
   carregando = false,
   className,
@@ -152,6 +157,9 @@ export function TabelaSimulador({
    * da filial. A linha usa o da sua filial; sem ele (produto novo), o `reforma`.
    */
   reformaPorFilial?: Readonly<Record<string, ContextoReforma>>;
+  /** As células da Compra bloqueadas pelos totais, por chave de linha (02/12/2026). */
+  travasDaCompra?: Readonly<Record<string, TravasDaCompra>>;
+  onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
@@ -183,7 +191,7 @@ export function TabelaSimulador({
             <th colSpan={5} style={TH_FUNDO_GRUPO} />
             {/* O estoque da filial, da PCEST (Gabriel, 01/12/2026): antes da Compra. Grupo neutro. */}
             <th colSpan={4} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Estoque</th>
-            <th className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
+            <th colSpan={4} className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
             {/* As cores das faixas de mês do DRE (Gabriel, 30/11/2026): Entrada verde, Custo
                 vermelho (o rosa do DRE) e Saída azul. Sem o
                 `style` de fundo, que por ser inline venceria a faixa. */}
@@ -243,6 +251,22 @@ export function TabelaSimulador({
             >
               Custo de compra
               <span className="block font-normal normal-case tracking-normal">últ. compra ou digitado</span>
+            </th>
+            {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação. Sem quantidades: sem rateio da bonificação.">
+              Qtd.
+              <br />
+              negociada
+            </th>
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades que vêm de graça. Com bonificação total na família, vem da divisão e fica bloqueada.">
+              Qtd.
+              <br />
+              bonificada
+            </th>
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="Verba fixa por unidade, em R$. A verba em % e a base NET/GROSS ficam no quadro do produto.">
+              Verba
+              <br />
+              (R$/un)
             </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
@@ -316,6 +340,8 @@ export function TabelaSimulador({
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
               reforma={(produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma}
+              travas={travasDaCompra?.[chave]}
+              onCampoDaCompra={onCampoDaCompra}
             />
           ))}
         </tbody>
@@ -365,6 +391,8 @@ const Linha = memo(function Linha({
   onAbrir,
   reforma: contexto,
   fimDoProduto = false,
+  travas,
+  onCampoDaCompra,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -381,6 +409,10 @@ const Linha = memo(function Linha({
    * marcada, e o grupo do produto se lê junto. Com uma filial só, nunca.
    */
   fimDoProduto?: boolean;
+  /** As células da Compra bloqueadas pelos totais da negociação (02/12/2026). */
+  travas?: TravasDaCompra;
+  /** Grava qtd. negociada, qtd. bonificada ou verba (R$/un) — nulo apaga. */
+  onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -598,6 +630,19 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
         )}
       </td>
+      {/* Qtd. negociada, qtd. bonificada e verba (R$/un), editáveis (Gabriel, 02/12/2026). Produto novo: vazio. */}
+      {(["qtdComprada", "qtdBonificada", "verbaFixa"] as const).map((campo) => (
+        <td key={campo} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
+          {novo ? null : (
+            <CelulaDaCompra
+              rotulo={`${ROTULO_DA_COMPRA[campo]} do produto ${p.codProd}`}
+              gravado={ajuste?.reforma?.[campo] ?? null}
+              trava={travas?.[campo] ?? null}
+              onGravar={(valor) => onCampoDaCompra?.(chave, campo, valor, familiaDoProduto(p))}
+            />
+          )}
+        </td>
+      ))}
 
       {/* ── Entrada ── */}
       <ValorEPercentual valor={vl("vlIpi")} percentual={pc.percIpi} trocado={trocado("percIpi")} original={p.percIpi} bloco />
@@ -754,5 +799,81 @@ function ValorEPercentual({
         {percentual(pct)}
       </div>
     </td>
+  );
+}
+
+/** As células da Compra bloqueadas pelos totais (só bonificada e verba podem bloquear). */
+export type TravasDaCompra = Partial<Record<CampoDaCompra, { valor: number; dica: string }>>;
+
+const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
+  qtdComprada: "Quantidade negociada",
+  qtdBonificada: "Quantidade bonificada",
+  verbaFixa: "Verba por unidade",
+};
+
+const NUMERO_DA_COMPRA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+
+/**
+ * Uma célula editável da Compra (02/12/2026). Enquanto a pessoa digita, a célula guarda o TEXTO;
+ * fora do foco, mostra o número gravado. Texto válido grava na hora (o preço da linha recalcula);
+ * inválido fica em vermelho e não grava; vazio apaga (volta ao padrão, zero); Esc limpa. Com total
+ * da negociação, a célula fica bloqueada e mostra a parte do produto.
+ */
+function CelulaDaCompra({
+  rotulo,
+  gravado,
+  trava,
+  onGravar,
+}: {
+  rotulo: string;
+  gravado: number | null;
+  trava: { valor: number; dica: string } | null;
+  onGravar: (valor: number | null) => void;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const exibido = gravado === null ? "" : NUMERO_DA_COMPRA.format(gravado).replace(/\./g, "");
+  const lido = texto === null ? null : lerCampoDaCompra(texto);
+  const invalido = lido !== null && Number.isNaN(lido);
+  if (trava) {
+    return (
+      <span
+        title={trava.dica}
+        className="tabular block w-[6em] cursor-help rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] px-2 py-1 text-right text-[var(--text-secondary)]"
+      >
+        {NUMERO_DA_COMPRA.format(trava.valor)}
+      </span>
+    );
+  }
+  return (
+    <input
+      aria-label={rotulo}
+      aria-invalid={invalido}
+      inputMode="decimal"
+      value={texto ?? exibido}
+      placeholder="0"
+      onFocus={() => setTexto(exibido)}
+      onBlur={() => setTexto(null)}
+      onChange={(e) => {
+        const novo = e.target.value;
+        setTexto(novo);
+        const valor = lerCampoDaCompra(novo);
+        if (valor === null || !Number.isNaN(valor)) onGravar(valor);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setTexto("");
+          onGravar(null);
+        }
+      }}
+      className={cn(
+        "tabular h-8 w-[6em] rounded-[var(--radius-sm)] border bg-[var(--surface-1)] px-2 text-right",
+        "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+        invalido
+          ? "border-[var(--negative)] text-[var(--negative)]"
+          : gravado !== null && gravado !== 0
+            ? "border-[var(--primary)] text-[var(--text-primary)]"
+            : "border-[var(--border-strong)] text-[var(--text-primary)]",
+      )}
+    />
   );
 }
