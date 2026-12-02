@@ -211,7 +211,9 @@ export function TabelaSimulador({
             <th className="celula-descricao largura-codigo-e-produto py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap">
               <span className="codigo-e-produto">
                 <span className="px-[var(--celula-x)]">Código</span>
-                <span className="px-[var(--celula-x)]">Produto</span>
+                <span className="px-[var(--celula-x)]" title="Clique no produto, ou F2 num campo da linha, para abrir o quadro do produto.">
+                  Produto
+                </span>
                 {/* A filial (Gabriel, 01/12/2026: "uma coluna ao lado do produto, fixa"): a TERCEIRA
                     parte da mesma célula fixa — duas colunas fixas abrem fresta (globals.css). */}
                 <span className="px-1 text-center">Filial</span>
@@ -469,12 +471,20 @@ const Linha = memo(function Linha({
     // PONTEIRO"), que o pinta célula a célula — um `hover:bg-…` aqui o dobraria nas células
     // comuns e não chegaria às que têm fundo próprio. A zebra é a do DRE, mas só em linha não
     // simulada: `odd:` tem especificidade maior e apagaria o fundo da simulada.
+    // O F2 em qualquer campo da linha abre o quadro do produto (Gabriel, 02/12/2026): o título saiu
+    // do caminho do Tab, e o teclado precisa de outro jeito de chegar ao quadro.
     <tr
       className={cn(
         "group border-b border-[var(--border)]",
         simulado ? "bg-[var(--linha-editada)]" : "odd:bg-[var(--zebra)]",
         fimDoProduto && "fim-de-produto",
       )}
+      onKeyDown={(e) => {
+        if (e.key === "F2") {
+          e.preventDefault();
+          onAbrir(chave);
+        }
+      }}
     >
       {/*
         UMA COLUNA FIXA SÓ, com o código dentro (spec de 23/11/2026, objetivo 2). Duas colunas
@@ -493,11 +503,14 @@ const Linha = memo(function Linha({
         style={simulado ? TD_FUNDO_EDITADA : undefined}
       >
         {/* O produto inteiro é o botão do quadro (D21): é onde a mão vai para "abrir o item". */}
+        {/* Fora do Tab (Gabriel, 02/12/2026): o Tab anda só pelos campos de digitação, de linha em
+            linha. Pelo teclado, o quadro abre com F2 num campo da linha. */}
         <button
           type="button"
+          tabIndex={-1}
           onClick={() => onAbrir(chave)}
           className={cn(FOCO, "codigo-e-produto w-full text-left")}
-          title={novo ? "Abrir o quadro para editar" : "Abrir o quadro do produto"}
+          title={novo ? "Abrir o quadro para editar (F2 num campo da linha)" : "Abrir o quadro do produto (F2 num campo da linha)"}
         >
           {/* A parte do código: o código do produto e, embaixo, o fornecedor (código e nome curto,
               o nome inteiro no title). No produto novo, "Simulado" (Gabriel, 24/11/2026). */}
@@ -607,8 +620,11 @@ const Linha = memo(function Linha({
               )}
             />
           )}
+          {/* Fora do Tab (Gabriel, 02/12/2026): desfaz a linha inteira, e não deve ser apertado por
+              engano no meio da digitação. Pelo mouse continua; o Esc no custo limpa o custo. */}
           <button
             type="button"
+            tabIndex={-1}
             onClick={() => onRedefinir(chave)}
             title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
             aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}

@@ -43,10 +43,10 @@ export function CascataDoPreco({
       </colgroup>
       <thead>
         <tr className="border-b border-[var(--border-strong)] text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          <th className="px-2 py-0.5 text-left">Item</th>
-          <th className="border-l border-[var(--border)] px-1 py-0.5 text-right">Alíquota</th>
-          <th className="border-l border-[var(--border)] px-1 py-0.5 text-right">Valor (R$)</th>
-          <th className="border-l border-[var(--border)] px-2 py-0.5 text-right" title="Quanto o item representa do preço de venda">
+          <th className="px-2 py-0.5 text-center align-middle">Item</th>
+          <th className="border-l border-[var(--border)] px-1 py-0.5 text-center align-middle">Alíquota</th>
+          <th className="border-l border-[var(--border)] px-1 py-0.5 text-center align-middle">Valor (R$)</th>
+          <th className="border-l border-[var(--border)] px-2 py-0.5 text-center align-middle" title="Quanto o item representa do preço de venda">
             % do Preço
           </th>
         </tr>
@@ -58,7 +58,7 @@ export function CascataDoPreco({
               <th
                 colSpan={4}
                 scope="colgroup"
-                className="px-2 py-0.5 text-left text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]"
+                className="px-2 py-0.5 text-center text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]"
               >
                 {etapa.titulo}
               </th>
@@ -124,9 +124,9 @@ export function CascataDoPreco({
 }
 
 const ETAPAS: ReadonlyArray<{ id: EtapaDaCascata; titulo: string; cor: keyof typeof COR_DA_CATEGORIA }> = [
-  { id: "custo", titulo: "1. Custo", cor: "verde" },
-  { id: "formacao", titulo: "2. Formação", cor: "vermelha" },
-  { id: "porFora", titulo: "3. Por fora", cor: "azul" },
+  { id: "custo", titulo: "Custo", cor: "verde" },
+  { id: "formacao", titulo: "Formação", cor: "vermelha" },
+  { id: "porFora", titulo: "Por fora", cor: "azul" },
   { id: "resultado", titulo: "Resultado", cor: "preco" },
 ];
 

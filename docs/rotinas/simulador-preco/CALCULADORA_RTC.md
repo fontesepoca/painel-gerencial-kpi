@@ -528,6 +528,11 @@ total da negociação, a bonificada e a verba ficam bloqueadas com a parte do pr
 base NET/GROSS e o "gera crédito" ficam no quadro. As faixas de cor andaram 3 colunas (15–20,
 21–23, 24–29). Conta: `lib/edicaoDaCompra.ts`; teste: sp30.
 
+**Teclado (Gabriel, 02/12/2026):** o Tab anda só pelos campos de digitação — Custo → Qtd. negociada →
+Qtd. bonificada → Verba → Custo da linha de baixo (Shift+Tab volta). O ↺ e o título do produto
+saíram do Tab (`tabIndex=-1`; continuam no mouse). **F2** num campo da linha abre o quadro do
+produto. O Enter no custo segue pulando de custo em custo.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

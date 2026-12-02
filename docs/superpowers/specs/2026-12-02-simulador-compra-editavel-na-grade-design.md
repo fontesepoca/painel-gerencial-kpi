@@ -31,6 +31,10 @@ como no quadro do produto: **Qtd. negociada**, **Qtd. bonificada** e **Verba (R$
   `globals.css` (12–17 → 15–20, 18–20 → 21–23, 21–26 → 24–29, nos dois temas) e o título dos grupos
   ganha +3.
 
+- **Teclado (pedido depois, 02/12/2026):** o Tab passa só pelos campos de digitação, e do último
+  desce ao custo da linha de baixo; o ↺ e o título do produto saem do Tab; **F2** num campo da linha
+  abre o quadro do produto.
+
 ## Validação
 - Teste sem banco (sp30): ler e gravar os três campos no ajuste (texto → número, vazio apaga,
   inválido não grava), a família junto com a qtd. negociada, e a célula bloqueada com total.
