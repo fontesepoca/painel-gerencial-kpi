@@ -2035,7 +2035,9 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    Totalizadores fecham cada grupo desde 30/11/2026. Mudar a ordem
    das colunas em `TabelaSimulador.tsx` exige mudar estes números. As linhas de título de grupo
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
-   próprio no `style` (linha simulada) fica com o dela. */
+   próprio no `style` (linha simulada) fica com o dela. 
+   Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra: Compra 15–18, Entrada
+   19–24, Custo 25–27, Saída 28–33, Preço 34–35 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2047,30 +2049,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 15):nth-child(-n + 20) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 23) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 15):nth-child(-n + 20) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 23) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 15):nth-child(-n + 20) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 23) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 15):nth-child(-n + 20) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 23) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2296,48 +2298,53 @@ html[data-tema="claro"] .cartao-login {
 }
 
 /* GRUPOS QUE ENCOLHEM (spec 2026-12-02-simulador-grupos-recolhiveis; Gabriel, 02/12/2026). A classe
-   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a última (a coluna-resumo: o
-   Totalizador, ou o Preço final). As células continuam na página, e o nth-child das faixas acima
-   não muda. As posições são as de `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois.
-   A coluna-resumo ganha a divisória de início de bloco, que era da primeira coluna escondida. */
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 15):nth-child(-n + 19),
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 15):nth-child(-n + 19) {
+   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a coluna que fica: a última (o
+   Totalizador, ou o Preço final) ou, nas Vendas, a primeira (o mês corrente). As células continuam
+   na página, e o nth-child das faixas acima não muda. As posições são as de
+   `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois. Quando fica a última, ela ganha a
+   divisória de início de bloco, que era da primeira coluna escondida. */
+.tabela-simulador.recolhe-vendas thead tr:nth-child(2) > th:nth-child(n + 12):nth-child(-n + 14),
+.tabela-simulador.recolhe-vendas tbody > tr > td:nth-child(n + 12):nth-child(-n + 14) {
   display: none;
 }
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(20) {
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 19):nth-child(-n + 23),
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 19):nth-child(-n + 23) {
+  display: none;
+}
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(24) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
 }
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(20) {
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(24) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco);
 }
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 21):nth-child(-n + 22),
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 21):nth-child(-n + 22) {
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 25):nth-child(-n + 26),
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 25):nth-child(-n + 26) {
   display: none;
 }
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(23) {
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(27) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
 }
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(23) {
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(27) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco);
 }
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 24):nth-child(-n + 28),
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 24):nth-child(-n + 28) {
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 28):nth-child(-n + 32),
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 28):nth-child(-n + 32) {
   display: none;
 }
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(29) {
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(33) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
 }
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(29) {
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(33) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco);
 }
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 30):nth-child(-n + 30),
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 30):nth-child(-n + 30) {
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 34):nth-child(-n + 34),
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 34):nth-child(-n + 34) {
   display: none;
 }
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(31) {
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(35) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
 }
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(31) {
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(35) {
   box-shadow: inset 2px 0 0 var(--divisor-bloco);
 }
 

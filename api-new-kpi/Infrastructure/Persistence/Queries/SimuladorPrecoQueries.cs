@@ -330,7 +330,10 @@ public static class SimuladorPrecoQueries
     /// <c>CODPROD</c> + <c>CODFILIAL</c>, então o join não repete linha (a conferir pelo Gabriel na
     /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
     /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
-    /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.</para>
+    /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.
+    /// Desde 02/12/2026 a mesma junção traz as VENDAS dos últimos meses (<c>QTVENDMES</c> = mês
+    /// corrente, <c>QTVENDMES1</c> = mês passado, até <c>QTVENDMES3</c>; spec 2026-12-02-simulador-
+    /// vendas-por-mes), também fora do <c>ROW_NUMBER</c>.</para>
     /// <para><b>Fora de linha</b> (spec 2026-12-02-simulador-fora-de-linha; Gabriel, 02/12/2026): a
     /// REGRA de quem aparece é uma linha só, na <see cref="Consulta"/> (A12, bind
     /// <c>:incluirForaDeLinha</c>, olhando a filial e o <c>OBS2 = 'FL'</c>). Aqui só se MOSTRA:
@@ -357,6 +360,10 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
+                               ES.QTVENDMES AS QTVENDMES,
+                               ES.QTVENDMES1 AS QTVENDMES1,
+                               ES.QTVENDMES2 AS QTVENDMES2,
+                               ES.QTVENDMES3 AS QTVENDMES3,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' OR NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'S' ELSE 'N'
                                END AS FORALINHA,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' AND NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'CADASTRO E FILIAL'

@@ -122,6 +122,22 @@ public class ProdutoSimulado
     /// </summary>
     public decimal? EstoqueDisponivel { get; init; }
 
+    // ── Vendas (Gabriel, 02/12/2026) ──
+    // Da mesma PCEST da filial da linha: a quantidade vendida no mês corrente (QTVENDMES) e nos três
+    // anteriores (QTVENDMES1 a 3). Nulas sem linha na PCEST.
+
+    /// <summary>Vendido no mês corrente, até hoje (<c>PCEST.QTVENDMES</c>).</summary>
+    public decimal? QtVendMes { get; init; }
+
+    /// <summary>Vendido no mês passado (<c>PCEST.QTVENDMES1</c>).</summary>
+    public decimal? QtVendMes1 { get; init; }
+
+    /// <summary>Vendido dois meses atrás (<c>PCEST.QTVENDMES2</c>).</summary>
+    public decimal? QtVendMes2 { get; init; }
+
+    /// <summary>Vendido três meses atrás (<c>PCEST.QTVENDMES3</c>).</summary>
+    public decimal? QtVendMes3 { get; init; }
+
     /// <summary>'S' se está fora de linha no cadastro (OBS2 = 'FL') ou na filial (PCPRODFILIAL); senão 'N' (02/12/2026).</summary>
     public string? ForaLinha { get; init; }
 

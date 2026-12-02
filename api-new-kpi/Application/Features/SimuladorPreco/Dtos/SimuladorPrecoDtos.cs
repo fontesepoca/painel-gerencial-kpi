@@ -99,6 +99,12 @@ public record ProdutoSimuladoDto(
     decimal? QtReserv,
     decimal? QtBloqueada,
     decimal? EstoqueDisponivel,
+    // As vendas da filial (PCEST; 02/12/2026): mês corrente e os três anteriores. Nulas sem linha
+    // na PCEST. No JSON: "qtVendMes", "qtVendMes1", "qtVendMes2" e "qtVendMes3".
+    decimal? QtVendMes,
+    decimal? QtVendMes1,
+    decimal? QtVendMes2,
+    decimal? QtVendMes3,
     // Fora de linha (02/12/2026): "S"/"N" e o motivo ("CADASTRO", "FILIAL", "CADASTRO E FILIAL" ou
     // nulo). No JSON: "foraDeLinha" e "motivoForaDeLinha".
     string? ForaDeLinha,

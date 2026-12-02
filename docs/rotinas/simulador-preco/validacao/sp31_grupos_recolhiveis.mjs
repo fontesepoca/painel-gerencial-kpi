@@ -18,6 +18,7 @@ import {
   classesDasOcultas,
   colunasAntesDoEstoque,
   foraDoPadrao,
+  rotulosDasVendas,
 } from "@/lib/gruposRecolhiveis.ts";
 
 let conferencias = 0;
@@ -33,14 +34,16 @@ function eq(obtido, esperado, descricao) {
 }
 
 const nenhum = new Set();
-const todos = new Set(["entrada", "custo", "saida", "preco"]);
+const todos = new Set(["vendas", "entrada", "custo", "saida", "preco"]);
 
 // ── 1. Os grupos, na ordem da grade, com as posições das faixas do globals.css ──
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["entrada", "custo", "saida", "preco"], "os quatro grupos, na ordem");
-eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[15, 6], [21, 3], [24, 6], [30, 2]],
-  "posições (nth-child) e tamanhos: Entrada 15–20, Custo 21–23, Saída 24–29, Preço 30–31");
-// Os grupos encostam um no outro: cada um começa onde o anterior termina.
-for (let i = 1; i < GRUPOS_RECOLHIVEIS.length; i++) {
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["vendas", "entrada", "custo", "saida", "preco"], "os cinco grupos, na ordem");
+eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[11, 4], [19, 6], [25, 3], [28, 6], [34, 2]],
+  "posições (nth-child) e tamanhos: Vendas 11–14, Entrada 19–24, Custo 25–27, Saída 28–33, Preço 34–35 (Compra 15–18 no meio)");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", "ultima", "ultima", "ultima", "ultima"],
+  "Vendas fica com o mês corrente (a primeira); os outros com o Totalizador (a última)");
+// De Entrada a Preço os grupos encostam: cada um começa onde o anterior termina.
+for (let i = 2; i < GRUPOS_RECOLHIVEIS.length; i++) {
   const a = GRUPOS_RECOLHIVEIS[i - 1];
   eq(GRUPOS_RECOLHIVEIS[i].primeira, a.primeira + a.colunas, `${GRUPOS_RECOLHIVEIS[i].id} começa logo depois de ${a.id}`);
 }
@@ -55,7 +58,8 @@ eq(colunasDoGrupo("preco", todos), 1, "Preço encolhido: só o Preço final");
 eq(colunasEscondidas(nenhum), 0, "tudo aberto: nada some");
 eq(colunasEscondidas(new Set(["entrada"])), 5, "Entrada: somem 5");
 eq(colunasEscondidas(new Set(["custo", "preco"])), 3, "Custo (2) + Preço (1)");
-eq(colunasEscondidas(todos), 5 + 2 + 5 + 1, "todos encolhidos: somem 13");
+eq(colunasEscondidas(todos), 3 + 5 + 2 + 5 + 1, "todos encolhidos: somem 16");
+eq(colunasDoGrupo("vendas", new Set(["vendas"])), 1, "Vendas encolhida: só o mês corrente");
 
 // ── 4. Alternar e as classes da tabela ──────────────────────────────────────────
 const um = alternarGrupo(nenhum, "saida");
@@ -64,6 +68,7 @@ eq([...nenhum], [], "alternar não muda o conjunto anterior (estado do React)");
 eq([...alternarGrupo(um, "saida")], [], "alternar de novo expande");
 eq(classesDosRecolhidos(nenhum), "", "sem grupo encolhido, sem classe");
 eq(classesDosRecolhidos(new Set(["preco", "entrada"])), "recolhe-entrada recolhe-preco", "classes na ordem da grade");
+eq(classesDosRecolhidos(new Set(["entrada", "vendas"])), "recolhe-vendas recolhe-entrada", "Vendas vem antes da Entrada");
 
 // ── 5. As colunas opcionais: Classe Trib, CST e NCM (menu Filtros, 02/12/2026) ──
 eq(COLUNAS_OPCIONAIS.map((c) => [c.id, c.posicao]), [["classeTrib", 4], ["cst", 5], ["ncm", 6]], "posições 4, 5 e 6");
@@ -80,6 +85,11 @@ eq(foraDoPadrao(["A", "B", "C"], false, new Set()), 0, "padrão: nada");
 eq(foraDoPadrao(["A"], false, new Set()), 1, "Giro sem todas: 1");
 eq(foraDoPadrao(["A", "B", "C"], true, new Set(["cst"])), 2, "fora de linha + CST escondido");
 eq(foraDoPadrao(["B"], true, new Set(["classeTrib", "cst", "ncm"])), 5, "tudo fora do padrão: 5");
+
+// ── 7. Os títulos das vendas: o mês corrente e os três anteriores, pelo calendário ──
+eq(rotulosDasVendas(new Date(2026, 11, 2)), ["Dez/26", "Nov/26", "Out/26", "Set/26"], "02/12/2026");
+eq(rotulosDasVendas(new Date(2027, 1, 15)), ["Fev/27", "Jan/27", "Dez/26", "Nov/26"], "a virada do ano");
+eq(rotulosDasVendas(new Date(2027, 0, 31)), ["Jan/27", "Dez/26", "Nov/26", "Out/26"], "31 de janeiro não pula fevereiro nem dezembro");
 
 console.log(`${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

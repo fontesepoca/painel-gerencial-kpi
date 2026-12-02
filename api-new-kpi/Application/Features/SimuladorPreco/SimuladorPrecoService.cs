@@ -370,5 +370,6 @@ public sealed class SimuladorPrecoService
         (int)p.Ocorrencia, p.CodFornec, p.Fornecedor, p.CClassTrib, p.Cst, p.ClasseComissao,
         p.SimplesNacional, p.CodFornecPrinc,
         p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel,
+        p.QtVendMes, p.QtVendMes1, p.QtVendMes2, p.QtVendMes3,
         p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim());
 }

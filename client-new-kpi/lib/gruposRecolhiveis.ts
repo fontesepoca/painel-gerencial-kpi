@@ -11,13 +11,24 @@ import type { Classe } from "@/types/simulador-preco";
  * os dois juntos. Teste: sp31.
  */
 
-export type GrupoRecolhivel = "entrada" | "custo" | "saida" | "preco";
+export type GrupoRecolhivel = "vendas" | "entrada" | "custo" | "saida" | "preco";
 
-export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{ id: GrupoRecolhivel; primeira: number; colunas: number }> = [
-  { id: "entrada", primeira: 15, colunas: 6 },
-  { id: "custo", primeira: 21, colunas: 3 },
-  { id: "saida", primeira: 24, colunas: 6 },
-  { id: "preco", primeira: 30, colunas: 2 },
+/**
+ * `fica`: a coluna que sobra com o grupo encolhido. As Vendas (02/12/2026) ficam com a PRIMEIRA, o
+ * mês corrente; os outros, com a ÚLTIMA (o Totalizador, ou o Preço final). Desde 02/12/2026 as
+ * Vendas (11–14) entram antes da Compra (15–18), e tudo depois andou 4 posições.
+ */
+export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
+  id: GrupoRecolhivel;
+  primeira: number;
+  colunas: number;
+  fica: "primeira" | "ultima";
+}> = [
+  { id: "vendas", primeira: 11, colunas: 4, fica: "primeira" },
+  { id: "entrada", primeira: 19, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 25, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 28, colunas: 6, fica: "ultima" },
+  { id: "preco", primeira: 34, colunas: 2, fica: "ultima" },
 ];
 
 const POR_ID = Object.fromEntries(GRUPOS_RECOLHIVEIS.map((g) => [g.id, g])) as Record<
@@ -89,4 +100,19 @@ export function classesDasOcultas(ocultas: ReadonlySet<ColunaOpcional>): string 
 export function foraDoPadrao(classes: readonly Classe[], foraDeLinha: boolean, ocultas: ReadonlySet<ColunaOpcional>): number {
   const giro = new Set(classes).size < 3 ? 1 : 0;
   return giro + (foraDeLinha ? 1 : 0) + COLUNAS_OPCIONAIS.filter((c) => ocultas.has(c.id)).length;
+}
+
+const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+/**
+ * Os títulos das colunas de Vendas (spec 2026-12-02-simulador-vendas-por-mes; opção A do Gabriel):
+ * o mês corrente e os três anteriores PELO CALENDÁRIO — `QTVENDMES`, `QTVENDMES1`, `2` e `3` da
+ * PCEST. Ex.: 02/12/2026 → Dez/26, Nov/26, Out/26, Set/26.
+ */
+export function rotulosDasVendas(hoje: Date): [string, string, string, string] {
+  const rotulo = (atras: number) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
+    return `${MESES[d.getMonth()]}/${String(d.getFullYear() % 100).padStart(2, "0")}`;
+  };
+  return [rotulo(0), rotulo(1), rotulo(2), rotulo(3)];
 }

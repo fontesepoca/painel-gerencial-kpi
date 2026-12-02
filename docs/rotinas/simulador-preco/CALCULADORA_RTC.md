@@ -551,6 +551,15 @@ fora de linha** saíram da linha dos filtros para o menu "Filtros" (ícone de tr
 O botão fica azul com a quantidade de opções fora do padrão. Tudo volta ao padrão a cada visita.
 Componente `MenuDeFiltros.tsx`; regra e contagem em `lib/gruposRecolhiveis.ts`; teste: sp31.
 
+### Vendas dos últimos meses (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-vendas-por-mes-design.md`. Grupo **Vendas (un.)** entre o
+Estoque e a Compra, da mesma `PCEST` da filial da linha (`LEFT JOIN PCEST ES` da `ConsultaPaginada`,
+fora do SQL v3 — o sp5 segue IDENTICO): `QTVENDMES` (mês corrente, até hoje), `QTVENDMES1`, `2` e
+`3`. Títulos pelo calendário (opção A do Gabriel: Dez/26, Nov/26…). Encolhe até o mês corrente. Com
+as 4 colunas, a Compra em diante andou 4 posições (Compra 15–18, Entrada 19–24, Custo 25–27, Saída
+28–33, Preço 34–35). Testes: sp15 e sp31.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

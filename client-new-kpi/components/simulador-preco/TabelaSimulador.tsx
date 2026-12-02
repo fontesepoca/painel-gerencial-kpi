@@ -25,6 +25,7 @@ import {
   colunasAntesDoEstoque,
   colunasDoGrupo,
   colunasEscondidas,
+  rotulosDasVendas,
   type ColunaOpcional,
   type GrupoRecolhivel,
 } from "@/lib/gruposRecolhiveis";
@@ -84,7 +85,8 @@ const TH_GRUPO =
 // Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
-const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 4 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
+// Vendas 4 desde 02/12/2026 (PCEST.QTVENDMES a QTVENDMES3), entre o Estoque e a Compra.
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 4 + 4 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
 const SEM_OCULTAS: ReadonlySet<ColunaOpcional> = new Set();
@@ -191,6 +193,8 @@ export function TabelaSimulador({
   // A coluna fixa do produto também encolhe (02/12/2026): fica o código, o fornecedor e a filial;
   // some o nome, que vai para a dica do produto. Nenhuma coluna some: o colSpan não muda.
   const [produtoRecolhido, setProdutoRecolhido] = useState(false);
+  // Os títulos das vendas pelo calendário (opção A do Gabriel, 02/12/2026): Dez/26, Nov/26…
+  const meses = rotulosDasVendas(new Date());
   return (
     // O invólucro existe só para a TELA DE ESPERA POR CIMA (Gabriel, 24/11/2026): ela fica fora da
     // área que rola e fora do esmaecido. Ele repassa o `flex-1 min-h-0` para a `.tabela-rolagem`
@@ -221,6 +225,15 @@ export function TabelaSimulador({
             <th colSpan={colunasAntesDoEstoque(ocultas)} style={TH_FUNDO_GRUPO} />
             {/* O estoque da filial, da PCEST (Gabriel, 01/12/2026): antes da Compra. Grupo neutro. */}
             <th colSpan={4} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Estoque</th>
+            {/* As vendas da filial (PCEST, 02/12/2026): grupo neutro, como o Estoque; encolhe até o mês corrente. */}
+            <th colSpan={colunasDoGrupo("vendas", recolhidos)} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
+              <TituloRecolhivel
+                texto="Vendas (un.)"
+                recolhido={recolhidos.has("vendas")}
+                onAlternar={() => alternar("vendas")}
+                dicas={["Expandir Vendas: mostrar os quatro meses", "Encolher Vendas: ficar só com o mês corrente"]}
+              />
+            </th>
             <th colSpan={4} className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
             {/* As cores das faixas de mês do DRE (Gabriel, 30/11/2026): Entrada verde, Custo
                 vermelho (o rosa do DRE) e Saída azul. Sem o
@@ -282,6 +295,14 @@ export function TabelaSimulador({
             >
               Estoque disp.
             </th>
+            {/* Vendas (02/12/2026): QTVENDMES (mês corrente, até hoje) e QTVENDMES1 a 3. */}
+            <th className={cn(TH_NUM, "col-bloco")} title="Vendido na filial no mês corrente, até hoje (PCEST.QTVENDMES).">
+              {meses[0]}
+              <span className="block font-normal normal-case tracking-normal">até hoje</span>
+            </th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial no mês passado (PCEST.QTVENDMES1).">{meses[1]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial dois meses atrás (PCEST.QTVENDMES2).">{meses[2]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial três meses atrás (PCEST.QTVENDMES3).">{meses[3]}</th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
                 digitado: só a célula sem edição mostra a última compra (VLULTPCOMPRA). */}
@@ -628,6 +649,12 @@ const Linha = memo(function Linha({
       >
         {quantidade(p.estoqueDisponivel)}
       </td>
+
+      {/* ── Vendas da filial (PCEST, 02/12/2026). Nulo e produto novo: em branco. ── */}
+      <td className={cn(TD_NUM, "col-bloco text-[var(--text-primary)]")}>{quantidade(p.qtVendMes)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes1)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes2)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes3)}</td>
 
       {/* ── Compra: o único campo editável da célula (D10) ── */}
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
