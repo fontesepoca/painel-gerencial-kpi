@@ -207,7 +207,7 @@ public sealed class SimuladorPrecoService
         if (!semResultado)
         {
             (linhas, totalProdutos, totalLinhas) = await _repositorio.ConsultarPaginaAsync(
-                pares, fornecedores, matricula,
+                pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
                 filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
         }
 
@@ -369,5 +369,7 @@ public sealed class SimuladorPrecoService
         p.Margem, p.PercIcmsSaid, p.PerPisSaid, p.PerCofinsSaid, p.Indice, p.PrFuturo, p.PrFinal,
         (int)p.Ocorrencia, p.CodFornec, p.Fornecedor, p.CClassTrib, p.Cst, p.ClasseComissao,
         p.SimplesNacional, p.CodFornecPrinc,
-        p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel);
+        p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel,
+        p.QtVendMes, p.QtVendMes1, p.QtVendMes2, p.QtVendMes3,
+        p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim());
 }

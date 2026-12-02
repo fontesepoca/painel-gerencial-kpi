@@ -24,7 +24,9 @@ public record SimuladorPrecoFiltroDto(
     string? Busca = null,
     IReadOnlyList<string>? Classes = null,
     IReadOnlyList<string>? Codigos = null,
-    int? NumRegiao = null);
+    int? NumRegiao = null,
+    // Fora de linha (02/12/2026): falso (padrão) = só os em linha; verdadeiro = todos.
+    bool IncluirForaDeLinha = false);
 
 /// <summary>
 /// Uma linha do simulador. <b>É o contrato da tela, não o SQL</b>: quando a v2 do SQL trocar
@@ -96,7 +98,17 @@ public record ProdutoSimuladoDto(
     decimal? QtEstGer,
     decimal? QtReserv,
     decimal? QtBloqueada,
-    decimal? EstoqueDisponivel);
+    decimal? EstoqueDisponivel,
+    // As vendas da filial (PCEST; 02/12/2026): mês corrente e os três anteriores. Nulas sem linha
+    // na PCEST. No JSON: "qtVendMes", "qtVendMes1", "qtVendMes2" e "qtVendMes3".
+    decimal? QtVendMes,
+    decimal? QtVendMes1,
+    decimal? QtVendMes2,
+    decimal? QtVendMes3,
+    // Fora de linha (02/12/2026): "S"/"N" e o motivo ("CADASTRO", "FILIAL", "CADASTRO E FILIAL" ou
+    // nulo). No JSON: "foraDeLinha" e "motivoForaDeLinha".
+    string? ForaDeLinha,
+    string? MotivoForaDeLinha);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A

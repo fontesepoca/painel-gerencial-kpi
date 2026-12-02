@@ -8,7 +8,9 @@ import {
 } from "@/components/simulador-preco/FiltrosSimulador";
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { AcoesDaSimulacao, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
-import { TabelaSimulador } from "@/components/simulador-preco/TabelaSimulador";
+import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
+import { gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import type { ColunaOpcional } from "@/lib/gruposRecolhiveis";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
@@ -130,6 +132,10 @@ export default function SimuladorPrecoPage() {
    * no meio da digitação. Nulo = desligado.
    */
   const [soSimulados, setSoSimulados] = useState<string[] | null>(null);
+  /** "Fora de linha" (02/12/2026): falso = "Não", o padrão — só os produtos em linha. */
+  const [foraDeLinha, setForaDeLinha] = useState(false);
+  // Classe Trib, CST e NCM escondidas pelo menu "Filtros" (02/12/2026). Tudo à vista a cada visita.
+  const [colunasOcultas, setColunasOcultas] = useState<ReadonlySet<ColunaOpcional>>(() => new Set());
   const [pagina, setPagina] = useState(1);
   const [quadro, setQuadro] = useState<Quadro>(null);
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
@@ -167,8 +173,9 @@ export default function SimuladorPrecoPage() {
         busca: buscaAtrasada === "" ? null : buscaAtrasada,
         classes: classesParaApi(classes),
         codigos: soSimulados,
+        incluirForaDeLinha: foraDeLinha,
       },
-    [aplicado, pagina, buscaAtrasada, classes, soSimulados],
+    [aplicado, pagina, buscaAtrasada, classes, soSimulados, foraDeLinha],
   );
   const consulta = usePaginaSimulador(pedido);
   const dados = consulta.data?.pagina;
@@ -355,6 +362,12 @@ export default function SimuladorPrecoPage() {
     [ajustar],
   );
   const redefinir = useCallback((chave: string) => ajustar(chave, () => undefined), [ajustar]);
+  /** Qtd. negociada, qtd. bonificada e verba (R$/un) direto na grade (02/12/2026): os campos da Reforma. */
+  const mudarCampoDaCompra = useCallback(
+    (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) =>
+      ajustar(chave, (a) => gravarCampoDaCompra(a, campo, valor, familia)),
+    [ajustar],
+  );
   const abrir = useCallback((chave: string) => setQuadro({ tipo: "existente", chave }), []);
 
   const removerNovo = useCallback(
@@ -464,6 +477,21 @@ export default function SimuladorPrecoPage() {
   const temNovos = simulacao.novos.length > 0 || novosNaTela.length > 0;
   const temAlgoParaLimpar = temEdicoes || temNovos;
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
+  // As células da Compra bloqueadas pelos totais da negociação, linha a linha (02/12/2026).
+  const travasDaCompra = useMemo(() => {
+    const travas: Record<string, TravasDaCompra> = {};
+    for (const l of linhas) {
+      if (!l.consulta) continue;
+      const ajustesDaConsulta = ajustesPorConsulta[l.consulta] ?? {};
+      const totaisDaConsulta = totaisPorConsulta[l.consulta] ?? {};
+      const bonificada = travaDaCompra("qtdBonificada", l.linha, ajustesDaConsulta, totaisDaConsulta);
+      const verba = travaDaCompra("verbaFixa", l.linha, ajustesDaConsulta, totaisDaConsulta);
+      if (bonificada || verba) {
+        travas[l.chave] = { ...(bonificada ? { qtdBonificada: bonificada } : {}), ...(verba ? { verbaFixa: verba } : {}) };
+      }
+    }
+    return travas;
+  }, [linhas, ajustesPorConsulta, totaisPorConsulta]);
   const linhaDoQuadro = quadro?.tipo === "existente" ? linhas.find((l) => l.chave === quadro.chave) : undefined;
   const consultaDoQuadro = linhaDoQuadro?.consulta ?? null;
   const novoDoQuadro = quadro?.tipo === "novo" && quadro.id ? novosNaTela.find((n) => n.id === quadro.id) : undefined;
@@ -505,6 +533,13 @@ export default function SimuladorPrecoPage() {
                     setClasses(novas);
                     setPagina(1);
                   }}
+                  foraDeLinha={foraDeLinha}
+                  onForaDeLinha={(incluir) => {
+                    setForaDeLinha(incluir);
+                    setPagina(1);
+                  }}
+                  colunasOcultas={colunasOcultas}
+                  onColunasOcultas={setColunasOcultas}
                   simulados={simulados}
                   codigos={codigos}
                   soSimuladosLigado={soSimulados !== null}
@@ -563,6 +598,7 @@ export default function SimuladorPrecoPage() {
                     : null,
                 regioes: regioesDaConsulta,
                 regiaoEscolhida,
+                comForaDeLinha: foraDeLinha,
               }}
               simulados={simulados}
               paginacao={
@@ -673,6 +709,9 @@ export default function SimuladorPrecoPage() {
             onRemoverNovo={removerNovo}
             reforma={contextoReforma}
             reformaPorFilial={reformaPorFilial}
+            travasDaCompra={travasDaCompra}
+            colunasOcultas={colunasOcultas}
+            onCampoDaCompra={mudarCampoDaCompra}
             rotuloDoCenario={definicaoDoCenario.rotulo}
           />
         )}

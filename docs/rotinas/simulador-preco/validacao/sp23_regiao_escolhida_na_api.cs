@@ -224,7 +224,7 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
     }
 
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
-        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
+        IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
         string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
     {
         foreach (var par in pares)

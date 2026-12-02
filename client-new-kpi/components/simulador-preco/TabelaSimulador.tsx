@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma, COLUNAS_DA_REFORMA } from "@/components/simulador-preco/CelulasReforma";
@@ -16,6 +16,19 @@ import {
   valoresDaSaida,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { lerCampoDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
+import {
+  alternarGrupo,
+  classesDasOcultas,
+  classesDosRecolhidos,
+  colunasAntesDoEstoque,
+  colunasDoGrupo,
+  colunasEscondidas,
+  rotulosDasVendas,
+  type ColunaOpcional,
+  type GrupoRecolhivel,
+} from "@/lib/gruposRecolhiveis";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -71,9 +84,12 @@ const TH_GRUPO =
  */
 // Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
-const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 1 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
+// Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
+// Vendas 4 desde 02/12/2026 (PCEST.QTVENDMES a QTVENDMES3), entre o Estoque e a Compra.
+const COLUNAS_DEPOIS_DO_PRODUTO = 2 + 3 + 4 + 4 + 4 + 6 + 3 + 6 + 2 + COLUNAS_DA_REFORMA;
 /** A tabela inteira: a coluna do Produto e as de depois. */
 const TOTAL_DE_COLUNAS = 1 + COLUNAS_DEPOIS_DO_PRODUTO;
+const SEM_OCULTAS: ReadonlySet<ColunaOpcional> = new Set();
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 /** Foco de teclado visível em todo botão da tabela (o piso de acessibilidade da spec). */
@@ -116,6 +132,9 @@ export function TabelaSimulador({
   onRemoverNovo,
   reforma,
   reformaPorFilial,
+  travasDaCompra,
+  onCampoDaCompra,
+  colunasOcultas,
   rotuloDoCenario,
   carregando = false,
   className,
@@ -152,6 +171,11 @@ export function TabelaSimulador({
    * da filial. A linha usa o da sua filial; sem ele (produto novo), o `reforma`.
    */
   reformaPorFilial?: Readonly<Record<string, ContextoReforma>>;
+  /** As células da Compra bloqueadas pelos totais, por chave de linha (02/12/2026). */
+  travasDaCompra?: Readonly<Record<string, TravasDaCompra>>;
+  onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
+  /** Classe Trib, CST e NCM escondidas pelo menu "Filtros" (02/12/2026). */
+  colunasOcultas?: ReadonlySet<ColunaOpcional>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
@@ -160,6 +184,17 @@ export function TabelaSimulador({
 }) {
   // Várias filiais na página (01/12/2026): só então o grupo de cada produto ganha divisória.
   const variasFiliais = new Set(linhas.map((l) => l.produto.codFilial)).size > 1;
+  // Os grupos encolhidos (Gabriel, 02/12/2026: "sanfonar"). Começa tudo aberto a cada visita: nada
+  // fica no navegador. Só a classe da tabela troca — as linhas nem re-renderizam (globals.css).
+  const [recolhidos, setRecolhidos] = useState<ReadonlySet<GrupoRecolhivel>>(() => new Set());
+  const alternar = (grupo: GrupoRecolhivel) => setRecolhidos((r) => alternarGrupo(r, grupo));
+  const ocultas = colunasOcultas ?? SEM_OCULTAS;
+  const colunasVisiveis = TOTAL_DE_COLUNAS - colunasEscondidas(recolhidos, ocultas);
+  // A coluna fixa do produto também encolhe (02/12/2026): fica o código, o fornecedor e a filial;
+  // some o nome, que vai para a dica do produto. Nenhuma coluna some: o colSpan não muda.
+  const [produtoRecolhido, setProdutoRecolhido] = useState(false);
+  // Os títulos das vendas pelo calendário (opção A do Gabriel, 02/12/2026): Dez/26, Nov/26…
+  const meses = rotulosDasVendas(new Date());
   return (
     // O invólucro existe só para a TELA DE ESPERA POR CIMA (Gabriel, 24/11/2026): ela fica fora da
     // área que rola e fora do esmaecido. Ele repassa o `flex-1 min-h-0` para a `.tabela-rolagem`
@@ -175,22 +210,47 @@ export function TabelaSimulador({
       )}
     >
       {/* `tabela-simulador`: as faixas de cor de Entrada, Custo e Saída (globals.css, 30/11/2026). */}
-      <table className="tabela-simulador w-full border-collapse text-[length:var(--fs-base)]">
+      <table className={cn("tabela-simulador w-full border-collapse text-[length:var(--fs-base)]", classesDosRecolhidos(recolhidos), classesDasOcultas(ocultas), produtoRecolhido && "recolhe-produto")}>
         <thead>
           <tr className="border-b border-[var(--border)]">
-            <th className="celula-descricao largura-codigo-e-produto" style={TH_FUNDO_GRUPO} />
+            <th className={cn(TH_GRUPO, "celula-descricao largura-codigo-e-produto")} style={TH_FUNDO_GRUPO}>
+              <TituloRecolhivel
+                texto="Produto"
+                recolhido={produtoRecolhido}
+                onAlternar={() => setProdutoRecolhido((r) => !r)}
+                dicas={["Expandir: mostrar o nome do produto", "Encolher: ficar só com código, fornecedor e filial (o nome vai para a dica)"]}
+              />
+            </th>
             {/* Sobre as duas classes, Classe Trib., CST e NCM · Tributação: sem título de grupo. */}
-            <th colSpan={5} style={TH_FUNDO_GRUPO} />
+            <th colSpan={colunasAntesDoEstoque(ocultas)} style={TH_FUNDO_GRUPO} />
             {/* O estoque da filial, da PCEST (Gabriel, 01/12/2026): antes da Compra. Grupo neutro. */}
             <th colSpan={4} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>Estoque</th>
-            <th className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
+            {/* As vendas da filial (PCEST, 02/12/2026): grupo neutro, como o Estoque; encolhe até o mês corrente. */}
+            <th colSpan={colunasDoGrupo("vendas", recolhidos)} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
+              <TituloRecolhivel
+                texto="Vendas (un.)"
+                recolhido={recolhidos.has("vendas")}
+                onAlternar={() => alternar("vendas")}
+                dicas={["Expandir Vendas: mostrar os quatro meses", "Encolher Vendas: ficar só com o mês corrente"]}
+              />
+            </th>
+            <th colSpan={4} className={cn(TH_GRUPO, "col-bloco text-[var(--primary)]")} style={TH_FUNDO_COMPRA}>Compra</th>
             {/* As cores das faixas de mês do DRE (Gabriel, 30/11/2026): Entrada verde, Custo
                 vermelho (o rosa do DRE) e Saída azul. Sem o
                 `style` de fundo, que por ser inline venceria a faixa. */}
-            <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-2")}>Entrada</th>
-            <th colSpan={3} className={cn(TH_GRUPO, "col-bloco faixa-mes-1")}>Custo</th>
-            <th colSpan={6} className={cn(TH_GRUPO, "col-bloco faixa-mes-3")}>Saída</th>
-            <th colSpan={2} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>Preço</th>
+            {/* A setinha encolhe o grupo até a coluna-resumo e expande de volta (02/12/2026). */}
+            <th colSpan={colunasDoGrupo("entrada", recolhidos)} className={cn(TH_GRUPO, "col-bloco faixa-mes-2")}>
+              <TituloRecolhivel texto="Entrada" recolhido={recolhidos.has("entrada")} onAlternar={() => alternar("entrada")} />
+            </th>
+            <th colSpan={colunasDoGrupo("custo", recolhidos)} className={cn(TH_GRUPO, "col-bloco faixa-mes-1")}>
+              <TituloRecolhivel texto="Custo" recolhido={recolhidos.has("custo")} onAlternar={() => alternar("custo")} />
+            </th>
+            <th colSpan={colunasDoGrupo("saida", recolhidos)} className={cn(TH_GRUPO, "col-bloco faixa-mes-3")}>
+              <TituloRecolhivel texto="Saída" recolhido={recolhidos.has("saida")} onAlternar={() => alternar("saida")} />
+            </th>
+            <th colSpan={colunasDoGrupo("preco", recolhidos)} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>
+              <TituloRecolhivel texto="Preço" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} />
+            </th>
             {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das colunas de hoje,
                 que não mudam. O título leva o cenário: o número muda com ele. */}
             <th colSpan={COLUNAS_DA_REFORMA} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
@@ -203,7 +263,9 @@ export function TabelaSimulador({
             <th className="celula-descricao largura-codigo-e-produto py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap">
               <span className="codigo-e-produto">
                 <span className="px-[var(--celula-x)]">Código</span>
-                <span className="px-[var(--celula-x)]">Produto</span>
+                <span className="px-[var(--celula-x)]" title="Clique no produto, ou F2 num campo da linha, para abrir o quadro do produto.">
+                  Produto
+                </span>
                 {/* A filial (Gabriel, 01/12/2026: "uma coluna ao lado do produto, fixa"): a TERCEIRA
                     parte da mesma célula fixa — duas colunas fixas abrem fresta (globals.css). */}
                 <span className="px-1 text-center">Filial</span>
@@ -233,6 +295,14 @@ export function TabelaSimulador({
             >
               Estoque disp.
             </th>
+            {/* Vendas (02/12/2026): QTVENDMES (mês corrente, até hoje) e QTVENDMES1 a 3. */}
+            <th className={cn(TH_NUM, "col-bloco")} title="Vendido na filial no mês corrente, até hoje (PCEST.QTVENDMES).">
+              {meses[0]}
+              <span className="block font-normal normal-case tracking-normal">até hoje</span>
+            </th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial no mês passado (PCEST.QTVENDMES1).">{meses[1]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial dois meses atrás (PCEST.QTVENDMES2).">{meses[2]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial três meses atrás (PCEST.QTVENDMES3).">{meses[3]}</th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
                 digitado: só a célula sem edição mostra a última compra (VLULTPCOMPRA). */}
@@ -243,6 +313,22 @@ export function TabelaSimulador({
             >
               Custo de compra
               <span className="block font-normal normal-case tracking-normal">últ. compra ou digitado</span>
+            </th>
+            {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação. Sem quantidades: sem rateio da bonificação.">
+              Qtd.
+              <br />
+              negociada
+            </th>
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades que vêm de graça. Com bonificação total na família, vem da divisão e fica bloqueada.">
+              Qtd.
+              <br />
+              bonificada
+            </th>
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="Verba fixa por unidade, em R$. A verba em % e a base NET/GROSS ficam no quadro do produto.">
+              Verba
+              <br />
+              (R$/un)
             </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
@@ -276,7 +362,7 @@ export function TabelaSimulador({
         <tbody>
           {novos.length > 0 && (
             <>
-              <TituloDoGrupo texto={`Produtos novos simulados (${novos.length})`} />
+              <TituloDoGrupo texto={`Produtos novos simulados (${novos.length})`} colunas={colunasVisiveis} />
               {novos.map(({ produto, chave }) => (
                 <Linha
                   key={chave}
@@ -296,9 +382,9 @@ export function TabelaSimulador({
                   {/* Um respiro entre os grupos: o comprador não confunde produto novo com produto
                       da consulta (spec salvar-limpar, 23/11/2026). */}
                   <tr aria-hidden="true">
-                    <td colSpan={TOTAL_DE_COLUNAS} className="h-5 border-0 p-0" style={{ backgroundColor: "var(--surface-1)" }} />
+                    <td colSpan={colunasVisiveis} className="h-5 border-0 p-0" style={{ backgroundColor: "var(--surface-1)" }} />
                   </tr>
-                  <TituloDoGrupo texto="Produtos da consulta" />
+                  <TituloDoGrupo texto="Produtos da consulta" colunas={colunasVisiveis} />
                 </>
               )}
             </>
@@ -316,6 +402,8 @@ export function TabelaSimulador({
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
               reforma={(produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma}
+              travas={travasDaCompra?.[chave]}
+              onCampoDaCompra={onCampoDaCompra}
             />
           ))}
         </tbody>
@@ -341,10 +429,11 @@ export function TabelaSimulador({
  * célula é `text-left`: com `text-center` o texto nasceria no meio da tabela inteira, fora da
  * vista numa tela estreita. Fundo por `backgroundColor` (ver o topo do arquivo).
  */
-function TituloDoGrupo({ texto }: { texto: string }) {
+function TituloDoGrupo({ texto, colunas }: { texto: string; colunas: number }) {
   return (
     <tr className="border-b border-[var(--border-strong)]">
-      <th scope="colgroup" colSpan={TOTAL_DE_COLUNAS} className={cn(TH_GRUPO, "text-left")} style={TD_FUNDO_SIMULADA}>
+      {/* `colunas`: as visíveis — com grupo encolhido, um colSpan maior criaria colunas fantasmas. */}
+      <th scope="colgroup" colSpan={colunas} className={cn(TH_GRUPO, "text-left")} style={TD_FUNDO_SIMULADA}>
         <span className="sticky left-1/2 inline-block -translate-x-1/2">{texto}</span>
       </th>
     </tr>
@@ -365,6 +454,8 @@ const Linha = memo(function Linha({
   onAbrir,
   reforma: contexto,
   fimDoProduto = false,
+  travas,
+  onCampoDaCompra,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -381,6 +472,10 @@ const Linha = memo(function Linha({
    * marcada, e o grupo do produto se lê junto. Com uma filial só, nunca.
    */
   fimDoProduto?: boolean;
+  /** As células da Compra bloqueadas pelos totais da negociação (02/12/2026). */
+  travas?: TravasDaCompra;
+  /** Grava qtd. negociada, qtd. bonificada ou verba (R$/un) — nulo apaga. */
+  onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -437,12 +532,20 @@ const Linha = memo(function Linha({
     // PONTEIRO"), que o pinta célula a célula — um `hover:bg-…` aqui o dobraria nas células
     // comuns e não chegaria às que têm fundo próprio. A zebra é a do DRE, mas só em linha não
     // simulada: `odd:` tem especificidade maior e apagaria o fundo da simulada.
+    // O F2 em qualquer campo da linha abre o quadro do produto (Gabriel, 02/12/2026): o título saiu
+    // do caminho do Tab, e o teclado precisa de outro jeito de chegar ao quadro.
     <tr
       className={cn(
         "group border-b border-[var(--border)]",
         simulado ? "bg-[var(--linha-editada)]" : "odd:bg-[var(--zebra)]",
         fimDoProduto && "fim-de-produto",
       )}
+      onKeyDown={(e) => {
+        if (e.key === "F2") {
+          e.preventDefault();
+          onAbrir(chave);
+        }
+      }}
     >
       {/*
         UMA COLUNA FIXA SÓ, com o código dentro (spec de 23/11/2026, objetivo 2). Duas colunas
@@ -456,16 +559,21 @@ const Linha = memo(function Linha({
       <td
         className={cn(
           "py-[var(--celula-y)] align-top celula-descricao largura-codigo-e-produto",
-          simulado && "shadow-[inset_4px_0_0_var(--primary)]",
+          // A marca da simulada mora no globals.css (`marca-simulada`): a célula fixa tem também a
+          // divisória da direita, e box-shadow não soma entre regras (02/12/2026).
+          simulado && "marca-simulada",
         )}
         style={simulado ? TD_FUNDO_EDITADA : undefined}
       >
         {/* O produto inteiro é o botão do quadro (D21): é onde a mão vai para "abrir o item". */}
+        {/* Fora do Tab (Gabriel, 02/12/2026): o Tab anda só pelos campos de digitação, de linha em
+            linha. Pelo teclado, o quadro abre com F2 num campo da linha. */}
         <button
           type="button"
+          tabIndex={-1}
           onClick={() => onAbrir(chave)}
           className={cn(FOCO, "codigo-e-produto w-full text-left")}
-          title={novo ? "Abrir o quadro para editar" : "Abrir o quadro do produto"}
+          title={`${p.descricao}\n${novo ? "Abrir o quadro para editar" : "Abrir o quadro do produto"} (F2 num campo da linha)`}
         >
           {/* A parte do código: o código do produto e, embaixo, o fornecedor (código e nome curto,
               o nome inteiro no title). No produto novo, "Simulado" (Gabriel, 24/11/2026). */}
@@ -542,6 +650,12 @@ const Linha = memo(function Linha({
         {quantidade(p.estoqueDisponivel)}
       </td>
 
+      {/* ── Vendas da filial (PCEST, 02/12/2026). Nulo e produto novo: em branco. ── */}
+      <td className={cn(TD_NUM, "col-bloco text-[var(--text-primary)]")}>{quantidade(p.qtVendMes)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes1)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes2)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes3)}</td>
+
       {/* ── Compra: o único campo editável da célula (D10) ── */}
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-center gap-1">
@@ -575,8 +689,11 @@ const Linha = memo(function Linha({
               )}
             />
           )}
+          {/* Fora do Tab (Gabriel, 02/12/2026): desfaz a linha inteira, e não deve ser apertado por
+              engano no meio da digitação. Pelo mouse continua; o Esc no custo limpa o custo. */}
           <button
             type="button"
+            tabIndex={-1}
             onClick={() => onRedefinir(chave)}
             title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
             aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
@@ -598,6 +715,19 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
         )}
       </td>
+      {/* Qtd. negociada, qtd. bonificada e verba (R$/un), editáveis (Gabriel, 02/12/2026). Produto novo: vazio. */}
+      {(["qtdComprada", "qtdBonificada", "verbaFixa"] as const).map((campo) => (
+        <td key={campo} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
+          {novo ? null : (
+            <CelulaDaCompra
+              rotulo={`${ROTULO_DA_COMPRA[campo]} do produto ${p.codProd}`}
+              gravado={ajuste?.reforma?.[campo] ?? null}
+              trava={travas?.[campo] ?? null}
+              onGravar={(valor) => onCampoDaCompra?.(chave, campo, valor, familiaDoProduto(p))}
+            />
+          )}
+        </td>
+      ))}
 
       {/* ── Entrada ── */}
       <ValorEPercentual valor={vl("vlIpi")} percentual={pc.percIpi} trocado={trocado("percIpi")} original={p.percIpi} bloco />
@@ -754,5 +884,118 @@ function ValorEPercentual({
         {percentual(pct)}
       </div>
     </td>
+  );
+}
+
+/** As células da Compra bloqueadas pelos totais (só bonificada e verba podem bloquear). */
+export type TravasDaCompra = Partial<Record<CampoDaCompra, { valor: number; dica: string }>>;
+
+const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
+  qtdComprada: "Quantidade negociada",
+  qtdBonificada: "Quantidade bonificada",
+  verbaFixa: "Verba por unidade",
+};
+
+const NUMERO_DA_COMPRA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
+
+/**
+ * Uma célula editável da Compra (02/12/2026). Enquanto a pessoa digita, a célula guarda o TEXTO;
+ * fora do foco, mostra o número gravado. Texto válido grava na hora (o preço da linha recalcula);
+ * inválido fica em vermelho e não grava; vazio apaga (volta ao padrão, zero); Esc limpa. Com total
+ * da negociação, a célula fica bloqueada e mostra a parte do produto.
+ */
+function CelulaDaCompra({
+  rotulo,
+  gravado,
+  trava,
+  onGravar,
+}: {
+  rotulo: string;
+  gravado: number | null;
+  trava: { valor: number; dica: string } | null;
+  onGravar: (valor: number | null) => void;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const exibido = gravado === null ? "" : NUMERO_DA_COMPRA.format(gravado).replace(/\./g, "");
+  const lido = texto === null ? null : lerCampoDaCompra(texto);
+  const invalido = lido !== null && Number.isNaN(lido);
+  if (trava) {
+    return (
+      <span
+        title={trava.dica}
+        className="tabular block w-[6em] cursor-help rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] px-2 py-1 text-right text-[var(--text-secondary)]"
+      >
+        {NUMERO_DA_COMPRA.format(trava.valor)}
+      </span>
+    );
+  }
+  return (
+    <input
+      aria-label={rotulo}
+      aria-invalid={invalido}
+      inputMode="decimal"
+      value={texto ?? exibido}
+      placeholder="0"
+      onFocus={() => setTexto(exibido)}
+      onBlur={() => setTexto(null)}
+      onChange={(e) => {
+        const novo = e.target.value;
+        setTexto(novo);
+        const valor = lerCampoDaCompra(novo);
+        if (valor === null || !Number.isNaN(valor)) onGravar(valor);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setTexto("");
+          onGravar(null);
+        }
+      }}
+      className={cn(
+        "tabular h-8 w-[6em] rounded-[var(--radius-sm)] border bg-[var(--surface-1)] px-2 text-right",
+        "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+        invalido
+          ? "border-[var(--negative)] text-[var(--negative)]"
+          : gravado !== null && gravado !== 0
+            ? "border-[var(--primary)] text-[var(--text-primary)]"
+            : "border-[var(--border-strong)] text-[var(--text-primary)]",
+      )}
+    />
+  );
+}
+
+/**
+ * O título de um grupo que encolhe (02/12/2026): o nome e a setinha (▾ aberto, ▸ encolhido), num
+ * botão só. Fora do Tab — o Tab da grade anda só pelos campos de digitação; o mouse alterna.
+ */
+function TituloRecolhivel({
+  texto,
+  recolhido,
+  onAlternar,
+  dicas,
+}: {
+  texto: string;
+  recolhido: boolean;
+  onAlternar: () => void;
+  /** [ao expandir, ao encolher]; sem elas, as dos grupos de colunas. */
+  dicas?: readonly [string, string];
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-expanded={!recolhido}
+      onClick={onAlternar}
+      title={
+        dicas
+          ? dicas[recolhido ? 0 : 1]
+          : recolhido
+            ? `Expandir ${texto}: mostrar todas as colunas`
+            : `Encolher ${texto}: ficar só com o total`
+      }
+      className={cn(FOCO, "inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-[var(--primary)]")}
+    >
+      <span aria-hidden className="inline-block w-3 text-center">{recolhido ? "▸" : "▾"}</span>
+      {texto}
+    </button>
   );
 }

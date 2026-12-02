@@ -19,6 +19,8 @@
 //        API o faz na ConsultaPaginada (26/11/2026).
 //   A10 — os ROUND de 3 casas viram 6 (Gabriel, 01/12/2026: o Winthor calcula com 6 casas; a
 //        tela mostra 4). São as 11 colunas de valor; o ÍNDICE já era 6.
+//   A12 — fora de linha (02/12/2026): NVL(PF.FORALINHA,'XX') = 'N' vira a regra dos dois campos
+//        (filial e OBS2 = 'FL'), condicional pelo bind :incluirForaDeLinha.
 //   A11 — várias filiais (01/12/2026): TP.NUMREGIAO = :NUMREGIAO e E.CODFILIAL IN (:CODFILIAL) viram
 //        os testes do par (:pares, ",7:90,27:12,") e da lista (:filiais, ",7,27,").
 //
@@ -81,6 +83,11 @@ const trocasA11 = [
   ["TP.NUMREGIAO = :NUMREGIAO",
     "INSTR(:pares, ',' || TO_CHAR(E.CODFILIAL) || ':' || TO_CHAR(TP.NUMREGIAO) || ',') > 0"],
   ["E.CODFILIAL IN (:CODFILIAL)", "INSTR(:filiais, ',' || TO_CHAR(E.CODFILIAL) || ',') > 0"],
+  // A12 (02/12/2026, spec 2026-12-02-simulador-fora-de-linha): a regra de fora de linha num lugar
+  // só, olhando a filial (PCPRODFILIAL) e o cadastro (PCPRODUT.OBS2 = 'FL'). "Não" = em linha nos
+  // dois; "Sim" = todos.
+  ["NVL(PF.FORALINHA,'XX') = 'N'",
+    "(:incluirForaDeLinha = 'S' OR (NVL(PF.FORALINHA,'XX') = 'N' AND NVL(TRIM(P.OBS2),'-') <> 'FL'))"],
 ];
 for (const [de, para] of trocasA11) {
   if (r.split(de).length !== 2) {
@@ -110,7 +117,7 @@ const esperado = norm(r);
 const constante = norm(cs);
 
 if (constante.includes(esperado)) {
-  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""}, A10 e A11 (${m} matrícula(s)).`);
+  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""}, A10, A11 e A12 (${m} matrícula(s)).`);
 } else {
   // Onde começa a divergir: o maior prefixo da referência que a constante contém.
   let lo = 0, hi = esperado.length;

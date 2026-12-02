@@ -89,6 +89,14 @@ if (paginada !== undefined) {
     "o DENSE_RANK é de um SELECT por fora do filtrado (numera só o que passou nos filtros)");
   ok(!/OFFSET/.test(p), "sem OFFSET/FETCH: a página corta por RANKPRODUTO");
 
+  // Fora de linha (02/12/2026): a paginada só MOSTRA — a regra é da Consulta (A12).
+  ok(/LEFT JOIN PCPRODFILIAL PF2 ON PF2\.CODPROD = C\.CODPROD AND PF2\.CODFILIAL = C\.CODFILIAL\b/.test(p),
+    "a PCPRODFILIAL entra por LEFT JOIN pela chave (produto + filial)");
+  ok(/AS FORALINHA\b/.test(p) && /AS MOTIVOFORALINHA\b/.test(p), "as colunas FORALINHA e MOTIVOFORALINHA existem");
+  ok(/TRIM\(PP\.OBS2\) = 'FL'/.test(p) && /NVL\(PF2\.FORALINHA,'XX'\) <> 'N'/.test(p),
+    "a coluna olha os dois campos: OBS2 = 'FL' e PCPRODFILIAL.FORALINHA");
+  ok(!/incluirForaDeLinha/.test(p), "nenhum filtro de fora de linha na paginada (a regra é um lugar só)");
+
   const ordem = "ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA";
   ok(p.includes(ordem), "a ordem é a da spec", `esperado: ${ordem}`);
   ok(p.includes("ESCAPE '\\'"), "a busca usa LIKE … ESCAPE '\\'");
@@ -118,6 +126,12 @@ if (paginada !== undefined) {
     "traz QTESTGER, QTRESERV e QTBLOQUEADA com aliases que o Dapper casa");
   ok(/CASE WHEN ES\.CODPROD IS NULL THEN NULL ELSE NVL\(ES\.QTESTGER,0\) - NVL\(ES\.QTRESERV,0\) - NVL\(ES\.QTBLOQUEADA,0\) END AS ESTOQUEDISPONIVEL\b/.test(p),
     "o disponível é ger. - reserv. - bloq., e nulo sem linha na PCEST");
+  // As vendas dos últimos meses (02/12/2026, spec 2026-12-02-simulador-vendas-por-mes): da mesma PCEST.
+  ok(["QTVENDMES", "QTVENDMES1", "QTVENDMES2", "QTVENDMES3"].every((c) => new RegExp(`ES\\.${c} AS ${c}\\b`).test(p)),
+    "traz QTVENDMES, QTVENDMES1, QTVENDMES2 e QTVENDMES3 da PCEST com aliases que o Dapper casa");
+  ok(!ordemDaNumeracao.includes("QTVENDMES"), "as vendas não entram na numeração das repetições");
+  ok(!ordemDaNumeracao.includes("FORALINHA") && !ordemDaNumeracao.includes("OBS2"),
+    "o fora de linha não entra na numeração das repetições");
   ok(!ordemDaNumeracao.includes("ES.") && !ordemDaNumeracao.includes("ESTOQUE"),
     "o estoque não entra na numeração das repetições");
 }
@@ -139,7 +153,7 @@ for (const m of corpo.matchAll(/parametros\.Add\(\s*\$?"([^"]+)"/g)) {
   }
 }
 
-ok(binds.length === 37, "o texto final tem 37 binds (28 da Consulta + 9 da paginação)", `veio ${binds.length}`);
+ok(binds.length === 38, "o texto final tem 38 binds (29 da Consulta, com :incluirForaDeLinha, + 9 da paginação)", `veio ${binds.length}`);
 ok(
   JSON.stringify(adds) === JSON.stringify(binds),
   "a ordem dos parametros.Add é a ordem dos :binds no texto",

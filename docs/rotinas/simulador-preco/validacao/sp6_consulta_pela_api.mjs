@@ -242,6 +242,20 @@ if (filiais.length >= 2) {
     "região escolhida com várias filiais é recusada", escolhida.erro ?? "foi aceita");
 }
 
+// ── Fora de linha (02/12/2026, spec 2026-12-02-simulador-fora-de-linha) ──
+{
+  const comFl = p1.pagina.itens.filter((p) => p.foraDeLinha === "S");
+  ok(comFl.length === 0, "com o padrão (Não), nenhuma linha fora de linha", comFl.map((p) => p.codProd).join(", "));
+  ok(p1.pagina.itens.every((p) => p.foraDeLinha === "N"), "toda linha traz foraDeLinha (N no padrão)");
+  const sim = await pedir({ pagina: 1, incluirForaDeLinha: true });
+  ok(!sim.erro && sim.pagina.totalItens >= p1.pagina.totalItens, "com Sim, o total é ≥ o do padrão",
+    sim.erro ?? `Sim ${sim.pagina?.totalItens} × Não ${p1.pagina.totalItens}`);
+  const fl = (sim.pagina?.itens ?? []).filter((p) => p.foraDeLinha === "S");
+  ok(fl.every((p) => ["CADASTRO", "FILIAL", "CADASTRO E FILIAL"].includes(p.motivoForaDeLinha)),
+    "com Sim, toda linha S traz o motivo", fl.filter((p) => !p.motivoForaDeLinha).map((p) => p.codProd).join(", "));
+  console.log(`  com Sim: ${fl.length} linha(s) fora de linha na página 1` + (fl.length ? ` (ex.: ${fl.slice(0, 5).map((p) => `${p.codProd} ${p.motivoForaDeLinha}`).join("; ")})` : ""));
+}
+
 // ── Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores) ────
 if (filtro.fornecedores.length >= 2) {
   let soma = 0;

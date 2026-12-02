@@ -20,6 +20,7 @@ public interface ISimuladorPrecoRepository
     /// 2026-11-24-simulador-paginacao-no-backend).
     /// </summary>
     /// <param name="pares">Cada filial com a região que vale para ela: a do vínculo do comprador (<see cref="ObterVinculosDeRegiaoAsync"/>) ou, com uma filial só, outra ativa do cadastro dele — já conferidas pelo serviço. Ao menos uma.</param>
+    /// <param name="incluirForaDeLinha">Falso = só os em linha (filial e cadastro); verdadeiro = todos (02/12/2026).</param>
     /// <param name="fornecedores">Códigos de fornecedor. Nulo traz todos (spec 2026-11-24-simulador-varios-fornecedores).</param>
     /// <param name="matricula">De quem está logado: decide a liberação na <c>PCLIB</c> (D3).</param>
     /// <param name="pagina">De 1 em diante.</param>
@@ -30,6 +31,7 @@ public interface ISimuladorPrecoRepository
     /// <returns>As linhas da página e os totais de produtos e de linhas que passaram nos filtros.</returns>
     Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares,
+        bool incluirForaDeLinha,
         IReadOnlyList<int>? fornecedores,
         int matricula,
         int pagina,

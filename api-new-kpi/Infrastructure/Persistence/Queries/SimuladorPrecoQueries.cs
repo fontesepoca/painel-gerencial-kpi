@@ -255,7 +255,7 @@ public static class SimuladorPrecoQueries
                    AND REG.NUMREGIAO = TP.NUMREGIAO
                    AND NVL(P.PRECIFICESTRANGEIRA,'N') = 'N'
                    AND P.DTEXCLUSAO IS NULL
-                   AND NVL(PF.FORALINHA,'XX') = 'N'
+                   AND (:incluirForaDeLinha = 'S' OR (NVL(PF.FORALINHA,'XX') = 'N' AND NVL(TRIM(P.OBS2),'-') <> 'FL'))
                    AND (:fornecedoresNulo IS NULL OR INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0)
                    AND EXISTS (SELECT 1
                                  FROM PCLIB
@@ -330,7 +330,16 @@ public static class SimuladorPrecoQueries
     /// <c>CODPROD</c> + <c>CODFILIAL</c>, então o join não repete linha (a conferir pelo Gabriel na
     /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
     /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
-    /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.</para>
+    /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.
+    /// Desde 02/12/2026 a mesma junção traz as VENDAS dos últimos meses (<c>QTVENDMES</c> = mês
+    /// corrente, <c>QTVENDMES1</c> = mês passado, até <c>QTVENDMES3</c>; spec 2026-12-02-simulador-
+    /// vendas-por-mes), também fora do <c>ROW_NUMBER</c>.</para>
+    /// <para><b>Fora de linha</b> (spec 2026-12-02-simulador-fora-de-linha; Gabriel, 02/12/2026): a
+    /// REGRA de quem aparece é uma linha só, na <see cref="Consulta"/> (A12, bind
+    /// <c>:incluirForaDeLinha</c>, olhando a filial e o <c>OBS2 = 'FL'</c>). Aqui só se MOSTRA:
+    /// <c>FORALINHA</c> ('S'/'N') e <c>MOTIVOFORALINHA</c>, pelo <c>OBS2</c> do <c>PP</c> e por um
+    /// <c>LEFT JOIN PCPRODFILIAL PF2</c> pela chave (uma linha por produto e filial — conferido pelo
+    /// Gabriel em 02/12/2026). Fora do <c>ROW_NUMBER</c>.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
         SELECT G.*
@@ -351,6 +360,16 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
+                               ES.QTVENDMES AS QTVENDMES,
+                               ES.QTVENDMES1 AS QTVENDMES1,
+                               ES.QTVENDMES2 AS QTVENDMES2,
+                               ES.QTVENDMES3 AS QTVENDMES3,
+                               CASE WHEN TRIM(PP.OBS2) = 'FL' OR NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'S' ELSE 'N'
+                               END AS FORALINHA,
+                               CASE WHEN TRIM(PP.OBS2) = 'FL' AND NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'CADASTRO E FILIAL'
+                                    WHEN TRIM(PP.OBS2) = 'FL' THEN 'CADASTRO'
+                                    WHEN NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'FILIAL'
+                               END AS MOTIVOFORALINHA,
                                ROW_NUMBER() OVER (PARTITION BY C.CODFILIAL, C.CODPROD, C.CODIGOTRIBUTACAO
                                                   ORDER BY C.DESCRICAO, C.CODFILIAL, C.CLASSEVENDA, C.CLASSECOMISSAO, C.NCM,
                                                            C.DESCRICAOTRIBUTACAO, C.TIPOIMPOSTO, C.VLULTPCOMPRA,
@@ -365,6 +384,7 @@ public static class SimuladorPrecoQueries
                           LEFT JOIN PCPRODUT PP ON PP.CODPROD = C.CODPROD
                           LEFT JOIN PCFORNEC FO ON FO.CODFORNEC = PP.CODFORNEC
                           LEFT JOIN PCEST ES ON ES.CODPROD = C.CODPROD AND ES.CODFILIAL = C.CODFILIAL
+                          LEFT JOIN PCPRODFILIAL PF2 ON PF2.CODPROD = C.CODPROD AND PF2.CODFILIAL = C.CODFILIAL
                           LEFT JOIN PCTRIBUTACAO TR2 ON TO_CHAR(TR2.CODIGO_TRIBUTACAO) = C.CODIGOTRIBUTACAO) N
                  WHERE (:buscaNula IS NULL
                         OR TO_CHAR(N.CODPROD) = :buscaCodigo

@@ -2026,39 +2026,53 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    DRE, com os mesmos valores medidos: Entrada verde, Custo vermelho (o rosa) e Saída azul —
    trocadas a pedido do Gabriel no mesmo dia. O
    título do grupo usa `faixa-mes-N` direto; as colunas são achadas pela POSIÇÃO, porque cada
-   célula vem de um componente diferente e a ordem é fixa: 1 = código e produto, 2–6 =
+   célula vem de um componente diferente e a ordem é fixa: 1 = código, produto e filial, 2–6 =
    classes, tributação e NCM, 7–10 = Estoque (ger., reserv., bloq. e disponível; sem faixa,
-   Gabriel, 01/12/2026 — por isso tudo o que vem depois andou 4 posições), 11 = custo de compra,
-   12–17 = Entrada (IPI, ICMS, PIS, COFINS, frete e Totalizador), 18–20 = Custo (base da CBS, CBS
-   e Totalizador), 21–26 = Saída (margem, ICMS, PIS, COFINS, índice e Totalizador) — os
+   Gabriel, 01/12/2026 — por isso tudo o que vem depois andou 4 posições), 11–14 = Compra (custo,
+   qtd. negociada, qtd. bonificada e verba R$/un; as três editáveis desde 02/12/2026 — mais 3
+   posições), 15–20 = Entrada (IPI, ICMS, PIS, COFINS, frete e Totalizador), 21–23 = Custo (base da
+   CBS, CBS e Totalizador), 24–29 = Saída (margem, ICMS, PIS, COFINS, índice e Totalizador) — os
    Totalizadores fecham cada grupo desde 30/11/2026. Mudar a ordem
    das colunas em `TabelaSimulador.tsx` exige mudar estes números. As linhas de título de grupo
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
-   próprio no `style` (linha simulada) fica com o dela. */
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 12):nth-child(-n + 17) {
+   próprio no `style` (linha simulada) fica com o dela. 
+   Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra: Compra 15–18, Entrada
+   19–24, Custo 25–27, Saída 28–33, Preço 34–35 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
+/* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
+   zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
+   ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
+   seguidas pedem a separação. Só a `.tabela-simulador`: o DRE continua como está. */
+html[data-leitura="padrao"] .tabela-simulador {
+  --zebra: rgb(255 255 255 / 0.022);
+}
+html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
+  --zebra: rgb(15 23 42 / 0.03);
+}
+
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 18):nth-child(-n + 20) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 12):nth-child(-n + 17) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 18):nth-child(-n + 20) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 12):nth-child(-n + 17) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 18):nth-child(-n + 20) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 12):nth-child(-n + 17) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 18):nth-child(-n + 20) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2281,4 +2295,112 @@ html[data-tema="claro"] .cartao-login {
 }
 @media (prefers-reduced-motion: reduce) {
   .painel-de-modulo { animation: none; }
+}
+
+/* GRUPOS QUE ENCOLHEM (spec 2026-12-02-simulador-grupos-recolhiveis; Gabriel, 02/12/2026). A classe
+   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a coluna que fica: a última (o
+   Totalizador, ou o Preço final) ou, nas Vendas, a primeira (o mês corrente). As células continuam
+   na página, e o nth-child das faixas acima não muda. As posições são as de
+   `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois. Quando fica a última, ela ganha a
+   divisória de início de bloco, que era da primeira coluna escondida. */
+.tabela-simulador.recolhe-vendas thead tr:nth-child(2) > th:nth-child(n + 12):nth-child(-n + 14),
+.tabela-simulador.recolhe-vendas tbody > tr > td:nth-child(n + 12):nth-child(-n + 14) {
+  display: none;
+}
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 19):nth-child(-n + 23),
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 19):nth-child(-n + 23) {
+  display: none;
+}
+.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(24) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(24) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 25):nth-child(-n + 26),
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 25):nth-child(-n + 26) {
+  display: none;
+}
+.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(27) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(27) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 28):nth-child(-n + 32),
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 28):nth-child(-n + 32) {
+  display: none;
+}
+.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(33) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(33) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 34):nth-child(-n + 34),
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 34):nth-child(-n + 34) {
+  display: none;
+}
+.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(35) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(35) {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+}
+
+/* A COLUNA DO PRODUTO ENCOLHIDA (Gabriel, 02/12/2026): fica o código (com o fornecedor) e a filial;
+   some a parte do nome, que vai para a dica. A classe tem especificidade maior que a regra do
+   celular (75vw), e por isso vale lá também. Os dois traços (::before e ::after) caem no mesmo
+   lugar, entre o código e a filial. */
+.tabela-simulador.recolhe-produto .largura-codigo-e-produto {
+  width: calc(var(--largura-do-codigo) + var(--largura-da-filial));
+  min-width: calc(var(--largura-do-codigo) + var(--largura-da-filial));
+}
+.tabela-simulador.recolhe-produto .codigo-e-produto {
+  grid-template-columns: var(--largura-do-codigo) var(--largura-da-filial);
+}
+.tabela-simulador.recolhe-produto .codigo-e-produto > :nth-child(2) {
+  display: none;
+}
+
+/* A BORDA DIREITA DA COLUNA FIXA DO SIMULADOR (Gabriel, 02/12/2026: rolando para o lado, a filial
+   se confundia com as células que passavam por baixo). O `border-right` da `.celula-descricao` é
+   da TABELA com `border-collapse` (ver "A costura das faixas fixas") e não acompanha a célula
+   fixa: o traço vai POR DENTRO, com `inset`, na cor da divisória de bloco. box-shadow não soma
+   entre regras, por isso a marca da linha simulada e os separadores do cabeçalho vêm repetidos. */
+.tabela-simulador tbody td.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco);
+}
+.tabela-simulador tbody td.celula-descricao.marca-simulada {
+  box-shadow: inset 4px 0 0 var(--primary), inset -2px 0 0 var(--divisor-bloco);
+}
+.tabela-rolagem .tabela-simulador thead tr:not(:last-child) > th.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.celula-descricao {
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+}
+
+/* Na linha dos GRUPOS (a de cima do cabeçalho) a célula fixa só tem o título "Produto" com a
+   setinha: sem os traços entre código, nome e filial, que cortavam o título com a coluna
+   encolhida (Gabriel, 02/12/2026). */
+.tabela-simulador thead tr:first-child > .largura-codigo-e-produto::before,
+.tabela-simulador thead tr:first-child > .largura-codigo-e-produto::after {
+  display: none;
+}
+
+/* AS COLUNAS OPCIONAIS escondidas pelo menu "Filtros" (spec 2026-12-02-simulador-menu-de-filtros):
+   Classe Trib (4), CST (5) e NCM · Tributação (6). Mesmo jeito dos grupos que encolhem: a célula
+   fica na página, e o nth-child das faixas não muda. Posições: `lib/gruposRecolhiveis.ts` (sp31). */
+.tabela-simulador.oculta-classeTrib thead tr:nth-child(2) > th:nth-child(4),
+.tabela-simulador.oculta-classeTrib tbody > tr > td:nth-child(4) {
+  display: none;
+}
+.tabela-simulador.oculta-cst thead tr:nth-child(2) > th:nth-child(5),
+.tabela-simulador.oculta-cst tbody > tr > td:nth-child(5) {
+  display: none;
+}
+.tabela-simulador.oculta-ncm thead tr:nth-child(2) > th:nth-child(6),
+.tabela-simulador.oculta-ncm tbody > tr > td:nth-child(6) {
+  display: none;
 }

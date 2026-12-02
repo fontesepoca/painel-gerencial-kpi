@@ -484,6 +484,82 @@ Spec `docs/superpowers/specs/2026-12-01-simulador-varias-filiais-design.md`; pla
 - **Testes:** sp27 (API, sem banco), sp28 (front), sp5 (A11), sp15 (página por produto), sp23
   (uma filial), sp6 com várias filiais (`7,27`, com banco).
 
+### Fora de linha (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-fora-de-linha-design.md`. Fora de linha = no cadastro
+(`PCPRODUT.OBS2 = 'FL'`; em linha são dois espaços) **ou** na filial (`NVL(PCPRODFILIAL.FORALINHA,'XX') <> 'N'`).
+
+- **Filtro "Fora de linha"** ao lado do Giro, padrão **Não** (só em linha); **Sim** traz todos.
+- **A regra é uma linha só**, no SQL da rotina (A12 da sp5, opção 1 do Gabriel):
+  `AND (:incluirForaDeLinha = 'S' OR (NVL(PF.FORALINHA,'XX') = 'N' AND NVL(TRIM(P.OBS2),'-') <> 'FL'))`.
+- **Sem coluna na grade** (Gabriel, 02/12/2026: "remova a coluna"; o filtro se chama "Incl. fora linha").
+  A API continua devolvendo `foraDeLinha` e `motivoForaDeLinha` em cada linha (a sp6 confere), lidos na
+  `ConsultaPaginada` por `LEFT JOIN PCPRODFILIAL PF2` (uma linha por produto e filial, conferido em
+  02/12/2026); se a coluna voltar, é só exibir.
+- **Diferença para a rotina:** com "Não", o simulador esconde os `OBS2 = 'FL'` que a rotina mostra;
+  com "Sim", mostra os fora de linha na filial que a rotina nunca mostra. Os números de cada produto
+  não mudam.
+- **Testes:** sp5 (A12), sp15 (colunas, join, 38 binds), sp27 seção C, sp6 (com banco: Não sem S;
+  Sim ≥ Não; motivo em toda linha S).
+
+### Quadro do produto simplificado (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-quadro-simplificado-design.md` (planilha do Gabriel
+"MODIFICAÇÕES E SIMPLIFICAÇÕES CALCULADORA").
+
+- **Visão padrão:** uma cascata só — 1. Custo (custo de compra, IPI e frete, bonificação, verba,
+  créditos, custo líquido real) → 2. Formação (margem, ICMS de saída, PIS/COFINS, preço base) → 3. Por
+  fora (CBS + IBS, ST) → Preço de Venda com o selo do cenário. Créditos, bonificação e CBS + IBS abrem o
+  detalhe (um de cada vez). NET/GROSS ao lado.
+- **"Modo auditoria":** as quatro tabelas de sempre, com os nomes novos: "Valor (R$)", "% do Preço",
+  "Custo após créditos antigos (V)", "Preço de Venda (AR)" + selo.
+- **Campos em três linhas:** Entrada / Custo / Saída (os mesmos de antes).
+- **Nenhuma conta nova:** `lib/cascataDoPreco.ts` só reorganiza o `ResultadoReforma`; a sp29 confere
+  que a cascata fecha no preço depois da reforma (bonificação, verba NET/GROSS, IPI, frete, PIS/COFINS,
+  Simples, CST 400, sem preço).
+- **A conferir (Gabriel):** a alíquota da linha de créditos = total dos créditos ÷ preço médio.
+
+### Compra editável na grade (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-compra-editavel-na-grade-design.md`. O grupo Compra da
+grade ganhou **Qtd. negociada**, **Qtd. bonificada** e **Verba (R$/un)** editáveis (os mesmos campos
+da Reforma do quadro, `ajuste.reforma`). A qtd. negociada grava a família do fornecedor junto; com
+total da negociação, a bonificada e a verba ficam bloqueadas com a parte do produto. A verba em %, a
+base NET/GROSS e o "gera crédito" ficam no quadro. As faixas de cor andaram 3 colunas (15–20,
+21–23, 24–29). Conta: `lib/edicaoDaCompra.ts`; teste: sp30.
+
+**Teclado (Gabriel, 02/12/2026):** o Tab anda só pelos campos de digitação — Custo → Qtd. negociada →
+Qtd. bonificada → Verba → Custo da linha de baixo (Shift+Tab volta). O ↺ e o título do produto
+saíram do Tab (`tabIndex=-1`; continuam no mouse). **F2** num campo da linha abre o quadro do
+produto. O Enter no custo segue pulando de custo em custo.
+
+### Grupos que encolhem (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-grupos-recolhiveis-design.md`. A setinha no título
+de **Entrada**, **Custo**, **Saída** e **Preço** encolhe o grupo até a coluna-resumo (o Totalizador;
+no Preço, o Preço final) e expande de volta. Começa tudo aberto a cada visita (nada no navegador).
+As células escondidas continuam na página (`display:none` pela classe `recolhe-<grupo>`, no
+`globals.css`), e por isso as faixas de cor por posição não mudam; os `colSpan` que cruzam a
+tabela diminuem junto. Posições e contas: `lib/gruposRecolhiveis.ts`; teste: sp31. A coluna fixa
+do **Produto** também encolhe: fica código, fornecedor e filial, e o nome vai para a dica.
+
+### Menu "Filtros" (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-menu-de-filtros-design.md`. O **Giro** e o **Incluir
+fora de linha** saíram da linha dos filtros para o menu "Filtros" (ícone de três linhas, ao lado do
+"⋯"), que também tem **Exibir Classe Trib / CST / NCM** — esconder essas colunas não vai ao banco.
+O botão fica azul com a quantidade de opções fora do padrão. Tudo volta ao padrão a cada visita.
+Componente `MenuDeFiltros.tsx`; regra e contagem em `lib/gruposRecolhiveis.ts`; teste: sp31.
+
+### Vendas dos últimos meses (02/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-02-simulador-vendas-por-mes-design.md`. Grupo **Vendas (un.)** entre o
+Estoque e a Compra, da mesma `PCEST` da filial da linha (`LEFT JOIN PCEST ES` da `ConsultaPaginada`,
+fora do SQL v3 — o sp5 segue IDENTICO): `QTVENDMES` (mês corrente, até hoje), `QTVENDMES1`, `2` e
+`3`. Títulos pelo calendário (opção A do Gabriel: Dez/26, Nov/26…). Encolhe até o mês corrente. Com
+as 4 colunas, a Compra em diante andou 4 posições (Compra 15–18, Entrada 19–24, Custo 25–27, Saída
+28–33, Preço 34–35). Testes: sp15 e sp31.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

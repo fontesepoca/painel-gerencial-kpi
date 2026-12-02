@@ -337,7 +337,7 @@ function Campo({
  * 30/11/2026: compactar a tela). `appearance-none` apaga a seta do navegador e a nossa entra por
  * cima; o `pr-9` abre o espaço dela, e o `pointer-events-none` deixa o clique na seta abrir a lista.
  */
-function SelectComSeta({ className, ...props }: ComponentProps<"select">) {
+export function SelectComSeta({ className, ...props }: ComponentProps<"select">) {
   return (
     <div className="relative">
       <select {...props} className={cn(CAMPO, "appearance-none pr-9", className)} />

@@ -133,3 +133,14 @@ export function formatarPercentualLivre3(valor: number): string {
   const texto = PERCENTUAL_LIVRE_3.format(Math.abs(valor));
   return valor < 0 ? `(${texto})` : texto;
 }
+
+/**
+ * A escala da fonte (em `em`) para um número caber na coluna de largura fixa (Gabriel, 02/12/2026:
+ * "quando um valor ultrapassa 2 casas antes da vírgula, o % se corta"). `cabe` = quantos caracteres
+ * a coluna mostra no tamanho normal. Até lá, 1; acima, encolhe na proporção, até 65% — abaixo disso
+ * o número deixa de ser legível e é melhor a coluna cortar do que mentir de tão pequeno.
+ */
+export function escalaParaCaber(texto: string, cabe: number): number {
+  if (texto.length <= cabe) return 1;
+  return Math.max(0.65, cabe / texto.length);
+}

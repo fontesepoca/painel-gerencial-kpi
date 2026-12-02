@@ -25,6 +25,8 @@ import {
   type ResumoDaFamilia,
 } from "@/lib/totaisDaNegociacao";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
+import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
+import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type {
@@ -117,6 +119,11 @@ export function QuadroSimulacao(props: Props) {
 
   // O ponto de partida: o que já está valendo na tabela (ou no produto novo reaberto).
   const [descricao, setDescricao] = useState(props.modo === "novo" ? (props.inicial?.descricao ?? "") : "");
+  /**
+   * "Modo auditoria" (spec 2026-12-02-simulador-quadro-simplificado): falso = a cascata simplificada,
+   * que é o padrão; verdadeiro = as tabelas de sempre. Não é guardado: cada abertura começa simples.
+   */
+  const [auditoria, setAuditoria] = useState(false);
   /** A filial do produto novo: a dele, se já tinha; senão a 1ª da consulta. */
   const filiaisDoNovo = props.modo === "novo" ? (props.filiais ?? []) : [];
   const [filialDoNovo, setFilialDoNovo] = useState(
@@ -548,6 +555,37 @@ export function QuadroSimulacao(props: Props) {
               faz o mesmo, um a um. Como o resto do quadro, só vale no Confirmar. Os totais da
               negociação ficam: são da família inteira, não deste produto. */}
           {props.modo === "existente" && (
+            // Um interruptor (Gabriel, 02/12/2026), no desenho do "Tema escuro" do cabeçalho: ligado =
+            // modo auditoria (as tabelas de sempre); desligado = a visão simplificada, o padrão.
+            <button
+              type="button"
+              role="switch"
+              aria-checked={auditoria}
+              onClick={() => setAuditoria((a) => !a)}
+              title={
+                auditoria
+                  ? "Desligar: volta à visão simplificada, do custo ao preço de venda numa tabela só"
+                  : "Ligar: mostra o passo a passo da conta, em quatro tabelas (Entrada, Custo, Saída, Reforma e preço)"
+              }
+              className={cn(
+                FOCO,
+                "flex h-8 shrink-0 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 whitespace-nowrap text-[length:var(--fs-apoio)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
+              )}
+            >
+              <span
+                aria-hidden
+                className="relative h-5 w-9 shrink-0 rounded-full transition-colors duration-[var(--dur-fast)]"
+                style={{ background: auditoria ? "var(--primary)" : "var(--surface-4)" }}
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.35)] transition-transform duration-[var(--dur-fast)] motion-reduce:transition-none"
+                  style={{ transform: auditoria ? "translateX(1rem)" : "translateX(0)" }}
+                />
+              </span>
+              Modo auditoria
+            </button>
+          )}
+          {props.modo === "existente" && (
             <button
               type="button"
               onClick={desfazerTudo}
@@ -614,27 +652,29 @@ export function QuadroSimulacao(props: Props) {
             <div className="sticky top-0 z-10 flex min-w-0 flex-col gap-1 border-b border-[var(--border)] bg-[var(--surface-1)] py-2">
               {/* `gap-y-5`: o espaço entre as linhas recebe o estado de cada campo (SQL, Padrão, erro, nota),
                   que fica embaixo do campo sem empurrar nada (Gabriel, 01/12/2026). */}
-              <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-x-1.5 gap-y-5 pb-4">
+              {/* Os campos em TRÊS LINHAS (Gabriel, 02/12/2026): Entrada, Custo e Saída — os mesmos
+                  campos de antes, só reorganizados. Cada linha é uma grade corrida (auto-fill de
+                  8,5rem) e quebra sozinha se faltar largura; o `gap-y-5` e o `pb-4` abrem o espaço
+                  do estado embaixo de cada campo. */}
+              <LinhaDeCampos nome="Entrada" cor="entrada">
                 <Grupo nome="Compra" cor="compra">
                   {campoPreco()}
-                  {campoSt()}
                 </Grupo>
                 <Grupo nome="Entrada" cor="entrada">
                   {camposPct.percIpi}
                   {camposPct.percIcmsEnt}
                   {camposPct.percBaseRedEnt}
+                  {/* PIS e COFINS: um campo só, que vale na entrada e na saída (a dica diz). */}
                   {camposPct.perPis}
                   {camposPct.perCofins}
                   {camposPct.percFreteFob}
                 </Grupo>
+              </LinhaDeCampos>
+              <LinhaDeCampos nome="Custo" cor="custo">
                 <Grupo nome="Custo" cor="custo">
                   {camposPct.percCbs}
                 </Grupo>
-                <Grupo nome="Saída" cor="saida">
-                  {camposPct.margem}
-                  {camposPct.percIcmsSaid}
-                </Grupo>
-                {/* Os campos da Reforma (spec RTC, seção 3), na ordem da grade. */}
+                {/* Os campos da Reforma (spec RTC, seção 3): bonificação e verba. */}
                 <Grupo nome="Reforma" cor="reforma">
                   {camposReformaNum.qtdComprada}
                   {camposReformaNum.qtdBonificada}
@@ -659,7 +699,6 @@ export function QuadroSimulacao(props: Props) {
                     )}
                   </Campo>
                   {camposReformaNum.verbaPct}
-                  {camposReformaNum.verbaFixa}
                   {/* D13 sem padrão (Gabriel, 01/12/2026): começa vazio, e com verba % o comprador
                       TEM de escolher — sem a base, o Confirmar fica travado. */}
                   <Campo
@@ -687,6 +726,7 @@ export function QuadroSimulacao(props: Props) {
                       </select>
                     )}
                   </Campo>
+                  {camposReformaNum.verbaFixa}
                 </Grupo>
                 {negociacao !== null && familia !== null && (
                   <CamposDosTotais
@@ -698,7 +738,14 @@ export function QuadroSimulacao(props: Props) {
                     onTexto={(campoDoTotal, valor) => setTotaisTexto((t) => ({ ...t, [campoDoTotal]: valor }))}
                   />
                 )}
-              </div>
+              </LinhaDeCampos>
+              <LinhaDeCampos nome="Saída" cor="saida">
+                <Grupo nome="Saída" cor="saida">
+                  {camposPct.margem}
+                  {camposPct.percIcmsSaid}
+                  {campoSt()}
+                </Grupo>
+              </LinhaDeCampos>
               {/* A família dos totais numa linha miúda embaixo da grade (antes era uma faixa que esticava). */}
               {negociacao !== null && familia !== null && (
                 <p
@@ -814,12 +861,21 @@ export function QuadroSimulacao(props: Props) {
                 <p className="mb-2 text-[var(--negative)]">Corrija os campos marcados para ver o resultado.</p>
               )}
               {/* O título do cenário e o selo subiram para a barra do título (quadro sem rolagem). */}
-              <MemoriaReforma
-                reforma={reformaDoQuadro}
-                rotuloDoCenario={props.rotuloDoCenario}
-                natureza={props.natureza}
-                cabecalhoNoTitulo
-              />
+              {auditoria ? (
+                <MemoriaReforma
+                  reforma={reformaDoQuadro}
+                  rotuloDoCenario={props.rotuloDoCenario}
+                  natureza={props.natureza}
+                  cabecalhoNoTitulo
+                />
+              ) : (
+                // A visão simplificada (Gabriel, 02/12/2026): a cascata à esquerda, com toda a largura que sobra (print de 02/12: "precisa ter maior visibilidade"), e o
+                // NET/GROSS ao lado; em tela estreita, um embaixo do outro.
+                <div className="grid min-w-0 gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
+                  <CascataDoPreco reforma={reformaDoQuadro} natureza={props.natureza} />
+                  {reformaDoQuadro?.caso === "calculado" && <FaixaNetGross reforma={reformaDoQuadro} vertical />}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -983,6 +1039,26 @@ function Grupo({
   return (
     <div role="group" aria-label={nome} className="contents">
       <CorDoGrupo value={COR_DO_GRUPO[cor]}>{children}</CorDoGrupo>
+    </div>
+  );
+}
+
+/**
+ * Uma das três linhas de campos (Entrada, Custo, Saída — Gabriel, 02/12/2026): o nome à esquerda,
+ * com a cor da faixa da grade, e os campos numa grade corrida ao lado.
+ */
+function LinhaDeCampos({ nome, cor, children }: { nome: string; cor: keyof typeof COR_DO_GRUPO; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={nome} className="flex min-w-0 items-start gap-2">
+      <span
+        className="mt-6 w-[4.5rem] shrink-0 rounded-[var(--radius-sm)] px-1.5 py-1 text-center text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]"
+        style={{ backgroundColor: COR_DO_GRUPO[cor] }}
+      >
+        {nome}
+      </span>
+      <div className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(8.5rem,100%),1fr))] gap-x-1.5 gap-y-5 pb-4">
+        {children}
+      </div>
     </div>
   );
 }
