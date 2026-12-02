@@ -190,7 +190,6 @@ function corpoDoDetalhe(
   // No Total (R + P) (16/10/2026) entram os dois lados, e a coluna Situação diz qual é qual.
   const situacao = situacaoDoDetalhe(dados);
   const ambos = situacao === "ambos";
-  const aberto = situacao !== "realizado";
 
   return {
     // As 25 da 9815, na ordem dela, mais as duas do agrupamento que a tela desenha como
@@ -207,7 +206,8 @@ function corpoDoDetalhe(
       // `lib/rateioDoDetalhe.ts`.
       ...(rateando ? ["No DRE", "Exclusivo"] : []),
       ...(ambos ? ["Situação"] : []),
-      ...(aberto ? ["Dt. Vencto."] : []),
+      // O vencimento sai em todos os detalhamentos (02/12/2026).
+      "Dt. Vencto.",
       "Dt.Lançamento",
       "Dt. Pagto.",
       "Dt.Competência",
@@ -235,7 +235,7 @@ function corpoDoDetalhe(
       28, 32, 10, 44, 16,
       ...(rateando ? [16, 11] : []),
       ...(ambos ? [14] : []),
-      ...(aberto ? [14] : []),
+      14,
       14, 14, 14, 14, 8, 12, 8, 12, 36, 20, 20, 10, 10, 14, 12, 12, 12,
       14, 16, 16, 14, 18,
     ],
@@ -256,7 +256,7 @@ function corpoDoDetalhe(
         ? [num(valorNoDre(l, dados.participacao)), txt(l.exclusivo ? "sim" : "")]
         : []),
       ...(ambos ? [txt(l.emAberto ? "Provisionado" : "Realizado")] : []),
-      ...(aberto ? [data(l.dtVenc ?? null)] : []),
+      data(l.dtVenc ?? null),
       data(l.dtLanc),
       data(l.dtPagto),
       data(l.dtCompetencia),
