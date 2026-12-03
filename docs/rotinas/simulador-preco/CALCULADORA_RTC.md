@@ -510,7 +510,7 @@ Spec `docs/superpowers/specs/2026-12-02-simulador-quadro-simplificado-design.md`
 - **Visão padrão:** uma cascata só — 1. Custo (custo de compra, IPI e frete, bonificação, verba,
   créditos, custo líquido real) → 2. Formação (margem, ICMS de saída, PIS/COFINS, preço base) → 3. Por
   fora (CBS + IBS, ST) → Preço de Venda com o selo do cenário. Créditos, bonificação e CBS + IBS abrem o
-  detalhe (um de cada vez). NET/GROSS ao lado.
+  detalhe, cada um sozinho (desde 03/12/2026; antes, um de cada vez). NET/GROSS ao lado.
 - **"Modo auditoria":** as quatro tabelas de sempre, com os nomes novos: "Valor (R$)", "% do Preço",
   "Custo após créditos antigos (V)", "Preço de Venda (AR)" + selo.
 - **Campos em três linhas:** Entrada / Custo / Saída (os mesmos de antes).
