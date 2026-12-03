@@ -61,7 +61,10 @@ export { chaveDaLinha } from "@/lib/filtroSimulador";
  */
 const TH =
   "px-[var(--celula-x)] py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
-const TH_NUM = cn(TH, "text-right");
+// Títulos das colunas CENTRALIZADOS, os de número também (Gabriel, 03/12/2026: "os títulos não estão
+// centralizados", e com o grupo encolhido a coluna que sobra ficava com o título à direita). Os
+// números das células seguem à direita, para as casas decimais se alinharem.
+const TH_NUM = cn(TH, "text-center");
 /** A faixa de cima do cabeçalho — os GRUPOS —, no desenho da faixa dos meses do DRE. */
 const TH_GRUPO =
   "px-[var(--celula-x)] pt-3 pb-1 text-center text-[length:var(--fs-rotulo)] font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)] whitespace-nowrap";
@@ -407,7 +410,7 @@ export function TabelaSimulador({
             <th className={cn(TH, "col-interna text-center")} title="CST da PCTRIBUTACAO. Não é o ST da coluna Preço.">
               CST
             </th>
-            <th className={cn(TH, "col-interna text-left")}>NCM · Trib</th>
+            <th className={cn(TH, "col-interna text-center")}>NCM · Trib</th>
             {/* Estoque (Gabriel, 01/12/2026): as três quantidades da PCEST e o disponível. */}
             <th className={cn(TH_NUM, "col-bloco")} title="Estoque gerencial da filial (PCEST.QTESTGER).">Estoque ger.</th>
             <th className={cn(TH_NUM, "col-interna")} title="Quantidade reservada (PCEST.QTRESERV).">QT reserv.</th>

@@ -19,7 +19,8 @@ export const COLUNAS_DA_REFORMA = 7;
 
 const TH =
   "px-[var(--celula-x)] py-1.5 text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
-const TH_NUM = cn(TH, "text-right");
+// Centralizados, como os da TabelaSimulador (Gabriel, 03/12/2026).
+const TH_NUM = cn(TH, "text-center");
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 
@@ -27,7 +28,7 @@ const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 export function CabecalhoReforma() {
   return (
     <>
-      <th className={cn(TH, "col-bloco text-left")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
+      <th className={cn(TH, "col-bloco text-center")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
         Situação RFB
       </th>
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">CBS (R$)</th>

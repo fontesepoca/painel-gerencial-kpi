@@ -55,3 +55,6 @@ Num monitor wide a grade não usava a largura toda: a página do simulador herda
 **Situação RFB (03/12/2026, Gabriel: "ainda está grande demais"):** a célula tinha largura fixa de
 8rem (`w-32`). Na grade compacta ela sai (`situacao-rfb`, globals.css): a coluna mede o texto
 ("Calculado"), e o "Sem tributação RTC no cadastro" quebra em linhas. A ampliada fica como estava.
+
+**Títulos centralizados (03/12/2026, Gabriel):** os títulos das colunas, que eram à direita (números)
+ou à esquerda (texto), ficam todos no centro, nas duas leituras. Os números das células seguem à direita.

@@ -606,6 +606,10 @@ depois, se isto com a tela cheia não bastar.
 ~1.760px). Num monitor wide sobrava margem dos dois lados; agora a tela usa a janela inteira. O DRE
 continua com o teto.
 
+**Títulos centralizados (03/12/2026, Gabriel):** todos os títulos das colunas no centro, inclusive os
+de número (IPI, ICMS, PIS, CBS…) e a coluna que sobra de um grupo encolhido. Os números das células
+continuam à direita, para as casas decimais se alinharem.
+
 ### Identificação e Estoque encolhem (03/12/2026)
 
 O grupo da Curva ABC, CL. comiss., Classe Trib, CST e NCM ganhou o título "Identificação" e a
