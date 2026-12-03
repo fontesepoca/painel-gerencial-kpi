@@ -610,6 +610,11 @@ continua com o teto.
 de número (IPI, ICMS, PIS, CBS…) e a coluna que sobra de um grupo encolhido. Os números das células
 continuam à direita, para as casas decimais se alinharem.
 
+**Correção e divisória (03/12/2026):** a primeira versão não centralizou: o `cn` não resolve conflito, e o
+`text-left` da constante `TH` vencia o `text-center` somado. O centro foi para a própria constante. A
+linha entre os títulos e os produtos ficou com 2px, na cor dos textos de apoio (a mesma da linha
+entre um produto e outro). As divisórias verticais não mudaram.
+
 ### Identificação e Estoque encolhem (03/12/2026)
 
 O grupo da Curva ABC, CL. comiss., Classe Trib, CST e NCM ganhou o título "Identificação" e a

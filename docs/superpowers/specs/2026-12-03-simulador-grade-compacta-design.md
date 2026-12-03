@@ -58,3 +58,8 @@ Num monitor wide a grade não usava a largura toda: a página do simulador herda
 
 **Títulos centralizados (03/12/2026, Gabriel):** os títulos das colunas, que eram à direita (números)
 ou à esquerda (texto), ficam todos no centro, nas duas leituras. Os números das células seguem à direita.
+
+**Correção e divisória (03/12/2026):** a primeira versão não centralizou: o `cn` não resolve conflito, e o
+`text-left` da constante `TH` vencia o `text-center` somado. O centro foi para a própria constante. A
+linha entre os títulos e os produtos ficou com 2px, na cor dos textos de apoio (a mesma da linha
+entre um produto e outro). As divisórias verticais não mudaram.

@@ -59,8 +59,10 @@ export { chaveDaLinha } from "@/lib/filtroSimulador";
  * em `@layer`, e por isso vencem as utilitárias do Tailwind: `.tabela-rolagem thead th` e
  * `.celula-descricao` fixam o fundo, e um `bg-…` nessas células é ignorado sem erro nenhum.
  */
+// CENTRO NA PRÓPRIA CONSTANTE (03/12/2026): o `cn` não resolve conflito, e um `text-center` somado a
+// um `text-left` daqui perdia para ele pela ordem da folha de estilo — os títulos ficavam à esquerda.
 const TH =
-  "px-[var(--celula-x)] py-1.5 text-left text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
+  "px-[var(--celula-x)] py-1.5 text-center text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
 // Títulos das colunas CENTRALIZADOS, os de número também (Gabriel, 03/12/2026: "os títulos não estão
 // centralizados", e com o grupo encolhido a coluna que sobra ficava com o título à direita). Os
 // números das células seguem à direita, para as casas decimais se alinharem.

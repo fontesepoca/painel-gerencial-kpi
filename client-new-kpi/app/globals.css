@@ -703,6 +703,21 @@ body {
   box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 var(--border-strong);
 }
 
+/* SIMULADOR: a linha entre os TÍTULOS e os PRODUTOS mais espessa (Gabriel, 03/12/2026: "a linha mais
+   espessa seria entre os títulos e os produtos"). 2px na cor dos textos de apoio, a mesma da linha
+   entre um produto e outro: o cabeçalho se separa do corpo como um produto do outro. As divisórias
+   verticais ficam como estão. Box-shadow não soma entre regras: cada tipo de célula repete a sua
+   (a fixa do produto, `.celula-descricao`, mais abaixo). Tokens dos dois temas. */
+.tabela-rolagem .tabela-simulador thead tr:last-child > th {
+  box-shadow: inset 0 -2px 0 var(--text-muted);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.col-bloco {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.col-interna {
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -2px 0 var(--text-muted);
+}
+
 /* O alvo do arraste não apaga as divisões da linha enquanto ela é alvo. */
 .alvo-acima > td.col-bloco {
   box-shadow: inset 0 2px 0 0 var(--primary), inset 2px 0 0 var(--divisor-bloco);
@@ -2394,7 +2409,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border);
 }
 .tabela-rolagem .tabela-simulador thead tr:last-child > th.celula-descricao {
-  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+  /* 2px embaixo, como o resto da linha dos títulos (03/12/2026). */
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted);
 }
 
 /* Na linha dos GRUPOS (a de cima do cabeçalho) a célula fixa só tem o título "Produto" com a
