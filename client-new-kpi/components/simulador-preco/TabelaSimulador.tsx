@@ -84,8 +84,8 @@ const TH_GRUPO =
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
 // Vendas 4 desde 02/12/2026 (PCEST.QTVENDMES a QTVENDMES3), entre o Estoque e a Compra.
-// Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (41 depois da do
-// produto, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
+// Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (43 depois da do
+// produto — eram 41 até a verba % e a base, 03/12/2026 —, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
 // desconta as escondidas. Coluna nova no cabeçalho muda o catálogo junto.
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
@@ -131,6 +131,7 @@ export function TabelaSimulador({
   reformaPorFilial,
   travasDaCompra,
   onCampoDaCompra,
+  onBaseDaVerba,
   rotuloDoCenario,
   carregando = false,
   className,
@@ -170,6 +171,8 @@ export function TabelaSimulador({
   /** As células da Compra bloqueadas pelos totais, por chave de linha (02/12/2026). */
   travasDaCompra?: Readonly<Record<string, TravasDaCompra>>;
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
+  /** Grava a base da verba % (NET/GROSS) da linha — nulo apaga (03/12/2026). */
+  onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
@@ -454,6 +457,17 @@ export function TabelaSimulador({
               <br />
               bonificada
             </th>
+            {/* A verba % e a base dela (spec 2026-12-03-simulador-verba-percentual-na-grade; Gabriel,
+                03/12/2026): os mesmos campos do quadro do produto. A base só multiplica a verba %. */}
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Verba em %, sobre a base escolhida ao lado (NET ou GROSS). Soma com a verba (R$/un).">
+              Verba
+              <br />%
+            </th>
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Base da verba %: NET = sobre o custo NET; GROSS = sobre o preço médio. Sem padrão: obrigatória quando há verba %.">
+              Base
+              <br />
+              verba
+            </th>
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="Verba fixa por unidade, em R$. A verba em % e a base NET/GROSS ficam no quadro do produto.">
               Verba
               <br />
@@ -534,6 +548,7 @@ export function TabelaSimulador({
               reforma={(produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma}
               travas={travasDaCompra?.[chave]}
               onCampoDaCompra={onCampoDaCompra}
+              onBaseDaVerba={onBaseDaVerba}
             />
             {totais.has(i) && <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} />}
             </Fragment>
@@ -588,6 +603,7 @@ const Linha = memo(function Linha({
   fimDoProduto = false,
   travas,
   onCampoDaCompra,
+  onBaseDaVerba,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -606,8 +622,10 @@ const Linha = memo(function Linha({
   fimDoProduto?: boolean;
   /** As células da Compra bloqueadas pelos totais da negociação (02/12/2026). */
   travas?: TravasDaCompra;
-  /** Grava qtd. negociada, qtd. bonificada ou verba (R$/un) — nulo apaga. */
+  /** Grava qtd. negociada, qtd. bonificada, verba % ou verba (R$/un) — nulo apaga. */
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
+  /** Grava a base da verba % (NET/GROSS) — nulo apaga. */
+  onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -854,10 +872,18 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
         )}
       </td>
-      {/* Qtd. negociada, qtd. bonificada e verba (R$/un), editáveis (Gabriel, 02/12/2026). Produto novo: vazio. */}
-      {(["qtdComprada", "qtdBonificada", "verbaFixa"] as const).map((campo) => (
+      {/* Qtd. negociada, qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel,
+          02/12/2026; a verba % e a base desde 03/12/2026). Produto novo: vazio. */}
+      {(["qtdComprada", "qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
         <td key={campo} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
-          {novo ? null : (
+          {novo ? null : campo === "baseVerba" ? (
+            <CelulaDaBase
+              rotulo={`Base da verba do produto ${p.codProd}`}
+              base={ajuste?.reforma?.baseVerba ?? null}
+              falta={(ajuste?.reforma?.verbaPct ?? 0) > 0 && ajuste?.reforma?.baseVerba === undefined}
+              onGravar={(base) => onBaseDaVerba?.(chave, base)}
+            />
+          ) : (
             <CelulaDaCompra
               rotulo={`${ROTULO_DA_COMPRA[campo]} do produto ${p.codProd}`}
               gravado={ajuste?.reforma?.[campo] ?? null}
@@ -970,7 +996,7 @@ const Linha = memo(function Linha({
  * A LINHA "TOTAL" do produto (spec 2026-12-03-simulador-total-por-produto; Gabriel, 03/12/2026):
  * soma o Estoque, as Vendas e as Qtd. negociada e bonificada das filiais; o resto fica VAZIO, sem
  * "—" ("deixe apenas vazio campos que não terão alteração"). Mais fina que as outras (`linha-de-total`
- * no globals.css). As MESMAS 42 células da linha de produto, com as mesmas divisórias e fundos: o CSS
+ * no globals.css). As MESMAS 44 células da linha de produto (42 até a verba % e a base, 03/12/2026), com as mesmas divisórias e fundos: o CSS
  * das colunas escondidas e as faixas de cor valem para ela. Só leitura: nada de campo nem de F2.
  */
 function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filiais: number }) {
@@ -1008,10 +1034,12 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {soma(t.qtVendMes2)}
       {soma(t.qtVendMes1)}
       {soma(t.qtVendMes)}
-      {/* Compra (4): custo vazio, negociada, bonificada, verba vazia */}
+      {/* Compra (6): custo vazio, negociada, bonificada; verba %, base e verba (R$/un) vazias */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {/* Entrada (6), Custo (3), Saída (6), Preço (2) e Reforma (7): vazios */}
       {vazias(6)}
@@ -1089,8 +1117,50 @@ export type TravasDaCompra = Partial<Record<CampoDaCompra, { valor: number; dica
 const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
   qtdComprada: "Quantidade negociada",
   qtdBonificada: "Quantidade bonificada",
+  verbaPct: "Verba em percentual",
   verbaFixa: "Verba por unidade",
 };
+
+/**
+ * A BASE DA VERBA % na grade (spec 2026-12-03-simulador-verba-percentual-na-grade): a mesma lista do
+ * quadro do produto — vazia, NET, GROSS. Sem padrão: com verba % e sem base, fica vermelha e a
+ * linha fica sem preço novo. Nunca trava (a verba total da negociação substitui só a fixa).
+ */
+function CelulaDaBase({
+  rotulo,
+  base,
+  falta,
+  onGravar,
+}: {
+  rotulo: string;
+  base: "NET" | "GROSS" | null;
+  /** Há verba % e nenhuma base: a célula pede a escolha. */
+  falta: boolean;
+  onGravar: (base: "NET" | "GROSS" | null) => void;
+}) {
+  return (
+    <select
+      aria-label={rotulo}
+      aria-invalid={falta}
+      title={falta ? "Escolha NET ou GROSS: com verba % e sem base não há preço novo." : undefined}
+      value={base ?? ""}
+      onChange={(e) => onGravar(e.target.value === "NET" ? "NET" : e.target.value === "GROSS" ? "GROSS" : null)}
+      className={cn(
+        "h-8 w-[5.5em] rounded-[var(--radius-sm)] border bg-[var(--surface-1)] px-1 text-[var(--text-primary)]",
+        "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+        falta
+          ? "border-[var(--negative)] text-[var(--negative)]"
+          : base !== null
+            ? "border-[var(--primary)]"
+            : "border-[var(--border-strong)]",
+      )}
+    >
+      <option value="">—</option>
+      <option value="NET">NET</option>
+      <option value="GROSS">GROSS</option>
+    </select>
+  );
+}
 
 const NUMERO_DA_COMPRA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 

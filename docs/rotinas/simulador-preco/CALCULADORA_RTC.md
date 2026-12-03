@@ -632,6 +632,15 @@ Vendas (4) e das Qtd. negociada e bonificada (o valor na tela: travado ou digita
 vazio. Só leitura. As somas em azul. `lib/totalDoProduto.ts`, teste sp33. A linha entre produtos
 continua com 2px, mas na cor dos textos de apoio (`--text-muted`), mais escura que o `--border-strong`.
 
+### Verba % e base da verba na grade (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-verba-percentual-na-grade-design.md`. O grupo Compra ganhou
+"Verba %" e "Base verba" (NET/GROSS), entre a Qtd. bonificada e a Verba (R$/un), nos mesmos campos do
+quadro do produto. A base não tem padrão: com verba % e sem base, a célula fica vermelha e a linha fica
+sem preço novo. A verba total da negociação continua só no quadro e trava só a verba fixa. As colunas
+depois da Compra andaram 2 posições (Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37, Reforma
+38–44; o GROSS depois reforma é a 42). Testes sp30, sp31 e sp32.
+
 ## Em aberto
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

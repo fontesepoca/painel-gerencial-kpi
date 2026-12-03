@@ -23,7 +23,7 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 40). */
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 42). */
   fica: "primeira" | "ultima" | number;
 }> = [
   // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
@@ -33,14 +33,15 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   { id: "vendas", primeira: 11, colunas: 4, fica: "ultima" },
   // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
   // comprador mais digita; somem as quantidades e a verba.
-  { id: "compra", primeira: 15, colunas: 4, fica: "primeira" },
-  { id: "entrada", primeira: 19, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 25, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 28, colunas: 6, fica: "ultima" },
-  { id: "preco", primeira: 34, colunas: 2, fica: "ultima" },
+  // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
+  { id: "compra", primeira: 15, colunas: 6, fica: "primeira" },
+  { id: "entrada", primeira: 21, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 27, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 30, colunas: 6, fica: "ultima" },
+  { id: "preco", primeira: 36, colunas: 2, fica: "ultima" },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS, IBS, NET, GROSS, Dif. R$, Dif. %).
-  { id: "reforma", primeira: 36, colunas: 7, fica: 40 },
+  { id: "reforma", primeira: 38, colunas: 7, fica: 42 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

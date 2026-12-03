@@ -27,15 +27,16 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   { id: "identificacao", titulo: "Identificação", primeira: 2, ultima: 6 },
   { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 10 },
   { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 14 },
-  { id: "compra", titulo: "Compra", primeira: 15, ultima: 18 },
-  { id: "entrada", titulo: "Entrada", primeira: 19, ultima: 24 },
-  { id: "custo", titulo: "Custo", primeira: 25, ultima: 27 },
-  { id: "saida", titulo: "Saída", primeira: 28, ultima: 33 },
-  { id: "preco", titulo: "Preço", primeira: 34, ultima: 35 },
-  { id: "reforma", titulo: "Reforma", primeira: 36, ultima: 42 },
+  // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições.
+  { id: "compra", titulo: "Compra", primeira: 15, ultima: 20 },
+  { id: "entrada", titulo: "Entrada", primeira: 21, ultima: 26 },
+  { id: "custo", titulo: "Custo", primeira: 27, ultima: 29 },
+  { id: "saida", titulo: "Saída", primeira: 30, ultima: 35 },
+  { id: "preco", titulo: "Preço", primeira: 36, ultima: 37 },
+  { id: "reforma", titulo: "Reforma", primeira: 38, ultima: 44 },
 ];
 
-/** As 41 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 43 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -56,6 +57,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "custoCompra", "Custo de compra"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
+    // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).
+    ["compra", "verbaPct", "Verba %"],
+    ["compra", "baseVerba", "Base da verba"],
     ["compra", "verba", "Verba (R$/un)"],
     ["entrada", "ipi", "IPI"],
     ["entrada", "icmsEnt", "ICMS"],

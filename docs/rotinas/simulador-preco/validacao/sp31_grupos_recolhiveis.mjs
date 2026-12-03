@@ -29,13 +29,14 @@ const nenhum = new Set();
 // ── 1. Os grupos que encolhem, na ordem da grade, com as posições das faixas do globals.css ──
 // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem nome").
 // A Compra também (Gabriel, 03/12/2026: "O de compra não tem também"): fica o custo de compra.
-// E a Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma — a posição 40, no meio do grupo.
+// E a Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma — a posição 42 (40 até a verba %
+// e a base entrarem na Compra, 03/12/2026), no meio do grupo.
 eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["identificacao", "estoque", "vendas", "compra", "entrada", "custo", "saida", "preco", "reforma"],
   "os nove grupos, na ordem: todos menos o Produto");
-eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 4], [11, 4], [15, 4], [19, 6], [25, 3], [28, 6], [34, 2], [36, 7]],
-  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–10, Vendas 11–14, Compra 15–18, Entrada 19–24, Custo 25–27, Saída 28–33, Preço 34–35, Reforma 36–42");
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", "ultima", "ultima", "primeira", "ultima", "ultima", "ultima", "ultima", 40],
-  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; a Reforma com o GROSS (40); os outros com a última");
+eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 4], [11, 4], [15, 6], [21, 6], [27, 3], [30, 6], [36, 2], [38, 7]],
+  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–10, Vendas 11–14, Compra 15–20 (com verba % e base), Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37, Reforma 38–44");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", "ultima", "ultima", "primeira", "ultima", "ultima", "ultima", "ultima", 42],
+  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; a Reforma com o GROSS (42); os outros com a última");
 // O "+/−" de todos, ao lado do botão de colunas (Gabriel, 03/12/2026): tudo aberto → encolhe todos;
 // qualquer um encolhido → abre todos.
 eq([...alternarTodos(new Set())].sort(), GRUPOS_RECOLHIVEIS.map((g) => g.id).sort(), "tudo aberto: encolhe os nove");

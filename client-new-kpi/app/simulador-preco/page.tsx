@@ -10,7 +10,7 @@ import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
-import { gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
@@ -386,6 +386,11 @@ export default function SimuladorPrecoPage() {
       ajustar(chave, (a) => gravarCampoDaCompra(a, campo, valor, familia)),
     [ajustar],
   );
+  // A base da verba % na grade (spec 2026-12-03-simulador-verba-percentual-na-grade): o mesmo campo do quadro.
+  const mudarBaseDaVerba = useCallback(
+    (chave: string, base: "NET" | "GROSS" | null) => ajustar(chave, (a) => gravarBaseDaVerba(a, base)),
+    [ajustar],
+  );
   const abrir = useCallback((chave: string) => setQuadro({ tipo: "existente", chave }), []);
 
   const removerNovo = useCallback(
@@ -519,7 +524,7 @@ export default function SimuladorPrecoPage() {
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell trilha={["Época Analytics", "Simulador de Preço"]}>
       {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
-          dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 42 colunas e
+          dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 44 colunas e
           aproveita a janela inteira, em qualquer monitor. */}
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
         <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
@@ -744,6 +749,7 @@ export default function SimuladorPrecoPage() {
                 reformaPorFilial={reformaPorFilial}
                 travasDaCompra={travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
+                onBaseDaVerba={mudarBaseDaVerba}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
               />
             )}

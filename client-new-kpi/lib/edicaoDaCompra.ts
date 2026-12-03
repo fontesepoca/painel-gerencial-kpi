@@ -8,7 +8,8 @@ import type { AjusteDaLinha, TotaisPorFamilia } from "@/types/simulador-preco";
  * Reforma que o quadro do produto (`ajuste.reforma`): editar num aparece no outro. Teste: sp30.
  */
 
-export type CampoDaCompra = "qtdComprada" | "qtdBonificada" | "verbaFixa";
+/** `verbaPct` desde 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade): nunca trava. */
+export type CampoDaCompra = "qtdComprada" | "qtdBonificada" | "verbaPct" | "verbaFixa";
 
 /** O que se digita: vírgula decimal, fracionado vale; vazio = nulo (padrão); inválido ou negativo = NaN. */
 export function lerCampoDaCompra(texto: string): number | null {
@@ -33,6 +34,19 @@ export function gravarCampoDaCompra(
     reforma[campo] = valor;
     if (campo === "qtdComprada" && familia !== null) reforma.familia = familia;
   }
+  return { ...atual, reforma };
+}
+
+/**
+ * A BASE DA VERBA (NET/GROSS) escolhida na grade (spec 2026-12-03-simulador-verba-percentual-na-grade;
+ * Gabriel, 03/12/2026). O mesmo campo do quadro (`reforma.baseVerba`). Nulo apaga: a base não tem
+ * padrão, e com verba % sem base a linha fica sem preço novo (`precoReforma`, motivo "baseVerba").
+ * Nunca trava: a verba total da negociação substitui só a verba fixa.
+ */
+export function gravarBaseDaVerba(atual: AjusteDaLinha | undefined, base: "NET" | "GROSS" | null): AjusteDaLinha {
+  const reforma = { ...atual?.reforma };
+  if (base === null) delete reforma.baseVerba;
+  else reforma.baseVerba = base;
   return { ...atual, reforma };
 }
 
