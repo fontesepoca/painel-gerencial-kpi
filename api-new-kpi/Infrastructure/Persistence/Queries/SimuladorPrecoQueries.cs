@@ -72,6 +72,49 @@ public static class SimuladorPrecoQueries
         """;
 
     /// <summary>
+    /// As filiais compradoras do Termo de Negociação (spec 2026-12-03-pre-compra-carrinho-e-termo,
+    /// 6.4), da sp36 conferida pelo Gabriel em 03/12/2026. Só leitura.
+    ///
+    /// <para>Um bind: <c>:filiais</c>, texto com os códigos separados por vírgula ("7,12"), o mesmo
+    /// idioma do <c>:fornecedores</c> da <see cref="Consulta"/>. <c>CODIGO</c> é texto na
+    /// <c>PCFILIAL</c>; <c>NUMERO</c> é NUMBER, por isso o <c>TO_CHAR</c>. A ordem fica no serviço.</para>
+    /// </summary>
+    public const string PartesFiliais = """
+        SELECT TRIM(F.CODIGO)    AS CODIGO,
+               F.RAZAOSOCIAL     AS RAZAOSOCIAL,
+               F.CGC             AS CNPJ,
+               F.IE              AS IE,
+               F.ENDERECO        AS ENDERECO,
+               TO_CHAR(F.NUMERO) AS NUMERO,
+               F.BAIRRO          AS BAIRRO,
+               F.CEP             AS CEP,
+               F.CIDADE          AS CIDADE,
+               F.UF              AS UF
+          FROM PCFILIAL F
+         WHERE INSTR(',' || :filiais || ',', ',' || TRIM(F.CODIGO) || ',') > 0
+        """;
+
+    /// <summary>
+    /// Os fornecedores do Termo de Negociação (sp36, conferida pelo Gabriel em 03/12/2026). Na
+    /// <c>PCFORNEC</c> a razão social é <c>FORNECEDOR</c>, a rua é <c>ENDER</c> e a UF é
+    /// <c>ESTADO</c>. Um bind: <c>:fornecedores</c>, texto "815,902".
+    /// </summary>
+    public const string PartesFornecedores = """
+        SELECT TO_CHAR(F.CODFORNEC) AS CODIGO,
+               F.FORNECEDOR         AS RAZAOSOCIAL,
+               F.CGC                AS CNPJ,
+               F.IE                 AS IE,
+               F.ENDER              AS ENDERECO,
+               F.NUMEROEND          AS NUMERO,
+               F.BAIRRO             AS BAIRRO,
+               F.CEP                AS CEP,
+               F.CIDADE             AS CIDADE,
+               F.ESTADO             AS UF
+          FROM PCFORNEC F
+         WHERE INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0
+        """;
+
+    /// <summary>
     /// Os produtos da filial e da região, com impostos, custo, preço futuro e preço final.
     ///
     /// <para><b>Ordem dos 28 binds</b> — o ODP.NET liga por POSIÇÃO, e cada ocorrência é um

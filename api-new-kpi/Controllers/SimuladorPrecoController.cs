@@ -126,6 +126,41 @@ public sealed class SimuladorPrecoController : ControllerBase
         return Ok(ApiResponse<RespostaAliquotasRtcDto>.Ok(resultado.Valor!));
     }
 
+    /// <summary>
+    /// As partes do Termo de Negociação da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo,
+    /// 6.4): razão social, CNPJ, IE e endereço das filiais e dos fornecedores pedidos, da base da
+    /// sessão. Só leitura. Código sem cadastro não vem — o termo imprime o campo em branco.
+    /// </summary>
+    /// <param name="filiais">Códigos separados por vírgula: <c>7,12</c>.</param>
+    /// <param name="fornecedores">Códigos separados por vírgula: <c>815,902</c>.</param>
+    [HttpGet("partes")]
+    public async Task<IActionResult> Partes(
+        [FromQuery] string? filiais,
+        [FromQuery] string? fornecedores,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _servico.ObterPartesDoTermoAsync(filiais, fornecedores, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PartesDoTermoDto>.Ok(resultado.Valor!));
+    }
+
     private bool PodeAbrir() =>
         User.FindAll(GeradorDeToken.ClaimRotina)
             .Any(c => c.Value == RotinasDoWinthor.DreGerencial);

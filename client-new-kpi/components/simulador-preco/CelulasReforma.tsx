@@ -19,7 +19,8 @@ export const COLUNAS_DA_REFORMA = 7;
 
 const TH =
   "px-[var(--celula-x)] py-1.5 text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
-const TH_NUM = cn(TH, "text-right");
+// Centralizados, como os da TabelaSimulador (Gabriel, 03/12/2026).
+const TH_NUM = cn(TH, "text-center");
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 
@@ -27,7 +28,7 @@ const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 export function CabecalhoReforma() {
   return (
     <>
-      <th className={cn(TH, "col-bloco text-left")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
+      <th className={cn(TH, "col-bloco text-center")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
         Situação RFB
       </th>
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">CBS (R$)</th>
@@ -103,7 +104,9 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
   return (
     <>
       <td className={cn(TD, "col-bloco text-[length:var(--fs-apoio)]")} title={titulo}>
-        <span className="block w-32">{situacao}</span>
+        {/* `situacao-rfb`: na grade compacta (leitura padrão, 03/12/2026) a largura fixa de 8rem sai e a
+            coluna mede o texto ("Calculado"); o "Sem tributação RTC no cadastro" quebra em linhas. */}
+        <span className="situacao-rfb block w-32">{situacao}</span>
       </td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor4(r.cbs) : TRACO}</td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>

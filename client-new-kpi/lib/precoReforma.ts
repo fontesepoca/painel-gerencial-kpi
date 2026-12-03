@@ -97,6 +97,9 @@ export interface ResultadoReforma {
   efetivaCbs: number | null;
   /** % efetivo do IBS: UF + Mun, cada um com a sua redução. */
   efetivaIbs: number | null;
+  /** As duas partes do {@link efetivaIbs} (o termo da pré-compra mostra cada uma). */
+  efetivaIbsUf: number | null;
+  efetivaIbsMun: number | null;
   /** (W) */
   creditoCbs: number | null;
   /** (X) */
@@ -255,6 +258,8 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const semAliquota = {
     efetivaCbs: null,
     efetivaIbs: null,
+    efetivaIbsUf: null,
+    efetivaIbsMun: null,
     creditoCbs: null,
     creditoIbs: null,
     custoNet: null,
@@ -283,7 +288,9 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
 
   // Efetiva de cada tributo: nominal do cenário × (1 − redução da combinação). IBS = UF + Mun.
   const efetivaCbs = efetiva(cenario.cbs, tCbs);
-  const efetivaIbs = somar(efetiva(cenario.ibsUf, tIbsUf), efetiva(cenario.ibsMun, tIbsMun));
+  const efetivaIbsUf = efetiva(cenario.ibsUf, tIbsUf);
+  const efetivaIbsMun = efetiva(cenario.ibsMun, tIbsMun);
+  const efetivaIbs = somar(efetivaIbsUf, efetivaIbsMun);
   const aliqCbs = pct(fr(efetivaCbs));
   const aliqIbs = pct(fr(efetivaIbs));
 
@@ -305,6 +312,8 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
       ...semAliquota,
       efetivaCbs: paraNumero(efetivaCbs),
       efetivaIbs: paraNumero(efetivaIbs),
+      efetivaIbsUf: paraNumero(efetivaIbsUf),
+      efetivaIbsMun: paraNumero(efetivaIbsMun),
       creditoCbs: exibir(creditoCbs),
       creditoIbs: exibir(creditoIbs),
       custoNet: exibir(custoNet),
@@ -323,6 +332,8 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     ...inicio,
     efetivaCbs: paraNumero(efetivaCbs),
     efetivaIbs: paraNumero(efetivaIbs),
+      efetivaIbsUf: paraNumero(efetivaIbsUf),
+      efetivaIbsMun: paraNumero(efetivaIbsMun),
     creditoCbs: exibir(creditoCbs),
     creditoIbs: exibir(creditoIbs),
     custoNet: exibir(custoNet),

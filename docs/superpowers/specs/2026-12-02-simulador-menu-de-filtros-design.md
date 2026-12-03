@@ -2,7 +2,11 @@
 
 **Data:** 02/12/2026. **Pedido de:** Gabriel ("compactar um pouco os filtros"). **Tamanho:** mudança
 pequena (só tela; nenhuma conta muda). **Branch:** `feat/calculadora-preco-rtc`. **Situação:**
-aprovada em 02/12/2026 ("ok").
+aprovada em 02/12/2026 ("ok"). **Mudou em 03/12/2026:** os "Exibir" saíram para o botão de colunas
+(spec 2026-12-03-simulador-escolher-colunas) e o "Giro" passou a "Curva ABC". Também em 03/12/2026
+(Gabriel: "padronizado como os filtros de checkbox"), as classes A, B e C da Curva ABC viraram
+caixas de marcar, no padrão das do painel de colunas (antes eram botões que acendiam); a última
+marcada fica desligada.
 
 ## O pedido
 Tirar o **Giro** e o **Incl. fora linha** da linha dos filtros e pôr num submenu, como o "⋯", com

@@ -59,6 +59,10 @@
   --faixa-vermelha-leve: rgb(239 108 152 / 0.07);
   --faixa-azul: rgb(108 152 239 / 0.13);
   --faixa-azul-leve: rgb(108 152 239 / 0.07);
+  /* As mesmas cores CHEIAS (03/12/2026): a barra de cor dos títulos do painel de colunas. */
+  --faixa-verde-cheia: rgb(108 239 163);
+  --faixa-vermelha-cheia: rgb(239 108 152);
+  --faixa-azul-cheia: rgb(108 152 239);
   --info: #0ea5e9;
   --sobre-warning: #1a1200;
   /* O texto SOBRE o vermelho de perigo (botão "Sim, limpar"): no escuro o --negative é claro, e
@@ -149,6 +153,9 @@ html[data-tema="claro"] {
   --faixa-vermelha-leve: rgb(230 0 76 / 0.05);
   --faixa-azul: rgb(0 77 230 / 0.09);
   --faixa-azul-leve: rgb(0 77 230 / 0.05);
+  --faixa-verde-cheia: rgb(0 168 70);
+  --faixa-vermelha-cheia: rgb(204 0 68);
+  --faixa-azul-cheia: rgb(0 77 230);
   --bg: #f8fafc;
   --surface-0: #ffffff;
   --surface-1: #ffffff;
@@ -696,6 +703,21 @@ body {
   box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 var(--border-strong);
 }
 
+/* SIMULADOR: a linha entre os TÍTULOS e os PRODUTOS mais espessa (Gabriel, 03/12/2026: "a linha mais
+   espessa seria entre os títulos e os produtos"). 2px na cor dos textos de apoio, a mesma da linha
+   entre um produto e outro: o cabeçalho se separa do corpo como um produto do outro. As divisórias
+   verticais ficam como estão. Box-shadow não soma entre regras: cada tipo de célula repete a sua
+   (a fixa do produto, `.celula-descricao`, mais abaixo). Tokens dos dois temas. */
+.tabela-rolagem .tabela-simulador thead tr:last-child > th {
+  box-shadow: inset 0 -2px 0 var(--text-muted);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.col-bloco {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted);
+}
+.tabela-rolagem .tabela-simulador thead tr:last-child > th.col-interna {
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -2px 0 var(--text-muted);
+}
+
 /* O alvo do arraste não apaga as divisões da linha enquanto ela é alvo. */
 .alvo-acima > td.col-bloco {
   box-shadow: inset 0 2px 0 0 var(--primary), inset 2px 0 0 var(--divisor-bloco);
@@ -1153,9 +1175,11 @@ html[data-leitura="ampliada"] .selecao-vazia {
 
 /* O GRUPO DE UM PRODUTO com várias filiais (01/12/2026): as linhas das filiais ficam com a
    divisória fina de sempre, e a última do produto ganha uma mais marcada. `border-strong` existe
-   nos dois temas. Com uma filial só a tela não usa a classe. */
+   nos dois temas. Com uma filial só a tela não usa a classe.
+   MAIS ESCURA, MESMA ESPESSURA (Gabriel, 03/12/2026): a cor dos textos de apoio (`--text-muted`, nos
+   dois temas) no lugar do `--border-strong`. Engrossar pesaria numa grade de 20–30 produtos por tela. */
 .tabela-simulador tbody tr.fim-de-produto > td {
-  border-bottom: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--text-muted);
 }
 
 @media (max-width: 767px) {
@@ -2036,8 +2060,9 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    das colunas em `TabelaSimulador.tsx` exige mudar estes números. As linhas de título de grupo
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
    próprio no `style` (linha simulada) fica com o dela. 
-   Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra: Compra 15–18, Entrada
-   19–24, Custo 25–27, Saída 28–33, Preço 34–35 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
+   Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra. Desde 03/12/2026 a
+   Compra tem 6 (verba % e base) e, no mesmo dia, 7 (o 🛒 da linha): Compra 15–21, Entrada 22–27,
+   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2049,30 +2074,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 19):nth-child(-n + 24) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 25):nth-child(-n + 27) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 33) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 19):nth-child(-n + 24) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 25):nth-child(-n + 27) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 33) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2297,55 +2322,62 @@ html[data-tema="claro"] .cartao-login {
   .painel-de-modulo { animation: none; }
 }
 
-/* GRUPOS QUE ENCOLHEM (spec 2026-12-02-simulador-grupos-recolhiveis; Gabriel, 02/12/2026). A classe
-   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a coluna que fica: a última (o
-   Totalizador, ou o Preço final) ou, nas Vendas, a primeira (o mês corrente). As células continuam
-   na página, e o nth-child das faixas acima não muda. As posições são as de
-   `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois. Quando fica a última, ela ganha a
-   divisória de início de bloco, que era da primeira coluna escondida. */
-.tabela-simulador.recolhe-vendas thead tr:nth-child(2) > th:nth-child(n + 12):nth-child(-n + 14),
-.tabela-simulador.recolhe-vendas tbody > tr > td:nth-child(n + 12):nth-child(-n + 14) {
+/* GRUPOS QUE ENCOLHEM E COLUNAS ESCOLHIDAS (specs 2026-12-02-simulador-grupos-recolhiveis e
+   2026-12-03-simulador-escolher-colunas): desde 03/12/2026 a regra que esconde as colunas é montada
+   pela tela (`cssDasColunas`, lib/colunasDaGrade.ts, num <style> junto da tabela), pelas posições
+   escondidas pela setinha e pelo painel do canto. As regras fixas `recolhe-<grupo>` e `oculta-*`
+   que ficavam aqui viraram casos dela. Só a célula fixa do produto (Nome e Filial) fica aqui. */
+
+/* A LINHA "TOTAL" DO PRODUTO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-total-por-produto):
+   mais FINA que as outras — fonte de apoio, margem vertical mínima — e os números em negrito. O
+   fundo é o da superfície elevada, nos dois temas (tokens), para se ler como subtotal. As células
+   com fundo próprio (Compra, Preço) ficam com o delas. */
+.tabela-simulador tbody tr.linha-de-total > td {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: var(--fs-apoio);
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+  background-color: var(--surface-2);
+}
+
+/* A GRADE COMPACTA DO SIMULADOR (Gabriel, 03/12/2026; spec 2026-12-03-simulador-grade-compacta):
+   mais colunas na tela tirando só o espaço vazio — a fonte não muda. SÓ NA LEITURA PADRÃO (Gabriel:
+   "melhor não aplicarmos na leitura ampliada"): lá as margens maiores são de propósito. 4px, e não
+   0: com 0 os números encostam nas divisórias. Só a `.tabela-simulador`: o DRE fica como está. */
+html[data-leitura="padrao"] .tabela-simulador {
+  --celula-x: 4px;
+  --celula-y: 2px;
+}
+/* Os títulos das colunas (2ª linha do cabeçalho) quebram em até duas linhas e perdem o espaçamento
+   entre letras: a coluna passa a medir o número, e não o título. Os dos grupos (1ª linha) ficam. */
+html[data-leitura="padrao"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th {
+  white-space: normal;
+  letter-spacing: normal;
+}
+/* O NCM sem o texto da tributação, que fica na dica da célula. */
+html[data-leitura="padrao"] .tabela-simulador .trib-do-ncm {
   display: none;
 }
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 19):nth-child(-n + 23),
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 19):nth-child(-n + 23) {
-  display: none;
+html[data-leitura="padrao"] .tabela-simulador .ncm-da-grade {
+  width: auto;
 }
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(24) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+/* A Situação RFB sem a largura fixa de 8rem (Gabriel, 03/12/2026: "padding da célula de situação RFB
+   ainda está grande demais"): a coluna passa a medir "Calculado"; o texto longo quebra em linhas. */
+html[data-leitura="padrao"] .tabela-simulador .situacao-rfb {
+  width: auto;
 }
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(24) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+/* O campo do custo de compra: 6,5em ainda cabe `1.234,567`. */
+html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
+  width: 6.5em;
 }
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 25):nth-child(-n + 26),
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 25):nth-child(-n + 26) {
-  display: none;
-}
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(27) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(27) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
-}
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 28):nth-child(-n + 32),
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 28):nth-child(-n + 32) {
-  display: none;
-}
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(33) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(33) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
-}
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 34):nth-child(-n + 34),
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 34):nth-child(-n + 34) {
-  display: none;
-}
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(35) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(35) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+
+/* A TELA CHEIA DO SIMULADOR (03/12/2026): a mesma `.tabela-expandida` do DRE, no cartão do
+   resultado (spec 2026-12-03-simulador-cartao-do-resultado). O cartão perde borda e arredondado
+   pela regra do DRE; a área que rola tem o canto de baixo arredondado e perde também. */
+.tabela-expandida .tabela-rolagem:has(> .tabela-simulador) {
+  border-radius: 0;
 }
 
 /* A COLUNA DO PRODUTO ENCOLHIDA (Gabriel, 02/12/2026): fica o código (com o fornecedor) e a filial;
@@ -2378,7 +2410,8 @@ html[data-tema="claro"] .cartao-login {
   box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border);
 }
 .tabela-rolagem .tabela-simulador thead tr:last-child > th.celula-descricao {
-  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
+  /* 2px embaixo, como o resto da linha dos títulos (03/12/2026). */
+  box-shadow: inset -2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted);
 }
 
 /* Na linha dos GRUPOS (a de cima do cabeçalho) a célula fixa só tem o título "Produto" com a
@@ -2389,18 +2422,178 @@ html[data-tema="claro"] .cartao-login {
   display: none;
 }
 
-/* AS COLUNAS OPCIONAIS escondidas pelo menu "Filtros" (spec 2026-12-02-simulador-menu-de-filtros):
-   Classe Trib (4), CST (5) e NCM · Tributação (6). Mesmo jeito dos grupos que encolhem: a célula
-   fica na página, e o nth-child das faixas não muda. Posições: `lib/gruposRecolhiveis.ts` (sp31). */
-.tabela-simulador.oculta-classeTrib thead tr:nth-child(2) > th:nth-child(4),
-.tabela-simulador.oculta-classeTrib tbody > tr > td:nth-child(4) {
+/* A FILIAL ESCONDIDA pelo painel de colunas (03/12/2026): a terceira parte da célula fixa sai, a
+   largura dela vira zero (a conta da largura da célula acompanha) e o traço entre o nome e a filial
+   some. Com o Nome encolhido junto, fica só o código. */
+.tabela-simulador.oculta-filial .largura-codigo-e-produto {
+  --largura-da-filial: 0px;
+}
+.tabela-simulador.oculta-filial .codigo-e-produto > :nth-child(3) {
   display: none;
 }
-.tabela-simulador.oculta-cst thead tr:nth-child(2) > th:nth-child(5),
-.tabela-simulador.oculta-cst tbody > tr > td:nth-child(5) {
+.tabela-simulador.oculta-filial .largura-codigo-e-produto::before {
   display: none;
 }
-.tabela-simulador.oculta-ncm thead tr:nth-child(2) > th:nth-child(6),
-.tabela-simulador.oculta-ncm tbody > tr > td:nth-child(6) {
-  display: none;
+
+/* ═══════════════════════════════════════════════════════════════
+   O TERMO DE NEGOCIAÇÃO DA PRÉ-COMPRA (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.4)
+   `/simulador-preco/termo`. Na TELA, cada termo é uma folha sobre o fundo, nas cores do tema;
+   no PAPEL, sempre preto no branco, um termo por folha A4 em pé (o `@page` — tamanho e a margem
+   de 18mm nos quatro lados, maior que a global — vem da página).
+   ═══════════════════════════════════════════════════════════════ */
+.termo-folhas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem 3rem;
+}
+.termo-folha {
+  width: 100%;
+  max-width: 210mm;
+  padding: 14mm 12mm;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.termo-folha h1 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.termo-folha h2 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin: 1rem 0 0.375rem;
+  padding-bottom: 0.125rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+.termo-folha p {
+  margin: 0.375rem 0;
+  text-align: justify;
+}
+.termo-folha ul {
+  margin: 0.25rem 0 0.375rem 1.25rem;
+  list-style: disc;
+}
+.termo-cabecalho p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  text-align: left;
+}
+.termo-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.375rem 0;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.termo-tabela th,
+.termo-tabela td {
+  border: 1px solid var(--border-strong);
+  padding: 0.1875rem 0.25rem;
+  text-align: center;
+  vertical-align: middle;
+}
+.termo-tabela th {
+  background: var(--surface-3);
+  font-weight: 600;
+}
+.termo-tabela tfoot td {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.termo-tabela .termo-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.termo-tabela .termo-texto {
+  text-align: left;
+}
+.termo-resumo td:first-child {
+  width: 55%;
+}
+.termo-local {
+  margin-top: 1rem !important;
+  text-align: right !important;
+}
+.termo-assinaturas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.75rem 2.5rem;
+  margin-top: 1.5rem;
+}
+.termo-assinatura p {
+  margin: 0.125rem 0;
+  text-align: left;
+}
+.termo-linha {
+  height: 2rem;
+  border-bottom: 1px solid var(--text-primary);
+}
+/* A assinatura não se parte entre duas folhas. */
+.termo-final,
+.termo-assinaturas,
+.termo-tabela tr {
+  break-inside: avoid;
+}
+
+@media print {
+  /* Sempre preto no branco, em qualquer tema: é um documento que vai ser assinado. */
+  body:has(.pagina-termo),
+  .pagina-termo {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .termo-folhas {
+    display: block;
+    padding: 0;
+  }
+  .termo-folha {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 9pt;
+  }
+  .termo-folha * {
+    color: #000 !important;
+  }
+  .termo-folha + .termo-folha {
+    break-before: page;
+  }
+  .termo-folha h2 {
+    border-bottom-color: #000;
+  }
+  .termo-tabela {
+    font-size: 7.5pt;
+  }
+  .termo-tabela th,
+  .termo-tabela td {
+    border-color: #000;
+  }
+  .termo-tabela th {
+    background: #e6e6e6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .termo-tabela tfoot td {
+    background: #f2f2f2 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .termo-linha {
+    border-bottom-color: #000;
+  }
 }

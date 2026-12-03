@@ -17,6 +17,8 @@ Ao lado do Estoque, a quantidade vendida do produto **na filial da linha**, da `
 - **O grupo encolhe** pela setinha e fica só o mês corrente (a PRIMEIRA coluna — os outros grupos
   ficam com a última, o Totalizador).
 - Sem média (fora do pedido).
+- **Ordem (mudou em 03/12/2026, Gabriel):** do mais antigo ao corrente — Set/26, Out/26, Nov/26,
+  Dez/26 (até hoje). Encolhido, o grupo fica com a ÚLTIMA (o mês corrente), como os outros grupos.
 
 ## Como se faz
 - **API:** quatro colunas a mais no `LEFT JOIN PCEST ES` da `ConsultaPaginada` (`ES.QTVENDMES AS

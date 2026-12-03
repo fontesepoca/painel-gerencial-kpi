@@ -2,53 +2,48 @@ import type { Classe } from "@/types/simulador-preco";
 
 /**
  * Os grupos da grade do simulador que encolhem e expandem (spec 2026-12-02-simulador-grupos-
- * recolhiveis; Gabriel, 02/12/2026: "sanfonar"). Encolhido, o grupo fica só com a coluna-resumo — a
- * ÚLTIMA dele: o Totalizador (Entrada, Custo, Saída) ou o Preço final (Preço).
+ * recolhiveis; Gabriel, 02/12/2026: "sanfonar"). Encolhido, o grupo fica só com UMA coluna (`fica`).
  *
- * As células escondidas CONTINUAM na página (`display:none` pela classe `recolhe-<grupo>` da
- * tabela, no globals.css): assim o `nth-child` das faixas de cor não muda. `primeira` é a posição
- * (nth-child) da primeira coluna do grupo — as mesmas do globals.css; coluna nova antes delas muda
- * os dois juntos. Teste: sp31.
+ * Desde 03/12/2026 (spec 2026-12-03-simulador-escolher-colunas) o que esconder é decidido em
+ * `lib/colunasDaGrade.ts`, que junta a setinha com o painel de colunas e gera o CSS. Aqui ficam só
+ * os grupos que encolhem, os títulos dos meses das vendas e o aviso do menu Filtros. Teste: sp31.
  */
 
-export type GrupoRecolhivel = "vendas" | "entrada" | "custo" | "saida" | "preco";
+export type GrupoRecolhivel = "identificacao" | "estoque" | "vendas" | "compra" | "entrada" | "custo" | "saida" | "preco" | "reforma";
 
 /**
- * `fica`: a coluna que sobra com o grupo encolhido. As Vendas (02/12/2026) ficam com a PRIMEIRA, o
- * mês corrente; os outros, com a ÚLTIMA (o Totalizador, ou o Preço final). Desde 02/12/2026 as
- * Vendas (11–14) entram antes da Compra (15–18), e tudo depois andou 4 posições.
+ * `fica`: a coluna que sobra com o grupo encolhido — a PRIMEIRA na Identificação (a Curva ABC) e na
+ * Compra (o custo de compra); na Reforma, a posição do GROSS depois reforma;
+ * nos outros, a ÚLTIMA: o Totalizador/CMV, o Preço
+ * antes reforma e, nas Vendas, o mês corrente (desde 03/12/2026 os meses vão do mais antigo ao
+ * corrente; antes o corrente era o primeiro). `primeira` é a posição
+ * (nth-child) — as mesmas de `GRUPOS_DA_GRADE` e das faixas do globals.css.
  */
 export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  fica: "primeira" | "ultima";
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 42). */
+  fica: "primeira" | "ultima" | number;
 }> = [
-  { id: "vendas", primeira: 11, colunas: 4, fica: "primeira" },
-  { id: "entrada", primeira: 19, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 25, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 28, colunas: 6, fica: "ultima" },
-  { id: "preco", primeira: 34, colunas: 2, fica: "ultima" },
+  // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
+  // nome"). A Identificação fica com a Curva ABC, a PRIMEIRA; o Estoque, com o disponível.
+  { id: "identificacao", primeira: 2, colunas: 5, fica: "primeira" },
+  { id: "estoque", primeira: 7, colunas: 4, fica: "ultima" },
+  { id: "vendas", primeira: 11, colunas: 4, fica: "ultima" },
+  // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
+  // comprador mais digita; somem as quantidades e a verba.
+  // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
+  // 7 desde o 🛒 da linha (03/12/2026), a última da Compra: tudo depois andou 1 posição.
+  { id: "compra", primeira: 15, colunas: 7, fica: "primeira" },
+  { id: "entrada", primeira: 22, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 28, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 31, colunas: 6, fica: "ultima" },
+  { id: "preco", primeira: 37, colunas: 2, fica: "ultima" },
+  // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
+  // CBS, IBS, NET, GROSS, Dif. R$, Dif. %).
+  { id: "reforma", primeira: 39, colunas: 7, fica: 43 },
 ];
-
-const POR_ID = Object.fromEntries(GRUPOS_RECOLHIVEIS.map((g) => [g.id, g])) as Record<
-  GrupoRecolhivel,
-  (typeof GRUPOS_RECOLHIVEIS)[number]
->;
-
-/** O `colSpan` do título do grupo: todas as colunas aberto, só a coluna-resumo encolhido. */
-export function colunasDoGrupo(grupo: GrupoRecolhivel, recolhidos: ReadonlySet<GrupoRecolhivel>): number {
-  return recolhidos.has(grupo) ? 1 : POR_ID[grupo].colunas;
-}
-
-/** Quantas colunas somem — a desconto do `colSpan` das linhas que cruzam a tabela inteira. */
-export function colunasEscondidas(
-  recolhidos: ReadonlySet<GrupoRecolhivel>,
-  ocultas: ReadonlySet<ColunaOpcional> = new Set(),
-): number {
-  const dosGrupos = GRUPOS_RECOLHIVEIS.reduce((soma, g) => soma + (recolhidos.has(g.id) ? g.colunas - 1 : 0), 0);
-  return dosGrupos + COLUNAS_OPCIONAIS.filter((c) => ocultas.has(c.id)).length;
-}
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */
 export function alternarGrupo(
@@ -61,45 +56,22 @@ export function alternarGrupo(
   return novo;
 }
 
-/** As classes da tabela que escondem as colunas (globals.css), na ordem da grade. */
-export function classesDosRecolhidos(recolhidos: ReadonlySet<GrupoRecolhivel>): string {
-  return GRUPOS_RECOLHIVEIS.filter((g) => recolhidos.has(g.id))
-    .map((g) => `recolhe-${g.id}`)
-    .join(" ");
+/**
+ * O "+/−" de TODOS, ao lado do botão de colunas (Gabriel, 03/12/2026: "expandir todos ou reduzir
+ * todos de uma vez"): com tudo aberto, encolhe todos; com qualquer um encolhido, abre todos.
+ */
+export function alternarTodos(recolhidos: ReadonlySet<GrupoRecolhivel>): ReadonlySet<GrupoRecolhivel> {
+  return recolhidos.size === 0 ? new Set(GRUPOS_RECOLHIVEIS.map((g) => g.id)) : new Set();
 }
 
 /**
- * AS COLUNAS OPCIONAIS (menu "Filtros", spec 2026-12-02-simulador-menu-de-filtros; Gabriel,
- * 02/12/2026): Classe Trib, CST e NCM · Tributação, que se escondem pelo menu. Mesmo jeito dos
- * grupos: a classe `oculta-<id>` na tabela esconde a coluna da posição (nth-child), no globals.css.
+ * O aviso do botão "Filtros": quantas opções estão fora do padrão — a Curva ABC sem todas as
+ * classes e o fora de linha ligado. Com o menu fechado, é o que lembra o comprador. (As colunas
+ * escondidas saíram do Filtros em 03/12/2026: têm o aviso do botão do canto da grade.)
  */
-export type ColunaOpcional = "classeTrib" | "cst" | "ncm";
-
-export const COLUNAS_OPCIONAIS: ReadonlyArray<{ id: ColunaOpcional; posicao: number; rotulo: string }> = [
-  { id: "classeTrib", posicao: 4, rotulo: "Classe Trib" },
-  { id: "cst", posicao: 5, rotulo: "CST" },
-  { id: "ncm", posicao: 6, rotulo: "NCM" },
-];
-
-/** O `colSpan` do título vazio sobre as duas classes, Classe Trib, CST e NCM (5 com tudo à vista). */
-export function colunasAntesDoEstoque(ocultas: ReadonlySet<ColunaOpcional>): number {
-  return 2 + COLUNAS_OPCIONAIS.filter((c) => !ocultas.has(c.id)).length;
-}
-
-/** As classes da tabela que escondem as colunas opcionais, na ordem da grade. */
-export function classesDasOcultas(ocultas: ReadonlySet<ColunaOpcional>): string {
-  return COLUNAS_OPCIONAIS.filter((c) => ocultas.has(c.id))
-    .map((c) => `oculta-${c.id}`)
-    .join(" ");
-}
-
-/**
- * O aviso do botão "Filtros": quantas opções estão fora do padrão — o Giro sem todas as classes, o
- * fora de linha ligado e cada coluna escondida. Com o menu fechado, é o que lembra o comprador.
- */
-export function foraDoPadrao(classes: readonly Classe[], foraDeLinha: boolean, ocultas: ReadonlySet<ColunaOpcional>): number {
-  const giro = new Set(classes).size < 3 ? 1 : 0;
-  return giro + (foraDeLinha ? 1 : 0) + COLUNAS_OPCIONAIS.filter((c) => ocultas.has(c.id)).length;
+export function foraDoPadrao(classes: readonly Classe[], foraDeLinha: boolean): number {
+  const curva = new Set(classes).size < 3 ? 1 : 0;
+  return curva + (foraDeLinha ? 1 : 0);
 }
 
 const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];

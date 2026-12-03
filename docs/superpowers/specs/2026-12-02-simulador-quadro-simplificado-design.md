@@ -155,3 +155,7 @@ título (1. Custo, 2. Formação, 3. Por fora, Resultado). Os valores são os do
 - Mudar qualquer conta da Reforma.
 - O quadro do produto **novo**.
 - As colunas da grade.
+
+**Vários detalhes abertos (03/12/2026, Gabriel):** abrir o detalhe de um item fechava o de outro
+("um de cada vez"). Agora cada um abre e fecha sozinho. Conferir no print, com os três abertos, se o
+quadro ainda cabe na tela sem rolagem.

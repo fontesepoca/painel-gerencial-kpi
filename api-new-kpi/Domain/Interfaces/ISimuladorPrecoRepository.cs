@@ -49,4 +49,13 @@ public interface ISimuladorPrecoRepository
     Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(
         string codFilial,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// As partes do Termo de Negociação: as filiais (<c>PCFILIAL</c>) e os fornecedores
+    /// (<c>PCFORNEC</c>) pedidos. Código sem cadastro simplesmente não vem; lista vazia não vai ao banco.
+    /// </summary>
+    Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
+        IReadOnlyList<string> filiais,
+        IReadOnlyList<int> fornecedores,
+        CancellationToken cancellationToken = default);
 }

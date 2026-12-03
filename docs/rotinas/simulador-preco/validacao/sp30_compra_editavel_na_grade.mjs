@@ -8,7 +8,7 @@
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp30_compra_editavel_na_grade.mjs
  */
-import { gravarCampoDaCompra, lerCampoDaCompra, travaDaCompra } from "@/lib/edicaoDaCompra.ts";
+import { gravarBaseDaVerba, gravarCampoDaCompra, lerCampoDaCompra, travaDaCompra } from "@/lib/edicaoDaCompra.ts";
 import { ajusteVazio } from "@/lib/simuladorPreco.ts";
 
 let conferencias = 0;
@@ -63,6 +63,21 @@ eq(Number.isNaN(lerCampoDaCompra("-3")), true, "negativo não vale");
   eq(travaDaCompra("qtdComprada", "A", ajustes, totais), null, "a negociada nunca bloqueia");
   eq(travaDaCompra("qtdBonificada", "A", ajustes, {}), null, "sem total: livre");
   eq(travaDaCompra("verbaFixa", "A", ajustes, { 815: { bonificacao: 30 } }), null, "só a bonificação total: a verba fica livre");
+}
+
+// ── 4. Verba % e base da verba na grade (spec 2026-12-03-simulador-verba-percentual-na-grade) ──
+{
+  const a = gravarCampoDaCompra(undefined, "verbaPct", 5, 815);
+  eq(a.reforma, { verbaPct: 5 }, "verba % grava no mesmo campo do quadro, sem família");
+  const b = gravarBaseDaVerba(a, "GROSS");
+  eq(b.reforma, { verbaPct: 5, baseVerba: "GROSS" }, "a base grava junto, sem mexer na verba %");
+  eq(gravarBaseDaVerba(b, "NET").reforma, { verbaPct: 5, baseVerba: "NET" }, "trocar a base");
+  eq(gravarBaseDaVerba(b, null).reforma, { verbaPct: 5 }, "vazio apaga a base (sem padrão: volta a pedir a escolha)");
+  eq(gravarBaseDaVerba({ preco: "12" }, "NET"), { preco: "12", reforma: { baseVerba: "NET" } }, "base não mexe no custo");
+  eq(ajusteVazio(gravarBaseDaVerba(undefined, "NET")), true, "a base sozinha não é simulação (como no quadro)");
+  eq(ajusteVazio(gravarCampoDaCompra(a, "verbaPct", null, 815)), true, "apagar a verba % deixa o ajuste vazio");
+  const ajustes = { B: { reforma: { qtdComprada: 50, familia: 815, verbaPct: 5, baseVerba: "NET" } } };
+  eq(travaDaCompra("verbaPct", "B", ajustes, { 815: { verba: 300 } }), null, "a verba total trava só a fixa: a % fica livre");
 }
 
 console.log(falhas === 0
