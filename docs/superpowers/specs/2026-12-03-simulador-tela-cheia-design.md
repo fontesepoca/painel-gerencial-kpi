@@ -2,7 +2,9 @@
 
 **Data:** 03/12/2026. **Pedido de:** Gabriel ("num monitor maior, não temos a opção de Expandir a
 tela igual ao DRE"). **Tamanho:** mudança pequena (só tela; nenhuma conta, nenhuma consulta muda).
-**Branch:** `feat/calculadora-preco-rtc`. **Situação:** aprovada e implementada em 03/12/2026.
+**Branch:** `feat/calculadora-preco-rtc`. **Situação:** aprovada e implementada em 03/12/2026. **Revista no mesmo dia** pela spec
+`2026-12-03-simulador-cartao-do-resultado`: a tela cheia passou a levar o cartão do resultado
+inteiro (barra + grade), o botão alterna como o do DRE e o botão azul do canto da grade saiu.
 
 ## O pedido
 Trazer para o simulador o "Tela cheia" do DRE (`BotaoExpandir` e `.tabela-expandida` em

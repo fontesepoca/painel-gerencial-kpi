@@ -94,7 +94,7 @@ export function posicoesEscondidas(
   for (const g of GRUPOS_RECOLHIVEIS) {
     if (!recolhidos.has(g.id)) continue;
     const ultima = g.primeira + g.colunas - 1;
-    const fica = g.fica === "primeira" ? g.primeira : ultima;
+    const fica = g.fica === "primeira" ? g.primeira : g.fica === "ultima" ? ultima : g.fica;
     for (let p = g.primeira; p <= ultima; p++) if (p !== fica) escondidas.add(p);
   }
   return escondidas;

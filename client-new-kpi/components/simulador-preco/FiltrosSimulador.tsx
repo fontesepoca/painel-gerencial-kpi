@@ -34,6 +34,10 @@ import type { Fornecedor } from "@/types/dre-gerencial";
  * quebram em mais linhas (flex-wrap), sem barra de rolagem horizontal. O cenário (D10) saiu do
  * bloco de baixo do cartão: o selo curto fica no rótulo do campo e o "⚙" abre os Parâmetros.
  *
+ * <b>Só o que consultar (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado)</b>:
+ * como o cartão de filtros do DRE. A busca e as ações foram para o cabeçalho do cartão do
+ * resultado; os encaixes `busca` e `acoes` saíram. O texto abaixo é o histórico.
+ *
  * <b>Gabriel, 30/11/2026: tudo numa linha à esquerda.</b> A barra de ações deixou de ser um cartão
  * à parte: Filial · Região · Fornecedor · Cenário [Parâmetros] · Produto · Giro · Só simulados ·
  * Desfazer · ⋯ · selo · Salvar correm da esquerda para a direita e quebram de linha quando não
@@ -77,8 +81,6 @@ export function FiltrosSimulador({
   onEscolherCenario,
   onParametros,
   onNovoProduto,
-  busca,
-  acoes,
 }: {
   filtros: EstadoDosFiltros;
   onMudar: (f: EstadoDosFiltros) => void;
@@ -98,13 +100,6 @@ export function FiltrosSimulador({
   onParametros: () => void;
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
   onNovoProduto: () => void;
-  /** A busca de produto (`CampoDeBusca`), só depois de consultar, com 14rem. */
-  busca?: ReactNode;
-  /**
-   * As ações da simulação (`AcoesDaSimulacao`), entre a busca e o "Novo produto" (Gabriel,
-   * 30/11/2026: tudo numa linha à esquerda). Um fragmento: cada controle é um item da linha.
-   */
-  acoes?: ReactNode;
 }) {
   const motivo = motivoParaNaoConsultar(filtros);
   const pode = motivo === null && !consultando;
@@ -232,28 +227,13 @@ export function FiltrosSimulador({
             </button>
       </div>
 
-      {/* A busca de produto, só depois de consultar. Largura fixa de 14rem (Gabriel, 30/11/2026:
-          tudo numa linha à esquerda — antes esticava com `flex-1`). */}
-      {busca && (
-        <div className="flex w-full flex-col gap-2 sm:w-[14rem]">
-          <span aria-hidden className={ROTULO}>
-            Produto
-          </span>
-          {busca}
-        </div>
-      )}
-
-      {/* Giro, Só simulados, Desfazer, ⋯, selo e Salvar (Gabriel, 30/11/2026: tudo numa linha à
-          esquerda). */}
-      {acoes}
       </div>
 
       {/* "Novo produto" e Consultar no canto direito da PRIMEIRA linha, sempre (Gabriel,
-          30/11/2026). O espaço vazio em cima tem a altura do rótulo dos campos, para os botões
-          ficarem na mesma linha dos controles. `type="button"`, para não enviar o formulário. */}
-      <div className="flex shrink-0 flex-col gap-2">
-        <span aria-hidden className="hidden min-h-5 sm:block" />
-        <div className="flex items-center justify-end gap-3">
+          30/11/2026). O "Novo produto" fica embaixo, na linha dos controles; o Consultar tem a
+          ALTURA DO APURAR do DRE (Gabriel, 03/12/2026): do topo dos rótulos ao pé dos controles —
+          rótulo (1,25rem) + espaço (0,5rem) + controle. `type="button"`, para não enviar o formulário. */}
+      <div className="flex shrink-0 items-end justify-end gap-3">
       <button
         type="button"
         onClick={onNovoProduto}
@@ -276,7 +256,7 @@ export function FiltrosSimulador({
           (consultando ? "Consultando os produtos…" : "Busca os produtos da filial, região e fornecedores escolhidos")
         }
         className={cn(
-          "flex h-[var(--altura-controle)] items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap",
+          "flex h-[var(--altura-controle)] items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap sm:h-[calc(var(--altura-controle)+1.75rem)]",
           FOCO,
           "transition-colors duration-[var(--dur-fast)]",
           pode
@@ -291,7 +271,6 @@ export function FiltrosSimulador({
         )}
         {consultando ? "Consultando" : "Consultar"}
       </button>
-        </div>
       </div>
     </form>
   );

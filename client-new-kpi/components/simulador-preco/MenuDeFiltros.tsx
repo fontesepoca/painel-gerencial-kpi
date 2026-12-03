@@ -94,28 +94,31 @@ export function MenuDeFiltros({
             >
               Curva ABC
             </span>
+            {/* CAIXAS DE MARCAR, no padrão das do painel de colunas (Gabriel, 03/12/2026: "padronizado
+                como os filtros de checkbox"): antes eram botões A/B/C que acendiam. A última marcada
+                fica desligada — ao menos uma classe fica. */}
             <div role="group" aria-label="Curva ABC" className="flex gap-1">
               {CLASSES.map((c) => {
                 const marcada = classes.includes(c);
                 const ultima = marcada && classes.length === 1;
                 return (
-                  <button
+                  <label
                     key={c}
-                    type="button"
-                    aria-pressed={marcada}
-                    disabled={ultima}
-                    onClick={() => alternarClasse(c)}
                     title={ultima ? "Ao menos uma classe fica marcada" : marcada ? `Tirar a classe ${c}` : `Incluir a classe ${c}`}
                     className={cn(
-                      "grid size-8 place-items-center rounded-[var(--radius-md)] border font-semibold",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] disabled:cursor-not-allowed",
-                      marcada
-                        ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)]"
-                        : "border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                      "flex items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 py-0.5 font-medium text-[var(--text-secondary)]",
+                      ultima ? "cursor-not-allowed" : "cursor-pointer hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
                     )}
                   >
+                    <input
+                      type="checkbox"
+                      checked={marcada}
+                      disabled={ultima}
+                      onChange={() => alternarClasse(c)}
+                      className="size-4 shrink-0 accent-[var(--primary)] disabled:cursor-not-allowed"
+                    />
                     {c}
-                  </button>
+                  </label>
                 );
               })}
             </div>

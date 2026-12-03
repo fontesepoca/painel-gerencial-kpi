@@ -9,10 +9,12 @@ import type { Classe } from "@/types/simulador-preco";
  * os grupos que encolhem, os títulos dos meses das vendas e o aviso do menu Filtros. Teste: sp31.
  */
 
-export type GrupoRecolhivel = "vendas" | "entrada" | "custo" | "saida" | "preco";
+export type GrupoRecolhivel = "identificacao" | "estoque" | "vendas" | "compra" | "entrada" | "custo" | "saida" | "preco" | "reforma";
 
 /**
- * `fica`: a coluna que sobra com o grupo encolhido — hoje sempre a ÚLTIMA: o Totalizador/CMV, o Preço
+ * `fica`: a coluna que sobra com o grupo encolhido — a PRIMEIRA na Identificação (a Curva ABC) e na
+ * Compra (o custo de compra); na Reforma, a posição do GROSS depois reforma;
+ * nos outros, a ÚLTIMA: o Totalizador/CMV, o Preço
  * antes reforma e, nas Vendas, o mês corrente (desde 03/12/2026 os meses vão do mais antigo ao
  * corrente; antes o corrente era o primeiro). `primeira` é a posição
  * (nth-child) — as mesmas de `GRUPOS_DA_GRADE` e das faixas do globals.css.
@@ -21,13 +23,24 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  fica: "primeira" | "ultima";
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 40). */
+  fica: "primeira" | "ultima" | number;
 }> = [
+  // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
+  // nome"). A Identificação fica com a Curva ABC, a PRIMEIRA; o Estoque, com o disponível.
+  { id: "identificacao", primeira: 2, colunas: 5, fica: "primeira" },
+  { id: "estoque", primeira: 7, colunas: 4, fica: "ultima" },
   { id: "vendas", primeira: 11, colunas: 4, fica: "ultima" },
+  // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
+  // comprador mais digita; somem as quantidades e a verba.
+  { id: "compra", primeira: 15, colunas: 4, fica: "primeira" },
   { id: "entrada", primeira: 19, colunas: 6, fica: "ultima" },
   { id: "custo", primeira: 25, colunas: 3, fica: "ultima" },
   { id: "saida", primeira: 28, colunas: 6, fica: "ultima" },
   { id: "preco", primeira: 34, colunas: 2, fica: "ultima" },
+  // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
+  // CBS, IBS, NET, GROSS, Dif. R$, Dif. %).
+  { id: "reforma", primeira: 36, colunas: 7, fica: 40 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */
@@ -39,6 +52,14 @@ export function alternarGrupo(
   if (novo.has(grupo)) novo.delete(grupo);
   else novo.add(grupo);
   return novo;
+}
+
+/**
+ * O "+/−" de TODOS, ao lado do botão de colunas (Gabriel, 03/12/2026: "expandir todos ou reduzir
+ * todos de uma vez"): com tudo aberto, encolhe todos; com qualquer um encolhido, abre todos.
+ */
+export function alternarTodos(recolhidos: ReadonlySet<GrupoRecolhivel>): ReadonlySet<GrupoRecolhivel> {
+  return recolhidos.size === 0 ? new Set(GRUPOS_RECOLHIVEIS.map((g) => g.id)) : new Set();
 }
 
 /**

@@ -7,7 +7,8 @@ import {
   type EstadoDosFiltros,
 } from "@/components/simulador-preco/FiltrosSimulador";
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
-import { AcoesDaSimulacao, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
+import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
+import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
@@ -135,19 +136,20 @@ export default function SimuladorPrecoPage() {
   const [foraDeLinha, setForaDeLinha] = useState(false);
   const [pagina, setPagina] = useState(1);
   /**
-   * A TELA CHEIA DA GRADE (spec 2026-12-03-simulador-tela-cheia; Gabriel, 03/12/2026: "igual ao
-   * DRE"). Só a grade cobre a janela; o cartão dos filtros fica atrás. Fica AQUI, e não na tabela,
-   * porque a tabela nasce de novo a cada página e busca (`key`). Nada no navegador: cada visita
-   * começa no normal.
+   * A TELA CHEIA (spec 2026-12-03-simulador-tela-cheia; Gabriel, 03/12/2026: "igual ao DRE"). Desde
+   * o cartão do resultado (spec 2026-12-03-simulador-cartao-do-resultado) ela leva o cartão inteiro:
+   * cabeçalho com a busca, as ações e a paginação, e a grade. O cartão dos filtros fica atrás. Nada
+   * no navegador: cada visita começa no normal.
    */
   const [expandida, setExpandida] = useState(false);
-  // Esc volta ao normal, como no DRE — menos com um quadro (`<dialog>`) ou o painel de colunas
-  // (`role="dialog"`) aberto: aí o Esc fecha só ele. No keydown o painel ainda está na página.
+  // Esc volta ao normal, como no DRE — menos com um quadro (`<dialog>`), o painel de colunas
+  // (`role="dialog"`) ou um menu (Filtros, ⋯: botão com `aria-expanded`) aberto: aí o Esc fecha só
+  // ele. No keydown o que está aberto ainda está na página.
   useEffect(() => {
     if (!expandida) return;
     const aoTeclar = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (document.querySelector('dialog[open], [role="dialog"]')) return;
+      if (document.querySelector('dialog[open], [role="dialog"], [aria-haspopup][aria-expanded="true"]')) return;
       setExpandida(false);
     };
     window.addEventListener("keydown", aoTeclar);
@@ -516,7 +518,10 @@ export default function SimuladorPrecoPage() {
     // A CASCA DO DRE (23/11/2026): mesma trilha, mesma largura máxima, mesmo cartão de filtros —
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell trilha={["Época Analytics", "Simulador de Preço"]}>
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[110rem] flex-col gap-2">
+      {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
+          dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 42 colunas e
+          aproveita a janela inteira, em qualquer monitor. */}
+      <div className="flex h-full min-h-0 w-full flex-col gap-2">
         <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
           <FiltrosSimulador
             filtros={filtros}
@@ -533,17 +538,92 @@ export default function SimuladorPrecoPage() {
             onEscolherCenario={cenarios.escolher}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={() => setQuadro({ tipo: "novo", id: null })}
-            // A busca de produto sobe para o espaço que sobra nesta linha, só depois de consultar
-            // (Gabriel, 30/11/2026).
-            busca={temConsulta ? <CampoDeBusca busca={busca} onBusca={setBusca} /> : undefined}
-            // As ações da simulação na MESMA linha dos filtros (Gabriel, 30/11/2026: tudo numa
-            // linha à esquerda): só depois de consultar — ou, sem consulta, com produto novo ou
-            // alteração não salva, para o "Salvar simulação" seguir ao alcance.
-            acoes={
-              temConsulta || temNovos || pendencias > 0 ? (
+          />
+        </section>
+
+        {/* A faixa da calculadora indisponível, logo acima da tabela (Gabriel, 30/11/2026:
+            compactar a tela) — saiu do cartão dos filtros com os mesmos textos e a mesma regra. */}
+        {calculadoraIndisponivel && (
+          <FaixaDaCalculadora mensagem={falhaDaCalculadora?.mensagem ?? null} validacao={falhaDaCalculadora?.validacao ?? false} />
+        )}
+
+
+        {/* A TELA INICIAL DO DRE (Gabriel, 03/12/2026: "exatamente com a estilização da mensagem do
+            DRE"): a mesma caixa tracejada e centralizada da `Inicial` de app/dre-gerencial/page.tsx —
+            a instrução em cima, na fonte da tela, e o "o que acontece depois" embaixo, menor. */}
+        {aplicado === null && (
+          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-16 text-center">
+            <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+              Escolha a filial e clique em Consultar.
+            </p>
+            <p className="mx-auto mt-2 max-w-3xl text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+              A região é a do seu vínculo com a filial, como na rotina em operação. Depois, digite o custo
+              de compra de qualquer produto, ou clique nele para ajustar também os impostos: custo e preço
+              futuro mudam na hora, sem consultar de novo. Clique em Salvar simulação para guardá-la neste
+              navegador.
+            </p>
+          </div>
+        )}
+
+        {/* A tela de espera do DRE (cópia), só nas consultas demoradas: a primeira e a troca de
+            filial ou de fornecedores. `isPending` = ainda não há página nenhuma desta
+            consulta; ir para outra página, buscar ou trocar a classe usa a página anterior como
+            `placeholderData` e não cai aqui (Gabriel, 24/11/2026). */}
+        {aplicado !== null && consulta.isPending && <ConsultandoProdutos />}
+
+        {consulta.isError && (
+          <Aviso tom="erro">
+            {consulta.error instanceof Error ? consulta.error.message : "Falha ao consultar a API."}
+          </Aviso>
+        )}
+
+        {temConsulta && totalItens === 0 && !filtrando && (
+          <Aviso>Nenhum produto para {regioesDaResposta.length > 1 ? "estas filiais" : "esta filial e região"}{aplicado.fornecedores.length === 1
+            ? " com este fornecedor"
+            : aplicado.fornecedores.length > 1
+              ? " com estes fornecedores"
+              : ""}.</Aviso>
+        )}
+
+        {/* Os códigos da lista que não vieram (Gabriel, 25/11/2026): quem cola 20 códigos sabe na
+            hora quais faltam. Com resultado nenhum, o aviso de baixo já diz; este fica para o
+            caso de PARTE da lista não vir. */}
+        {temConsulta && totalItens > 0 && faltandoDaLista !== null && faltandoDaLista.length > 0 && (
+          <Aviso>
+            Sem resultado para {faltandoDaLista.length === 1 ? "o código" : "os códigos"}{" "}
+            <b className="tabular">{faltandoDaLista.join(", ")}</b> {regioesDaResposta.length > 1 ? "nestas filiais" : "nesta filial e região"}
+            {soSimulados !== null ? " entre os simulados" : ""}.
+          </Aviso>
+        )}
+
+        {temConsulta && totalItens === 0 && filtrando && (
+          <Aviso>
+            Nenhum produto encontrado{buscaAtrasada !== "" ? <> para “{buscaAtrasada}”</> : null}
+            {classesParaApi(classes) !== null ? ` nas classes ${classes.join(", ")}` : ""}
+            {soSimulados !== null ? " entre os simulados" : ""}.
+          </Aviso>
+        )}
+
+        {/* O CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado),
+            como o da "Visão gerencial" do DRE: o cabeçalho (título, selo inteiro, busca, ações e o
+            resumo com a paginação) e a grade num cartão só. A TELA CHEIA leva o cartão inteiro — a
+            busca, o Salvar e a paginação continuam à mão; os filtros da consulta ficam atrás. Sem
+            consulta, aparece com produto novo ou alteração não salva, para o Salvar seguir ao alcance.
+            Os produtos novos vivem DENTRO da tabela, no topo (D26 revista em 23/11/2026). */}
+        {(temConsulta || temNovos || novos.length > 0 || pendencias > 0) && (
+          <section
+            className={cn(
+              "flex flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]",
+              (temConsulta || novos.length > 0) && "min-h-0 flex-1",
+              expandida && temConsulta && "tabela-expandida",
+            )}
+          >
+            <CabecalhoDoResultado
+              natureza={temConsulta ? definicaoDoCenario.natureza : null}
+              busca={temConsulta ? <CampoDeBusca busca={busca} onBusca={setBusca} /> : undefined}
+              acoes={
                 <AcoesDaSimulacao
                   temConsulta={temConsulta}
-                  natureza={definicaoDoCenario.natureza}
                   classes={classes}
                   onClasses={(novas) => {
                     setClasses(novas);
@@ -591,145 +671,83 @@ export default function SimuladorPrecoPage() {
                   onLimpar={() => setLimpando(true)}
                   pendencias={pendencias}
                   onSalvar={salvar}
-                  onTelaCheia={() => setExpandida(true)}
+                  expandida={expandida && temConsulta}
+                  onAlternarTelaCheia={() => setExpandida((e) => !e)}
                 />
-              ) : undefined
-            }
-          />
-
-          {/* As informações da consulta, numa linha fina no pé deste cartão (Gabriel, 30/11/2026:
-              tudo numa linha à esquerda — menos altura que um cartão à parte). A paginação fica na
-              ponta direita dela — era uma linha só para ela. */}
-          {temConsulta && (
-            <LinhaDeInformacoes
-              info={{
-                base: consulta.data?.base?.rotulo ?? null,
-                totalItens,
-                totalLinhas: consulta.data?.totalLinhas ?? totalItens,
-                filtrando,
-                momento:
-                  consulta.dataUpdatedAt > 0
-                    ? formatarMomentoDaConsulta(new Date(consulta.dataUpdatedAt).toISOString())
-                    : null,
-                regioes: regioesDaConsulta,
-                regiaoEscolhida,
-                comForaDeLinha: foraDeLinha,
-              }}
-              simulados={simulados}
-              paginacao={
-                totalPaginas > 1 ? (
-                  <nav aria-label="Páginas da tabela" className="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <button
-                      type="button"
-                      onClick={() => setPagina(pagina - 1)}
-                      disabled={pagina <= 1 || consulta.isPlaceholderData}
-                      title="Página anterior"
-                      className={BOTAO_PAGINA}
-                    >
-                      ‹ Anterior
-                    </button>
-                    <span className="tabular" aria-live="polite">
-                      Página {pagina} de {totalPaginas}
-                      {consulta.isPlaceholderData && " — carregando…"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPagina(pagina + 1)}
-                      disabled={pagina >= totalPaginas || consulta.isPlaceholderData}
-                      title="Próxima página"
-                      className={BOTAO_PAGINA}
-                    >
-                      Próxima ›
-                    </button>
-                  </nav>
-                ) : null
+              }
+              resumo={
+                temConsulta ? (
+                  <LinhaDeInformacoes
+                    info={{
+                      base: consulta.data?.base?.rotulo ?? null,
+                      totalItens,
+                      totalLinhas: consulta.data?.totalLinhas ?? totalItens,
+                      filtrando,
+                      momento:
+                        consulta.dataUpdatedAt > 0
+                          ? formatarMomentoDaConsulta(new Date(consulta.dataUpdatedAt).toISOString())
+                          : null,
+                      regioes: regioesDaConsulta,
+                      regiaoEscolhida,
+                      comForaDeLinha: foraDeLinha,
+                    }}
+                    simulados={simulados}
+                    paginacao={
+                      totalPaginas > 1 ? (
+                        <nav aria-label="Páginas da tabela" className="flex items-center gap-2 text-[var(--text-secondary)]">
+                          <button
+                            type="button"
+                            onClick={() => setPagina(pagina - 1)}
+                            disabled={pagina <= 1 || consulta.isPlaceholderData}
+                            title="Página anterior"
+                            className={BOTAO_PAGINA}
+                          >
+                            ‹ Anterior
+                          </button>
+                          <span className="tabular" aria-live="polite">
+                            Página {pagina} de {totalPaginas}
+                            {consulta.isPlaceholderData && " — carregando…"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPagina(pagina + 1)}
+                            disabled={pagina >= totalPaginas || consulta.isPlaceholderData}
+                            title="Próxima página"
+                            className={BOTAO_PAGINA}
+                          >
+                            Próxima ›
+                          </button>
+                        </nav>
+                      ) : null
+                    }
+                  />
+                ) : undefined
               }
             />
-          )}
-        </section>
-
-        {/* A faixa da calculadora indisponível, logo acima da tabela (Gabriel, 30/11/2026:
-            compactar a tela) — saiu do cartão dos filtros com os mesmos textos e a mesma regra. */}
-        {calculadoraIndisponivel && (
-          <FaixaDaCalculadora mensagem={falhaDaCalculadora?.mensagem ?? null} validacao={falhaDaCalculadora?.validacao ?? false} />
-        )}
-
-
-        {aplicado === null && (
-          <Aviso>
-            Escolha a filial e clique em <b>Consultar</b>. A região é a do seu vínculo com a filial,
-            como na rotina em operação. Depois, digite o custo de compra
-            de qualquer produto, ou clique nele para ajustar também os impostos: custo e preço futuro
-            mudam na hora, sem consultar de novo. Clique em <b>Salvar simulação</b> para guardá-la
-            neste navegador.
-          </Aviso>
-        )}
-
-        {/* A tela de espera do DRE (cópia), só nas consultas demoradas: a primeira e a troca de
-            filial ou de fornecedores. `isPending` = ainda não há página nenhuma desta
-            consulta; ir para outra página, buscar ou trocar a classe usa a página anterior como
-            `placeholderData` e não cai aqui (Gabriel, 24/11/2026). */}
-        {aplicado !== null && consulta.isPending && <ConsultandoProdutos />}
-
-        {consulta.isError && (
-          <Aviso tom="erro">
-            {consulta.error instanceof Error ? consulta.error.message : "Falha ao consultar a API."}
-          </Aviso>
-        )}
-
-        {temConsulta && totalItens === 0 && !filtrando && (
-          <Aviso>Nenhum produto para {regioesDaResposta.length > 1 ? "estas filiais" : "esta filial e região"}{aplicado.fornecedores.length === 1
-            ? " com este fornecedor"
-            : aplicado.fornecedores.length > 1
-              ? " com estes fornecedores"
-              : ""}.</Aviso>
-        )}
-
-        {/* Os códigos da lista que não vieram (Gabriel, 25/11/2026): quem cola 20 códigos sabe na
-            hora quais faltam. Com resultado nenhum, o aviso de baixo já diz; este fica para o
-            caso de PARTE da lista não vir. */}
-        {temConsulta && totalItens > 0 && faltandoDaLista !== null && faltandoDaLista.length > 0 && (
-          <Aviso>
-            Sem resultado para {faltandoDaLista.length === 1 ? "o código" : "os códigos"}{" "}
-            <b className="tabular">{faltandoDaLista.join(", ")}</b> {regioesDaResposta.length > 1 ? "nestas filiais" : "nesta filial e região"}
-            {soSimulados !== null ? " entre os simulados" : ""}.
-          </Aviso>
-        )}
-
-        {temConsulta && totalItens === 0 && filtrando && (
-          <Aviso>
-            Nenhum produto encontrado{buscaAtrasada !== "" ? <> para “{buscaAtrasada}”</> : null}
-            {classesParaApi(classes) !== null ? ` nas classes ${classes.join(", ")}` : ""}
-            {soSimulados !== null ? " entre os simulados" : ""}.
-          </Aviso>
-        )}
-
-        {/* Os produtos novos vivem DENTRO da tabela, no topo (D26 revista em 23/11/2026): as colunas
-            batem por construção. Sem consulta, a tabela aparece só com eles. */}
-        {(temConsulta || novos.length > 0) && (
-          <TabelaSimulador
-            // A `key` muda com a página e a busca: o contêiner nasce de novo, e a rolagem volta ao
-            // topo (revisão final, 23/11/2026). Sem isto, quem rolava até o fim da página 1 e ia
-            // à próxima via a página 2 já rolada para o fim. São no máximo 100 linhas por vez.
-            key={JSON.stringify(pedido)}
-            linhas={temConsulta ? linhas : []}
-            carregando={consulta.isPlaceholderData}
-            ajustes={ajustes}
-            camposReforma={camposReforma}
-            onPreco={mudarPreco}
-            onRedefinir={redefinir}
-            onAbrir={abrir}
-            novos={novos}
-            onAbrirNovo={abrirNovo}
-            onRemoverNovo={removerNovo}
-            reforma={contextoReforma}
-            reformaPorFilial={reformaPorFilial}
-            travasDaCompra={travasDaCompra}
-            onCampoDaCompra={mudarCampoDaCompra}
-            rotuloDoCenario={definicaoDoCenario.rotulo}
-            expandida={expandida}
-            onVoltarAoNormal={() => setExpandida(false)}
-          />
+            {(temConsulta || novos.length > 0) && (
+              <TabelaSimulador
+                // A `key` muda com a página e a busca: o contêiner nasce de novo, e a rolagem volta ao
+                // topo (revisão final, 23/11/2026). Sem isto, quem rolava até o fim da página 1 e ia
+                // à próxima via a página 2 já rolada para o fim. São no máximo 100 linhas por vez.
+                key={JSON.stringify(pedido)}
+                linhas={temConsulta ? linhas : []}
+                carregando={consulta.isPlaceholderData}
+                ajustes={ajustes}
+                camposReforma={camposReforma}
+                onPreco={mudarPreco}
+                onRedefinir={redefinir}
+                onAbrir={abrir}
+                novos={novos}
+                onAbrirNovo={abrirNovo}
+                onRemoverNovo={removerNovo}
+                reforma={contextoReforma}
+                reformaPorFilial={reformaPorFilial}
+                travasDaCompra={travasDaCompra}
+                onCampoDaCompra={mudarCampoDaCompra}
+                rotuloDoCenario={definicaoDoCenario.rotulo}
+              />
+            )}
+          </section>
         )}
       </div>
 

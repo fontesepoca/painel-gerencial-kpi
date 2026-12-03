@@ -14,6 +14,11 @@ import type { Classe } from "@/types/simulador-preco";
  * que apaga, fora da vista e com a confirmação de sempre —, o selo inteiro do cenário e o "Salvar
  * simulação", o único botão cheio, com o aviso de alterações não salvas ao lado.
  *
+ * <b>O CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado)</b>:
+ * as ações saíram da linha dos filtros e foram para o cabeçalho do cartão da grade
+ * (`CabecalhoDoResultado`), como as ferramentas da tabela do DRE. O Desfazer foi para o "⋯", com o
+ * Limpar; o selo inteiro foi para o lado do título "Simulação". O texto abaixo é o histórico.
+ *
  * <b>Gabriel, 30/11/2026: tudo numa linha à esquerda.</b> Deixou de ser um cartão à parte: as ações
  * entram na linha dos filtros (`FiltrosSimulador`, encaixe `acoes`), entre a busca e o "Novo
  * produto". `AcoesDaSimulacao` devolve um fragmento, para cada controle ser um item da linha e
@@ -42,8 +47,6 @@ const BOTAO_AZUL =
 export interface PropsDasAcoes {
   /** Com consulta na tela. Sem ela, só Desfazer, "⋯" e Salvar. */
   temConsulta: boolean;
-  /** A natureza do cenário da Reforma escolhido: o selo inteiro vai na linha (D17). */
-  natureza: NaturezaDoCenario;
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
   /** "Fora de linha" (02/12/2026): falso = só os em linha. */
@@ -62,8 +65,9 @@ export interface PropsDasAcoes {
   onLimpar: () => void;
   pendencias: number;
   onSalvar: () => void;
-  /** A tela cheia da grade (03/12/2026). Sem ela (sem consulta), o botão não aparece. */
-  onTelaCheia?: () => void;
+  /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
+  expandida: boolean;
+  onAlternarTelaCheia: () => void;
 }
 
 /**
@@ -124,24 +128,6 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
         </>
       )}
 
-      <button
-        type="button"
-        onClick={p.onDesfazerTodas}
-        disabled={!podeDesfazer}
-        title={
-          podeDesfazer
-            ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
-            : !p.temConsulta
-              ? // Sem consulta, as ações só existem por produto novo ou alteração não salva (30/11/2026).
-                "Consulte para desfazer edições"
-              : "Nenhum produto simulado nesta filial e região"
-        }
-        className={BOTAO}
-      >
-        <IconeDesfazer className="size-4" />
-        Desfazer
-      </button>
-      <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
       {p.temConsulta && (
         <MenuDeFiltros
           classes={p.classes}
@@ -150,23 +136,33 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           onForaDeLinha={p.onForaDeLinha}
         />
       )}
-      {/* TELA CHEIA (Gabriel, 03/12/2026: "uma opção lá em cima, igual o DRE"): ícone E texto, como o
-          `BotaoExpandir` do DRE. Leva só a grade a cobrir a janela; esta linha fica atrás, e quem
-          volta é o mesmo ícone no canto da grade, ou o Esc. */}
-      {p.temConsulta && p.onTelaCheia && (
-        <button type="button" onClick={p.onTelaCheia} title="Expandir a grade para a tela inteira (Esc volta)" className={BOTAO}>
-          <IconeTelaCheia className="size-4" />
-          Tela cheia
+      {/* TELA CHEIA, como o `BotaoExpandir` do DRE (Gabriel, 03/12/2026): ícone E texto, e o MESMO
+          botão volta — ele vai junto com o cartão para a tela cheia. Esc também volta. */}
+      {p.temConsulta && (
+        <button
+          type="button"
+          onClick={p.onAlternarTelaCheia}
+          aria-pressed={p.expandida}
+          title={p.expandida ? "Voltar ao normal (Esc)" : "Expandir a grade para a tela inteira"}
+          className={BOTAO}
+        >
+          <IconeTelaCheia expandida={p.expandida} className="size-4" />
+          {p.expandida ? "Voltar ao normal" : "Tela cheia"}
         </button>
       )}
-
-      {/* D17: o selo INTEIRO do cenário, junto dos preços; o curto fica no campo do cenário. Na
-          altura dos controles, para o `items-end` da linha centralizá-lo com os botões. */}
-      {p.temConsulta && (
-        <div className="flex h-[var(--altura-controle)] items-center">
-          <SeloDoCenario natureza={p.natureza} compacto className="whitespace-nowrap" />
-        </div>
-      )}
+      {/* O "⋯": Desfazer e Limpar — as duas que apagam, fora da vista (03/12/2026). */}
+      <MenuMais
+        podeDesfazer={podeDesfazer}
+        motivoSemDesfazer={
+          !p.temConsulta
+            ? // Sem consulta, as ações só existem por produto novo ou alteração não salva (30/11/2026).
+              "Consulte para desfazer edições"
+            : "Nenhum produto simulado nesta filial e região"
+        }
+        onDesfazer={p.onDesfazerTodas}
+        temAlgoParaLimpar={p.temAlgoParaLimpar}
+        onLimpar={p.onLimpar}
+      />
 
       {/* Salvar, com o aviso logo à esquerda; sem `ml-auto` (Gabriel, 30/11/2026: tudo numa linha
           à esquerda). */}
@@ -218,9 +214,9 @@ export interface InformacoesDaConsulta {
 }
 
 /**
- * As informações da consulta, numa linha fina no pé do cartão dos filtros, separada por uma borda
- * (Gabriel, 30/11/2026: tudo numa linha à esquerda — gasta menos altura que um cartão à parte).
- * Os `-mx-4 -mb-3` desfazem o `px-4 py-3` do cartão, para a borda ir de ponta a ponta.
+ * O resumo da consulta, na linha de baixo do cabeçalho do cartão do resultado (03/12/2026, como a
+ * linha embaixo da "Visão gerencial" do DRE). Antes ficava no pé do cartão dos filtros. A paginação
+ * fica na ponta direita.
  */
 export function LinhaDeInformacoes({
   info,
@@ -234,7 +230,7 @@ export function LinhaDeInformacoes({
 }) {
   return (
     // `div`, e não `p`: a paginação traz um `nav`, que não pode ficar dentro de parágrafo.
-    <div className="-mx-4 mt-3 -mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[var(--border)] px-4 py-1.5 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
       {info.base && (
         <span className="rounded-[var(--radius-sm)] bg-[var(--surface-3)] px-2 py-0.5 font-medium text-[var(--text-primary)]">
           {info.base}
@@ -301,14 +297,67 @@ export function LinhaDeInformacoes({
   );
 }
 
+/**
+ * O CABEÇALHO DO CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-
+ * resultado), com a cara do da "Visão gerencial" do DRE: à esquerda o título "Simulação" e o selo
+ * INTEIRO do cenário (D17: perto dos preços — eles estão logo abaixo); à direita a busca e as ações
+ * da grade. Embaixo, de ponta a ponta, o resumo da consulta com a paginação na ponta direita.
+ * `flex-wrap`: em tela estreita as ações descem para a própria linha, sem rolagem horizontal.
+ */
+export function CabecalhoDoResultado({
+  natureza,
+  busca,
+  acoes,
+  resumo,
+}: {
+  /** O selo inteiro do cenário. Nulo = sem consulta (sem preços na tela, sem selo). */
+  natureza: NaturezaDoCenario | null;
+  /** A busca de produto (`CampoDeBusca`), só com consulta. */
+  busca?: ReactNode;
+  /** `AcoesDaSimulacao`: um fragmento, cada controle um item da linha. */
+  acoes: ReactNode;
+  /** `LinhaDeInformacoes`, só com consulta. */
+  resumo?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 border-b border-[var(--border)] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[length:var(--fs-rotulo)] font-semibold tracking-[0.14em] whitespace-nowrap text-[var(--text-secondary)] uppercase">
+            Simulação
+          </h2>
+          {natureza && <SeloDoCenario natureza={natureza} compacto className="whitespace-nowrap" />}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {busca && <div className="w-full sm:w-[14rem]">{busca}</div>}
+          {acoes}
+        </div>
+      </div>
+      {resumo}
+    </div>
+  );
+}
+
 const Ponto = () => <span aria-hidden>·</span>;
 
 /**
- * O "⋯": hoje só o "Limpar simulações" — ação que apaga, fora da vista. O painel abre para a
- * DIREITA do botão (`left-0`): com tudo numa linha à esquerda (Gabriel, 30/11/2026), o "⋯" fica no
- * meio da linha e há espaço depois dele.
+ * O "⋯": "Desfazer" (03/12/2026, saiu da barra) e "Limpar simulações" — as ações que apagam, fora
+ * da vista, cada uma com a confirmação de sempre. O painel abre ALINHADO À DIREITA do botão
+ * (`right-0`): no cabeçalho do cartão do resultado o "⋯" fica perto da borda direita.
  */
-function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean; onLimpar: () => void }) {
+function MenuMais({
+  podeDesfazer,
+  motivoSemDesfazer,
+  onDesfazer,
+  temAlgoParaLimpar,
+  onLimpar,
+}: {
+  podeDesfazer: boolean;
+  motivoSemDesfazer: string;
+  onDesfazer: () => void;
+  temAlgoParaLimpar: boolean;
+  onLimpar: () => void;
+}) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
 
@@ -334,7 +383,7 @@ function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean;
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Mais ações"
-        title="Mais ações: limpar as simulações salvas"
+        title="Mais ações: desfazer as edições, limpar as simulações salvas"
         className={cn(BOTAO, "px-2.5", aberto && "border-[var(--primary)] text-[var(--text-primary)]")}
       >
         <IconeReticencias className="size-4" />
@@ -342,8 +391,35 @@ function MenuMais({ temAlgoParaLimpar, onLimpar }: { temAlgoParaLimpar: boolean;
       {aberto && (
         <div
           role="menu"
-          className="absolute top-full left-0 z-30 mt-1 w-64 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
+          className="absolute top-full right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
         >
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!podeDesfazer}
+            onClick={() => {
+              setAberto(false);
+              onDesfazer();
+            }}
+            title={
+              podeDesfazer
+                ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
+                : motivoSemDesfazer
+            }
+            className={cn(
+              "flex w-full items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--text-primary)]",
+              "hover:bg-[var(--surface-3)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+              FOCO,
+            )}
+          >
+            <IconeDesfazer className="mt-0.5 size-4 shrink-0" />
+            <span className="flex flex-col">
+              <span className="font-medium">Desfazer</span>
+              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                {podeDesfazer ? "Volta ao SQL as edições desta consulta, com confirmação" : motivoSemDesfazer}
+              </span>
+            </span>
+          </button>
           <button
             type="button"
             role="menuitem"

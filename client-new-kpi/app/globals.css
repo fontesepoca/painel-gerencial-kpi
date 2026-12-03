@@ -1160,9 +1160,11 @@ html[data-leitura="ampliada"] .selecao-vazia {
 
 /* O GRUPO DE UM PRODUTO com várias filiais (01/12/2026): as linhas das filiais ficam com a
    divisória fina de sempre, e a última do produto ganha uma mais marcada. `border-strong` existe
-   nos dois temas. Com uma filial só a tela não usa a classe. */
+   nos dois temas. Com uma filial só a tela não usa a classe.
+   MAIS ESCURA, MESMA ESPESSURA (Gabriel, 03/12/2026): a cor dos textos de apoio (`--text-muted`, nos
+   dois temas) no lugar do `--border-strong`. Engrossar pesaria numa grade de 20–30 produtos por tela. */
 .tabela-simulador tbody tr.fim-de-produto > td {
-  border-bottom: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--text-muted);
 }
 
 @media (max-width: 767px) {
@@ -2310,12 +2312,55 @@ html[data-tema="claro"] .cartao-login {
    escondidas pela setinha e pelo painel do canto. As regras fixas `recolhe-<grupo>` e `oculta-*`
    que ficavam aqui viraram casos dela. Só a célula fixa do produto (Nome e Filial) fica aqui. */
 
-/* A TELA CHEIA DO SIMULADOR (03/12/2026, spec 2026-12-03-simulador-tela-cheia): a mesma
-   `.tabela-expandida` do DRE, no invólucro da grade. Lá a borda e o arredondado são do cartão;
-   aqui são da área que rola — colada nas bordas da janela, sai também. (O fundo que cobre a página
-   vem da tela, no invólucro.) Só a do simulador: o DRE fica como está. */
+/* A LINHA "TOTAL" DO PRODUTO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-total-por-produto):
+   mais FINA que as outras — fonte de apoio, margem vertical mínima — e os números em negrito. O
+   fundo é o da superfície elevada, nos dois temas (tokens), para se ler como subtotal. As células
+   com fundo próprio (Compra, Preço) ficam com o delas. */
+.tabela-simulador tbody tr.linha-de-total > td {
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: var(--fs-apoio);
+  font-weight: 600;
+  line-height: 1.25;
+  vertical-align: middle;
+  background-color: var(--surface-2);
+}
+
+/* A GRADE COMPACTA DO SIMULADOR (Gabriel, 03/12/2026; spec 2026-12-03-simulador-grade-compacta):
+   mais colunas na tela tirando só o espaço vazio — a fonte não muda. SÓ NA LEITURA PADRÃO (Gabriel:
+   "melhor não aplicarmos na leitura ampliada"): lá as margens maiores são de propósito. 4px, e não
+   0: com 0 os números encostam nas divisórias. Só a `.tabela-simulador`: o DRE fica como está. */
+html[data-leitura="padrao"] .tabela-simulador {
+  --celula-x: 4px;
+  --celula-y: 2px;
+}
+/* Os títulos das colunas (2ª linha do cabeçalho) quebram em até duas linhas e perdem o espaçamento
+   entre letras: a coluna passa a medir o número, e não o título. Os dos grupos (1ª linha) ficam. */
+html[data-leitura="padrao"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th {
+  white-space: normal;
+  letter-spacing: normal;
+}
+/* O NCM sem o texto da tributação, que fica na dica da célula. */
+html[data-leitura="padrao"] .tabela-simulador .trib-do-ncm {
+  display: none;
+}
+html[data-leitura="padrao"] .tabela-simulador .ncm-da-grade {
+  width: auto;
+}
+/* A Situação RFB sem a largura fixa de 8rem (Gabriel, 03/12/2026: "padding da célula de situação RFB
+   ainda está grande demais"): a coluna passa a medir "Calculado"; o texto longo quebra em linhas. */
+html[data-leitura="padrao"] .tabela-simulador .situacao-rfb {
+  width: auto;
+}
+/* O campo do custo de compra: 6,5em ainda cabe `1.234,567`. */
+html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
+  width: 6.5em;
+}
+
+/* A TELA CHEIA DO SIMULADOR (03/12/2026): a mesma `.tabela-expandida` do DRE, no cartão do
+   resultado (spec 2026-12-03-simulador-cartao-do-resultado). O cartão perde borda e arredondado
+   pela regra do DRE; a área que rola tem o canto de baixo arredondado e perde também. */
 .tabela-expandida .tabela-rolagem:has(> .tabela-simulador) {
-  border-width: 0;
   border-radius: 0;
 }
 

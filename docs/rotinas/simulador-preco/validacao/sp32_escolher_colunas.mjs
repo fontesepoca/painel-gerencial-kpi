@@ -54,6 +54,15 @@ eq(ordenado(posicoesEscondidas(nada, new Set(["entrada"]))), [19, 20, 21, 22, 23
 eq(ordenado(posicoesEscondidas(nada, new Set(["vendas"]))), [11, 12, 13], "Vendas encolhida: fica o mês corrente (14, o último desde 03/12/2026)");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "vendas").map((c) => c.id), ["vendasMes3", "vendasMes2", "vendasMes1", "vendasMes0"],
   "Vendas do mais antigo ao corrente: Set, Out, Nov, Dez (Gabriel, 03/12/2026)");
+eq(ordenado(posicoesEscondidas(nada, new Set(["identificacao"]))), [3, 4, 5, 6], "Identificação encolhida: fica a Curva ABC (2)");
+eq(ordenado(posicoesEscondidas(nada, new Set(["estoque"]))), [7, 8, 9], "Estoque encolhido: fica o Estoque disp. (10)");
+eq(ordenado(posicoesEscondidas(nada, new Set(["compra"]))), [16, 17, 18], "Compra encolhida: fica o custo de compra (15)");
+eq(ordenado(posicoesEscondidas(nada, new Set(["reforma"]))), [36, 37, 38, 39, 41, 42], "Reforma encolhida: fica o GROSS depois reforma (40)");
+eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 40)?.id, "gross", "a posição 40 é o GROSS depois reforma");
+ok(cssDasColunas(posicoesEscondidas(nada, new Set(["reforma"]))).includes("td:nth-child(40) { box-shadow"),
+  "Reforma encolhida: a divisória do bloco vai para o GROSS");
+ok(cssDasColunas(posicoesEscondidas(nada, new Set(["estoque"]))).includes("td:nth-child(10) { box-shadow"),
+  "Estoque encolhido: a divisória do bloco vai para o Estoque disp.");
 eq(ordenado(posicoesEscondidas(new Set(["totalEntrada"]), new Set(["entrada"]))), [19, 20, 21, 22, 23, 24],
   "Entrada encolhida E o Totalizador desmarcado: o grupo some");
 eq(ordenado(posicoesEscondidas(new Set(["ipi", "cst"]), nada)), [5, 19], "duas de grupos diferentes");

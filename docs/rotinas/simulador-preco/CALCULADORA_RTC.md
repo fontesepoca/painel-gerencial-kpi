@@ -568,7 +568,8 @@ Spec `docs/superpowers/specs/2026-12-03-simulador-escolher-colunas-design.md`. O
 Filial são partes da célula fixa. A setinha dos grupos soma por cima. A regra que esconde é montada
 pela tela (`lib/colunasDaGrade.ts`, sp32) e substituiu as regras fixas `recolhe-<grupo>`/`oculta-*`
 do `globals.css`. O menu **Filtros** ficou só com **Curva ABC** (antes "Giro") e **Incluir fora de
-linha**. A coluna "CL. giro est." passou a **Curva ABC**. Tudo à vista a cada visita. No painel, o
+linha**; as classes A, B e C da Curva ABC são caixas de marcar, como as do painel de colunas. A
+coluna "CL. giro est." passou a **Curva ABC**. Tudo à vista a cada visita. No painel, o
 título de cada grupo é maior que os itens e leva uma barra de 3px na cor cheia do grupo (tokens
 `--faixa-*-cheia` do `globals.css`, nos dois temas).
 
@@ -579,6 +580,48 @@ o botão "Tela cheia" da linha de ações (depois do "Filtros") leva SÓ a grade
 mesma `.tabela-expandida`), saindo do limite de largura da página; o cartão dos filtros fica atrás.
 Volta pelo botão azul que aparece no canto direito do cabeçalho da grade ou pelo Esc (menos com um
 quadro ou o painel de colunas aberto). Nada guardado no navegador.
+
+### O cartão do resultado, como o do DRE (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-cartao-do-resultado-design.md`. O cartão de cima
+ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto, Parâmetros, Novo
+produto, Consultar). A barra e a grade viraram um cartão só (`CabecalhoDoResultado`): título
+"Simulação" com o selo inteiro (D17), busca, Só simulados, Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
+resumo da consulta com a paginação. O Desfazer foi para o ⋯, com o Limpar. A tela cheia leva o cartão
+inteiro, e o mesmo botão volta ("Voltar ao normal"), como no DRE.
+
+O **Consultar** tem a altura do **Apurar** do DRE (03/12/2026): vai do topo dos rótulos ao pé dos
+controles; o "Novo produto" fica na linha dos controles. Antes da primeira consulta, a mensagem "Escolha a filial e clique em
+Consultar." tem a caixa tracejada e centralizada da tela inicial do DRE.
+
+### Grade compacta (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-grade-compacta-design.md`. Só na leitura PADRÃO
+(a ampliada fica como estava): margem da célula 4px × 2px, títulos das colunas em até duas linhas
+sem espaçamento extra, NCM sem o texto da tributação (vai para a dica da célula) e o campo do custo
+de compra com 6,5em. A fonte não muda. O "Caber na tela" (reduzir a fonte até caber) ficou para
+depois, se isto com a tela cheia não bastar.
+
+**Largura da página (03/12/2026):** o simulador saiu do teto de largura do DRE (`max-w-[110rem]`,
+~1.760px). Num monitor wide sobrava margem dos dois lados; agora a tela usa a janela inteira. O DRE
+continua com o teto.
+
+### Identificação e Estoque encolhem (03/12/2026)
+
+O grupo da Curva ABC, CL. comiss., Classe Trib, CST e NCM ganhou o título "Identificação" e a
+setinha (encolhido, fica a Curva ABC); o Estoque também encolhe, até o Estoque disp., a Compra,
+até o custo de compra, e a Reforma, até o GROSS depois reforma. Todos os grupos encolhem. O botão de encolher é um
+quadradinho "−" / "+" (como o "Agrupar" do Excel), com a borda na cor do grupo — no lugar da setinha. Ao lado do botão
+de colunas, um "+/−" encolhe ou abre todos os grupos (e o nome do produto) de uma vez. Spec
+`2026-12-02-simulador-grupos-recolhiveis` (nota de 03/12).
+
+### Linha "Total" do produto nas várias filiais (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-total-por-produto-design.md`. Produto em 2+ filiais
+ganha, depois da última filial, uma linha mais fina "Total · N filiais" com a soma do Estoque (4), das
+Vendas (4) e das Qtd. negociada e bonificada (o valor na tela: travado ou digitado). O resto fica
+vazio. Só leitura. As somas em azul. `lib/totalDoProduto.ts`, teste sp33. A linha entre produtos
+continua com 2px, mas na cor dos textos de apoio (`--text-muted`), mais escura que o `--border-strong`.
 
 ## Em aberto
 

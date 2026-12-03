@@ -103,7 +103,9 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
   return (
     <>
       <td className={cn(TD, "col-bloco text-[length:var(--fs-apoio)]")} title={titulo}>
-        <span className="block w-32">{situacao}</span>
+        {/* `situacao-rfb`: na grade compacta (leitura padrão, 03/12/2026) a largura fixa de 8rem sai e a
+            coluna mede o texto ("Calculado"); o "Sem tributação RTC no cadastro" quebra em linhas. */}
+        <span className="situacao-rfb block w-32">{situacao}</span>
       </td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor4(r.cbs) : TRACO}</td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>
