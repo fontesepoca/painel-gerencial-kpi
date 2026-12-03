@@ -641,7 +641,78 @@ sem preço novo. A verba total da negociação continua só no quadro e trava s�
 depois da Compra andaram 2 posições (Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37, Reforma
 38–44; o GROSS depois reforma é a 42). Testes sp30, sp31 e sp32.
 
+### Pré-compra: carrinho e Termo de Negociação (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-pre-compra-carrinho-e-termo-design.md` e plano
+`docs/superpowers/plans/2026-12-03-pre-compra-carrinho-e-termo.md`. O simulador passou a emitir a
+pré-compra:
+
+1. **No quadro do produto**, o rodapé tem "Continuar simulando" e "🛒 Adicionar ao carrinho" (azul).
+   **A filial se escolhe na grade** (Gabriel, 03/12/2026): o quadro é de UMA linha, e o botão adiciona
+   só a filial dela, com o que está no quadro (confirma as edições, como o Confirmar). Para pôr a F12,
+   abra a linha da F12. A filial aparece num **selo amarelo** (`--warning`, o tom do selo
+   "estimativa") à esquerda do título do quadro. Filial sem qtd. negociada ou sem preço novo deixa o
+   botão desabilitado, com o motivo escrito à esquerda dele. (Uma versão anterior, do mesmo dia,
+   marcava várias filiais num checkbox e depois num quadrinho no clique; o Gabriel desfez as duas.)
+   Depois, um aviso curto embaixo ("1 item adicionado ao carrinho (1 substituído)").
+   **Na grade também** (Gabriel, 03/12/2026): uma coluna estreita 🛒 no fim do grupo Compra, depois
+   da verba (R$/un). O botão só aparece na linha com qtd. negociada e preço novo (a mesma regra do
+   quadro), fica fora do Tab (o teclado vai pelo quadro, F2) e pergunta antes: "Deseja adicionar 1.000
+   unidades (+50 bonificadas) do produto … ao carrinho para a [Filial 7]?" [Voltar à simulação]
+   [Adicionar] — com "Já está no carrinho: substitui o anterior" quando for o caso; Esc volta, Enter
+   adiciona. O item entra com o que está **confirmado na grade** (a conta das células da linha). A
+   coluna nova fez tudo depois da Compra andar 1 posição (Compra 15–21, Entrada 22–27, Custo 28–30,
+   Saída 31–36, Preço 37–38, Reforma 39–45; sp31 e sp32).
+   **Check verde** (Gabriel, 03/12/2026): a linha cuja filial já está no carrinho ganha um ✓ verde
+   (`--positive`) no canto do 🛒; clicar de novo pergunta e substitui. Se a linha mudou e não calcula
+   mais, fica só o 🛒 apagado com o ✓, sem botão: o item guardado continua no carrinho.
+2. **O item é congelado**: guarda os números da tela no momento (`lib/carrinho.ts`, `congelarItem`).
+   Mudar a simulação depois não mexe nele. Para mudar, adiciona de novo e o novo substitui (mesma chave
+   da linha, com a ocorrência).
+3. **"Ver carrinho"** no cabeçalho do resultado, com `N itens · Total a pagar: R$`: o total **com
+   impostos** (bruto + ST + IPI; Gabriel, 03/12/2026: "a ideia central é ver o total do pedido a pagar
+   com impostos" — antes era só Σ qtd. negociada × custo). O mesmo total no topo da tela do carrinho
+   e no cabeçalho de cada termo ("a pagar R$ …"). A tela do carrinho é tela cheia: um bloco por termo
+   (fornecedor + filial + região + cenário), com a **filial no selo amarelo** (o mesmo do quadro),
+   representante, prazo, frete/entrega e validade (padrão: hoje até o fim do mês), e os itens.
+   **Abaixo dos itens, a discriminação do total a pagar** (Gabriel, 03/12/2026): total bruto + ST +
+   IPI = total a pagar, o total da NF-e do termo (`totalNfe`, sp34), com ST e IPI como na NF-e de
+   hoje; verba e créditos não abatem a nota e não entram. Com mais de um termo, o total a pagar do
+   carrinho inteiro fica no fim da tela.
+4. **"Emitir pedido"** abre `/simulador-preco/termo` numa aba nova: um Termo por folha A4, fiel ao
+   modelo do docx, e a impressão abre sozinha (imprimir ou salvar em PDF pelo navegador). As partes
+   (razão social, CNPJ, IE, endereço) vêm da API nova `GET /api/simulador-preco/partes` (sp36,
+   conferida pelo Gabriel em 03/12/2026). O que faltar sai `[ ]`, para preencher à mão.
+
+**Contas do termo** (`totaisDoTermo`): custo, ST e IPI × qtd. comprada; custo NET, verba e créditos ×
+(comprada + bonificada), a mesma base do `precoReforma`. ST e ICMS **como na NF-e de hoje**, crus,
+sem o fator do cenário (Gabriel, 03/12/2026). Por isso, com bonificação, a verba do termo é maior que a
+do modelo do docx, que não tem bonificada na conta.
+
+**O carrinho fica no Local Storage, por base e matrícula — PROVISÓRIO** (Gabriel: "posteriormente
+implementaremos o armazenamento no banco de dados"). É exceção consciente à orientação do Dev de não
+guardar dados no navegador. O número do termo também é provisório (`AAAAMMDD-HHMM-F<filial>-<fornecedor>`)
+até haver sequência no banco.
+
+**Modo Simulação × modo Compra (03/12/2026)** — spec
+`docs/superpowers/specs/2026-12-03-simulador-modo-compra-design.md`. Um interruptor à esquerda do
+tema (olho = Simulação, o padrão de todo acesso; carrinho = Compra). Na **Simulação**: a simulação
+salva, o Salvar, o Limpar e os produtos novos; nada de carrinho (a coluna 🛒 some, o quadro fica sem o
+rodapé do carrinho). Na **Compra**: a grade abre limpa (do SQL), as edições ficam só na memória da
+aba até o F5 e nunca gravam na simulação salva; aparecem o 🛒, o rodapé do quadro, o "Ver carrinho"
+e o **"Importar simulação"**, que lista as salvas das filiais e regiões da tela e copia a escolhida
+(pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
+`lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
+
+Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47) e sp37 (modo Compra, 12). Peças: `lib/carrinho.ts`,
+`lib/carrinhoDaTela.ts`, `lib/termoDeNegociacao.ts`, `hooks/useCarrinho.ts`, `Carrinho.tsx`,
+`TermoDeNegociacao.tsx`, a rota `app/simulador-preco/termo`; na API, `PartesFiliais` e
+`PartesFornecedores` em `SimuladorPrecoQueries`, `ParteDoTermo` e o endpoint `partes`.
+
 ## Em aberto
+
+- [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (o "Importar simulação" do modo Compra) para o banco (hoje Local Storage).
+- [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).
 - [x] **Bonificação e verbas são digitadas na tela** (D7).

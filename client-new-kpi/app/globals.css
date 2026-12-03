@@ -2061,8 +2061,8 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    e de respiro têm uma célula só (`colSpan`), e não caem em nenhuma faixa. Célula com fundo
    próprio no `style` (linha simulada) fica com o dela. 
    Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra. Desde 03/12/2026 a
-   Compra tem 6 (verba % e base): Compra 15–20, Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37
-   (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
+   Compra tem 6 (verba % e base) e, no mesmo dia, 7 (o 🛒 da linha): Compra 15–21, Entrada 22–27,
+   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2074,30 +2074,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 35) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 29) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 35) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 21):nth-child(-n + 26) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 29) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 35) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 21):nth-child(-n + 26) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 29) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 35) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2433,4 +2433,166 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 }
 .tabela-simulador.oculta-filial .largura-codigo-e-produto::before {
   display: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   O TERMO DE NEGOCIAÇÃO DA PRÉ-COMPRA (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.4)
+   `/simulador-preco/termo`. Na TELA, cada termo é uma folha sobre o fundo, nas cores do tema;
+   no PAPEL, sempre preto no branco, um termo por folha A4 em pé (o `@page size` vem da página).
+   ═══════════════════════════════════════════════════════════════ */
+.termo-folhas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem 3rem;
+}
+.termo-folha {
+  width: 100%;
+  max-width: 210mm;
+  padding: 14mm 12mm;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.termo-folha h1 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 0.5rem;
+}
+.termo-folha h2 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin: 1rem 0 0.375rem;
+  padding-bottom: 0.125rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+.termo-folha p {
+  margin: 0.375rem 0;
+  text-align: justify;
+}
+.termo-folha ul {
+  margin: 0.25rem 0 0.375rem 1.25rem;
+  list-style: disc;
+}
+.termo-cabecalho p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  text-align: left;
+}
+.termo-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.375rem 0;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+.termo-tabela th,
+.termo-tabela td {
+  border: 1px solid var(--border-strong);
+  padding: 0.1875rem 0.25rem;
+  text-align: center;
+  vertical-align: middle;
+}
+.termo-tabela th {
+  background: var(--surface-3);
+  font-weight: 600;
+}
+.termo-tabela tfoot td {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.termo-tabela .termo-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.termo-tabela .termo-texto {
+  text-align: left;
+}
+.termo-resumo td:first-child {
+  width: 55%;
+}
+.termo-local {
+  margin-top: 1rem !important;
+  text-align: right !important;
+}
+.termo-assinaturas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.75rem 2.5rem;
+  margin-top: 1.5rem;
+}
+.termo-assinatura p {
+  margin: 0.125rem 0;
+  text-align: left;
+}
+.termo-linha {
+  height: 2rem;
+  border-bottom: 1px solid var(--text-primary);
+}
+/* A assinatura não se parte entre duas folhas. */
+.termo-final,
+.termo-assinaturas,
+.termo-tabela tr {
+  break-inside: avoid;
+}
+
+@media print {
+  /* Sempre preto no branco, em qualquer tema: é um documento que vai ser assinado. */
+  body:has(.pagina-termo),
+  .pagina-termo {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .termo-folhas {
+    display: block;
+    padding: 0;
+  }
+  .termo-folha {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 9pt;
+  }
+  .termo-folha * {
+    color: #000 !important;
+  }
+  .termo-folha + .termo-folha {
+    break-before: page;
+  }
+  .termo-folha h2 {
+    border-bottom-color: #000;
+  }
+  .termo-tabela {
+    font-size: 7.5pt;
+  }
+  .termo-tabela th,
+  .termo-tabela td {
+    border-color: #000;
+  }
+  .termo-tabela th {
+    background: #e6e6e6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .termo-tabela tfoot td {
+    background: #f2f2f2 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .termo-linha {
+    border-bottom-color: #000;
+  }
 }

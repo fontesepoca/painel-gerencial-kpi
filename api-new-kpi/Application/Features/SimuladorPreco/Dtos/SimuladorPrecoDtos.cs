@@ -139,3 +139,22 @@ public record RegiaoDaFilialDto(string CodFilial, int NumRegiao);
 /// <c>PCREGIAO.STATUS = 'A'</c>; sem linha na <c>PCREGIAO</c>, falso e nome nulo.</para>
 /// </summary>
 public record VinculoDeRegiaoDto(string CodFilial, int NumRegiao, string? NomeRegiao, bool Ativa);
+
+/// <summary>
+/// Uma parte do Termo de Negociação (spec 2026-12-03-pre-compra-carrinho-e-termo, 6.4). Campos
+/// nulos = sem cadastro: o termo imprime o espaço em branco para preencher à mão.
+/// </summary>
+public record ParteDto(
+    string Codigo,
+    string? RazaoSocial,
+    string? Cnpj,
+    string? Ie,
+    string? Endereco,
+    string? Numero,
+    string? Bairro,
+    string? Cep,
+    string? Cidade,
+    string? Uf);
+
+/// <summary>As filiais compradoras e os fornecedores pedidos; código sem cadastro não vem.</summary>
+public record PartesDoTermoDto(IReadOnlyList<ParteDto> Filiais, IReadOnlyList<ParteDto> Fornecedores);

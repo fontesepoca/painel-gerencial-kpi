@@ -27,16 +27,17 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   { id: "identificacao", titulo: "Identificação", primeira: 2, ultima: 6 },
   { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 10 },
   { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 14 },
-  // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições.
-  { id: "compra", titulo: "Compra", primeira: 15, ultima: 20 },
-  { id: "entrada", titulo: "Entrada", primeira: 21, ultima: 26 },
-  { id: "custo", titulo: "Custo", primeira: 27, ultima: 29 },
-  { id: "saida", titulo: "Saída", primeira: 30, ultima: 35 },
-  { id: "preco", titulo: "Preço", primeira: 36, ultima: 37 },
-  { id: "reforma", titulo: "Reforma", primeira: 38, ultima: 44 },
+  // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições. Com 7 no
+  // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
+  { id: "compra", titulo: "Compra", primeira: 15, ultima: 21 },
+  { id: "entrada", titulo: "Entrada", primeira: 22, ultima: 27 },
+  { id: "custo", titulo: "Custo", primeira: 28, ultima: 30 },
+  { id: "saida", titulo: "Saída", primeira: 31, ultima: 36 },
+  { id: "preco", titulo: "Preço", primeira: 37, ultima: 38 },
+  { id: "reforma", titulo: "Reforma", primeira: 39, ultima: 45 },
 ];
 
-/** As 43 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 44 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -61,6 +62,8 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "verbaPct", "Verba %"],
     ["compra", "baseVerba", "Base da verba"],
     ["compra", "verba", "Verba (R$/un)"],
+    // O 🛒 da linha (Gabriel, 03/12/2026): adiciona a filial ao carrinho sem abrir o quadro.
+    ["compra", "carrinho", "Carrinho (🛒)"],
     ["entrada", "ipi", "IPI"],
     ["entrada", "icmsEnt", "ICMS"],
     ["entrada", "pisEnt", "PIS"],

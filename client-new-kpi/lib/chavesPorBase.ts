@@ -31,6 +31,13 @@ export const chavesAntigasDaOrdem = (baseId: string, analise: string): string[] 
 export const chaveDaSimulacao = (baseId: string, matricula: number) =>
   `epoca:simulador-preco:v1:${baseId}:${matricula}`;
 
+/**
+ * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo), por base E por matrícula,
+ * como a simulação. Provisório no navegador até ir ao banco.
+ */
+export const chaveDoCarrinho = (baseId: string, matricula: number) =>
+  `epoca:simulador-preco:carrinho:v1:${baseId}:${matricula}`;
+
 /** As filiais em cache. `null` antes de a sessão chegar: o hook fica desligado, não presume. */
 export const chaveDeFiliais = (baseId: string | null, matricula: number | null) =>
   ["dre-gerencial", "filiais", baseId, matricula] as const;

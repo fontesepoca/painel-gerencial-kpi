@@ -99,7 +99,8 @@ export function FiltrosSimulador({
   /** Abre o quadro "Parâmetros" dos cenários. */
   onParametros: () => void;
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
-  onNovoProduto: () => void;
+  /** Ausente no modo Compra (spec 2026-12-03-simulador-modo-compra-design): produto novo não entra no termo. */
+  onNovoProduto?: () => void;
 }) {
   const motivo = motivoParaNaoConsultar(filtros);
   const pode = motivo === null && !consultando;
@@ -234,6 +235,7 @@ export function FiltrosSimulador({
           ALTURA DO APURAR do DRE (Gabriel, 03/12/2026): do topo dos rótulos ao pé dos controles —
           rótulo (1,25rem) + espaço (0,5rem) + controle. `type="button"`, para não enviar o formulário. */}
       <div className="flex shrink-0 items-end justify-end gap-3">
+      {onNovoProduto && (
       <button
         type="button"
         onClick={onNovoProduto}
@@ -247,6 +249,7 @@ export function FiltrosSimulador({
         <IconeMais className="size-4" />
         Novo produto
       </button>
+      )}
 
       <button
         type="submit"

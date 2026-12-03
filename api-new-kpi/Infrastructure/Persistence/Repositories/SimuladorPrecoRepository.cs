@@ -161,6 +161,33 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         return linhas.ToList();
     }
 
+    public async Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
+        IReadOnlyList<string> filiais,
+        IReadOnlyList<int> fornecedores,
+        CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        // Um bind por consulta, texto tipado "7,12" para o INSTR (o idioma do :fornecedores).
+        async Task<IReadOnlyList<ParteDoTermo>> Ler(string sql, string bind, string lista)
+        {
+            var parametros = new DynamicParameters();
+            parametros.Add(bind, lista, DbType.String);
+            var linhas = await conexao.QueryAsync<ParteDoTermo>(
+                new CommandDefinition(sql, parametros, commandTimeout: TempoLimiteSegundos, cancellationToken: cancellationToken));
+            return linhas.ToList();
+        }
+
+        IReadOnlyList<ParteDoTermo> deFiliais = filiais.Count == 0
+            ? []
+            : await Ler(SimuladorPrecoQueries.PartesFiliais, "filiais", string.Join(",", filiais));
+        IReadOnlyList<ParteDoTermo> deFornecedores = fornecedores.Count == 0
+            ? []
+            : await Ler(SimuladorPrecoQueries.PartesFornecedores, "fornecedores", string.Join(",", fornecedores));
+
+        return (deFiliais, deFornecedores);
+    }
+
     /// <summary>
     /// <c>%</c> e <c>_</c> digitados na busca são TEXTO, não curinga (spec, casos de borda): o
     /// SQL usa <c>LIKE … ESCAPE '\'</c>, e por isso a própria barra também é escapada.

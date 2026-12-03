@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
+import { formatarValor } from "@/lib/formato";
 import { MenuDeFiltros } from "@/components/simulador-preco/MenuDeFiltros";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
+import type { ModoDoSimulador, SimulacaoParaImportar } from "@/lib/modoCompra";
 import type { Classe } from "@/types/simulador-preco";
 
 /**
@@ -68,6 +70,17 @@ export interface PropsDasAcoes {
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
   expandida: boolean;
   onAlternarTelaCheia: () => void;
+  /** O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.2): itens e total a pagar. */
+  carrinho: { itens: number; total: number };
+  onVerCarrinho: () => void;
+  /**
+   * O modo (spec 2026-12-03-simulador-modo-compra-design): na Simulação, o Salvar e o Limpar; na
+   * Compra, o carrinho e o "Importar simulação".
+   */
+  modo: ModoDoSimulador;
+  /** As simulações salvas das filiais e regiões da tela (só no modo Compra). */
+  paraImportar: readonly SimulacaoParaImportar[];
+  onImportar: (consulta: string) => void;
 }
 
 /**
@@ -160,12 +173,38 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
             : "Nenhum produto simulado nesta filial e região"
         }
         onDesfazer={p.onDesfazerTodas}
+        // O Limpar apaga a simulação SALVA: só no modo Simulação.
+        comLimpar={p.modo === "simulacao"}
         temAlgoParaLimpar={p.temAlgoParaLimpar}
         onLimpar={p.onLimpar}
       />
 
+      {/* MODO COMPRA: o "Importar simulação" e o carrinho. */}
+      {p.modo === "compra" && p.temConsulta && <MenuImportar paraImportar={p.paraImportar} onImportar={p.onImportar} />}
+
+      {/* O carrinho da pré-compra (spec 5.2): só no modo Compra, com ou sem consulta, e o resumo ao lado. */}
+      {p.modo === "compra" && (
+      <div className="flex h-[var(--altura-controle)] items-center gap-2">
+        <button
+          type="button"
+          onClick={p.onVerCarrinho}
+          title="Abre o carrinho: as condições de cada termo e o Emitir pedido"
+          className={cn(BOTAO, p.carrinho.itens > 0 && BOTAO_AZUL)}
+        >
+          <span aria-hidden>🛒</span>
+          Ver carrinho
+        </button>
+        <span className="tabular text-[length:var(--fs-apoio)] whitespace-nowrap text-[var(--text-secondary)]">
+          {p.carrinho.itens === 0
+            ? "Carrinho vazio"
+            : `${p.carrinho.itens === 1 ? "1 item" : `${p.carrinho.itens} itens`} · Total a pagar: R$ ${formatarValor(p.carrinho.total)}`}
+        </span>
+      </div>
+      )}
+
       {/* Salvar, com o aviso logo à esquerda; sem `ml-auto` (Gabriel, 30/11/2026: tudo numa linha
-          à esquerda). */}
+          à esquerda). Só no modo Simulação: a compra não grava por cima da simulação salva. */}
+      {p.modo === "simulacao" && (
       <div className="flex h-[var(--altura-controle)] items-center gap-2">
         {/* Sempre montado, vazio sem pendências: o `aria-live` só anuncia se já existir. */}
         <span aria-live="polite" className="tabular text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)] empty:hidden">
@@ -193,7 +232,97 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           )}
         </button>
       </div>
+      )}
     </>
+  );
+}
+
+/**
+ * O "IMPORTAR SIMULAÇÃO" do modo Compra (spec 2026-12-03-simulador-modo-compra-design): a lista das
+ * simulações salvas das filiais e regiões da tela, uma por filial + região. Escolher uma copia as
+ * edições dela para a compra (a página pergunta antes de substituir edições da compra).
+ */
+function MenuImportar({
+  paraImportar,
+  onImportar,
+}: {
+  paraImportar: readonly SimulacaoParaImportar[];
+  onImportar: (consulta: string) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  const vazio = paraImportar.length === 0;
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fechar = (e: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
+    document.addEventListener("mousedown", fechar);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fechar);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+
+  return (
+    <div ref={caixa} className="relative">
+      <button
+        type="button"
+        onClick={() => setAberto((a) => !a)}
+        disabled={vazio}
+        aria-expanded={aberto}
+        aria-haspopup="menu"
+        title={vazio ? "Nenhuma simulação salva para as filiais e regiões consultadas" : "Traz uma simulação salva para a compra"}
+        className={cn(BOTAO, aberto && "border-[var(--primary)] text-[var(--text-primary)]")}
+      >
+        <IconeImportar className="size-4" />
+        Importar simulação
+      </button>
+      {aberto && (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-30 mt-1 w-80 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
+        >
+          {paraImportar.map((s) => (
+            <button
+              key={s.consulta}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setAberto(false);
+                onImportar(s.consulta);
+              }}
+              className={cn(
+                "flex w-full flex-col items-start rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--surface-3)]",
+                FOCO,
+              )}
+            >
+              <span className="font-medium">
+                Filial {s.codFilial.trim()} · {s.nomeRegiao ?? `região ${s.numRegiao}`}
+              </span>
+              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                {s.produtos === 1 ? "1 produto editado" : `${s.produtos} produtos editados`}
+                {s.comTotais ? " · com totais da negociação" : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Uma bandeja com a seta entrando: trazer de fora para a tela. */
+function IconeImportar({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
   );
 }
 
@@ -349,12 +478,15 @@ function MenuMais({
   podeDesfazer,
   motivoSemDesfazer,
   onDesfazer,
+  comLimpar,
   temAlgoParaLimpar,
   onLimpar,
 }: {
   podeDesfazer: boolean;
   motivoSemDesfazer: string;
   onDesfazer: () => void;
+  /** Falso no modo Compra: o Limpar apaga a simulação salva. */
+  comLimpar: boolean;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
 }) {
@@ -420,6 +552,7 @@ function MenuMais({
               </span>
             </span>
           </button>
+          {comLimpar && (
           <button
             type="button"
             role="menuitem"
@@ -443,6 +576,7 @@ function MenuMais({
               </span>
             </span>
           </button>
+          )}
         </div>
       )}
     </div>

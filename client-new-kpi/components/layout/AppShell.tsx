@@ -13,9 +13,15 @@ import { BarraDeModulos } from "./BarraDeModulos";
  */
 export function AppShell({
   trilha,
+  controles,
   children,
 }: {
   trilha: string[];
+  /**
+   * Controles da ROTINA no cabeçalho, à esquerda do tema e da leitura (03/12/2026: o interruptor
+   * Simulação × Compra do Simulador de Preço). As outras telas não passam nada.
+   */
+  controles?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -86,6 +92,7 @@ export function AppShell({
           </nav>
 
           <div className="ml-auto flex items-center gap-2 py-2">
+            {controles}
             <ControlesDeExibicao />
 
             {/* Separador: o menu do usuário é de outra natureza que os interruptores — um

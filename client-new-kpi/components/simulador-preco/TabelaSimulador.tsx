@@ -16,6 +16,8 @@ import {
   valoresDaSaida,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { motivoParaNaoEntrar } from "@/lib/carrinho";
+import type { PedidoDaLinha } from "@/lib/carrinhoDaTela";
 import { lerCampoDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
@@ -84,8 +86,8 @@ const TH_GRUPO =
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
 // Vendas 4 desde 02/12/2026 (PCEST.QTVENDMES a QTVENDMES3), entre o Estoque e a Compra.
-// Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (43 depois da do
-// produto — eram 41 até a verba % e a base, 03/12/2026 —, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
+// Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (44 depois da do
+// produto — eram 41 até a verba % e a base e 43 até o 🛒 da linha, 03/12/2026 —, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
 // desconta as escondidas. Coluna nova no cabeçalho muda o catálogo junto.
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
@@ -132,6 +134,8 @@ export function TabelaSimulador({
   travasDaCompra,
   onCampoDaCompra,
   onBaseDaVerba,
+  onCarrinho,
+  noCarrinho,
   rotuloDoCenario,
   carregando = false,
   className,
@@ -173,6 +177,14 @@ export function TabelaSimulador({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) da linha — nulo apaga (03/12/2026). */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
+  /**
+   * O 🛒 da linha (Gabriel, 03/12/2026): só aparece quando a filial pode entrar no carrinho. Sem ele
+   * (modo Simulação), a coluna inteira fica escondida. Estável
+   * (`useCallback` na página): senão o `memo` de cada linha redesenharia a página inteira.
+   */
+  onCarrinho?: (pedido: PedidoDaLinha) => void;
+  /** As chaves (na tela) das linhas que já estão no carrinho: o 🛒 delas ganha o check verde. */
+  noCarrinho?: ReadonlySet<string>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
@@ -221,7 +233,12 @@ export function TabelaSimulador({
   // As colunas escondidas pelo painel do canto (Gabriel, 03/12/2026: o botão da 9815). Tudo à
   // vista a cada visita. A setinha soma por cima; o CSS é montado aqui (lib/colunasDaGrade.ts).
   const [ocultas, setOcultas] = useState<ReadonlySet<string>>(() => new Set());
-  const escondidas = useMemo(() => posicoesEscondidas(ocultas, recolhidos), [ocultas, recolhidos]);
+  // Sem o 🛒 (modo Simulação, spec 2026-12-03-simulador-modo-compra-design): a coluna some pelo
+  // mesmo caminho do painel de colunas, sem mexer na escolha da pessoa.
+  const escondidas = useMemo(
+    () => posicoesEscondidas(onCarrinho ? ocultas : new Set([...ocultas, "carrinho"]), recolhidos),
+    [ocultas, recolhidos, onCarrinho],
+  );
   const cssDaGrade = useMemo(() => cssDasColunas(escondidas), [escondidas]);
   const colunasVisiveis = totalAVista(escondidas);
   const aVista = (grupo: Parameters<typeof colunasAVistaDoGrupo>[0]) => colunasAVistaDoGrupo(grupo, escondidas);
@@ -473,6 +490,15 @@ export function TabelaSimulador({
               <br />
               (R$/un)
             </th>
+            {/* O 🛒 da linha (Gabriel, 03/12/2026): adiciona a filial ao carrinho sem abrir o quadro. */}
+            <th
+              className={cn(TH, "col-interna px-1")}
+              style={TH_FUNDO_COMPRA}
+              title="Adicionar ao carrinho: o botão aparece na linha com qtd. negociada e preço novo calculado"
+            >
+              <span aria-hidden>🛒</span>
+              <span className="sr-only">Carrinho</span>
+            </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
             <th className={cn(TH_NUM, "col-interna")}>PIS</th>
@@ -549,6 +575,9 @@ export function TabelaSimulador({
               travas={travasDaCompra?.[chave]}
               onCampoDaCompra={onCampoDaCompra}
               onBaseDaVerba={onBaseDaVerba}
+              onCarrinho={onCarrinho}
+              // Um booleano por linha, e não o conjunto: o `memo` só redesenha a linha que mudou.
+              noCarrinho={noCarrinho?.has(chave) ?? false}
             />
             {totais.has(i) && <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} />}
             </Fragment>
@@ -604,6 +633,8 @@ const Linha = memo(function Linha({
   travas,
   onCampoDaCompra,
   onBaseDaVerba,
+  onCarrinho,
+  noCarrinho = false,
 }: {
   produto: ProdutoSimulado;
   chave: string;
@@ -626,6 +657,10 @@ const Linha = memo(function Linha({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) — nulo apaga. */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
+  /** Pede para pôr a linha no carrinho (a página confirma). */
+  onCarrinho?: (pedido: PedidoDaLinha) => void;
+  /** Esta filial deste produto já está no carrinho (03/12/2026): o check verde no 🛒. */
+  noCarrinho?: boolean;
 }) {
   const novo = modo === "novo";
   const texto = ajuste?.preco ?? "";
@@ -893,6 +928,49 @@ const Linha = memo(function Linha({
           )}
         </td>
       ))}
+      {/* O 🛒 (Gabriel, 03/12/2026): pequeno, só com qtd. negociada e preço novo (a regra do quadro),
+          e FORA DO TAB — quem usa o teclado vai pelo quadro (F2). A página pergunta antes de pôr. */}
+      {/* O CHECK VERDE (Gabriel, 03/12/2026): esta filial deste produto já está no carrinho. Clicar
+          de novo pergunta e substitui (a pergunta avisa). Se a linha não puder mais entrar (mudou
+          depois de adicionada), fica só o check, sem botão: o item guardado continua no carrinho. */}
+      {/* CENTRADO nos dois sentidos (Gabriel, 03/12/2026): sem o `TD`, que traz `align-top` e `px` da casa —
+          o `cn` não resolve conflito, e um `align-middle` somado a ele perderia pela ordem da folha. */}
+      <td className="col-interna px-1 py-[var(--celula-y)] text-center align-middle" style={TD_FUNDO_COMPRA}>
+        {onCarrinho && conta !== null && reforma !== null && motivoParaNaoEntrar(campos, reforma) === null ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() =>
+              onCarrinho({ chave, produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), reforma, campos })
+            }
+            title={noCarrinho ? "Já está no carrinho. Clique para adicionar de novo (substitui)" : "Adicionar ao carrinho"}
+            aria-label={
+              noCarrinho
+                ? `O produto ${p.codProd} já está no carrinho: adicionar de novo`
+                : `Adicionar o produto ${p.codProd} ao carrinho`
+            }
+            className={cn(
+              "relative inline-flex size-6 items-center justify-center rounded-[var(--radius-sm)] border bg-[var(--surface-1)] text-[length:var(--fs-apoio)] leading-none",
+              noCarrinho ? "border-[var(--positive)] hover:bg-[var(--positive-glow)]" : "border-[var(--primary)] hover:bg-[var(--primary-glow)]",
+            )}
+          >
+            <span aria-hidden>🛒</span>
+            {noCarrinho && <CheckVerde />}
+          </button>
+        ) : (
+          onCarrinho &&
+          noCarrinho && (
+            <span
+              title="Já está no carrinho (com os números de quando foi adicionado). Esta linha não calcula mais o preço novo."
+              className="relative inline-flex size-6 items-center justify-center"
+            >
+              <span aria-hidden className="opacity-40">🛒</span>
+              <CheckVerde />
+              <span className="sr-only">No carrinho</span>
+            </span>
+          )
+        )}
+      </td>
 
       {/* ── Entrada ── */}
       <ValorEPercentual valor={vl("vlIpi")} percentual={pc.percIpi} trocado={trocado("percIpi")} original={p.percIpi} bloco />
@@ -992,11 +1070,25 @@ const Linha = memo(function Linha({
  * busca aplicada. O campo de destino vem com o texto selecionado, para digitar por cima, e
  * rola para a vista sem pular a página inteira.
  */
+/** O selinho verde com o ✓ no canto do 🛒: a linha já está no carrinho. O `--positive` muda com o tema. */
+function CheckVerde() {
+  return (
+    <span
+      aria-hidden
+      className="absolute -top-1.5 -right-1.5 grid size-3.5 place-items-center rounded-full border border-[var(--surface-1)] bg-[var(--positive)] text-white"
+    >
+      <svg viewBox="0 0 12 12" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.5 6.2 5 8.5l4.5-5" />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * A LINHA "TOTAL" do produto (spec 2026-12-03-simulador-total-por-produto; Gabriel, 03/12/2026):
  * soma o Estoque, as Vendas e as Qtd. negociada e bonificada das filiais; o resto fica VAZIO, sem
  * "—" ("deixe apenas vazio campos que não terão alteração"). Mais fina que as outras (`linha-de-total`
- * no globals.css). As MESMAS 44 células da linha de produto (42 até a verba % e a base, 03/12/2026), com as mesmas divisórias e fundos: o CSS
+ * no globals.css). As MESMAS 45 células da linha de produto (42 até a verba % e a base, 44 até o 🛒, 03/12/2026), com as mesmas divisórias e fundos: o CSS
  * das colunas escondidas e as faixas de cor valem para ela. Só leitura: nada de campo nem de F2.
  */
 function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filiais: number }) {
@@ -1034,10 +1126,11 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {soma(t.qtVendMes2)}
       {soma(t.qtVendMes1)}
       {soma(t.qtVendMes)}
-      {/* Compra (6): custo vazio, negociada, bonificada; verba %, base e verba (R$/un) vazias */}
+      {/* Compra (7): custo vazio, negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}

@@ -17,6 +17,8 @@ import {
   type PercentuaisDaLinha,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { motivoParaNaoEntrar, type ItemDoCarrinho } from "@/lib/carrinho";
+import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
 import {
   camposComTotais,
   familiaDoProduto,
@@ -78,6 +80,8 @@ type Props =
       reforma: ContextoReforma;
       rotuloDoCenario: string;
       natureza: NaturezaDoCenario;
+      /** A pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.1). Ausente: sem o rodapé do carrinho. */
+      carrinho?: CarrinhoDoQuadro;
     }
   | {
       modo: "novo";
@@ -88,6 +92,23 @@ type Props =
       onConfirmar: (produto: ProdutoNovo) => void;
       onFechar: () => void;
     };
+
+export interface CarrinhoDoQuadro {
+  /** A chave da linha NA TELA (com a consulta): é a chave do item no carrinho. */
+  chave: string;
+  cenario: { id: string; rotulo: string };
+  numRegiao: number | null;
+  nomeRegiao: string;
+  /**
+   * O mesmo do Confirmar (ajuste e totais do quadro) e mais o item da filial aberta, congelado com o
+   * que está no quadro. A filial é a da linha da grade (Gabriel, 03/12/2026): só ela entra.
+   */
+  onAdicionar: (
+    ajuste: AjusteDaLinha | undefined,
+    totais: { familia: number; valores: TotaisDaFamilia } | undefined,
+    item: ItemDoCarrinho,
+  ) => void;
+}
 
 /** Foco de teclado visível nos botões do quadro — o mesmo anel da tabela e da página. */
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
@@ -266,33 +287,42 @@ export function QuadroSimulacao(props: Props) {
   const faltaPreco = props.modo === "novo" && precoLido === null;
   const podeConfirmar = r !== null && !faltaDescricao && !faltaPreco && !reformaInvalida && !faltaBaseVerba && !totaisInvalidos;
 
+  /** O que o Confirmar leva à linha: só o que difere do SQL, e os totais quando mudaram. */
+  const montarAjuste = (): {
+    ajuste: AjusteDaLinha | undefined;
+    totais: { familia: number; valores: TotaisDaFamilia } | undefined;
+  } => {
+    // Só o que difere do SQL vira ajuste: o resto continua seguindo o banco (spec §3.6).
+    const trocados = Object.fromEntries(
+      CAMPOS_PERCENTUAIS.filter(({ campo }) => lidos[campo] !== (referencia.percentuais[campo] ?? 0)).map(
+        ({ campo }) => [campo, lidos[campo]],
+      ),
+    );
+    const ajuste: AjusteDaLinha = {};
+    if (precoUsado !== referencia.preco) ajuste.preco = preco;
+    if (Object.keys(trocados).length > 0) ajuste.percentuais = trocados;
+    if (stUsado !== referencia.st) ajuste.st = stUsado;
+    // Só os campos fora do padrão; todos no padrão = sem `reforma` (nunca se guarda uma
+    // `reforma` só de padrões — achado adiado da Task 7).
+    // A família vai junto (01/12/2026): a divisão dos totais lê os ajustes de toda a família,
+    // inclusive os de produtos fora da página aberta.
+    if (camposReforma !== null && !reformaPadrao(camposReforma)) {
+      ajuste.reforma = familia === null ? semPadroes(camposReforma) : { ...semPadroes(camposReforma), familia };
+    }
+    const totaisMudaram =
+      familia !== null &&
+      (valoresDosTotais.bonificacao !== totaisIniciais.bonificacao || valoresDosTotais.verba !== totaisIniciais.verba);
+    return {
+      ajuste: Object.keys(ajuste).length > 0 ? ajuste : undefined,
+      totais: totaisMudaram ? { familia, valores: valoresDosTotais } : undefined,
+    };
+  };
+
   const confirmar = () => {
     if (!podeConfirmar) return;
     if (props.modo === "existente") {
-      // Só o que difere do SQL vira ajuste: o resto continua seguindo o banco (spec §3.6).
-      const trocados = Object.fromEntries(
-        CAMPOS_PERCENTUAIS.filter(({ campo }) => lidos[campo] !== (referencia.percentuais[campo] ?? 0)).map(
-          ({ campo }) => [campo, lidos[campo]],
-        ),
-      );
-      const ajuste: AjusteDaLinha = {};
-      if (precoUsado !== referencia.preco) ajuste.preco = preco;
-      if (Object.keys(trocados).length > 0) ajuste.percentuais = trocados;
-      if (stUsado !== referencia.st) ajuste.st = stUsado;
-      // Só os campos fora do padrão; todos no padrão = sem `reforma` (nunca se guarda uma
-      // `reforma` só de padrões — achado adiado da Task 7).
-      // A família vai junto (01/12/2026): a divisão dos totais lê os ajustes de toda a família,
-      // inclusive os de produtos fora da página aberta.
-      if (camposReforma !== null && !reformaPadrao(camposReforma)) {
-        ajuste.reforma = familia === null ? semPadroes(camposReforma) : { ...semPadroes(camposReforma), familia };
-      }
-      const totaisMudaram =
-        familia !== null &&
-        (valoresDosTotais.bonificacao !== totaisIniciais.bonificacao || valoresDosTotais.verba !== totaisIniciais.verba);
-      props.onConfirmar(
-        Object.keys(ajuste).length > 0 ? ajuste : undefined,
-        totaisMudaram ? { familia, valores: valoresDosTotais } : undefined,
-      );
+      const { ajuste, totais } = montarAjuste();
+      props.onConfirmar(ajuste, totais);
     } else {
       props.onConfirmar({
         id: props.inicial?.id ?? crypto.randomUUID(),
@@ -303,6 +333,35 @@ export function QuadroSimulacao(props: Props) {
         ...(filialDoNovo !== "" ? { codFilial: filialDoNovo } : {}),
       });
     }
+  };
+
+  // ── O carrinho (spec 5.1): a filial aberta com o que está no quadro; as outras como a página mandou ──
+  const carrinho = props.modo === "existente" ? props.carrinho : undefined;
+  const camposQueValem = negociacao?.efetivos ?? camposReforma ?? undefined;
+  const motivoDaAberta = !podeConfirmar
+    ? "Corrija os campos marcados no quadro."
+    : reformaDoQuadro === null
+      ? "Sem preço novo calculado nesta filial."
+      : motivoParaNaoEntrar(camposQueValem, reformaDoQuadro);
+  const podeAdicionar = podeConfirmar && motivoDaAberta === null;
+  const adicionar = () => {
+    if (!carrinho || !podeAdicionar || props.modo !== "existente" || r === null) return;
+    const { item } = itemParaOCarrinho({
+      chave: carrinho.chave,
+      produto: props.produto,
+      linha: r,
+      // Os percentuais digitados no quadro: os mesmos do `r` (revisão final, I1).
+      percentuais: lidos,
+      reforma: reformaDoQuadro,
+      campos: camposQueValem,
+      cenario: carrinho.cenario,
+      numRegiao: carrinho.numRegiao,
+      nomeRegiao: carrinho.nomeRegiao,
+      agora: new Date(),
+    });
+    if (!item) return;
+    const { ajuste, totais } = montarAjuste();
+    carrinho.onAdicionar(ajuste, totais, item);
   };
 
   const p = props.modo === "existente" ? props.produto : null;
@@ -462,6 +521,7 @@ export function QuadroSimulacao(props: Props) {
           // Bonificada sem comprada: sem rateio (30/11/2026) — o campo pede a comprada.
           nota={c === "qtdComprada" && faltaQtdComprada(reformaTexto) ? "informe p/ ratear" : undefined}
           notaDica="Informe a qtd. negociada para ratear a bonificação."
+          destaque={c === "qtdComprada"}
           onRedefinir={() => setReformaTexto((t) => ({ ...t, [c]: "" }))}
         >
           {(id) => (
@@ -471,7 +531,7 @@ export function QuadroSimulacao(props: Props) {
               value={reformaTexto[c]}
               placeholder="0"
               onChange={(e) => setReformaTexto((t) => ({ ...t, [c]: e.target.value }))}
-              className={cn(campo(invalido, alterado), "tabular text-right")}
+              className={cn(campo(invalido, alterado, c === "qtdComprada"), "tabular text-right")}
             />
           )}
         </Campo>,
@@ -516,6 +576,17 @@ export function QuadroSimulacao(props: Props) {
             reticências (`min-w-0`); à direita o cenário, o selo e os botões, que nunca saem da tela. */}
         <header className="flex min-w-0 items-center gap-3 border-b border-[var(--border)] px-5 py-2">
           <div className="flex min-w-0 flex-1 items-baseline gap-x-3">
+            {/* A FILIAL do quadro em destaque amarelo (Gabriel, 03/12/2026): o mesmo produto tem um
+                quadro por filial, e é ela que vai para o carrinho. O tom é o `--warning` da casa (o do
+                selo "estimativa"), que muda com o tema. Fora do <h2> para não sumir nas reticências. */}
+            {p?.codFilial && (
+              <span
+                aria-hidden
+                className="tabular shrink-0 self-center rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-2 py-0.5 font-bold whitespace-nowrap text-[var(--warning)]"
+              >
+                Filial {p.codFilial.trim()}
+              </span>
+            )}
             <h2
               id={idTitulo}
               title={p ? `${p.codProd} · ${p.descricao}${p.codFilial ? ` — filial ${p.codFilial.trim()}` : ""}` : undefined}
@@ -524,8 +595,8 @@ export function QuadroSimulacao(props: Props) {
               {p ? (
                 <>
                   <span className="tabular text-[var(--text-muted)]">{p.codProd}</span> · {p.descricao}
-                  {/* A filial da linha (várias filiais, 01/12/2026): o mesmo produto tem um quadro por filial. */}
-                  {p.codFilial && <span className="tabular text-[var(--text-secondary)]"> — F{p.codFilial.trim()}</span>}
+                  {/* A filial vai no selo amarelo à esquerda; aqui só para o leitor de tela. */}
+                  {p.codFilial && <span className="sr-only"> — filial {p.codFilial.trim()}</span>}
                 </>
               ) : props.modo === "novo" && props.inicial ? (
                 "Produto novo simulado"
@@ -879,9 +950,72 @@ export function QuadroSimulacao(props: Props) {
             </div>
           )}
         </div>
-        {/* Cancelar e Confirmar estão na barra do título (Gabriel, 30/11/2026: quadro sem rolagem). */}
+        {/* Cancelar e Confirmar estão na barra do título (Gabriel, 30/11/2026: quadro sem rolagem). O
+            rodapé do carrinho (pré-compra, 03/12/2026) é UMA linha: o mínimo de altura a mais. */}
+        {carrinho && (
+          <RodapeDoCarrinho
+            podeAdicionar={podeAdicionar}
+            motivo={motivoDaAberta}
+            onContinuar={props.onFechar}
+            onAdicionar={adicionar}
+          />
+        )}
       </form>
     </dialog>
+  );
+}
+
+/** Qtd. com milhar, sem casas: "1.000 un". */
+const formatoQtd = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+
+/**
+ * O rodapé do carrinho. A filial é a da linha aberta na grade (Gabriel, 03/12/2026, desfazendo a
+ * escolha de filiais no clique): o botão adiciona só ela. Quando ela não pode entrar, o motivo fica
+ * escrito à esquerda, à vista, e não só na dica.
+ */
+function RodapeDoCarrinho({
+  podeAdicionar,
+  motivo,
+  onContinuar,
+  onAdicionar,
+}: {
+  podeAdicionar: boolean;
+  motivo: string | null;
+  onContinuar: () => void;
+  onAdicionar: () => void;
+}) {
+  return (
+    // Botões maiores que os do resto do quadro (Gabriel, 03/12/2026): são a saída principal dele.
+    <footer className="flex min-w-0 items-center justify-end gap-3 border-t border-[var(--border)] px-5 py-3">
+      {motivo !== null && (
+        <p className="mr-auto min-w-0 truncate text-[var(--warning)]" title={motivo}>
+          {motivo}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={onContinuar}
+        title="Fecha o quadro sem adicionar e sem confirmar as edições deste quadro"
+        className={cn(FOCO, "h-11 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-5 text-[length:var(--fs-base)] font-medium whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]")}
+      >
+        Continuar simulando
+      </button>
+      <button
+        type="button"
+        onClick={onAdicionar}
+        disabled={!podeAdicionar}
+        title={motivo ?? "Confirma as edições deste quadro e adiciona esta filial ao carrinho"}
+        className={cn(
+          FOCO,
+          "h-11 shrink-0 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-semibold whitespace-nowrap",
+          podeAdicionar
+            ? "bg-[var(--primary)] text-white shadow-[var(--shadow-card)] hover:brightness-110"
+            : "cursor-not-allowed bg-[var(--surface-3)] text-[var(--text-muted)]",
+        )}
+      >
+        <span aria-hidden>🛒</span> Adicionar ao carrinho
+      </button>
+    </footer>
   );
 }
 
@@ -890,15 +1024,20 @@ export function QuadroSimulacao(props: Props) {
  * controle: 32px (h-8) no modo padrão, 40px na leitura ampliada, onde a fonte de 18px não
  * caberia em 32. Por isso a conta sobre `--altura-controle`, e não um `h-8` fixo.
  */
-function campo(invalido: boolean, alterado: boolean) {
+function campo(invalido: boolean, alterado: boolean, destaque = false) {
   return cn(
-    "h-[calc(var(--altura-controle)-0.5rem)] w-full min-w-0 rounded-[var(--radius-md)] border bg-[var(--surface-2)] px-2 text-[length:var(--fs-base)]",
+    "h-[calc(var(--altura-controle)-0.5rem)] w-full min-w-0 rounded-[var(--radius-md)] px-2 text-[length:var(--fs-base)]",
     "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+    // O campo em destaque (Qtd. negociada, Gabriel 03/12/2026): borda dupla azul, fundo azulado e
+    // número em negrito — é por ele que o produto entra no carrinho. Os tokens mudam com o tema.
+    destaque ? "border-2 bg-[var(--primary-dim)] font-semibold" : "border bg-[var(--surface-2)]",
     invalido
       ? "border-[var(--negative)] text-[var(--negative)]"
       : alterado
         ? "border-[var(--primary)] text-[var(--primary)]"
-        : "border-[var(--border-strong)] text-[var(--text-primary)]",
+        : destaque
+          ? "border-[var(--primary)] text-[var(--text-primary)]"
+          : "border-[var(--border-strong)] text-[var(--text-primary)]",
   );
 }
 
@@ -924,6 +1063,7 @@ function Campo({
   nota,
   notaDica,
   textoAlterado,
+  destaque,
   children,
 }: {
   rotulo: string;
@@ -941,6 +1081,8 @@ function Campo({
   notaDica?: string;
   /** No lugar do "SQL …" quando o valor de referência não é o do SQL (campos da Reforma). */
   textoAlterado?: string;
+  /** Rótulo em azul e negrito: o campo que mais importa no quadro (Qtd. negociada). */
+  destaque?: boolean;
   children: (id: string) => React.ReactNode;
 }) {
   const id = useId();
@@ -961,7 +1103,8 @@ function Campo({
           htmlFor={id}
           title={info ? `${extenso} — ${info}` : extenso}
           className={cn(
-            "flex min-w-0 items-center text-[length:var(--fs-rotulo)] font-medium tracking-[0.08em] text-[var(--text-muted)] uppercase",
+            "flex min-w-0 items-center text-[length:var(--fs-rotulo)] tracking-[0.08em] uppercase",
+            destaque ? "font-bold text-[var(--primary)]" : "font-medium text-[var(--text-muted)]",
             info && "cursor-help",
           )}
         >

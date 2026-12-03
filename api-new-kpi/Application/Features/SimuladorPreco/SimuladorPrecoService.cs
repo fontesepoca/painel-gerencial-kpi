@@ -270,6 +270,78 @@ public sealed class SimuladorPrecoService
         return Result<FilialRegiao>.Ok(new FilialRegiao(codigoDoVinculo, numRegiao));
     }
 
+    /// <summary>Quantos códigos de cada lista o termo pede de uma vez: um carrinho real fica longe disto.</summary>
+    internal const int LimiteDePartes = 100;
+
+    /// <summary>
+    /// As partes do Termo de Negociação (spec 2026-12-03-pre-compra-carrinho-e-termo, 6.4). As listas
+    /// chegam como texto "7,12" e "815,902" (a query string); só dígitos, e ao menos um código no total.
+    /// </summary>
+    public async Task<Result<PartesDoTermoDto>> ObterPartesDoTermoAsync(
+        string? filiais,
+        string? fornecedores,
+        CancellationToken cancellationToken = default)
+    {
+        var codFiliais = LerCodigos(filiais);
+        var codFornecedores = LerCodigos(fornecedores);
+        if (codFiliais is null || codFornecedores is null)
+        {
+            return Result<PartesDoTermoDto>.Invalido("Os códigos de filial e de fornecedor são números separados por vírgula.");
+        }
+        if (codFiliais.Count + codFornecedores.Count == 0)
+        {
+            return Result<PartesDoTermoDto>.Invalido("Informe ao menos uma filial ou um fornecedor.");
+        }
+        if (codFiliais.Count > LimiteDePartes || codFornecedores.Count > LimiteDePartes)
+        {
+            return Result<PartesDoTermoDto>.Invalido($"No máximo {LimiteDePartes} filiais e {LimiteDePartes} fornecedores por vez.");
+        }
+
+        var (deFiliais, deFornecedores) = await _repositorio.ObterPartesDoTermoAsync(
+            codFiliais.Select(c => c.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
+            codFornecedores,
+            cancellationToken);
+
+        return Result<PartesDoTermoDto>.Ok(new PartesDoTermoDto(ParaDtos(deFiliais), ParaDtos(deFornecedores)));
+    }
+
+    /// <summary>"7, 12,7" → [7, 12]. Nulo ou vazio → lista vazia; algo que não é número → nulo.</summary>
+    internal static IReadOnlyList<int>? LerCodigos(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return [];
+        var codigos = new List<int>();
+        foreach (var parte in texto.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!parte.All(char.IsAsciiDigit) || !int.TryParse(parte, out var codigo)) return null;
+            if (!codigos.Contains(codigo)) codigos.Add(codigo);
+        }
+        return codigos;
+    }
+
+    /// <summary>Texto aparado, vazio vira nulo; uma parte por código, na ordem do número.</summary>
+    private static IReadOnlyList<ParteDto> ParaDtos(IReadOnlyList<ParteDoTermo> partes)
+    {
+        static string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        return partes
+            .Where(p => !string.IsNullOrWhiteSpace(p.Codigo))
+            .GroupBy(p => p.Codigo!.Trim())
+            .Select(g => g.First())
+            .Select(p => new ParteDto(
+                p.Codigo!.Trim(),
+                Limpo(p.RazaoSocial),
+                Limpo(p.Cnpj),
+                Limpo(p.Ie),
+                Limpo(p.Endereco),
+                Limpo(p.Numero),
+                Limpo(p.Bairro),
+                Limpo(p.Cep),
+                Limpo(p.Cidade),
+                Limpo(p.Uf)))
+            .OrderBy(p => int.TryParse(p.Codigo, out var n) ? n : int.MaxValue)
+            .ThenBy(p => p.Codigo, StringComparer.Ordinal)
+            .ToList();
+    }
+
     /// <summary>
     /// As filiais em que o comprador tem região vinculada, e qual. A tela oferece só estas no
     /// filtro (Gabriel, 25/11/2026). Ordem: código como número, como a lista do DRE.
