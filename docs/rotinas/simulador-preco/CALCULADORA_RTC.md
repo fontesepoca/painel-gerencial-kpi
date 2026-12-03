@@ -556,9 +556,29 @@ Componente `MenuDeFiltros.tsx`; regra e contagem em `lib/gruposRecolhiveis.ts`; 
 Spec `docs/superpowers/specs/2026-12-02-simulador-vendas-por-mes-design.md`. Grupo **Vendas (un.)** entre o
 Estoque e a Compra, da mesma `PCEST` da filial da linha (`LEFT JOIN PCEST ES` da `ConsultaPaginada`,
 fora do SQL v3 — o sp5 segue IDENTICO): `QTVENDMES` (mês corrente, até hoje), `QTVENDMES1`, `2` e
-`3`. Títulos pelo calendário (opção A do Gabriel: Dez/26, Nov/26…). Encolhe até o mês corrente. Com
+`3`. Títulos pelo calendário (opção A do Gabriel), do mais antigo ao corrente desde 03/12/2026: Set/26,
+Out/26, Nov/26, Dez/26. Encolhe até o mês corrente. Com
 as 4 colunas, a Compra em diante andou 4 posições (Compra 15–18, Entrada 19–24, Custo 25–27, Saída
 28–33, Preço 34–35). Testes: sp15 e sp31.
+
+### Escolher as colunas da grade (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-escolher-colunas-design.md`. O botão do canto da grade
+(como o da 9815) abre o painel com todas as colunas, por grupo, e "Todas". O Código não sai; Nome e
+Filial são partes da célula fixa. A setinha dos grupos soma por cima. A regra que esconde é montada
+pela tela (`lib/colunasDaGrade.ts`, sp32) e substituiu as regras fixas `recolhe-<grupo>`/`oculta-*`
+do `globals.css`. O menu **Filtros** ficou só com **Curva ABC** (antes "Giro") e **Incluir fora de
+linha**. A coluna "CL. giro est." passou a **Curva ABC**. Tudo à vista a cada visita. No painel, o
+título de cada grupo é maior que os itens e leva uma barra de 3px na cor cheia do grupo (tokens
+`--faixa-*-cheia` do `globals.css`, nos dois temas).
+
+### Tela cheia da grade (03/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-03-simulador-tela-cheia-design.md`. Como o "Tela cheia" do DRE:
+o botão "Tela cheia" da linha de ações (depois do "Filtros") leva SÓ a grade a cobrir a janela (a
+mesma `.tabela-expandida`), saindo do limite de largura da página; o cartão dos filtros fica atrás.
+Volta pelo botão azul que aparece no canto direito do cabeçalho da grade ou pelo Esc (menos com um
+quadro ou o painel de colunas aberto). Nada guardado no navegador.
 
 ## Em aberto
 

@@ -3,13 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { CLASSES } from "@/lib/filtroSimulador";
-import { COLUNAS_OPCIONAIS, foraDoPadrao, type ColunaOpcional } from "@/lib/gruposRecolhiveis";
+import { foraDoPadrao } from "@/lib/gruposRecolhiveis";
 import type { Classe } from "@/types/simulador-preco";
 
 /**
  * O menu "Filtros" (spec 2026-12-02-simulador-menu-de-filtros; Gabriel, 02/12/2026: "compactar um
- * pouco os filtros"). Junta o que saiu da linha — o Giro e o "Incluir fora de linha", que refazem a
- * consulta — e as colunas opcionais da grade (Classe Trib, CST e NCM), que só escondem ou mostram.
+ * pouco os filtros"). Junta o que decide QUAIS produtos vêm: a Curva ABC e o "Incluir fora de linha",
+ * que refazem a consulta. As colunas à vista saíram daqui em 03/12/2026: são do botão do canto da
+ * grade (SeletorDeColunas).
  *
  * O botão fica AZUL e mostra quantas opções estão fora do padrão: com o menu fechado, é o que lembra
  * o comprador de que filtrou. Abre para a direita, como o "⋯"; fecha com clique fora ou Esc.
@@ -19,20 +20,16 @@ export function MenuDeFiltros({
   onClasses,
   foraDeLinha,
   onForaDeLinha,
-  ocultas,
-  onOcultas,
 }: {
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
   foraDeLinha: boolean;
   onForaDeLinha: (incluir: boolean) => void;
-  ocultas: ReadonlySet<ColunaOpcional>;
-  onOcultas: (novas: ReadonlySet<ColunaOpcional>) => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const id = useId();
-  const fora = foraDoPadrao(classes, foraDeLinha, ocultas);
+  const fora = foraDoPadrao(classes, foraDeLinha);
 
   useEffect(() => {
     if (!aberto) return;
@@ -54,12 +51,6 @@ export function MenuDeFiltros({
     if (marcada && classes.length === 1) return;
     onClasses(marcada ? classes.filter((x) => x !== c) : CLASSES.filter((x) => x === c || classes.includes(x)));
   };
-  const alternarColuna = (c: ColunaOpcional) => {
-    const novas = new Set(ocultas);
-    if (novas.has(c)) novas.delete(c);
-    else novas.add(c);
-    onOcultas(novas);
-  };
 
   return (
     <div ref={caixa} className="relative">
@@ -70,8 +61,8 @@ export function MenuDeFiltros({
         aria-controls={id}
         title={
           fora > 0
-            ? `Filtros: ${fora} ${fora === 1 ? "opção fora do padrão" : "opções fora do padrão"} (giro, fora de linha, colunas)`
-            : "Filtros: giro, fora de linha e colunas da grade"
+            ? `Filtros: ${fora} ${fora === 1 ? "opção fora do padrão" : "opções fora do padrão"} (Curva ABC, fora de linha)`
+            : "Filtros: Curva ABC e fora de linha"
         }
         className={cn(
           "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border px-3 font-medium whitespace-nowrap",
@@ -99,11 +90,11 @@ export function MenuDeFiltros({
           <div className="mt-2 flex items-center justify-between gap-3">
             <span
               className="text-[var(--text-secondary)]"
-              title="Classe de giro de estoque (CLASSEVENDA). Ao menos uma fica marcada."
+              title="Curva ABC de giro de estoque (CLASSEVENDA). Ao menos uma fica marcada."
             >
-              Giro
+              Curva ABC
             </span>
-            <div role="group" aria-label="Classes de giro" className="flex gap-1">
+            <div role="group" aria-label="Curva ABC" className="flex gap-1">
               {CLASSES.map((c) => {
                 const marcada = classes.includes(c);
                 const ultima = marcada && classes.length === 1;
@@ -136,26 +127,6 @@ export function MenuDeFiltros({
             <Interruptor ligado={foraDeLinha} rotulo="Incluir fora de linha" onAlternar={() => onForaDeLinha(!foraDeLinha)} />
           </div>
 
-          <div className="my-3 border-t border-[var(--border)]" />
-
-          <p className={TITULO}>Colunas da grade</p>
-          <div className="mt-1 flex flex-col">
-            {COLUNAS_OPCIONAIS.map((c) => (
-              <label
-                key={c.id}
-                className="flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-1 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]"
-              >
-                <input
-                  type="checkbox"
-                  checked={!ocultas.has(c.id)}
-                  onChange={() => alternarColuna(c.id)}
-                  className="size-4 accent-[var(--primary)]"
-                />
-                Exibir {c.rotulo}
-                {c.id === "ncm" && <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">· e a tributação</span>}
-              </label>
-            ))}
-          </div>
         </div>
       )}
     </div>

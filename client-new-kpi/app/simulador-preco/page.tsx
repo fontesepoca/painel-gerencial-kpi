@@ -10,7 +10,6 @@ import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { AcoesDaSimulacao, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
-import type { ColunaOpcional } from "@/lib/gruposRecolhiveis";
 import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
@@ -134,9 +133,26 @@ export default function SimuladorPrecoPage() {
   const [soSimulados, setSoSimulados] = useState<string[] | null>(null);
   /** "Fora de linha" (02/12/2026): falso = "Não", o padrão — só os produtos em linha. */
   const [foraDeLinha, setForaDeLinha] = useState(false);
-  // Classe Trib, CST e NCM escondidas pelo menu "Filtros" (02/12/2026). Tudo à vista a cada visita.
-  const [colunasOcultas, setColunasOcultas] = useState<ReadonlySet<ColunaOpcional>>(() => new Set());
   const [pagina, setPagina] = useState(1);
+  /**
+   * A TELA CHEIA DA GRADE (spec 2026-12-03-simulador-tela-cheia; Gabriel, 03/12/2026: "igual ao
+   * DRE"). Só a grade cobre a janela; o cartão dos filtros fica atrás. Fica AQUI, e não na tabela,
+   * porque a tabela nasce de novo a cada página e busca (`key`). Nada no navegador: cada visita
+   * começa no normal.
+   */
+  const [expandida, setExpandida] = useState(false);
+  // Esc volta ao normal, como no DRE — menos com um quadro (`<dialog>`) ou o painel de colunas
+  // (`role="dialog"`) aberto: aí o Esc fecha só ele. No keydown o painel ainda está na página.
+  useEffect(() => {
+    if (!expandida) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('dialog[open], [role="dialog"]')) return;
+      setExpandida(false);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [expandida]);
   const [quadro, setQuadro] = useState<Quadro>(null);
   /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
   const [rascunhos, setRascunhos] = useState<AjustesPorConsulta>({});
@@ -538,8 +554,6 @@ export default function SimuladorPrecoPage() {
                     setForaDeLinha(incluir);
                     setPagina(1);
                   }}
-                  colunasOcultas={colunasOcultas}
-                  onColunasOcultas={setColunasOcultas}
                   simulados={simulados}
                   codigos={codigos}
                   soSimuladosLigado={soSimulados !== null}
@@ -577,6 +591,7 @@ export default function SimuladorPrecoPage() {
                   onLimpar={() => setLimpando(true)}
                   pendencias={pendencias}
                   onSalvar={salvar}
+                  onTelaCheia={() => setExpandida(true)}
                 />
               ) : undefined
             }
@@ -710,9 +725,10 @@ export default function SimuladorPrecoPage() {
             reforma={contextoReforma}
             reformaPorFilial={reformaPorFilial}
             travasDaCompra={travasDaCompra}
-            colunasOcultas={colunasOcultas}
             onCampoDaCompra={mudarCampoDaCompra}
             rotuloDoCenario={definicaoDoCenario.rotulo}
+            expandida={expandida}
+            onVoltarAoNormal={() => setExpandida(false)}
           />
         )}
       </div>

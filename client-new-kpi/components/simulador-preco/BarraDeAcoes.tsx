@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
 import { MenuDeFiltros } from "@/components/simulador-preco/MenuDeFiltros";
-import type { ColunaOpcional } from "@/lib/gruposRecolhiveis";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { Classe } from "@/types/simulador-preco";
@@ -50,9 +49,6 @@ export interface PropsDasAcoes {
   /** "Fora de linha" (02/12/2026): falso = só os em linha. */
   foraDeLinha: boolean;
   onForaDeLinha: (incluir: boolean) => void;
-  /** As colunas opcionais escondidas pelo menu "Filtros" (02/12/2026). */
-  colunasOcultas: ReadonlySet<ColunaOpcional>;
-  onColunasOcultas: (novas: ReadonlySet<ColunaOpcional>) => void;
   /** Produtos simulados nesta filial e região (de todos os fornecedores). */
   simulados: number;
   /** Os códigos simulados, para a dica. */
@@ -66,6 +62,34 @@ export interface PropsDasAcoes {
   onLimpar: () => void;
   pendencias: number;
   onSalvar: () => void;
+  /** A tela cheia da grade (03/12/2026). Sem ela (sem consulta), o botão não aparece. */
+  onTelaCheia?: () => void;
+}
+
+/**
+ * Os cantos do `BotaoExpandir` do DRE: para fora = expandir; para dentro (`expandida`) = voltar.
+ * Grade de 24, como o do DRE — é o mesmo desenho nas duas telas.
+ */
+export function IconeTelaCheia({ expandida = false, className }: { expandida?: boolean; className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        {expandida ? (
+          <>
+            <path d="M3 8h3a2 2 0 0 0 2-2V3" />
+            <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+            <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+            <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+          </>
+        ) : (
+          <>
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+            <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </>
+        )}
+    </svg>
+  );
 }
 
 export function AcoesDaSimulacao(p: PropsDasAcoes) {
@@ -124,9 +148,16 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           onClasses={p.onClasses}
           foraDeLinha={p.foraDeLinha}
           onForaDeLinha={p.onForaDeLinha}
-          ocultas={p.colunasOcultas}
-          onOcultas={p.onColunasOcultas}
         />
+      )}
+      {/* TELA CHEIA (Gabriel, 03/12/2026: "uma opção lá em cima, igual o DRE"): ícone E texto, como o
+          `BotaoExpandir` do DRE. Leva só a grade a cobrir a janela; esta linha fica atrás, e quem
+          volta é o mesmo ícone no canto da grade, ou o Esc. */}
+      {p.temConsulta && p.onTelaCheia && (
+        <button type="button" onClick={p.onTelaCheia} title="Expandir a grade para a tela inteira (Esc volta)" className={BOTAO}>
+          <IconeTelaCheia className="size-4" />
+          Tela cheia
+        </button>
       )}
 
       {/* D17: o selo INTEIRO do cenário, junto dos preços; o curto fica no campo do cenário. Na

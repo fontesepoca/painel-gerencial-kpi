@@ -59,6 +59,10 @@
   --faixa-vermelha-leve: rgb(239 108 152 / 0.07);
   --faixa-azul: rgb(108 152 239 / 0.13);
   --faixa-azul-leve: rgb(108 152 239 / 0.07);
+  /* As mesmas cores CHEIAS (03/12/2026): a barra de cor dos títulos do painel de colunas. */
+  --faixa-verde-cheia: rgb(108 239 163);
+  --faixa-vermelha-cheia: rgb(239 108 152);
+  --faixa-azul-cheia: rgb(108 152 239);
   --info: #0ea5e9;
   --sobre-warning: #1a1200;
   /* O texto SOBRE o vermelho de perigo (botão "Sim, limpar"): no escuro o --negative é claro, e
@@ -149,6 +153,9 @@ html[data-tema="claro"] {
   --faixa-vermelha-leve: rgb(230 0 76 / 0.05);
   --faixa-azul: rgb(0 77 230 / 0.09);
   --faixa-azul-leve: rgb(0 77 230 / 0.05);
+  --faixa-verde-cheia: rgb(0 168 70);
+  --faixa-vermelha-cheia: rgb(204 0 68);
+  --faixa-azul-cheia: rgb(0 77 230);
   --bg: #f8fafc;
   --surface-0: #ffffff;
   --surface-1: #ffffff;
@@ -2297,55 +2304,19 @@ html[data-tema="claro"] .cartao-login {
   .painel-de-modulo { animation: none; }
 }
 
-/* GRUPOS QUE ENCOLHEM (spec 2026-12-02-simulador-grupos-recolhiveis; Gabriel, 02/12/2026). A classe
-   `recolhe-<grupo>` na tabela esconde as colunas do grupo menos a coluna que fica: a última (o
-   Totalizador, ou o Preço final) ou, nas Vendas, a primeira (o mês corrente). As células continuam
-   na página, e o nth-child das faixas acima não muda. As posições são as de
-   `lib/gruposRecolhiveis.ts` (sp31): coluna nova muda os dois. Quando fica a última, ela ganha a
-   divisória de início de bloco, que era da primeira coluna escondida. */
-.tabela-simulador.recolhe-vendas thead tr:nth-child(2) > th:nth-child(n + 12):nth-child(-n + 14),
-.tabela-simulador.recolhe-vendas tbody > tr > td:nth-child(n + 12):nth-child(-n + 14) {
-  display: none;
-}
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(n + 19):nth-child(-n + 23),
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(n + 19):nth-child(-n + 23) {
-  display: none;
-}
-.tabela-simulador.recolhe-entrada thead tr:nth-child(2) > th:nth-child(24) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-entrada tbody > tr > td:nth-child(24) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
-}
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(n + 25):nth-child(-n + 26),
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(n + 25):nth-child(-n + 26) {
-  display: none;
-}
-.tabela-simulador.recolhe-custo thead tr:nth-child(2) > th:nth-child(27) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-custo tbody > tr > td:nth-child(27) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
-}
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(n + 28):nth-child(-n + 32),
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(n + 28):nth-child(-n + 32) {
-  display: none;
-}
-.tabela-simulador.recolhe-saida thead tr:nth-child(2) > th:nth-child(33) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-saida tbody > tr > td:nth-child(33) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
-}
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(n + 34):nth-child(-n + 34),
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(n + 34):nth-child(-n + 34) {
-  display: none;
-}
-.tabela-simulador.recolhe-preco thead tr:nth-child(2) > th:nth-child(35) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong);
-}
-.tabela-simulador.recolhe-preco tbody > tr > td:nth-child(35) {
-  box-shadow: inset 2px 0 0 var(--divisor-bloco);
+/* GRUPOS QUE ENCOLHEM E COLUNAS ESCOLHIDAS (specs 2026-12-02-simulador-grupos-recolhiveis e
+   2026-12-03-simulador-escolher-colunas): desde 03/12/2026 a regra que esconde as colunas é montada
+   pela tela (`cssDasColunas`, lib/colunasDaGrade.ts, num <style> junto da tabela), pelas posições
+   escondidas pela setinha e pelo painel do canto. As regras fixas `recolhe-<grupo>` e `oculta-*`
+   que ficavam aqui viraram casos dela. Só a célula fixa do produto (Nome e Filial) fica aqui. */
+
+/* A TELA CHEIA DO SIMULADOR (03/12/2026, spec 2026-12-03-simulador-tela-cheia): a mesma
+   `.tabela-expandida` do DRE, no invólucro da grade. Lá a borda e o arredondado são do cartão;
+   aqui são da área que rola — colada nas bordas da janela, sai também. (O fundo que cobre a página
+   vem da tela, no invólucro.) Só a do simulador: o DRE fica como está. */
+.tabela-expandida .tabela-rolagem:has(> .tabela-simulador) {
+  border-width: 0;
+  border-radius: 0;
 }
 
 /* A COLUNA DO PRODUTO ENCOLHIDA (Gabriel, 02/12/2026): fica o código (com o fornecedor) e a filial;
@@ -2389,18 +2360,15 @@ html[data-tema="claro"] .cartao-login {
   display: none;
 }
 
-/* AS COLUNAS OPCIONAIS escondidas pelo menu "Filtros" (spec 2026-12-02-simulador-menu-de-filtros):
-   Classe Trib (4), CST (5) e NCM · Tributação (6). Mesmo jeito dos grupos que encolhem: a célula
-   fica na página, e o nth-child das faixas não muda. Posições: `lib/gruposRecolhiveis.ts` (sp31). */
-.tabela-simulador.oculta-classeTrib thead tr:nth-child(2) > th:nth-child(4),
-.tabela-simulador.oculta-classeTrib tbody > tr > td:nth-child(4) {
+/* A FILIAL ESCONDIDA pelo painel de colunas (03/12/2026): a terceira parte da célula fixa sai, a
+   largura dela vira zero (a conta da largura da célula acompanha) e o traço entre o nome e a filial
+   some. Com o Nome encolhido junto, fica só o código. */
+.tabela-simulador.oculta-filial .largura-codigo-e-produto {
+  --largura-da-filial: 0px;
+}
+.tabela-simulador.oculta-filial .codigo-e-produto > :nth-child(3) {
   display: none;
 }
-.tabela-simulador.oculta-cst thead tr:nth-child(2) > th:nth-child(5),
-.tabela-simulador.oculta-cst tbody > tr > td:nth-child(5) {
-  display: none;
-}
-.tabela-simulador.oculta-ncm thead tr:nth-child(2) > th:nth-child(6),
-.tabela-simulador.oculta-ncm tbody > tr > td:nth-child(6) {
+.tabela-simulador.oculta-filial .largura-codigo-e-produto::before {
   display: none;
 }

@@ -1,0 +1,156 @@
+import { GRUPOS_RECOLHIVEIS, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
+
+/**
+ * AS COLUNAS DA GRADE DO SIMULADOR e o que esconder (spec 2026-12-03-simulador-escolher-colunas;
+ * Gabriel, 03/12/2026: o botão do canto da 9815, onde o comprador marca os campos que quer ver).
+ *
+ * `posicao` é o nth-child da célula na linha (1 = a coluna fixa do produto, que não entra aqui: o
+ * Código não sai; o Nome e a Filial são partes dela, tratadas pela tela). A tela junta o que o
+ * painel esconde com o que a setinha dos grupos encolhe (`posicoesEscondidas`) e gera um <style>
+ * (`cssDasColunas`): as células continuam na página, e as faixas de cor por posição do globals.css
+ * não mudam. Coluna nova na grade muda este catálogo, as faixas e `GRUPOS_RECOLHIVEIS` juntos.
+ * Teste: sp32.
+ */
+
+export type GrupoDaGrade =
+  | "identificacao"
+  | "estoque"
+  | "vendas"
+  | "compra"
+  | "entrada"
+  | "custo"
+  | "saida"
+  | "preco"
+  | "reforma";
+
+export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; primeira: number; ultima: number }> = [
+  { id: "identificacao", titulo: "Identificação", primeira: 2, ultima: 6 },
+  { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 10 },
+  { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 14 },
+  { id: "compra", titulo: "Compra", primeira: 15, ultima: 18 },
+  { id: "entrada", titulo: "Entrada", primeira: 19, ultima: 24 },
+  { id: "custo", titulo: "Custo", primeira: 25, ultima: 27 },
+  { id: "saida", titulo: "Saída", primeira: 28, ultima: 33 },
+  { id: "preco", titulo: "Preço", primeira: 34, ultima: 35 },
+  { id: "reforma", titulo: "Reforma", primeira: 36, ultima: 42 },
+];
+
+/** As 41 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
+  [
+    ["identificacao", "curvaAbc", "Curva ABC"],
+    ["identificacao", "classeComissao", "CL. comiss."],
+    ["identificacao", "classeTrib", "Classe Trib"],
+    ["identificacao", "cst", "CST"],
+    ["identificacao", "ncm", "NCM · Trib"],
+    ["estoque", "estoqueGer", "Estoque ger."],
+    ["estoque", "qtReserv", "QT reserv."],
+    ["estoque", "qtBloq", "QT bloq."],
+    ["estoque", "estoqueDisp", "Estoque disp."],
+    // Os meses das vendas mudam com o calendário: o painel troca estes nomes por Set/26 … Dez/26.
+    // Do mais antigo ao corrente (Gabriel, 03/12/2026): QTVENDMES3, 2, 1 e QTVENDMES.
+    ["vendas", "vendasMes3", "Mês −3"],
+    ["vendas", "vendasMes2", "Mês −2"],
+    ["vendas", "vendasMes1", "Mês −1"],
+    ["vendas", "vendasMes0", "Mês corrente"],
+    ["compra", "custoCompra", "Custo de compra"],
+    ["compra", "qtdNegociada", "Qtd. negociada"],
+    ["compra", "qtdBonificada", "Qtd. bonificada"],
+    ["compra", "verba", "Verba (R$/un)"],
+    ["entrada", "ipi", "IPI"],
+    ["entrada", "icmsEnt", "ICMS"],
+    ["entrada", "pisEnt", "PIS"],
+    ["entrada", "cofinsEnt", "COFINS"],
+    ["entrada", "frete", "Frete FOB"],
+    ["entrada", "totalEntrada", "Totalizador"],
+    ["custo", "baseCbs", "Base CBS"],
+    ["custo", "cbs", "CBS"],
+    ["custo", "totalCusto", "Totalizador"],
+    ["saida", "margem", "Margem"],
+    ["saida", "icmsSaida", "ICMS"],
+    ["saida", "pisSaida", "PIS"],
+    ["saida", "cofinsSaida", "COFINS"],
+    ["saida", "indice", "Índice"],
+    ["saida", "cmv", "CMV"],
+    ["preco", "st", "ST"],
+    ["preco", "precoAntes", "Preço antes reforma"],
+    ["reforma", "situacaoRfb", "Situação RFB"],
+    ["reforma", "cbsReforma", "CBS (R$)"],
+    ["reforma", "ibs", "IBS (R$)"],
+    ["reforma", "net", "NET depois reforma"],
+    ["reforma", "gross", "GROSS depois reforma"],
+    ["reforma", "difValor", "Dif. (R$)"],
+    ["reforma", "difPct", "Dif. (%)"],
+  ] as const
+).map(([grupo, id, rotulo], i) => ({ id, rotulo, grupo, posicao: i + 2 }));
+
+/** As posições escondidas: as desmarcadas no painel e, de cada grupo encolhido, todas menos a que fica. */
+export function posicoesEscondidas(
+  ocultas: ReadonlySet<string>,
+  recolhidos: ReadonlySet<GrupoRecolhivel>,
+): ReadonlySet<number> {
+  const escondidas = new Set<number>();
+  for (const c of COLUNAS_DA_GRADE) if (ocultas.has(c.id)) escondidas.add(c.posicao);
+  for (const g of GRUPOS_RECOLHIVEIS) {
+    if (!recolhidos.has(g.id)) continue;
+    const ultima = g.primeira + g.colunas - 1;
+    const fica = g.fica === "primeira" ? g.primeira : ultima;
+    for (let p = g.primeira; p <= ultima; p++) if (p !== fica) escondidas.add(p);
+  }
+  return escondidas;
+}
+
+const DO_GRUPO = Object.fromEntries(GRUPOS_DA_GRADE.map((g) => [g.id, g])) as Record<
+  GrupoDaGrade,
+  (typeof GRUPOS_DA_GRADE)[number]
+>;
+
+/** O `colSpan` do título do grupo. Zero: o grupo inteiro está escondido, e o título some junto. */
+export function colunasAVistaDoGrupo(grupo: GrupoDaGrade, escondidas: ReadonlySet<number>): number {
+  const g = DO_GRUPO[grupo];
+  let n = 0;
+  for (let p = g.primeira; p <= g.ultima; p++) if (!escondidas.has(p)) n++;
+  return n;
+}
+
+/** As colunas à vista na linha inteira, com a do produto — o `colSpan` das linhas que cruzam a tabela. */
+export function totalAVista(escondidas: ReadonlySet<number>): number {
+  return 1 + COLUNAS_DA_GRADE.length - escondidas.size;
+}
+
+/**
+ * O <style> da grade: `display:none` nas posições escondidas (cabeçalho e corpo) e, onde a primeira
+ * coluna de um grupo sumiu, a divisória forte de início de bloco na primeira à vista. O prefixo
+ * `.tabela-rolagem` dá especificidade acima das regras de divisória do globals.css. Vazio = nada
+ * escondido.
+ */
+export function cssDasColunas(escondidas: ReadonlySet<number>): string {
+  if (escondidas.size === 0) return "";
+  const pos = [...escondidas].sort((a, b) => a - b);
+  const regras = [
+    pos
+      .map((p) => `.tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th:nth-child(${p}), .tabela-rolagem .tabela-simulador tbody > tr > td:nth-child(${p})`)
+      .join(",\n") + " { display: none; }",
+  ];
+  for (const g of GRUPOS_DA_GRADE) {
+    if (!escondidas.has(g.primeira)) continue;
+    let p = g.primeira;
+    while (p <= g.ultima && escondidas.has(p)) p++;
+    if (p > g.ultima) continue;
+    regras.push(
+      `.tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong); }`,
+      `.tabela-rolagem .tabela-simulador tbody > tr > td:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco); }`,
+    );
+  }
+  return regras.join("\n");
+}
+
+/** Um conjunto NOVO com as colunas marcadas (`mostrar`) ou desmarcadas — uma ou um grupo inteiro. */
+export function alternarColunas(ocultas: ReadonlySet<string>, ids: readonly string[], mostrar: boolean): ReadonlySet<string> {
+  const novo = new Set(ocultas);
+  for (const id of ids) {
+    if (mostrar) novo.delete(id);
+    else novo.add(id);
+  }
+  return novo;
+}
