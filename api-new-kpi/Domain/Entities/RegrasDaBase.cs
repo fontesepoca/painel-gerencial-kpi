@@ -95,6 +95,16 @@ public sealed class RegrasDaBase
     public List<long> ContasSubidasParaOperacional { get; set; } = [];
 
     /// <summary>
+    /// Centros de custo principal que passam das despesas operacionais (antes do
+    /// <c>Sub-Total</c>) para o bloco entre <c>RESULTADO OPERACIONAL</c> e <c>LUCRO LIQUIDO</c>.
+    /// Só em C. Custo Principal. Época: <c>8101</c> (DESPESAS FINANCEIRAS), a pedido do Gabriel
+    /// em 03/12/2026. Minas Rural: nenhum — a regra só se liga depois de medida contra a 9815
+    /// de lá. Muda o Sub-Total e o RESULTADO OPERACIONAL; o LUCRO LIQUIDO não muda. Ver
+    /// <c>docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md §24</c>.
+    /// </summary>
+    public List<string> CentrosDepoisDoOperacional { get; set; } = [];
+
+    /// <summary>
     /// Derruba o boot com a mensagem certa quando a configuração está errada.
     ///
     /// <para><b>Código de filial é só dígito.</b> Esse valor entra no SQL por texto — não
@@ -126,6 +136,16 @@ public sealed class RegrasDaBase
                 throw new InvalidOperationException(
                     $"Bases:{baseId}:Regras:FiliaisForaDaPermissao tem {filial}. Use o código " +
                     "da filial, que é positivo.");
+            }
+        }
+
+        foreach (var centro in CentrosDepoisDoOperacional)
+        {
+            if (centro.Length == 0 || !centro.All(char.IsAsciiDigit))
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:CentrosDepoisDoOperacional tem \"{centro}\". Use o " +
+                    "código do centro de custo principal, só dígitos.");
             }
         }
 

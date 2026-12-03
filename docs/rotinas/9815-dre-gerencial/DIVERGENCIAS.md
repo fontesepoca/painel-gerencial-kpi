@@ -44,6 +44,7 @@ linha no índice.
 | [21](#21-a-apuração-sem-as-baixas-estornadas-e-as-da-rotina-737-por-padrão--30102026) | Com o checkbox "Ocultar baixas estornadas e da rotina 737" — **marcado por padrão** —, a conta não soma baixa estornada nem a da 737 | todas as linhas de despesa; desmarcado, nada | `FINANCEIRO` de set/2026 na filial 25: 64.840,00 → **32.420,00**, e o lucro sobe o mesmo; na filial 7, as baixas vêm em pares e quase nada muda (704,14) | **a pedido** em 30/10/2026 · dc101 24/24, dc102 4/4 |
 | [22](#22-toda-linha-zerada-some-com-mostrar-zeradas-desmarcado--11112026) | Com "Mostrar zeradas" desmarcado, some toda linha zerada — também a que tem lançamentos que se anulam ou só lançamentos ocultos pelo checkbox de estornos | todas | **nenhum valor muda** — só quais linhas aparecem | **a pedido** em 11/11/2026 · dc109 |
 | [23](#23-o-checkbox-confirmados-separa-o-confirmado-do-realizado--24112026) | Checkbox **"Confirmados"**, desmarcado por padrão: marcado, o Vl. Realizado volta a ser só o pago (o da 9815) e o **Vl. Confirmado** ganha coluna; o Total soma o que está na tela | todas as linhas de despesa, só em competência | **nenhum valor muda** — separa a divergência 20 em duas colunas; %AV e %AH iguais | **a pedido** em 24/11/2026 · dc110, dc111, dc112 |
+| [24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) | `8101 DESPESAS FINANCEIRAS` sai das despesas operacionais e vai para depois do `RESULTADO OPERACIONAL`, junto da 8001 | só C. Custo Principal, só Época | **Sub-Total e RESULTADO OPERACIONAL mudam** pelo valor da 8101; LUCRO LIQUIDO igual | **a pedido** em 03/12/2026 · dc113 |
 
 ---
 
@@ -1857,6 +1858,50 @@ apuração antes e depois da consulta nova.
 
 Tirar o `confirmadosTask` de `DreGerencialService.ApurarAsync` — sem a lista, o montador devolve
 `Confirmado` nulo, nenhum período tem `TemConfirmado` e o checkbox some sozinho da tela.
+
+## 24. DESPESAS FINANCEIRAS (8101) depois do RESULTADO OPERACIONAL — 03/12/2026
+
+**Pedido do Gabriel.** Em C. Custo Principal, a linha `8101 DESPESAS FINANCEIRAS` estava entre
+as despesas operacionais, acima do `Sub-Total -> Despesas Operacionais`. Passa para o bloco
+entre `RESULTADO OPERACIONAL` e `LUCRO LIQUIDO`, junto da `8001 RECEITAS FINANCEIRAS`.
+
+### O que muda
+
+| Linha | Antes | Depois |
+|---|---|---|
+| `Sub-Total -> Despesas Operacionais` | soma a 8101 | **não soma** (sobe o resultado) |
+| `RESULTADO OPERACIONAL` | LUCRO BRUTO + Sub-Total com a 8101 | **sobe o valor da 8101** |
+| `8101 DESPESAS FINANCEIRAS` | antes do Sub-Total | depois do RESULTADO OPERACIONAL, colada na RECEITAS FINANCEIRAS |
+| `LUCRO LIQUIDO` | — | **igual** (soma os dois blocos) |
+
+Não é só reordenar: a linha troca de bloco (`SSS` → `NSS`). É o que a 9815 não faz, e por isso é
+divergência. O valor da 8101 em si não muda.
+
+### Como
+
+- **Regra da base:** `Bases:<Id>:Regras:CentrosDepoisDoOperacional`. Época: `["8101"]`. Minas
+  Rural: `[]` — só se liga depois de medida contra a 9815 de lá.
+- **Só em C. Custo Principal**, onde a chave da linha é o centro de custo principal. Em Conta
+  Gerencial, Grupo de Contas e Centro de Custo nada muda.
+- **`MontadorDre.DescerParaPosOperacional`** reescreve as flags da estrutura e **`DepoisDaDescida`**
+  as das despesas, no mesmo `Destino` — um lado sozinho deixaria a linha zerada. O detalhamento
+  guarda o bloco de antes: os lançamentos não mudaram de lugar, só a soma de que participam.
+- A linha entra **logo antes do `LUCRO LIQUIDO`**, depois das demais pós-operacionais.
+
+### Provas
+
+| | |
+|---|---|
+| dc113 12/12 | Sub-Total e RESULTADO OPERACIONAL mudam, LUCRO LIQUIDO igual, posição, detalhe e Conta Gerencial intacta |
+| dc91 15/15, dc93 33/33, dc109 9/9, dc110 36/36, dc86 60/60, bf1 14/14 | sem regressão |
+
+**Pendente, com a API e o banco:** apurar C. Custo Principal e conferir que `Sub-Total` cai
+exatamente o valor da 8101, e que dc34, dc35, dc36 e dc65 (que precisam da API no ar) seguem
+verdes.
+
+### Como reverter
+
+Esvaziar `CentrosDepoisDoOperacional` da base no `appsettings.json`.
 
 ## As regras que nenhuma branch pode desfazer
 
