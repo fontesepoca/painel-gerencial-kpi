@@ -2438,7 +2438,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 /* ═══════════════════════════════════════════════════════════════
    O TERMO DE NEGOCIAÇÃO DA PRÉ-COMPRA (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.4)
    `/simulador-preco/termo`. Na TELA, cada termo é uma folha sobre o fundo, nas cores do tema;
-   no PAPEL, sempre preto no branco, um termo por folha A4 em pé (o `@page size` vem da página).
+   no PAPEL, sempre preto no branco, um termo por folha A4 em pé (o `@page` — tamanho e a margem
+   de 18mm nos quatro lados, maior que a global — vem da página).
    ═══════════════════════════════════════════════════════════════ */
 .termo-folhas {
   display: flex;

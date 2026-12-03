@@ -682,7 +682,9 @@ pré-compra:
 4. **"Emitir pedido"** abre `/simulador-preco/termo` numa aba nova: um Termo por folha A4, fiel ao
    modelo do docx, e a impressão abre sozinha (imprimir ou salvar em PDF pelo navegador). As partes
    (razão social, CNPJ, IE, endereço) vêm da API nova `GET /api/simulador-preco/partes` (sp36,
-   conferida pelo Gabriel em 03/12/2026). O que faltar sai `[ ]`, para preencher à mão.
+   conferida pelo Gabriel em 03/12/2026). O que faltar sai `[ ]`, para preencher à mão. Margem de
+   **18mm nos quatro lados** (03/12/2026), e não os 12mm laterais do DRE: com 12mm o termo saiu
+   com as bordas cortadas no papel (o PDF vinha inteiro). As tabelas cabem nos 174mm úteis.
 
 **Contas do termo** (`totaisDoTermo`): custo, ST e IPI × qtd. comprada; custo NET, verba e créditos ×
 (comprada + bonificada), a mesma base do `precoReforma`. ST e ICMS **como na NF-e de hoje**, crus,

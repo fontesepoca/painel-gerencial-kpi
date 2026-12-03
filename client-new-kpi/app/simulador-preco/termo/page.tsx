@@ -62,8 +62,14 @@ export default function PaginaDoTermo() {
 
   return (
     <div className="pagina-termo min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
-      {/* A folha é sempre A4 em pé; a margem é a do @page global (globals.css). */}
-      <style>{"@media print { @page { size: 210mm 297mm; } }"}</style>
+      {/* A folha é sempre A4 em pé, em milímetros (nome de tamanho no `size` já invalidou a regra
+          no DRE). MARGEM DE 18mm NOS QUATRO LADOS (03/12/2026): com os 12mm laterais do @page
+          global, o termo saiu com as bordas cortadas NO PAPEL (o PDF vinha inteiro): o texto
+          justificado vai de lado a lado e entra na faixa que a impressora não imprime. 18mm é o
+          que o DRE já usa em cima e embaixo pelo mesmo motivo. Este `<style>` vem depois do
+          globals.css no documento, então a margem dele vence a global só nesta página. As tabelas
+          cabem nos 174mm que sobram (medido com o termo do sp35). */}
+      <style>{"@media print { @page { size: 210mm 297mm; margin: 18mm; } }"}</style>
       <div className="nao-imprime sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
         <h1 className="font-semibold">Termos de negociação</h1>
         <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]" aria-live="polite">
