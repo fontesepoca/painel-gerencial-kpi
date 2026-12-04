@@ -586,9 +586,16 @@ quadro ou o painel de colunas aberto). Nada guardado no navegador.
 Spec `docs/superpowers/specs/2026-12-03-simulador-cartao-do-resultado-design.md`. O cartão de cima
 ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto, Parâmetros, Novo
 produto, Consultar). A barra e a grade viraram um cartão só (`CabecalhoDoResultado`): título
-"Simulação" com o selo inteiro (D17), busca, Só simulados, Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
+"Simulação" com o selo inteiro (D17), busca, Só simulados (desde 04/12/2026 "Ver simulados"), Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
 resumo da consulta com a paginação. O Desfazer foi para o ⋯, com o Limpar. A tela cheia leva o cartão
 inteiro, e o mesmo botão volta ("Voltar ao normal"), como no DRE.
+
+Em 04/12/2026 o Gabriel pediu o **Desfazer** fora do ⋯, **visível no cabeçalho**. Agora ele é um
+botão que vem depois do ⋯ e antes do Salvar. Por um momento ficou logo depois do "Importar
+simulação", mas o Importar saiu com a edição única (ver "Modo Simulação × modo Compra"). A conta
+continua a mesma: volta ao SQL todas as edições da consulta, de todos os fornecedores, e pergunta
+antes. O botão aparece com consulta e só fica ativo com produto simulado. O ⋯ ficou só com o Limpar,
+e aparece nos dois modos.
 
 O **Consultar** tem a altura do **Apurar** do DRE (03/12/2026): vai do topo dos rótulos ao pé dos
 controles; o "Novo produto" fica na linha dos controles. Antes da primeira consulta, a mensagem "Escolha a filial e clique em
@@ -725,14 +732,155 @@ e o **"Importar simulação"**, que lista as salvas das filiais e regiões da te
 (pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
 `lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
 
-Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47), sp37 (modo Compra, 12), sp38 (impostos do termo, 20) e sp39 (seleção da grade, 16). Peças: `lib/carrinho.ts`,
+**Uma edição só nos dois modos (04/12/2026).** Pedido do Gabriel: "sincronize as edições da
+simulação com o modo compra". Ele escolheu **uma edição só**. O parágrafo acima é o histórico:
+
+- **Edições.** Simulação e Compra mostram e mudam as **mesmas** edições: a simulação salva mais o
+  rascunho. O que muda num modo aparece no outro na hora.
+- **Salvar.** O "Salvar simulação", o aviso de alterações não salvas e o ⋯ (Limpar) aparecem nos dois
+  modos. Editar na Compra muda a simulação, e ela é gravada no Salvar.
+- **O que saiu.** O "Importar simulação", as edições próprias da Compra e o `sp37`. O
+  `lib/modoCompra.ts` ficou só com o tipo `ModoDoSimulador`.
+- **O que o modo ainda muda.** Na Compra aparecem o carrinho e o rodapé da seleção, e os produtos
+  novos não aparecem, porque não entram no termo. Na Simulação aparecem os produtos novos e o "Novo
+  produto".
+- O Desfazer pergunta "Só fica gravado no Salvar" nos dois modos.
+
+Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47), sp37 (modo Compra, 12; removido em 04/12/2026), sp38 (impostos do termo, 20) e sp39 (seleção da grade, 16). Peças: `lib/carrinho.ts`,
 `lib/carrinhoDaTela.ts`, `lib/termoDeNegociacao.ts`, `hooks/useCarrinho.ts`, `Carrinho.tsx`,
 `TermoDeNegociacao.tsx`, a rota `app/simulador-preco/termo`; na API, `PartesFiliais` e
 `PartesFornecedores` em `SimuladorPrecoQueries`, `ParteDoTermo` e o endpoint `partes`.
 
+### Rodapé da seleção e "Verba > custo" (04/12/2026)
+
+Do estudo de redesenho da grade, que o Gabriel desfez em 04/12/2026, ficaram duas peças:
+
+- **Rodapé da seleção** (`RodapeDaSelecao.tsx`, modo Compra). Fica fixo embaixo da grade, dentro do
+  cartão do resultado. Com linhas marcadas, mostra:
+  - quantas linhas estão marcadas;
+  - as unidades, com a bonificação à parte;
+  - as verbas;
+  - o total a pagar com impostos.
+
+  A conta é `totaisDoTermo`, a mesma do carrinho e do termo, sobre os itens congelados como iriam
+  agora. Ao lado vai o botão "Adicionar ao carrinho", que abre a mesma pergunta com a lista. O botão
+  "Adicionar selecionados" da barra de ações continua: ficam os dois. Sem nenhuma linha marcada, o
+  rodapé mostra só a instrução e não some, para a grade não pular.
+- **"Verba > custo" no GROSS depois reforma.** Quando a verba passa do custo, não há preço novo. Em vez
+  do "—", a célula mostra o triângulo de aviso e "Verba > custo", com a frase inteira na dica. Os
+  outros motivos sem preço (índice ≥ 100% e falta de base da verba) continuam com o "—".
+
+Nenhum número muda.
+
+**O carrinho todo no rodapé (Gabriel, 04/12/2026).** O cabeçalho do cartão perdeu os dois botões do
+carrinho:
+
+- **"Adicionar selecionados" saiu.** O botão de adicionar agora é só o do rodapé.
+- **"Ver carrinho" foi para o rodapé.** Primeiro ficou na esquerda. Depois, também em 04/12/2026, o
+  Gabriel pediu que ele ficasse **logo à esquerda do "Adicionar ao carrinho"**. Os dois botões ficam
+  juntos na ponta direita.
+
+O rodapé, da esquerda para a direita:
+
+1. O resumo do que já está no carrinho: "No carrinho: N itens · R$".
+2. As linhas marcadas, com as somas delas. Sem linha marcada, aparece a instrução.
+3. O "Ver carrinho" e o "Adicionar ao carrinho". Sem linha marcada, fica só o "Ver carrinho".
+
+No modo Compra, o rodapé aparece também sem consulta, quando o carrinho tem itens.
+
+### Cabeçalho do cartão no padrão do DRE (04/12/2026)
+
+O Gabriel pediu para conferir o cabeçalho contra o da "Visão gerencial" do DRE
+(`cabecalho-da-apuracao` em `app/dre-gerencial/page.tsx`). Havia quatro diferenças, todas corrigidas:
+
+1. **Disposição.** O resumo da consulta (base, produtos, simulados, hora, região, paginação) era uma
+   segunda linha de ponta a ponta. Agora fica **embaixo do título "Simulação"**, na coluna da
+   esquerda, como a linha de período e filiais do DRE. Os controles ficam à direita, centrados na
+   altura dessa coluna. A paginação vem no fim do resumo. A base perdeu a pílula e virou texto em
+   destaque, como a "base apurada" do DRE.
+2. **Botões.** "Ver simulados", "Filtros", "Tela cheia", "Importar simulação" (saiu em 04/12/2026) e "⋯" ganharam a forma
+   do "Exibição", "Expandir" e "Exportar" do DRE:
+   - canto pequeno e borda fina (`--border`);
+   - texto de apoio;
+   - ao passar o mouse, a borda escurece, sem fundo.
+
+   Aberto, o menu fica com a borda azul. O "Filtros" não pinta mais o botão de azul com opção fora
+   do padrão: mostra a contagem no selo redondo, como o "Exibição". A contagem do "Ver simulados" usa
+   o mesmo selo. O "Salvar simulação" continua cheio, mas com a mesma forma e altura dos outros. Os
+   botões de página seguem a mesma forma.
+3. **Busca.** Usa a caixa do "Filtrar linhas…": 13rem, fundo `--surface-1`, lupa de 1,1em e foco com
+   contorno azul.
+4. **Espaço entre os controles.** Passou a `gap-x-4`, como no DRE.
+
+Ficam como diferenças de propósito:
+- o selo do cenário ao lado do título (D17: perto dos preços);
+- o "Salvar" cheio, a única ação que grava.
+
+### Setas do teclado na grade (04/12/2026)
+
+Pedido do Gabriel: "as setas do teclado precisam navegar entre os inputs que o tab navega". A função é
+`navegarComSetas` em `TabelaSimulador.tsx`. Os campos do Tab são os seis com `data-campo`:
+
+- custo de compra;
+- qtd. negociada;
+- qtd. bonificada;
+- verba %;
+- base da verba;
+- verba (R$/un).
+
+O resto da linha continua fora do Tab e fora das setas.
+
+| Tecla | O que faz |
+|---|---|
+| **↑ ↓** | Vai para o mesmo campo na linha de cima ou de baixo. A célula travada pelos totais não é campo e é pulada. |
+| **← →** | Vai para o campo anterior ou o seguinte, na ordem do Tab, passando de uma linha para a outra. Num campo de texto, só anda quando o cursor está na ponta ou com o texto todo selecionado, como fica ao chegar no campo. No meio do número, a seta continua andando pelo texto. |
+| **Lista da base (NET/GROSS)** | As setas também navegam, para não trocar a base sem querer ao passar por ela. A escolha é pela letra (N, G) ou por Alt+↓. |
+
+O Enter e o Shift+Enter no custo, o Tab e o F2 continuam como eram.
+
+### Prazo de pagamento do cadastro do fornecedor (04/12/2026)
+
+Pedido do Gabriel: "prazo de pagamento do contrato já podemos buscar do cadastro do fornecedor".
+A escolha dele foi **preenchido e editável**. O SQL foi aprovado por ele.
+
+- **De onde vem (revisto em 04/12/2026).** A primeira versão lia só `PCFORNEC.PRAZO1..PRAZO6`,
+  e o fornecedor 1 saía sem prazo. O Gabriel achou no Tracer da rotina de cadastro que o prazo
+  está no **plano de pagamento**: `PCFORNEC.CODPARCELA` → `PCPARCELASC` (cabeçalho) e
+  `PCPARCELASI` (uma linha por parcela: `PRAZO` em dias, ordem em `SEQPARCELA`). Não era erro de
+  cadastro. `SimuladorPrecoQueries.PartesFornecedores` devolve os dias separados por "/" nesta
+  ordem:
+  1. as parcelas do plano (plano 20 = `28`; 74 = `28/35/42`; 135 = `0/14`). O plano vale mesmo
+     quando o PRAZO1..6 também está preenchido, por escolha do Gabriel;
+  2. plano à vista sem parcelas (`TIPOPARCELA = 'AV'`, o 90 "0-A VISTA") = `0`;
+  3. sem plano, os dias de PRAZO1..PRAZO6 maiores que zero.
+
+  Nada disso deixa o campo vazio. Conferido pelo Gabriel no banco: fornecedor 1 = `28` (plano
+  20), fornecedor 2 = `30/60/90` (plano 78). Nos fornecedores ativos, 1.464 têm plano, 318 têm
+  PRAZO1, 289 têm os dois e 11.653 não têm nenhum. A leitura do texto da descrição dos 70 planos
+  em uso batia com o número de parcelas em todos, mas a `PCPARCELASI` é mais segura.
+- **À vista.** O dia 0 sai escrito, por escolha do Gabriel: `0` → "À vista"; `0/14` → "À vista e 14
+  dias"; o resto continua "30/60/90 dias" (`prazoDoCadastro`).
+- **⚠️ Permissão.** O usuário da API (EDI) precisa de SELECT na `PCPARCELASC` e na `PCPARCELASI`
+  (o Gabriel rodou as consultas como PROD). Sem ele, a consulta das partes falha, e o termo sai com
+  `[ ]` e o carrinho sem prazo.
+- **Por onde passa.** `ParteDoTermo.PrazoPagamento` → `ParteDto` → `prazoPagamento` no front (só no
+  fornecedor). A consulta das partes saiu da página do termo e virou o hook
+  `usePartesDoTermo`, usado pelo termo e pelo simulador.
+- **No carrinho.** Quando as partes chegam, o termo que ainda não tem condições gravadas ganha as
+  condições padrão com o prazo escrito como "30/60/90 dias" (`preencherPrazosDoCadastro` em
+  `lib/carrinho.ts`). Isso acontece **uma vez só**. Depois disso, o que o comprador escrever ou
+  apagar fica, e o cadastro nunca passa por cima. Fornecedor sem prazo cadastrado não grava nada, e
+  o campo fica vazio.
+- **No termo.** Sai o prazo do carrinho. Se esse campo estiver vazio, sai o do cadastro.
+- `useCarrinho.mudar` não regrava quando a mudança devolve o mesmo carrinho.
+- Teste: `sp40_prazo_do_cadastro.mjs` (20 conferências).
+
 ## Em aberto
 
-- [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (o "Importar simulação" do modo Compra) para o banco (hoje Local Storage).
+- [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
+      pelo Gabriel e conferidos como EDI (04/12/2026; bloco 3 do `sp7_grants_e_sinonimos.sql`).
+
+- [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

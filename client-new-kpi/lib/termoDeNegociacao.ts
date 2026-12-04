@@ -1,4 +1,4 @@
-import { agruparEmTermos, numeroProvisorio, totalBrutoDoItem, totaisDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
+import { agruparEmTermos, numeroProvisorio, prazoDoCadastro, totalBrutoDoItem, totaisDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
 import { arredondar, de, paraNumero } from "@/lib/decimalExato";
 import type { ParteDoTermo, PartesDoTermo } from "@/types/termo";
 
@@ -263,7 +263,8 @@ export function montarTermos(c: Carrinho, partes: PartesDoTermo | null, comprado
         },
         { indicador: "Total de Verbas Comerciais Acordadas", valor: `${reais(totais.verbas)} (Desconto em boleto / NF de débito)` },
         { indicador: "Total de Créditos Fiscais Previstos (ICMS + PIS/COFINS + CBS/IBS)", valor: reais(totais.creditos) },
-        { indicador: "Prazo de Pagamento", valor: ouBranco(cond.prazo) },
+        // O que o comprador escreveu; vazio, o do cadastro do fornecedor (04/12/2026).
+        { indicador: "Prazo de Pagamento", valor: ouBranco(cond.prazo.trim() || prazoDoCadastro(fornec?.prazoPagamento)) },
         { indicador: "Tipo de Frete e Entrega", valor: ouBranco(cond.freteEntrega) },
       ],
       localData: `${cidadeUf}, ${dataPorExtenso}.`,

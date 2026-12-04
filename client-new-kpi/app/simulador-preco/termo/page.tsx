@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
 import { TermoDeNegociacao } from "@/components/simulador-preco/TermoDeNegociacao";
 import { useCarrinho } from "@/hooks/useCarrinho";
+import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
 import { useSessao } from "@/hooks/useSessao";
 import { montarTermos } from "@/lib/termoDeNegociacao";
-import { apiClient } from "@/services/apiClient";
-import type { PartesDoTermo } from "@/types/termo";
 
 /**
  * Os Termos de Negociação da pré-compra, prontos para imprimir ou salvar em PDF (spec
@@ -26,23 +24,7 @@ export default function PaginaDoTermo() {
   // A data do termo é a da abertura: número, emissão e "local, data" não mudam a cada render.
   const [agora] = useState(() => new Date());
 
-  const filiais = useMemo(() => [...new Set(carrinho.itens.map((i) => i.codFilial))].sort((a, b) => Number(a) - Number(b)), [carrinho]);
-  const fornecedores = useMemo(
-    () => [...new Set(carrinho.itens.flatMap((i) => (i.codFornec === null ? [] : [i.codFornec])))].sort((a, b) => a - b),
-    [carrinho],
-  );
-
-  const partes = useQuery({
-    queryKey: ["simulador-preco", "partes", baseId, filiais, fornecedores] as const,
-    enabled: pronto && (filiais.length > 0 || fornecedores.length > 0),
-    queryFn: ({ signal }) =>
-      apiClient.get<PartesDoTermo>(
-        `/api/simulador-preco/partes?filiais=${encodeURIComponent(filiais.join(","))}&fornecedores=${encodeURIComponent(fornecedores.join(","))}`,
-        { signal },
-      ),
-    retry: 1,
-    staleTime: 5 * 60 * 1000,
-  });
+  const partes = usePartesDoTermo(baseId, carrinho, pronto);
 
   const termos = useMemo(
     () => montarTermos(carrinho, partes.data ?? null, usuario?.nome ?? "", agora),

@@ -275,6 +275,45 @@ export function condicoesPadrao(agora: Date): CondicoesDoTermo {
   return { representante: "", prazo: "", freteEntrega: "", validadeInicio: dataIso(agora), validadeFim: dataIso(fimDoMes) };
 }
 
+/**
+ * O prazo de pagamento do cadastro do fornecedor (o plano de pagamento ou o PRAZO1..PRAZO6; Gabriel,
+ * 04/12/2026) como o termo o escreve. A API manda os dias separados por "/":
+ * "30/60/90" → "30/60/90 dias". O dia 0 é à vista (escolha do Gabriel): "0" → "À vista",
+ * "0/14" → "À vista e 14 dias". Sem cadastro → vazio.
+ */
+export function prazoDoCadastro(prazo: string | null | undefined): string {
+  const dias = (prazo ?? "")
+    .split("/")
+    .map((d) => d.trim())
+    .filter((d) => d !== "");
+  if (dias.length === 0) return "";
+  const aVista = dias.some((d) => Number(d) === 0);
+  const aPrazo = dias.filter((d) => Number(d) !== 0);
+  if (aPrazo.length === 0) return "À vista";
+  const texto = `${aPrazo.join("/")} dias`;
+  return aVista ? `À vista e ${texto}` : texto;
+}
+
+/**
+ * "Preenchido e editável" (Gabriel, 04/12/2026): o termo que ainda não tem condições gravadas ganha
+ * as condições padrão com o prazo do cadastro do fornecedor. Só UMA vez — depois a entrada existe e
+ * o que o comprador escrever (ou apagar) fica. Fornecedor sem prazo cadastrado não grava nada. Sem
+ * mudança, devolve o MESMO carrinho (o chamador não regrava nem entra em laço).
+ */
+export function preencherPrazosDoCadastro(c: Carrinho, prazos: ReadonlyMap<number, string | null>, agora: Date): Carrinho {
+  let novas: Record<string, CondicoesDoTermo> | null = null;
+  for (const i of c.itens) {
+    if (i.codFornec === null) continue;
+    const chave = chaveDoTermo(i);
+    if (c.condicoes[chave] !== undefined || novas?.[chave] !== undefined) continue;
+    const prazo = prazoDoCadastro(prazos.get(i.codFornec));
+    if (!prazo) continue;
+    novas ??= { ...c.condicoes };
+    novas[chave] = { ...condicoesPadrao(agora), prazo };
+  }
+  return novas ? { ...c, condicoes: novas } : c;
+}
+
 export interface TermoAgrupado {
   chave: string;
   itens: ItemDoCarrinho[];

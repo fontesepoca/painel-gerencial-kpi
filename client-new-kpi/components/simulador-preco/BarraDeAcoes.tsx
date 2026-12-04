@@ -3,11 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { TAMANHO_MAXIMO_DA_BUSCA } from "@/lib/filtroSimulador";
-import { formatarValor } from "@/lib/formato";
 import { MenuDeFiltros } from "@/components/simulador-preco/MenuDeFiltros";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
-import type { ModoDoSimulador, SimulacaoParaImportar } from "@/lib/modoCompra";
 import type { Classe } from "@/types/simulador-preco";
 
 /**
@@ -19,7 +17,10 @@ import type { Classe } from "@/types/simulador-preco";
  * <b>O CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado)</b>:
  * as ações saíram da linha dos filtros e foram para o cabeçalho do cartão da grade
  * (`CabecalhoDoResultado`), como as ferramentas da tabela do DRE. O Desfazer foi para o "⋯", com o
- * Limpar; o selo inteiro foi para o lado do título "Simulação". O texto abaixo é o histórico.
+ * Limpar; o selo inteiro foi para o lado do título "Simulação". Em 04/12/2026 o Desfazer saiu do "⋯"
+ * e voltou a ser um botão visível (Gabriel); o "⋯" ficou só com o Limpar. No mesmo dia os dois modos
+ * passaram a ter UMA edição só: o Salvar e o "⋯" valem nos dois, e o "Importar simulação" saiu. O
+ * texto abaixo é o histórico.
  *
  * <b>Gabriel, 30/11/2026: tudo numa linha à esquerda.</b> Deixou de ser um cartão à parte: as ações
  * entram na linha dos filtros (`FiltrosSimulador`, encaixe `acoes`), entre a busca e o "Novo
@@ -35,19 +36,35 @@ import type { Classe } from "@/types/simulador-preco";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 
-/** Botão de contorno, na altura dos filtros. */
-const BOTAO = cn(
-  "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 font-medium whitespace-nowrap text-[var(--text-secondary)]",
-  "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
-  FOCO,
+/*
+ * OS BOTÕES DO CABEÇALHO SÃO OS DO DRE (Gabriel, 04/12/2026: "revise se o header está no padrão do
+ * DRE"): os mesmos do "Exibição", do "Expandir" e do "Exportar" da Visão gerencial — canto pequeno,
+ * borda fina (`--border`), texto de apoio, e a borda escurece ao passar o mouse, sem fundo. Antes eram
+ * mais altos, com canto maior, borda forte e texto do corpo: pesavam mais que os do DRE.
+ *
+ * A FORMA e a COR em constantes separadas: o `cn` não resolve conflito, e uma borda azul somada à
+ * borda neutra perderia ou ganharia pela ordem da folha de estilo. Cada botão escolhe UMA cor.
+ */
+const BOTAO_FORMA = cn(
+  "inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-[length:var(--fs-apoio)] font-medium whitespace-nowrap",
+  "disabled:cursor-not-allowed disabled:opacity-40",
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+);
+/** A cor de repouso, a do DRE: borda fina, texto secundário; ao passar o mouse, borda e texto mais fortes. */
+const COR_NEUTRA =
+  "border-[var(--border)] text-[var(--text-secondary)] enabled:hover:border-[var(--border-strong)] enabled:hover:text-[var(--text-primary)]";
+/** Menu aberto, como o "Exibição" e o "Exportar" do DRE abertos: borda azul, texto forte. */
+const COR_ABERTA = "border-[var(--primary)] text-[var(--text-primary)]";
+const BOTAO = cn(BOTAO_FORMA, COR_NEUTRA);
+
+/** Estado ligado (o "Ver simulados" ativo): contorno e fundo azuis. */
+const BOTAO_AZUL = cn(
+  BOTAO_FORMA,
+  "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)] hover:bg-[var(--primary-glow)]",
 );
 
-/** Estado ligado (o "Só simulados" ativo): contorno e fundo azuis. */
-const BOTAO_AZUL =
-  "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)] hover:bg-[var(--primary-glow)] hover:text-[var(--primary)]";
-
 export interface PropsDasAcoes {
-  /** Com consulta na tela. Sem ela, só Desfazer, "⋯" e Salvar. */
+  /** Com consulta na tela. Sem ela, só o "⋯" e o Salvar. */
   temConsulta: boolean;
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
@@ -62,6 +79,7 @@ export interface PropsDasAcoes {
   /** Nulo = pode ligar; senão, o motivo de não poder (vai na dica). */
   motivoSemSoSimulados: string | null;
   onAlternarSoSimulados: () => void;
+  /** Volta ao SQL todas as edições da consulta (pergunta antes). */
   onDesfazerTodas: () => void;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
@@ -70,20 +88,6 @@ export interface PropsDasAcoes {
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
   expandida: boolean;
   onAlternarTelaCheia: () => void;
-  /** O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.2): itens e total a pagar. */
-  carrinho: { itens: number; total: number };
-  onVerCarrinho: () => void;
-  /** As linhas marcadas na grade para o carrinho (spec 2026-12-04-carrinho-por-selecao-design). */
-  selecionados: number;
-  onAdicionarSelecionados: () => void;
-  /**
-   * O modo (spec 2026-12-03-simulador-modo-compra-design): na Simulação, o Salvar e o Limpar; na
-   * Compra, o carrinho e o "Importar simulação".
-   */
-  modo: ModoDoSimulador;
-  /** As simulações salvas das filiais e regiões da tela (só no modo Compra). */
-  paraImportar: readonly SimulacaoParaImportar[];
-  onImportar: (consulta: string) => void;
 }
 
 /**
@@ -113,8 +117,6 @@ export function IconeTelaCheia({ expandida = false, className }: { expandida?: b
 }
 
 export function AcoesDaSimulacao(p: PropsDasAcoes) {
-  const podeDesfazer = p.temConsulta && p.simulados > 0;
-
   return (
     <>
       {/* "Só simulados": só com consulta. O Giro e o fora de linha foram para o menu "Filtros",
@@ -127,14 +129,16 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
             disabled={!p.soSimuladosLigado && p.motivoSemSoSimulados !== null}
             title={p.motivoSemSoSimulados ?? (p.soSimuladosLigado ? "Volta a mostrar todos os produtos" : "Mostra só os produtos que você alterou")}
             onClick={p.onAlternarSoSimulados}
-            className={cn(BOTAO, p.soSimuladosLigado && BOTAO_AZUL)}
+            className={p.soSimuladosLigado ? BOTAO_AZUL : BOTAO}
           >
             <IconeEstrela className="size-4" cheia={p.soSimuladosLigado} />
-            Só simulados
+            {/* "Ver simulados" desde 04/12/2026 (Gabriel; antes "Só simulados"). */}
+            Ver simulados
+            {/* A contagem no selo redondo do "Exibição" do DRE (04/12/2026). */}
             <span
               className={cn(
-                "tabular rounded-full px-1.5 text-[length:var(--fs-apoio)]",
-                p.simulados > 0 ? "bg-[var(--primary)] text-white" : "bg-[var(--surface-3)] text-[var(--text-muted)]",
+                "tabular grid min-w-[1.4em] place-items-center rounded-full px-1 text-[length:var(--fs-rotulo)] font-semibold",
+                p.simulados > 0 ? "bg-[var(--primary)] text-[var(--surface-1)]" : "bg-[var(--surface-3)] text-[var(--text-muted)]",
               )}
               title={p.codigos.length > 0 ? `Códigos: ${p.codigos.join(", ")}` : undefined}
             >
@@ -166,72 +170,35 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           {p.expandida ? "Voltar ao normal" : "Tela cheia"}
         </button>
       )}
-      {/* O "⋯": Desfazer e Limpar — as duas que apagam, fora da vista (03/12/2026). */}
-      <MenuMais
-        podeDesfazer={podeDesfazer}
-        motivoSemDesfazer={
-          !p.temConsulta
-            ? // Sem consulta, as ações só existem por produto novo ou alteração não salva (30/11/2026).
-              "Consulte para desfazer edições"
+      {/* O "⋯" com o "Limpar simulações", a ação que apaga, fora da vista (03/12/2026). Nos dois
+          modos desde que eles têm uma edição só (04/12/2026). */}
+      <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
+
+      {/* DESFAZER, VISÍVEL (Gabriel, 04/12/2026): saiu do "⋯" e fica antes do Salvar (o "Importar
+          simulação", depois do qual ele ficava, saiu). Só acende com produto simulado. */}
+      {p.temConsulta && (
+      <button
+        type="button"
+        onClick={p.onDesfazerTodas}
+        disabled={p.simulados === 0}
+        title={
+          p.simulados > 0
+            ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (pergunta antes)"
             : "Nenhum produto simulado nesta filial e região"
         }
-        onDesfazer={p.onDesfazerTodas}
-        // O Limpar apaga a simulação SALVA: só no modo Simulação.
-        comLimpar={p.modo === "simulacao"}
-        temAlgoParaLimpar={p.temAlgoParaLimpar}
-        onLimpar={p.onLimpar}
-      />
-
-      {/* MODO COMPRA: o "Importar simulação" e o carrinho. */}
-      {p.modo === "compra" && p.temConsulta && <MenuImportar paraImportar={p.paraImportar} onImportar={p.onImportar} />}
-
-      {/* O carrinho da pré-compra (spec 5.2): só no modo Compra, com ou sem consulta, e o resumo ao lado. */}
-      {p.modo === "compra" && (
-      <div className="flex h-[var(--altura-controle)] items-center gap-2">
-        {/* "ADICIONAR SELECIONADOS" (Gabriel, 04/12/2026), à esquerda do "Ver carrinho": põe de uma vez
-            as linhas marcadas na grade, depois de uma pergunta com a lista. Azul cheio com seleção, a
-            ação da vez; desabilitado sem nenhuma. */}
-        <button
-          type="button"
-          onClick={p.onAdicionarSelecionados}
-          disabled={p.selecionados === 0}
-          title={
-            p.selecionados === 0
-              ? "Marque na grade (a caixa depois de \"Verba (R$/un)\") os produtos que vão para o carrinho"
-              : "Adiciona ao carrinho as linhas marcadas na grade (pergunta antes, com a lista)"
-          }
-          className={cn(
-            BOTAO,
-            p.selecionados > 0 &&
-              "border-[var(--primary)] bg-[var(--primary)] font-semibold text-white hover:bg-[var(--primary)] hover:text-white hover:brightness-110",
-          )}
-        >
-          <span aria-hidden>🛒</span>
-          {p.selecionados === 0
-            ? "Adicionar selecionados"
-            : `Adicionar ${p.selecionados === 1 ? "1 selecionado" : `${p.selecionados} selecionados`}`}
-        </button>
-        <button
-          type="button"
-          onClick={p.onVerCarrinho}
-          title="Abre o carrinho: as condições de cada termo e o Emitir pedido"
-          className={cn(BOTAO, p.carrinho.itens > 0 && BOTAO_AZUL)}
-        >
-          <span aria-hidden>🛒</span>
-          Ver carrinho
-        </button>
-        <span className="tabular text-[length:var(--fs-apoio)] whitespace-nowrap text-[var(--text-secondary)]">
-          {p.carrinho.itens === 0
-            ? "Carrinho vazio"
-            : `${p.carrinho.itens === 1 ? "1 item" : `${p.carrinho.itens} itens`} · Total a pagar: R$ ${formatarValor(p.carrinho.total)}`}
-        </span>
-      </div>
+        className={cn(BOTAO, "disabled:cursor-not-allowed disabled:opacity-40")}
+      >
+        <IconeDesfazer className="size-4" />
+        Desfazer
+      </button>
       )}
 
+      {/* O "Ver carrinho" e o "Adicionar selecionados" saíram daqui (Gabriel, 04/12/2026): o "Ver
+          carrinho" foi para o rodapé da grade (`RodapeDaSelecao`), à esquerda do adicionar, que ficou só lá. */}
+
       {/* Salvar, com o aviso logo à esquerda; sem `ml-auto` (Gabriel, 30/11/2026: tudo numa linha
-          à esquerda). Só no modo Simulação: a compra não grava por cima da simulação salva. */}
-      {p.modo === "simulacao" && (
-      <div className="flex h-[var(--altura-controle)] items-center gap-2">
+          à esquerda). Nos dois modos desde 04/12/2026: a Compra edita a mesma simulação. */}
+      <div className="flex items-center gap-2">
         {/* Sempre montado, vazio sem pendências: o `aria-live` só anuncia se já existir. */}
         <span aria-live="polite" className="tabular text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)] empty:hidden">
           {p.pendencias > 0 &&
@@ -243,9 +210,10 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           disabled={p.pendencias === 0}
           title={p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador"}
           className={cn(
-            "relative inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
-            "hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
-            FOCO,
+            // Cheio (a única ação que grava), mas na FORMA dos botões do DRE: mesmo canto, altura e texto.
+            BOTAO_FORMA,
+            "relative border-[var(--primary)] bg-[var(--primary)] font-semibold text-white",
+            "enabled:hover:brightness-110",
           )}
         >
           <IconeSalvar className="size-4" />
@@ -258,97 +226,7 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           )}
         </button>
       </div>
-      )}
     </>
-  );
-}
-
-/**
- * O "IMPORTAR SIMULAÇÃO" do modo Compra (spec 2026-12-03-simulador-modo-compra-design): a lista das
- * simulações salvas das filiais e regiões da tela, uma por filial + região. Escolher uma copia as
- * edições dela para a compra (a página pergunta antes de substituir edições da compra).
- */
-function MenuImportar({
-  paraImportar,
-  onImportar,
-}: {
-  paraImportar: readonly SimulacaoParaImportar[];
-  onImportar: (consulta: string) => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null);
-  const vazio = paraImportar.length === 0;
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = (e: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
-    document.addEventListener("mousedown", fechar);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", fechar);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [aberto]);
-
-  return (
-    <div ref={caixa} className="relative">
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        disabled={vazio}
-        aria-expanded={aberto}
-        aria-haspopup="menu"
-        title={vazio ? "Nenhuma simulação salva para as filiais e regiões consultadas" : "Traz uma simulação salva para a compra"}
-        className={cn(BOTAO, aberto && "border-[var(--primary)] text-[var(--text-primary)]")}
-      >
-        <IconeImportar className="size-4" />
-        Importar simulação
-      </button>
-      {aberto && (
-        <div
-          role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-80 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
-        >
-          {paraImportar.map((s) => (
-            <button
-              key={s.consulta}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setAberto(false);
-                onImportar(s.consulta);
-              }}
-              className={cn(
-                "flex w-full flex-col items-start rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--surface-3)]",
-                FOCO,
-              )}
-            >
-              <span className="font-medium">
-                Filial {s.codFilial.trim()} · {s.nomeRegiao ?? `região ${s.numRegiao}`}
-              </span>
-              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                {s.produtos === 1 ? "1 produto editado" : `${s.produtos} produtos editados`}
-                {s.comTotais ? " · com totais da negociação" : ""}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Uma bandeja com a seta entrando: trazer de fora para a tela. */
-function IconeImportar({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M12 3v12" />
-      <path d="m7 10 5 5 5-5" />
-      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-    </svg>
   );
 }
 
@@ -369,9 +247,9 @@ export interface InformacoesDaConsulta {
 }
 
 /**
- * O resumo da consulta, na linha de baixo do cabeçalho do cartão do resultado (03/12/2026, como a
- * linha embaixo da "Visão gerencial" do DRE). Antes ficava no pé do cartão dos filtros. A paginação
- * fica na ponta direita.
+ * O resumo da consulta, embaixo do título "Simulação" (03/12/2026, como a linha embaixo da "Visão
+ * gerencial" do DRE; desde 04/12/2026 na coluna do título, como lá). Antes ficava no pé do cartão dos
+ * filtros. A paginação vem no fim.
  */
 export function LinhaDeInformacoes({
   info,
@@ -387,9 +265,8 @@ export function LinhaDeInformacoes({
     // `div`, e não `p`: a paginação traz um `nav`, que não pode ficar dentro de parágrafo.
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
       {info.base && (
-        <span className="rounded-[var(--radius-sm)] bg-[var(--surface-3)] px-2 py-0.5 font-medium text-[var(--text-primary)]">
-          {info.base}
-        </span>
+        // A base em destaque de texto, como a "base apurada" do DRE (04/12/2026; era uma pílula).
+        <span className="font-medium text-[var(--text-secondary)]">{info.base}</span>
       )}
       <span className="tabular">
         {info.totalItens.toLocaleString("pt-BR")} produto{info.totalItens === 1 ? "" : "s"}
@@ -446,8 +323,14 @@ export function LinhaDeInformacoes({
           </span>
         </>
       )}
-      {/* A paginação, na ponta direita da linha (30/11/2026: era uma linha só para ela). */}
-      {paginacao && <span className="ml-auto">{paginacao}</span>}
+      {/* A paginação no fim do resumo (30/11/2026: era uma linha só para ela; desde 04/12/2026 o
+          resumo fica embaixo do título, como no DRE, e ela vem logo depois dele). */}
+      {paginacao && (
+        <>
+          <Ponto />
+          {paginacao}
+        </>
+      )}
     </div>
   );
 }
@@ -455,8 +338,8 @@ export function LinhaDeInformacoes({
 /**
  * O CABEÇALHO DO CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-
  * resultado), com a cara do da "Visão gerencial" do DRE: à esquerda o título "Simulação" e o selo
- * INTEIRO do cenário (D17: perto dos preços — eles estão logo abaixo); à direita a busca e as ações
- * da grade. Embaixo, de ponta a ponta, o resumo da consulta com a paginação na ponta direita.
+ * INTEIRO do cenário (D17: perto dos preços — eles estão logo abaixo), com o resumo da consulta
+ * embaixo deles; à direita a busca e as ações da grade.
  * `flex-wrap`: em tela estreita as ações descem para a própria linha, sem rolagem horizontal.
  */
 export function CabecalhoDoResultado({
@@ -475,20 +358,25 @@ export function CabecalhoDoResultado({
   resumo?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-[var(--border)] px-4 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    // A MESMA CAIXA DO DRE (`cabecalho-da-apuracao` em app/dre-gerencial/page.tsx, 04/12/2026): uma
+    // linha só, com a IDENTIFICAÇÃO à esquerda — o título e, embaixo dele, o resumo da consulta, como a
+    // linha de período e filiais embaixo da "Visão gerencial" — e os controles à direita, centrados na
+    // altura dela. Antes o resumo era uma segunda linha de ponta a ponta, embaixo dos controles.
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
+      <div className="min-w-0">
         <div className="flex items-center gap-2">
           <h2 className="text-[length:var(--fs-rotulo)] font-semibold tracking-[0.14em] whitespace-nowrap text-[var(--text-secondary)] uppercase">
             Simulação
           </h2>
           {natureza && <SeloDoCenario natureza={natureza} compacto className="whitespace-nowrap" />}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {busca && <div className="w-full sm:w-[14rem]">{busca}</div>}
-          {acoes}
-        </div>
+        {resumo && <div className="mt-1">{resumo}</div>}
       </div>
-      {resumo}
+      {/* O espaço entre os controles do DRE (`gap-x-4`); a busca na largura do "Filtrar linhas…". */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {busca && <div className="w-full sm:w-[13rem]">{busca}</div>}
+        {acoes}
+      </div>
     </div>
   );
 }
@@ -496,23 +384,14 @@ export function CabecalhoDoResultado({
 const Ponto = () => <span aria-hidden>·</span>;
 
 /**
- * O "⋯": "Desfazer" (03/12/2026, saiu da barra) e "Limpar simulações" — as ações que apagam, fora
+ * O "⋯": o "Limpar simulações" (o "Desfazer" esteve aqui de 03/12 a 04/12/2026, quando o Gabriel o tirou) — as ações que apagam, fora
  * da vista, cada uma com a confirmação de sempre. O painel abre ALINHADO À DIREITA do botão
  * (`right-0`): no cabeçalho do cartão do resultado o "⋯" fica perto da borda direita.
  */
 function MenuMais({
-  podeDesfazer,
-  motivoSemDesfazer,
-  onDesfazer,
-  comLimpar,
   temAlgoParaLimpar,
   onLimpar,
 }: {
-  podeDesfazer: boolean;
-  motivoSemDesfazer: string;
-  onDesfazer: () => void;
-  /** Falso no modo Compra: o Limpar apaga a simulação salva. */
-  comLimpar: boolean;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
 }) {
@@ -541,8 +420,8 @@ function MenuMais({
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Mais ações"
-        title="Mais ações: desfazer as edições, limpar as simulações salvas"
-        className={cn(BOTAO, "px-2.5", aberto && "border-[var(--primary)] text-[var(--text-primary)]")}
+        title="Mais ações: limpar as simulações salvas"
+        className={cn(BOTAO_FORMA, aberto ? COR_ABERTA : COR_NEUTRA)}
       >
         <IconeReticencias className="size-4" />
       </button>
@@ -551,34 +430,6 @@ function MenuMais({
           role="menu"
           className="absolute top-full right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
         >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!podeDesfazer}
-            onClick={() => {
-              setAberto(false);
-              onDesfazer();
-            }}
-            title={
-              podeDesfazer
-                ? "Volta ao SQL todas as edições desta filial e região, de todos os fornecedores (vale depois do Salvar)"
-                : motivoSemDesfazer
-            }
-            className={cn(
-              "flex w-full items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--text-primary)]",
-              "hover:bg-[var(--surface-3)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
-              FOCO,
-            )}
-          >
-            <IconeDesfazer className="mt-0.5 size-4 shrink-0" />
-            <span className="flex flex-col">
-              <span className="font-medium">Desfazer</span>
-              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                {podeDesfazer ? "Volta ao SQL as edições desta consulta, com confirmação" : motivoSemDesfazer}
-              </span>
-            </span>
-          </button>
-          {comLimpar && (
           <button
             type="button"
             role="menuitem"
@@ -602,7 +453,6 @@ function MenuMais({
               </span>
             </span>
           </button>
-          )}
         </div>
       )}
     </div>
@@ -682,7 +532,7 @@ export function CampoDeBusca({ busca, onBusca, id }: { busca: string; onBusca: (
       <span className="sr-only">
         Buscar produto, código ou vários códigos separados por vírgula (consulta ao parar de digitar)
       </span>
-      <IconeLupa className="pointer-events-none absolute left-2.5 size-4 text-[var(--text-muted)]" />
+      <IconeLupa className="pointer-events-none absolute left-3 size-[1.1em] text-[var(--text-muted)]" />
       <input
         id={id}
         type="search"
@@ -692,8 +542,9 @@ export function CampoDeBusca({ busca, onBusca, id }: { busca: string; onBusca: (
         placeholder="Buscar produto"
         title="Um produto pelo nome ou código, ou vários códigos separados por vírgula: 49555,49556,66635"
         className={cn(
-          "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] pr-3 pl-8",
-          "text-[length:var(--fs-base)] text-[var(--text-primary)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
+          "w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-1)] py-2 pr-3 pl-9",
+          "text-[length:var(--fs-base)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]",
+          "focus-visible:border-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]",
         )}
       />
     </label>

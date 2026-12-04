@@ -493,7 +493,7 @@ export function TabelaSimulador({
               (R$/un)
             </th>
             {/* O "MARCAR TODOS" DA PÁGINA (spec 2026-12-04-carrinho-por-selecao-design): marca as linhas
-                desta página que podem entrar no carrinho; o "Adicionar selecionados" fica na barra. */}
+                desta página que podem entrar no carrinho; o "Adicionar ao carrinho" fica no rodapé da grade (04/12/2026). */}
             <th className={cn(TH, "col-interna px-1")} style={TH_FUNDO_COMPRA}>
               {selecao && (
                 <MarcarTodos
@@ -759,7 +759,10 @@ const Linha = memo(function Linha({
         if (e.key === "F2") {
           e.preventDefault();
           onAbrir(chave);
+          return;
         }
+        // As setas andam pelos mesmos campos do Tab (Gabriel, 04/12/2026).
+        navegarComSetas(e);
       }}
     >
       {/*
@@ -889,6 +892,7 @@ const Linha = memo(function Linha({
               value={texto}
               placeholder={p.vlUltPCompra === null ? "" : formatarValor4(p.vlUltPCompra)}
               data-campo-preco
+              data-campo="custoCompra"
               onChange={(e) => onPreco(chave, e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") onPreco(chave, "");
@@ -950,6 +954,7 @@ const Linha = memo(function Linha({
             />
           ) : (
             <CelulaDaCompra
+              campo={campo}
               rotulo={`${ROTULO_DA_COMPRA[campo]} do produto ${p.codProd}`}
               gravado={ajuste?.reforma?.[campo] ?? null}
               trava={travas?.[campo] ?? null}
@@ -978,7 +983,7 @@ const Linha = memo(function Linha({
               title={
                 noCarrinho
                   ? "Já está no carrinho. Marque para adicionar de novo (substitui)"
-                  : "Marcar para adicionar ao carrinho (\"Adicionar selecionados\", na barra)"
+                  : "Marcar para adicionar ao carrinho (\"Adicionar ao carrinho\", no rodapé da grade)"
               }
               aria-label={
                 noCarrinho
@@ -1264,6 +1269,58 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
   );
 }
 
+/**
+ * AS SETAS NA GRADE (Gabriel, 04/12/2026: "as setas do teclado precisam navegar entre os inputs que o
+ * tab navega"). Os campos do Tab são os marcados com `data-campo`: o custo de compra, as qtd.
+ * negociada e bonificada, a verba %, a base da verba e a verba (R$/un). O resto da linha está fora do
+ * Tab (`tabIndex={-1}`) e fica fora das setas também.
+ *
+ * - ↑ e ↓: o MESMO campo na linha de cima ou de baixo (célula travada pelos totais não é campo: pula).
+ * - ← e →: o campo anterior ou o seguinte, na ordem do Tab — inclusive de uma linha para a outra.
+ *   Num campo de texto, só quando o cursor já está na ponta (ou o texto todo selecionado, como fica
+ *   ao chegar pelo Tab ou pelas setas): no meio do número, a seta continua andando pelo texto.
+ * - Na lista da base (NET/GROSS), as setas também navegam; a escolha é pela letra (N, G) ou pelo
+ *   Alt+↓, que abre a lista. Senão, ↑ e ↓ trocariam a base sem querer ao passar por ela.
+ *
+ * Pela ordem do DOM, e não pelo índice dos dados: é a ordem que a pessoa vê, já com a busca.
+ */
+function navegarComSetas(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const alvo = e.target;
+  if (!(alvo instanceof HTMLInputElement || alvo instanceof HTMLSelectElement)) return;
+  const campo = alvo.dataset.campo;
+  if (!campo) return;
+  const tabela = alvo.closest("table");
+  if (!tabela) return;
+  let destino: HTMLInputElement | HTMLSelectElement | undefined;
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    const daColuna = Array.from(tabela.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-campo="${campo}"]`));
+    destino = daColuna[daColuna.indexOf(alvo) + (e.key === "ArrowDown" ? 1 : -1)];
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const direita = e.key === "ArrowRight";
+    if (alvo instanceof HTMLInputElement && !cursorNaPonta(alvo, direita)) return;
+    const todos = Array.from(tabela.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-campo]"));
+    destino = todos[todos.indexOf(alvo) + (direita ? 1 : -1)];
+  } else {
+    return;
+  }
+  // Na primeira ou na última, a seta não faz nada — mas também não mexe na base nem no texto.
+  e.preventDefault();
+  if (!destino) return;
+  destino.focus();
+  if (destino instanceof HTMLInputElement) destino.select();
+  destino.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** O cursor está na ponta para onde a seta aponta, ou o texto todo está selecionado (ou vazio). */
+function cursorNaPonta(campo: HTMLInputElement, direita: boolean): boolean {
+  const { selectionStart: ini, selectionEnd: fim, value } = campo;
+  if (ini === null || fim === null) return true;
+  if (ini === 0 && fim === value.length) return true;
+  if (ini !== fim) return false;
+  return direita ? fim === value.length : ini === 0;
+}
+
 function irParaOutroPreco(atual: HTMLInputElement, passo: 1 | -1) {
   const campos = Array.from(
     atual.closest("table")?.querySelectorAll<HTMLInputElement>("input[data-campo-preco]") ?? [],
@@ -1355,6 +1412,7 @@ function CelulaDaBase({
     <select
       aria-label={rotulo}
       aria-invalid={falta}
+      data-campo="baseVerba"
       title={falta ? "Escolha NET ou GROSS: com verba % e sem base não há preço novo." : undefined}
       value={base ?? ""}
       onChange={(e) => onGravar(e.target.value === "NET" ? "NET" : e.target.value === "GROSS" ? "GROSS" : null)}
@@ -1384,11 +1442,14 @@ const NUMERO_DA_COMPRA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits:
  * da negociação, a célula fica bloqueada e mostra a parte do produto.
  */
 function CelulaDaCompra({
+  campo,
   rotulo,
   gravado,
   trava,
   onGravar,
 }: {
+  /** O campo da coluna (`data-campo`): as setas ↑ ↓ andam por ele, de linha em linha. */
+  campo: CampoDaCompra;
   rotulo: string;
   gravado: number | null;
   trava: { valor: number; dica: string } | null;
@@ -1413,6 +1474,7 @@ function CelulaDaCompra({
       aria-label={rotulo}
       aria-invalid={invalido}
       inputMode="decimal"
+      data-campo={campo}
       value={texto ?? exibido}
       placeholder="0"
       onFocus={() => setTexto(exibido)}

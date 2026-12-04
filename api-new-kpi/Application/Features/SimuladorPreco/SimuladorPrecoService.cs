@@ -336,7 +336,8 @@ public sealed class SimuladorPrecoService
                 Limpo(p.Bairro),
                 Limpo(p.Cep),
                 Limpo(p.Cidade),
-                Limpo(p.Uf)))
+                Limpo(p.Uf),
+                Limpo(p.PrazoPagamento)))
             .OrderBy(p => int.TryParse(p.Codigo, out var n) ? n : int.MaxValue)
             .ThenBy(p => p.Codigo, StringComparer.Ordinal)
             .ToList();

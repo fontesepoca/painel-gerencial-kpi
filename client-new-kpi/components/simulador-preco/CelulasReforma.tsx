@@ -115,6 +115,16 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
       <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={titulo}>
         {r && r.precoNovo !== null ? (
           formatarValor4(r.precoNovo)
+        ) : calc && r?.semPrecoPor === "custo" ? (
+          // O AVISO À VISTA (Gabriel, 04/12/2026): a verba que passa do custo diz o motivo na própria
+          // célula, em vez de um "—" com o motivo escondido na dica. A frase inteira fica na dica.
+          <span
+            className="inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]"
+            title={`Sem preço novo: ${MOTIVO_SEM_PRECO.custo}.`}
+          >
+            <IconeAviso titulo="Sem preço novo" />
+            Verba &gt; custo
+          </span>
         ) : calc ? (
           <span className="text-[var(--warning)]" title={`Sem preço novo: ${MOTIVO_SEM_PRECO[r?.semPrecoPor ?? "indice"]}.`}>—</span>
         ) : (
