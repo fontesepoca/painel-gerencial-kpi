@@ -8,7 +8,7 @@
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp38_impostos_do_termo.mjs
  */
-import { impostosDaNota, impostosDoTermo } from "@/lib/carrinho.ts";
+import { impostosDaNota, impostosDoTermo, percentualDe } from "@/lib/carrinho.ts";
 
 let conferencias = 0;
 let falhas = 0;
@@ -75,6 +75,13 @@ eq(t2.total, 4602.75, "total com o item antigo");
 eq(t2.semDecomposicao, 1, "um item sem a decomposição");
 
 eq(impostosDoTermo([]).total, 0, "termo vazio");
+
+// O % ao lado dos totais do carrinho (Gabriel, 04/12/2026): a parte sobre a base, em %.
+eq(percentualDe(1500, 20000), 7.5, "ST de R$ 1.500 num bruto de R$ 20.000 = 7,5%");
+eq(percentualDe(6908, 22000), 6908 / 22000 * 100, "carga total sobre o total a pagar");
+eq(percentualDe(0, 22000), 0, "imposto zero = 0%");
+eq(percentualDe(100, 0), null, "base zero: sem %");
+eq(percentualDe(100, -5), null, "base negativa: sem %");
 
 console.log(`sp38: ${conferencias - falhas}/${conferencias} conferências`);
 if (falhas > 0) process.exit(1);

@@ -766,9 +766,19 @@ Do estudo de redesenho da grade, que o Gabriel desfez em 04/12/2026, ficaram dua
   agora. Ao lado vai o botão "Adicionar ao carrinho", que abre a mesma pergunta com a lista. O botão
   "Adicionar selecionados" da barra de ações continua: ficam os dois. Sem nenhuma linha marcada, o
   rodapé mostra só a instrução e não some, para a grade não pular.
-- **"Verba > custo" no GROSS depois reforma.** Quando a verba passa do custo, não há preço novo. Em vez
+- **"Verba > custo" no GROSS depois reforma.** *(Revisto no mesmo dia: ver "Verba maior que o custo, com aviso" abaixo. A verba que passa do custo agora tem preço.)* Quando a verba passa do custo, não há preço novo. Em vez
   do "—", a célula mostra o triângulo de aviso e "Verba > custo", com a frase inteira na dica. Os
   outros motivos sem preço (índice ≥ 100% e falta de base da verba) continuam com o "—".
+- **Correção (04/12/2026): produto sem última compra.** O Gabriel viu "Verba > custo" em produtos
+  sem última compra e sem verba nenhuma.
+  - **Causa:** com custo zero, o custo líquido também dá zero, e `calcularReforma` usava um só
+    motivo para todo custo líquido ≤ 0.
+  - **Correção:** agora o motivo é **"custo"** só quando há verba (verba > 0). Sem verba, o motivo
+    é o novo **"semCusto"** ("sem custo de compra (o produto não tem última compra; digite o
+    custo)").
+  - **Como aparece:** na grade, "—" com a frase na dica; no quadro do produto, a frase inteira.
+  - **Teste:** o 8c do `sp21` (162 conferências), com custo zero sem verba = "semCusto" e custo
+    zero com verba fixa = "custo". *(O motivo "custo" saiu na revisão abaixo; o "semCusto" ficou.)*
 
 Nenhum número muda.
 
@@ -874,6 +884,81 @@ A escolha dele foi **preenchido e editável**. O SQL foi aprovado por ele.
 - **No termo.** Sai o prazo do carrinho. Se esse campo estiver vazio, sai o do cadastro.
 - `useCarrinho.mudar` não regrava quando a mudança devolve o mesmo carrinho.
 - Teste: `sp40_prazo_do_cadastro.mjs` (20 conferências).
+
+### Coluna da filial mais justa (04/12/2026)
+
+Pedido do Gabriel: "reduzir mais o padding da coluna de filiais". Quem manda na largura é o título
+"FILIAL", já que o conteúdo ("F12") é menor. Por isso `--largura-da-filial` (em `globals.css`) deixou
+de ser fixo, em 4.5rem, e passou a acompanhar a fonte do título: `calc(var(--fs-rotulo) * 4.4)`.
+
+| Modo | Antes | Agora |
+|---|---|---|
+| Padrão | 72px | 48px |
+| Leitura ampliada | 72px | 57px |
+
+Medido no navegador, com o recuo de 4px dos dois lados:
+
+| Modo | "FILIAL" | "F999" |
+|---|---|---|
+| Padrão | 45px | 42px |
+| Leitura ampliada | 52px | 51px |
+
+Na impressão a coluna acompanha o `--fs-rotulo` de lá. No celular continua 3.5rem.
+
+### % dos impostos no carrinho (04/12/2026)
+
+Pedido do Gabriel: mostrar, ao lado dos totais do carrinho, o total em % do imposto. Ele escolheu a
+**carga total na nota**. Muda o bloco de totais de cada termo (`TotalAPagar` em `Carrinho.tsx`):
+
+| Linha | O % é sobre |
+|---|---|
+| + ST, + IPI | o total bruto |
+| **Impostos na nota** (linha nova, abaixo do Total a pagar) | o total a pagar |
+
+- **O que entra na carga.** Todos os impostos de `impostosDoTermo`: ST, IPI, ICMS, PIS, COFINS, CBS
+  e IBS, só das unidades compradas. É o mesmo "Total em impostos" do "Ver impostos".
+- **Item sem decomposição.** Item que entrou antes dessa conta deixa a carga parcial, porque dele
+  só contam o ST e o IPI. A linha ganha um `*`, e a dica explica.
+- **No "Ver impostos".** Cada imposto ganha o seu % do total a pagar; somados, dão a carga na nota.
+- **A linha "Impostos na nota" é o abre-fecha** (Gabriel, 04/12/2026, revisão de UX). Saiu o botão
+  "Ver impostos / Ocultar impostos", que ficava embaixo do bloco e abria o detalhe num quadro à
+  esquerda, longe do clique. Agora:
+  - a linha inteira é clicável (R$ e % também);
+  - o rótulo não muda, só a seta gira (▸ / ▾). É um botão de verdade, com Tab, Enter, Espaço e
+    `aria-expanded`;
+  - cada imposto desce logo abaixo da linha, nas mesmas colunas de R$ e %, recuado e com um fio à
+    esquerda;
+  - o "Total em impostos" repetido saiu.
+
+  As colunas alinham por `grid-cols-subgrid`.
+- A conta é `percentualDe` em `lib/carrinho.ts`. Base zero ou negativa não mostra %. A tela exibe
+  uma casa ("7,5%"). Teste: 5 conferências novas no `sp38` (25 no total).
+
+### Verba maior que o custo, com aviso (04/12/2026)
+
+O Gabriel: "Precisamos deixar a opção da verba ser maior que o custo, pode ocorrer em algumas
+situações. Mas com um aviso ao comprador".
+
+- **A conta (escolha do Gabriel: "conta normal, mas com valor mínimo do custo sendo 1 centavo").**
+  Com verba e custo líquido (custo NET − verba) ≤ 0, `calcularReforma` usa o **piso de R$ 0,01** como
+  custo líquido e segue a conta normal até o preço novo. Sem o piso, o preço sairia zero ou negativo.
+  - O resultado ganha `verbaPassaDoCusto: true`.
+  - Sem verba, custo líquido ≤ 0 continua sem preço, com o motivo "semCusto" (produto sem custo).
+  - O motivo "custo" saiu de `MotivoSemPreco`: a verba não tira mais o preço.
+  - A verba exatamente igual ao custo também vai ao piso (custo líquido 0).
+- **Onde o comprador vê o aviso** (⚠ "Verba > custo", com a frase inteira na dica):
+  - **grade:** no GROSS depois reforma, o preço com a linha de aviso embaixo;
+  - **quadro do produto:** uma faixa de aviso com a verba R$/un e o custo NET R$/un;
+  - **rodapé da seleção:** "N com verba > custo" entre as linhas marcadas;
+  - **confirmação de "Adicionar ao carrinho":** o ⚠ ao lado de cada produto e um parágrafo com a
+    contagem;
+  - **carrinho:** o ⚠ ao lado do produto. O item guarda `verbaPassaDoCusto` quando entra
+    (`congelarItem`); os itens de antes não o têm.
+- **O Termo de Negociação impresso não leva o aviso**: ele vai para o fornecedor. Confirmado pelo
+  Gabriel (04/12/2026): "só no carrinho".
+- **Testes:** `sp21` 8b e 8c reescritos (159 conferências): verba de 150% e de 100% do NET vão ao
+  piso, com preço; custo zero com verba fixa vai ao piso; custo zero sem verba = "semCusto". `sp34`
+  ganhou 2 conferências (67): o item guarda o aviso só quando a conta o deu.
 
 ## Em aberto
 

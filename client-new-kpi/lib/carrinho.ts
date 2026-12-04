@@ -75,6 +75,12 @@ export interface ItemDoCarrinho {
   icmsUnit?: number;
   pisUnit?: number;
   cofinsUnit?: number;
+  /**
+   * A verba chegou ao custo ou passou dele quando o item entrou (04/12/2026): o custo líquido foi ao
+   * piso de R$ 0,01. O carrinho avisa; o termo, que vai para o fornecedor, não. Opcional: os itens
+   * de antes não o têm.
+   */
+  verbaPassaDoCusto?: boolean;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -175,6 +181,7 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     efetivaIbsUf: n0(r.efetivaIbsUf),
     efetivaIbsMun: n0(r.efetivaIbsMun),
     custoNet: n0(r.custoNet),
+    ...(r.verbaPassaDoCusto ? { verbaPassaDoCusto: true } : {}),
     creditoUnit: paraNumero(
       [r.creditoIcms, r.creditoPisCofins, r.creditoCbs, r.creditoIbs].reduce<Decimal>((s, v) => somar(s, de(n0(v))), ZERO),
     ),
@@ -397,6 +404,15 @@ export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
     verbas: paraNumero(verbas),
     creditos: paraNumero(creditos),
   };
+}
+
+/**
+ * A parte sobre a base, em % (o % ao lado dos totais do carrinho; Gabriel, 04/12/2026): 1.500 de
+ * 20.000 = 7,5. Base zero ou negativa → nulo (a tela não mostra o %). Arredondar só na exibição.
+ */
+export function percentualDe(parte: number, base: number): number | null {
+  if (!(base > 0)) return null;
+  return (parte / base) * 100;
 }
 
 /** Os impostos de um termo, em R$, só sobre as unidades COMPRADAS (Gabriel, 04/12/2026). */

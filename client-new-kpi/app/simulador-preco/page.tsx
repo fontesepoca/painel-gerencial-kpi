@@ -627,7 +627,10 @@ export default function SimuladorPrecoPage() {
   const itensEmConfirmacao = confirmandoSelecao ? itensDaSelecao(new Date()) : [];
   // O RODAPÉ DA SELEÇÃO (Gabriel, 04/12/2026): as marcadas congeladas como iriam agora, somadas pela
   // mesma conta do carrinho e do termo. São poucas linhas por vez.
-  const totaisDaSelecao = selecao.size > 0 ? totaisDoTermo(itensDaSelecao(new Date())) : null;
+  const itensSelecionados = selecao.size > 0 ? itensDaSelecao(new Date()) : [];
+  const totaisDaSelecao = selecao.size > 0 ? totaisDoTermo(itensSelecionados) : null;
+  /** As marcadas com a verba chegando ao custo ou passando dele: o rodapé avisa (04/12/2026). */
+  const verbaAcimaNaSelecao = itensSelecionados.filter((i) => i.verbaPassaDoCusto).length;
   // Só no modo Compra, com o carrinho já lido do navegador. Estável entre teclas: as funções são
   // `useCallback`, e só a seleção troca o objeto.
   const selecaoNaGrade = useMemo<SelecaoNaGrade | undefined>(
@@ -901,6 +904,7 @@ export default function SimuladorPrecoPage() {
                 comGrade={temConsulta}
                 linhas={selecao.size}
                 totais={totaisDaSelecao}
+                verbaAcima={verbaAcimaNaSelecao}
                 onAdicionar={() => setConfirmandoSelecao(true)}
               />
             )}

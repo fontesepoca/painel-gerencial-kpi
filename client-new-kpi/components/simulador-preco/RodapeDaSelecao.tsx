@@ -3,6 +3,8 @@
 import { cn } from "@/lib/cn";
 import { formatarValor } from "@/lib/formato";
 import type { TotaisDoTermo } from "@/lib/carrinho";
+import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
+import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
@@ -25,6 +27,7 @@ export function RodapeDaSelecao({
   comGrade,
   linhas,
   totais,
+  verbaAcima = 0,
   onAdicionar,
 }: {
   /** O que já está no carrinho: itens (produto × filial) e o total a pagar. */
@@ -36,6 +39,8 @@ export function RodapeDaSelecao({
   linhas: number;
   /** As somas das marcadas, congeladas como iriam ao carrinho agora. Nulo sem marcadas. */
   totais: TotaisDoTermo | null;
+  /** Quantas das marcadas têm a verba chegando ao custo ou passando dele (04/12/2026). */
+  verbaAcima?: number;
   onAdicionar: () => void;
 }) {
   const marcadas = comGrade && linhas > 0 && totais !== null;
@@ -65,6 +70,15 @@ export function RodapeDaSelecao({
           <p className="font-semibold text-[var(--primary)]">
             {linhas === 1 ? "1 linha marcada" : `${linhas} linhas marcadas`}
           </p>
+          {verbaAcima > 0 && (
+            <p
+              className="inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]"
+              title={AVISO_VERBA_PASSA_DO_CUSTO}
+            >
+              <IconeAviso titulo={AVISO_VERBA_PASSA_DO_CUSTO} />
+              {verbaAcima === 1 ? "1 com verba > custo" : `${verbaAcima} com verba > custo`}
+            </p>
+          )}
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
             <Par rotulo="Unidades">
               {QTD.format(totais.qtdComprada)}

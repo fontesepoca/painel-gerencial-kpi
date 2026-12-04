@@ -1,5 +1,7 @@
 "use client";
 
+import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/cn";
 import type { ItemDoCarrinho } from "@/lib/carrinho";
@@ -43,6 +45,8 @@ export function ConfirmacaoDoCarrinho({
 
   const n = itens.length;
   const substituem = itens.filter((i) => noCarrinho.has(i.chave)).length;
+  // A verba que passa do custo (04/12/2026): o comprador vê antes de confirmar.
+  const comVerbaAcima = itens.filter((i) => i.verbaPassaDoCusto).length;
 
   return (
     <dialog
@@ -75,6 +79,15 @@ export function ConfirmacaoDoCarrinho({
                   <td className={cn(TD, "tabular text-center")}>{i.codProd}</td>
                   <td className={TD}>
                     {i.descricao}
+                    {i.verbaPassaDoCusto && (
+                      <span
+                        className="ml-2 inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)]"
+                        title={AVISO_VERBA_PASSA_DO_CUSTO}
+                      >
+                        <IconeAviso titulo={AVISO_VERBA_PASSA_DO_CUSTO} />
+                        Verba &gt; custo
+                      </span>
+                    )}
                     {noCarrinho.has(i.chave) && (
                       <span className="ml-2 text-[length:var(--fs-apoio)] whitespace-nowrap text-[var(--text-secondary)]">
                         (substitui o do carrinho)
@@ -94,6 +107,13 @@ export function ConfirmacaoDoCarrinho({
             </tbody>
           </table>
         </div>
+        {comVerbaAcima > 0 && (
+          <p className="flex items-start gap-1.5 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]">
+            <IconeAviso titulo="Verba maior que o custo" className="mt-0.5" />
+            {comVerbaAcima === 1 ? "1 item tem" : `${comVerbaAcima} itens têm`} a verba chegando ao custo ou passando dele: o preço
+            novo saiu do custo líquido mínimo de R$ 0,01. Confira a verba antes de adicionar.
+          </p>
+        )}
         {substituem > 0 && (
           <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
             {substituem === 1

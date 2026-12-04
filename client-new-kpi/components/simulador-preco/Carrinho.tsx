@@ -7,6 +7,7 @@ import {
   agruparEmTermos,
   esvaziar,
   impostosDoTermo,
+  percentualDe,
   removerItem,
   removerTermo,
   resumoDoCarrinho,
@@ -17,7 +18,9 @@ import {
   type ItemDoCarrinho,
   type TermoAgrupado,
 } from "@/lib/carrinho";
-import { formatarValor, formatarValor4 } from "@/lib/formato";
+import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
+import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
+import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 
 /**
  * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
@@ -41,6 +44,11 @@ const TD_NUM = cn(TD, "tabular text-right");
 
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 const reais = (v: number) => `R$ ${formatarValor(v)}`;
+/** O % ao lado dos totais (04/12/2026): uma casa, "7,5%". Sem base, vazio. */
+const pct = (parte: number, base: number) => {
+  const p = percentualDe(parte, base);
+  return p === null ? "" : `${formatarPercentual(p, 1)}%`;
+};
 
 export function Carrinho({
   carrinho,
@@ -318,102 +326,125 @@ function BlocoDoTermo({
  * O PREÇO TOTAL A SER PAGO (Gabriel, 03/12/2026), abaixo dos itens: o total da NF-e do termo —
  * total bruto (qtd. comprada × custo) + ST + IPI, as mesmas contas do termo impresso. ST e IPI como
  * na NF-e de hoje. Verba e créditos não entram: não abatem a nota.
+ *
+ * O % AO LADO (Gabriel, 04/12/2026): ST e IPI sobre o total bruto, e embaixo a CARGA na nota — o
+ * total em impostos (ST, IPI, ICMS, PIS, COFINS, CBS e IBS, `impostosDoTermo`) sobre o total a pagar.
+ *
+ * A LINHA "IMPOSTOS NA NOTA" É O ABRE-FECHA (Gabriel, 04/12/2026; antes era um botão "Ver impostos /
+ * Ocultar impostos" embaixo do bloco, e o detalhe abria num quadro à esquerda): a linha inteira é
+ * clicável, o rótulo não muda — só a seta gira —, e cada imposto desce logo abaixo dela, nas MESMAS
+ * colunas de R$ e %, recuado e com um fio à esquerda: é a explicação da linha de cima. O total não se
+ * repete embaixo. Uma linha por termo, aberta ou fechada à parte.
  */
 function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTermo>; itens: readonly ItemDoCarrinho[] }) {
-  // Os impostos decompostos (Gabriel, 04/12/2026) só aparecem ao clicar: fechado, o bloco fica como era.
-  const [verImpostos, setVerImpostos] = useState(false);
-  const idDosImpostos = useId();
-  const parcela = (rotulo: string, valor: number) => (
-    <>
+  const [aberto, setAberto] = useState(false);
+  const idDoDetalhe = useId();
+  const imp = impostosDoTermo(itens);
+  // Item que entrou antes da decomposição: a carga sai parcial (só o ST e o IPI dele).
+  const parcial = imp.semDecomposicao > 0;
+  /** Uma linha do bloco: as três colunas da grade de fora (subgrid), para os R$ e os % alinharem. */
+  const LINHA = "col-span-3 grid grid-cols-subgrid items-baseline";
+  const VALOR = "tabular text-right";
+  const PCT = "tabular text-right text-[length:var(--fs-apoio)] text-[var(--text-secondary)]";
+  const parcela = (rotulo: string, valor: number, percentual = "") => (
+    <div className={LINHA}>
       <dt className="text-[var(--text-secondary)]">{rotulo}</dt>
-      <dd className="tabular text-right">{reais(valor)}</dd>
-    </>
-  );
-  return (
-    <div className="mt-3 flex flex-wrap-reverse items-start justify-end gap-x-8 gap-y-3">
-      {verImpostos && <ImpostosDoTermoAberto id={idDosImpostos} itens={itens} />}
-      <div className="flex flex-col items-end gap-2">
-        <dl className="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-1">
-          {parcela("Total bruto", totais.totalBruto)}
-          {parcela("+ ST", totais.totalSt)}
-          {parcela("+ IPI", totais.totalIpi)}
-          <dt className="mt-1 border-t-2 border-[var(--primary)] pt-1.5 font-semibold">Total a pagar</dt>
-          <dd className="tabular mt-1 border-t-2 border-[var(--primary)] pt-1.5 text-right text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
-            {reais(totais.totalNfe)}
-          </dd>
-        </dl>
-        <button
-          type="button"
-          onClick={() => setVerImpostos((v) => !v)}
-          aria-expanded={verImpostos}
-          aria-controls={idDosImpostos}
-          title={verImpostos ? "Esconde os impostos do termo" : "Mostra cada imposto do termo e o total em impostos"}
-          className={BOTAO}
-        >
-          {/* A seta vira para cima com o bloco aberto: o mesmo gesto de abrir e fechar dos detalhes. */}
-          <svg
-            aria-hidden
-            viewBox="0 0 12 12"
-            className={cn("size-3 shrink-0 transition-transform motion-reduce:transition-none", verImpostos && "rotate-180")}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M2.5 4.5 6 8l3.5-3.5" />
-          </svg>
-          {verImpostos ? "Ocultar impostos" : "Ver impostos"}
-        </button>
-      </div>
+      <dd className={VALOR}>{reais(valor)}</dd>
+      <dd className={PCT}>{percentual}</dd>
     </div>
   );
-}
-
-/**
- * OS IMPOSTOS DO TERMO, DECOMPOSTOS (Gabriel, 04/12/2026): todos os da NF-e, só das unidades
- * compradas (`impostosDoTermo`, sp38). Em dois grupos, porque não pesam igual no bolso: ST e IPI
- * SOMAM ao preço (já estão no "Total a pagar" ao lado); ICMS, PIS, COFINS, CBS e IBS já estão
- * DENTRO dele, destacados na nota. Embaixo, o total em impostos.
- */
-function ImpostosDoTermoAberto({ id, itens }: { id: string; itens: readonly ItemDoCarrinho[] }) {
-  const imp = impostosDoTermo(itens);
-  const linha = (rotulo: string, valor: number) => (
-    <>
+  const imposto = (rotulo: string, valor: number) => (
+    <div className={LINHA}>
       <dt className="pl-3 text-[var(--text-secondary)]">{rotulo}</dt>
-      <dd className="tabular text-right">{reais(valor)}</dd>
-    </>
+      <dd className={VALOR}>{reais(valor)}</dd>
+      <dd className={PCT}>{pct(valor, totais.totalNfe)}</dd>
+    </div>
   );
   const grupo = (titulo: string) => (
-    <dt className="col-span-2 mt-1 text-[length:var(--fs-apoio)] font-semibold text-[var(--text-primary)] first:mt-0">{titulo}</dt>
+    <div className="col-span-3 mt-1 first:mt-0">
+      <dt className="text-[length:var(--fs-apoio)] font-semibold text-[var(--text-primary)]">{titulo}</dt>
+    </div>
   );
+
   return (
-    <section
-      id={id}
-      aria-label="Impostos do termo"
-      className="min-w-[16rem] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3"
-    >
-      <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1">
-        {grupo("Somam ao preço")}
-        {linha("ST", imp.st)}
-        {linha("IPI", imp.ipi)}
-        {grupo("Já estão no preço")}
-        {linha("ICMS", imp.icms)}
-        {linha("PIS", imp.pis)}
-        {linha("COFINS", imp.cofins)}
-        {linha("CBS", imp.cbs)}
-        {linha("IBS estadual", imp.ibsUf)}
-        {linha("IBS municipal", imp.ibsMun)}
-        <dt className="mt-1 border-t-2 border-[var(--border-strong)] pt-1.5 font-semibold">Total em impostos</dt>
-        <dd className="tabular mt-1 border-t-2 border-[var(--border-strong)] pt-1.5 text-right font-bold">{reais(imp.total)}</dd>
-      </dl>
-      {imp.semDecomposicao > 0 && (
-        <p className="mt-2 max-w-[22rem] text-[length:var(--fs-apoio)] text-[var(--warning)]">
-          {imp.semDecomposicao === 1 ? "1 item entrou" : `${imp.semDecomposicao} itens entraram`} no carrinho antes desta conta: dele
-          {imp.semDecomposicao === 1 ? "" : "s"} só contam o ST e o IPI. Adicione de novo pela grade para ver o resto.
-        </p>
+    <dl className="mt-3 ml-auto grid w-fit grid-cols-[auto_auto_auto] gap-x-6 gap-y-1">
+      {parcela("Total bruto", totais.totalBruto)}
+      {parcela("+ ST", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
+      {parcela("+ IPI", totais.totalIpi, pct(totais.totalIpi, totais.totalBruto))}
+      <div className={cn(LINHA, "mt-1 border-t-2 border-[var(--primary)] pt-1.5")}>
+        <dt className="font-semibold">Total a pagar</dt>
+        <dd className="tabular text-right text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
+          {reais(totais.totalNfe)}
+        </dd>
+        <dd />
+      </div>
+
+      {/* A linha que abre e fecha. O botão fica no rótulo (o leitor de tela anuncia "Impostos na
+          nota, recolhido/expandido"), e o ::after dele cobre a linha toda: R$ e % também são clique. */}
+      <div
+        className={cn(
+          LINHA,
+          "relative -mx-2 rounded-[var(--radius-sm)] px-2 py-0.5 hover:bg-[var(--surface-3)]",
+          "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-[var(--primary)]",
+        )}
+      >
+        <dt>
+          <button
+            type="button"
+            onClick={() => setAberto((a) => !a)}
+            aria-expanded={aberto}
+            aria-controls={idDoDetalhe}
+            title={
+              parcial
+                ? "Parcial: há item que entrou antes desta conta, e dele só contam o ST e o IPI"
+                : aberto
+                  ? "Esconde cada imposto"
+                  : "Mostra cada imposto: ST, IPI, ICMS, PIS, COFINS, CBS e IBS"
+            }
+            className="flex cursor-pointer items-center gap-1.5 text-left font-medium text-[var(--text-primary)] outline-none after:absolute after:inset-0"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 12 12"
+              className={cn("size-3 shrink-0 text-[var(--text-secondary)] transition-transform motion-reduce:transition-none", aberto && "rotate-90")}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+            Impostos na nota{parcial && " *"}
+          </button>
+        </dt>
+        <dd className={VALOR}>{reais(imp.total)}</dd>
+        <dd className="tabular text-right font-semibold text-[var(--text-primary)]">{pct(imp.total, totais.totalNfe)}</dd>
+      </div>
+
+      {/* O detalhe: recuado, com um fio à esquerda, nas mesmas colunas. % de cada um sobre o total a
+          pagar — somados, dão a carga da linha acima. */}
+      {aberto && (
+        <div id={idDoDetalhe} role="group" aria-label="Cada imposto do termo" className={cn(LINHA, "ml-1.5 border-l-2 border-[var(--border-strong)] pl-2.5 gap-y-1")}>
+          {grupo("Somam ao preço")}
+          {imposto("ST", imp.st)}
+          {imposto("IPI", imp.ipi)}
+          {grupo("Já estão no preço")}
+          {imposto("ICMS", imp.icms)}
+          {imposto("PIS", imp.pis)}
+          {imposto("COFINS", imp.cofins)}
+          {imposto("CBS", imp.cbs)}
+          {imposto("IBS estadual", imp.ibsUf)}
+          {imposto("IBS municipal", imp.ibsMun)}
+          {parcial && (
+            <p className="col-span-3 mt-1 max-w-[24rem] text-[length:var(--fs-apoio)] text-[var(--warning)]">
+              {imp.semDecomposicao === 1 ? "1 item entrou" : `${imp.semDecomposicao} itens entraram`} no carrinho antes desta conta: dele
+              {imp.semDecomposicao === 1 ? "" : "s"} só contam o ST e o IPI. Adicione de novo pela grade para ver o resto.
+            </p>
+          )}
+        </div>
       )}
-    </section>
+    </dl>
   );
 }
 
@@ -423,7 +454,19 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
   return (
     <tr className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
       <td className={cn(TD_NUM, "text-center")}>{i.codProd}</td>
-      <td className={TD}>{i.descricao}</td>
+      <td className={TD}>
+        {i.descricao}
+        {/* A verba que passou do custo quando o item entrou (04/12/2026). Só aqui: o termo não leva. */}
+        {i.verbaPassaDoCusto && (
+          <span
+            className="ml-2 inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)]"
+            title={AVISO_VERBA_PASSA_DO_CUSTO}
+          >
+            <IconeAviso titulo={AVISO_VERBA_PASSA_DO_CUSTO} />
+            Verba &gt; custo
+          </span>
+        )}
+      </td>
       <td className={TD_NUM}>{QTD.format(i.qtdComprada)}</td>
       <td className={TD_NUM}>{i.qtdBonificada > 0 ? QTD.format(i.qtdBonificada) : "—"}</td>
       <td className={TD_NUM}>{formatarValor4(i.custoCompra)}</td>

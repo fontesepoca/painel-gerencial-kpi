@@ -175,7 +175,7 @@ eq(lerCarrinho('{"versao":1}'), CARRINHO_VAZIO, "sem itens");
 eq(lerCarrinho(JSON.stringify(varios)), varios, "ida e volta");
 
 // ── 7. Congelar a linha ──
-const congelado = congelarItem({
+const entradaCongelada = {
   chave: "7|1|65118",
   produto: {
     codFilial: "7", codProd: 65118, descricao: "CD COLGATE", ncm: "33061000", cst: "200", cClassTrib: "200035",
@@ -198,7 +198,8 @@ const congelado = congelarItem({
   nomeRegiao: "MINAS GERAIS",
   situacaoRfb: "Redução 60%",
   agora: new Date("2026-12-03T14:05:00.000Z"),
-});
+};
+const congelado = congelarItem(entradaCongelada);
 eq(congelado.custoCompra, 7.2205, "custo de compra: o efetivo da linha");
 eq([congelado.qtdComprada, congelado.qtdBonificada, congelado.bonifGeraCredito], [1000, 50, false], "quantidades e bonificação");
 eq([congelado.verbaPct, congelado.baseVerba, congelado.verbaFixa, congelado.verbaUnit], [2, "NET", 0, 0.102422], "verba");
@@ -208,6 +209,13 @@ eq(congelado.regimeSimples, true, "simplesNacional S");
 ok(perto(congelado.efetivaIbsUf, 0.0316) && perto(congelado.efetivaIbsMun, 0.0084), "revisão final I2: IBS UF e município como a Reforma calculou no cenário");
 ok(perto(congelado.creditoUnit, 2), "créditos por unidade somados (ICMS + PIS/COFINS + CBS + IBS)");
 eq(congelado.adicionadoEm, "2026-12-03T14:05:00.000Z", "quando entrou");
+// A verba que passa do custo (04/12/2026): o item guarda o aviso; sem ele, o campo nem existe.
+eq(congelado.verbaPassaDoCusto, undefined, "verba abaixo do custo: sem o aviso no item");
+const congeladoAcima = congelarItem({
+  ...entradaCongelada,
+  reforma: { ...entradaCongelada.reforma, resultado: { ...entradaCongelada.reforma.resultado, verbaPassaDoCusto: true } },
+});
+eq(congeladoAcima.verbaPassaDoCusto, true, "verba passando do custo: o item guarda o aviso");
 
 // ── 8. A filial no quadro: pode entrar? (Task 3) ──
 eq(regraDaReforma({ cbs: { aliquota: 0.9, reducao: 60 }, ibsUf: null, ibsMun: null }), "Redução 60%", "regra: redução da CBS");

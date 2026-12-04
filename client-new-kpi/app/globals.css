@@ -1139,8 +1139,13 @@ html[data-leitura="ampliada"] .selecao-vazia {
   --largura-do-codigo: 8rem;
   /* A FILIAL (01/12/2026, várias filiais): a terceira parte, depois do produto. 4.5rem com
      recuo de 4px (px-1): o título "FILIAL" da Leitura ampliada pede ~55px — com 3.5rem e o recuo
-     de 1rem dos dois lados, encostava em "CL. GIRO EST." (print do Gabriel, 01/12/2026). */
-  --largura-da-filial: 4.5rem;
+     de 1rem dos dois lados, encostava em "CL. GIRO EST." (print do Gabriel, 01/12/2026).
+     MAIS JUSTA (Gabriel, 04/12/2026: "reduzir mais o padding da coluna de filiais"): quem manda na
+     largura é o título "FILIAL" (o conteúdo, "F12", é bem menor), então ela acompanha a fonte do
+     título — 4,4× o --fs-rotulo: 48px no padrão (11px; era 72px) e 57px na Leitura ampliada
+     (13px). Medido no navegador com o recuo de 4px dos dois lados: "FILIAL" pede 45/52px e uma
+     filial de três dígitos ("F999") 42/51px. Na impressão o --fs-rotulo muda, e a coluna vai junto. */
+  --largura-da-filial: calc(var(--fs-rotulo) * 4.4);
   width: calc(18rem + var(--largura-do-codigo) + var(--largura-da-filial));
   min-width: calc(18rem + var(--largura-do-codigo) + var(--largura-da-filial));
 }
