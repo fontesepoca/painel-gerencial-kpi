@@ -73,6 +73,9 @@ export interface PropsDasAcoes {
   /** O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.2): itens e total a pagar. */
   carrinho: { itens: number; total: number };
   onVerCarrinho: () => void;
+  /** As linhas marcadas na grade para o carrinho (spec 2026-12-04-carrinho-por-selecao-design). */
+  selecionados: number;
+  onAdicionarSelecionados: () => void;
   /**
    * O modo (spec 2026-12-03-simulador-modo-compra-design): na Simulação, o Salvar e o Limpar; na
    * Compra, o carrinho e o "Importar simulação".
@@ -185,6 +188,29 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
       {/* O carrinho da pré-compra (spec 5.2): só no modo Compra, com ou sem consulta, e o resumo ao lado. */}
       {p.modo === "compra" && (
       <div className="flex h-[var(--altura-controle)] items-center gap-2">
+        {/* "ADICIONAR SELECIONADOS" (Gabriel, 04/12/2026), à esquerda do "Ver carrinho": põe de uma vez
+            as linhas marcadas na grade, depois de uma pergunta com a lista. Azul cheio com seleção, a
+            ação da vez; desabilitado sem nenhuma. */}
+        <button
+          type="button"
+          onClick={p.onAdicionarSelecionados}
+          disabled={p.selecionados === 0}
+          title={
+            p.selecionados === 0
+              ? "Marque na grade (a caixa depois de \"Verba (R$/un)\") os produtos que vão para o carrinho"
+              : "Adiciona ao carrinho as linhas marcadas na grade (pergunta antes, com a lista)"
+          }
+          className={cn(
+            BOTAO,
+            p.selecionados > 0 &&
+              "border-[var(--primary)] bg-[var(--primary)] font-semibold text-white hover:bg-[var(--primary)] hover:text-white hover:brightness-110",
+          )}
+        >
+          <span aria-hidden>🛒</span>
+          {p.selecionados === 0
+            ? "Adicionar selecionados"
+            : `Adicionar ${p.selecionados === 1 ? "1 selecionado" : `${p.selecionados} selecionados`}`}
+        </button>
         <button
           type="button"
           onClick={p.onVerCarrinho}

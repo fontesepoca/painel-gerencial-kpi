@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
 import { cn } from "@/lib/cn";
 import {
   agruparEmTermos,
   esvaziar,
+  impostosDoTermo,
   removerItem,
   removerTermo,
   resumoDoCarrinho,
@@ -19,9 +20,11 @@ import {
 import { formatarValor, formatarValor4 } from "@/lib/formato";
 
 /**
- * A tela do carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Tela cheia,
- * como a do resultado: o carrinho cresce sem limite e não cabe num quadro sem rolagem — a rolagem
- * fica aqui dentro. Um bloco por termo (fornecedor + filial + região + cenário), com as condições
+ * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
+ * metade direita da tela (Gabriel, 04/12/2026; antes era tela cheia): abre pelo "Ver carrinho" e fecha
+ * no clique fora dele (o véu sobre a grade), no "Voltar à simulação" ou no Esc. Em tela estreita
+ * (< 768px) ocupa a largura toda. O carrinho cresce sem limite e não cabe num quadro sem rolagem — a
+ * rolagem fica aqui dentro. Um bloco por termo (fornecedor + filial + região + cenário), com as condições
  * que o comprador escreve e os itens, congelados: para mudar um item, ele volta à simulação e
  * adiciona de novo.
  */
@@ -73,24 +76,87 @@ export function Carrinho({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="titulo-carrinho"
-      data-carrinho
-      className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)] text-[var(--text-primary)]"
-    >
-      <header className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-        <h2 id="titulo-carrinho" className="text-[length:var(--fs-titulo,1.125rem)] font-semibold">
-          <span aria-hidden>🛒</span> Carrinho da pré-compra
-        </h2>
-        <span className="tabular text-[var(--text-secondary)]">
-          {resumo.itens === 0
-            ? "Carrinho vazio"
-            : `${resumo.itens === 1 ? "1 item" : `${resumo.itens} itens`} · ${termos.length === 1 ? "1 termo" : `${termos.length} termos`} · Total a pagar: ${reais(resumo.total)}`}
-        </span>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <ControlesDeExibicao />
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* O VÉU sobre o resto da tela: escurece a grade (o mesmo `bg-black/50` dos quadros) e, clicado,
+          fecha o carrinho. Não é um botão de teclado: para o teclado, o Esc e o "Voltar à simulação". */}
+      <div aria-hidden className="carrinho-veu absolute inset-0 bg-black/50" onClick={onFechar} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-carrinho"
+        data-carrinho
+        // `@container`: o painel tem metade da tela, então as colunas de dentro olham a largura DELE.
+        className="carrinho-lateral @container relative flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--shadow-modal)] md:w-1/2"
+      >
+        {/* O PAINEL EM TRÊS FAIXAS (Gabriel, 04/12/2026), o desenho de carrinho lateral de loja: o
+            cabeçalho e o rodapé ficam presos, e só a lista de termos rola entre eles.
+            - Cabeçalho: o título à esquerda e o "Voltar à simulação" à direita, na mesma linha, a mais
+              alta do painel (a saída no canto de sempre); embaixo, o resumo e os controles de exibição.
+            - Rodapé: o que fecha a compra fica sempre à vista, por maior que seja a lista — o "Total a
+              pagar" (com impostos) e o "Emitir pedido" à direita, onde termina a leitura; o "Esvaziar",
+              que apaga, longe dele, à esquerda. */}
+        <header className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="titulo-carrinho" className="text-[length:var(--fs-titulo,1.125rem)] font-semibold">
+              <span aria-hidden>🛒</span> Carrinho da pré-compra
+            </h2>
+            {/* Ênfase (Gabriel, 03/12/2026): contorno azul de 2px, fundo azulado e texto azul — chama a
+                atenção sem disputar com o "Emitir pedido", que é o único azul cheio. */}
+            <button
+              type="button"
+              onClick={onFechar}
+              title="Volta à simulação (Esc)"
+              className={cn(
+                FOCO,
+                "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border-2 border-[var(--primary)] bg-[var(--primary-dim)] px-4 font-semibold whitespace-nowrap text-[var(--primary)]",
+                "hover:bg-[var(--primary-glow)]",
+              )}
+            >
+              <span aria-hidden>←</span> Voltar à simulação
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="tabular text-[var(--text-secondary)]">
+              {resumo.itens === 0
+                ? "Carrinho vazio"
+                : `${resumo.itens === 1 ? "1 item" : `${resumo.itens} itens`} · ${termos.length === 1 ? "1 termo" : `${termos.length} termos`}`}
+            </span>
+            <div className="ml-auto">
+              <ControlesDeExibicao />
+            </div>
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {termos.length === 0 ? (
+            <div className="mx-auto mt-16 max-w-xl rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
+              <p className="text-[var(--text-primary)]">O carrinho está vazio.</p>
+              <p className="mt-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
+                Preencha a qtd. negociada de um produto e use o 🛒 da grade ou o “🛒 Adicionar ao carrinho” do quadro do produto.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {termos.map((t) => (
+                <BlocoDoTermo
+                  key={t.chave}
+                  termo={t}
+                  onCondicao={(campo, valor) =>
+                    onMudar((c) => ({ ...c, condicoes: { ...c.condicoes, [t.chave]: { ...t.condicoes, ...(c.condicoes[t.chave] ?? {}), [campo]: valor } } }))
+                  }
+                  onRemoverTermo={() => {
+                    const n = t.itens.length;
+                    if (!window.confirm(`Tirar este termo do carrinho (${n === 1 ? "1 item" : `${n} itens`})? As condições escritas nele também são apagadas.`)) return;
+                    onMudar((c) => removerTermo(c, t.chave));
+                  }}
+                  onRemoverItem={(chave) => onMudar((c) => removerItem(c, chave))}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <footer className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
           <button type="button" onClick={esvaziarTudo} disabled={resumo.itens === 0} className={BOTAO} title="Tira todos os itens do carrinho">
             {/* A lixeira (Gabriel, 03/12/2026): SVG no traço dos outros ícones da casa, na cor do texto. */}
             <svg
@@ -110,76 +176,36 @@ export function Carrinho({
             </svg>
             Esvaziar
           </button>
-          {/* Ênfase (Gabriel, 03/12/2026): contorno azul de 2px, fundo azulado e texto azul — chama a
-              atenção sem disputar com o "Emitir pedido", que é o único azul cheio. À ESQUERDA dele
-              (Gabriel, mesmo dia): o Emitir é a ação final e fecha a fila, como o Consultar nos filtros. */}
-          <button
-            type="button"
-            onClick={onFechar}
-            title="Volta à simulação (Esc)"
-            className={cn(
-              FOCO,
-              "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border-2 border-[var(--primary)] bg-[var(--primary-dim)] px-4 font-semibold whitespace-nowrap text-[var(--primary)]",
-              "hover:bg-[var(--primary-glow)]",
-            )}
-          >
-            <span aria-hidden>←</span> Voltar à simulação
-          </button>
-          <button
-            type="button"
-            onClick={onEmitir}
-            disabled={resumo.itens === 0}
-            title={resumo.itens === 0 ? "O carrinho está vazio" : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"}
-            className={cn(
-              FOCO,
-              "inline-flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
-              "hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
-            )}
-          >
-            {/* A setinha do "Consultar" (FiltrosSimulador) e do "Apurar" do DRE: o mesmo desenho. */}
-            <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
-              <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
-            </svg>
-            Emitir pedido
-          </button>
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
-        {termos.length === 0 ? (
-          <div className="mx-auto mt-16 max-w-xl rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
-            <p className="text-[var(--text-primary)]">O carrinho está vazio.</p>
-            <p className="mt-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-              Preencha a qtd. negociada de um produto e use o 🛒 da grade ou o “🛒 Adicionar ao carrinho” do quadro do produto.
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {termos.map((t) => (
-              <BlocoDoTermo
-                key={t.chave}
-                termo={t}
-                onCondicao={(campo, valor) =>
-                  onMudar((c) => ({ ...c, condicoes: { ...c.condicoes, [t.chave]: { ...t.condicoes, ...(c.condicoes[t.chave] ?? {}), [campo]: valor } } }))
-                }
-                onRemoverTermo={() => {
-                  const n = t.itens.length;
-                  if (!window.confirm(`Tirar este termo do carrinho (${n === 1 ? "1 item" : `${n} itens`})? As condições escritas nele também são apagadas.`)) return;
-                  onMudar((c) => removerTermo(c, t.chave));
-                }}
-                onRemoverItem={(chave) => onMudar((c) => removerItem(c, chave))}
-              />
-            ))}
-            {termos.length > 1 && (
-              <section className="flex flex-wrap items-baseline justify-end gap-x-3 rounded-[var(--radius-lg)] border-2 border-[var(--primary)] bg-[var(--primary-dim)] px-4 py-3">
-                <span className="font-semibold">Total a pagar do carrinho ({termos.length} termos)</span>
-                <span className="tabular text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
-                  {reais(totaisDoTermo(carrinho.itens).totalNfe)}
+          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+            {resumo.itens > 0 && (
+              <p className="flex items-baseline gap-2">
+                <span className="text-[var(--text-secondary)]">
+                  Total a pagar{termos.length > 1 ? ` (${termos.length} termos)` : ""}
                 </span>
-              </section>
+                <span className="tabular text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
+                  {reais(resumo.total)}
+                </span>
+              </p>
             )}
+            <button
+              type="button"
+              onClick={onEmitir}
+              disabled={resumo.itens === 0}
+              title={resumo.itens === 0 ? "O carrinho está vazio" : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"}
+              className={cn(
+                FOCO,
+                "inline-flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
+                "hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
+              )}
+            >
+              {/* A setinha do "Consultar" (FiltrosSimulador) e do "Apurar" do DRE: o mesmo desenho. */}
+              <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
+                <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
+              </svg>
+              Emitir pedido
+            </button>
           </div>
-        )}
+        </footer>
       </div>
     </div>
   );
@@ -221,7 +247,7 @@ function BlocoDoTermo({
         </button>
       </header>
 
-      <div className="grid gap-3 px-4 py-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
+      <div className="grid gap-3 px-4 py-3 @lg:grid-cols-2 @5xl:grid-cols-[1fr_1fr_1fr_auto]">
         <CampoDeTexto rotulo="Representante" valor={c.representante} onMudar={(v) => onCondicao("representante", v)} />
         <CampoDeTexto rotulo="Prazo de pagamento" valor={c.prazo} onMudar={(v) => onCondicao("prazo", v)} />
         <CampoDeTexto rotulo="Frete / entrega" valor={c.freteEntrega} onMudar={(v) => onCondicao("freteEntrega", v)} />
@@ -282,7 +308,7 @@ function BlocoDoTermo({
             </tr>
           </tfoot>
         </table>
-        <TotalAPagar totais={totais} />
+        <TotalAPagar totais={totais} itens={termo.itens} />
       </div>
     </section>
   );
@@ -293,7 +319,10 @@ function BlocoDoTermo({
  * total bruto (qtd. comprada × custo) + ST + IPI, as mesmas contas do termo impresso. ST e IPI como
  * na NF-e de hoje. Verba e créditos não entram: não abatem a nota.
  */
-function TotalAPagar({ totais }: { totais: ReturnType<typeof totaisDoTermo> }) {
+function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTermo>; itens: readonly ItemDoCarrinho[] }) {
+  // Os impostos decompostos (Gabriel, 04/12/2026) só aparecem ao clicar: fechado, o bloco fica como era.
+  const [verImpostos, setVerImpostos] = useState(false);
+  const idDosImpostos = useId();
   const parcela = (rotulo: string, valor: number) => (
     <>
       <dt className="text-[var(--text-secondary)]">{rotulo}</dt>
@@ -301,15 +330,90 @@ function TotalAPagar({ totais }: { totais: ReturnType<typeof totaisDoTermo> }) {
     </>
   );
   return (
-    <dl className="mt-3 ml-auto grid w-fit grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-1">
-      {parcela("Total bruto", totais.totalBruto)}
-      {parcela("+ ST", totais.totalSt)}
-      {parcela("+ IPI", totais.totalIpi)}
-      <dt className="mt-1 border-t-2 border-[var(--primary)] pt-1.5 font-semibold">Total a pagar</dt>
-      <dd className="tabular mt-1 border-t-2 border-[var(--primary)] pt-1.5 text-right text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
-        {reais(totais.totalNfe)}
-      </dd>
-    </dl>
+    <div className="mt-3 flex flex-wrap-reverse items-start justify-end gap-x-8 gap-y-3">
+      {verImpostos && <ImpostosDoTermoAberto id={idDosImpostos} itens={itens} />}
+      <div className="flex flex-col items-end gap-2">
+        <dl className="grid w-fit grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-1">
+          {parcela("Total bruto", totais.totalBruto)}
+          {parcela("+ ST", totais.totalSt)}
+          {parcela("+ IPI", totais.totalIpi)}
+          <dt className="mt-1 border-t-2 border-[var(--primary)] pt-1.5 font-semibold">Total a pagar</dt>
+          <dd className="tabular mt-1 border-t-2 border-[var(--primary)] pt-1.5 text-right text-[length:var(--fs-titulo,1.125rem)] font-bold text-[var(--primary)]">
+            {reais(totais.totalNfe)}
+          </dd>
+        </dl>
+        <button
+          type="button"
+          onClick={() => setVerImpostos((v) => !v)}
+          aria-expanded={verImpostos}
+          aria-controls={idDosImpostos}
+          title={verImpostos ? "Esconde os impostos do termo" : "Mostra cada imposto do termo e o total em impostos"}
+          className={BOTAO}
+        >
+          {/* A seta vira para cima com o bloco aberto: o mesmo gesto de abrir e fechar dos detalhes. */}
+          <svg
+            aria-hidden
+            viewBox="0 0 12 12"
+            className={cn("size-3 shrink-0 transition-transform motion-reduce:transition-none", verImpostos && "rotate-180")}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2.5 4.5 6 8l3.5-3.5" />
+          </svg>
+          {verImpostos ? "Ocultar impostos" : "Ver impostos"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * OS IMPOSTOS DO TERMO, DECOMPOSTOS (Gabriel, 04/12/2026): todos os da NF-e, só das unidades
+ * compradas (`impostosDoTermo`, sp38). Em dois grupos, porque não pesam igual no bolso: ST e IPI
+ * SOMAM ao preço (já estão no "Total a pagar" ao lado); ICMS, PIS, COFINS, CBS e IBS já estão
+ * DENTRO dele, destacados na nota. Embaixo, o total em impostos.
+ */
+function ImpostosDoTermoAberto({ id, itens }: { id: string; itens: readonly ItemDoCarrinho[] }) {
+  const imp = impostosDoTermo(itens);
+  const linha = (rotulo: string, valor: number) => (
+    <>
+      <dt className="pl-3 text-[var(--text-secondary)]">{rotulo}</dt>
+      <dd className="tabular text-right">{reais(valor)}</dd>
+    </>
+  );
+  const grupo = (titulo: string) => (
+    <dt className="col-span-2 mt-1 text-[length:var(--fs-apoio)] font-semibold text-[var(--text-primary)] first:mt-0">{titulo}</dt>
+  );
+  return (
+    <section
+      id={id}
+      aria-label="Impostos do termo"
+      className="min-w-[16rem] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3"
+    >
+      <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1">
+        {grupo("Somam ao preço")}
+        {linha("ST", imp.st)}
+        {linha("IPI", imp.ipi)}
+        {grupo("Já estão no preço")}
+        {linha("ICMS", imp.icms)}
+        {linha("PIS", imp.pis)}
+        {linha("COFINS", imp.cofins)}
+        {linha("CBS", imp.cbs)}
+        {linha("IBS estadual", imp.ibsUf)}
+        {linha("IBS municipal", imp.ibsMun)}
+        <dt className="mt-1 border-t-2 border-[var(--border-strong)] pt-1.5 font-semibold">Total em impostos</dt>
+        <dd className="tabular mt-1 border-t-2 border-[var(--border-strong)] pt-1.5 text-right font-bold">{reais(imp.total)}</dd>
+      </dl>
+      {imp.semDecomposicao > 0 && (
+        <p className="mt-2 max-w-[22rem] text-[length:var(--fs-apoio)] text-[var(--warning)]">
+          {imp.semDecomposicao === 1 ? "1 item entrou" : `${imp.semDecomposicao} itens entraram`} no carrinho antes desta conta: dele
+          {imp.semDecomposicao === 1 ? "" : "s"} só contam o ST e o IPI. Adicione de novo pela grade para ver o resto.
+        </p>
+      )}
+    </section>
   );
 }
 

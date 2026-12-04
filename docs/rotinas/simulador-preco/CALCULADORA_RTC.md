@@ -666,19 +666,38 @@ pré-compra:
    **Check verde** (Gabriel, 03/12/2026): a linha cuja filial já está no carrinho ganha um ✓ verde
    (`--positive`) no canto do 🛒; clicar de novo pergunta e substitui. Se a linha mudou e não calcula
    mais, fica só o 🛒 apagado com o ✓, sem botão: o item guardado continua no carrinho.
+   **Seleção no lugar do 🛒** (Gabriel, 04/12/2026; spec
+   `docs/superpowers/specs/2026-12-04-carrinho-por-selecao-design.md`, sp39): na mesma coluna, o 🛒
+   virou um **checkbox** (fora do Tab, só na linha que pode entrar), com o ✓ verde ao lado quando já
+   está no carrinho. O título da coluna, **"Adicionar ao carrinho"** (dica "Clique aqui para adicionar
+   todos"), tem embaixo o **"marcar todos"** das linhas desta página que podem
+   entrar (meio marcado com parte delas). A barra de ações ganhou **"Adicionar N selecionados"**, à
+   esquerda do "Ver carrinho": pergunta com a lista (produto, filial, qtd., bonif. e quantos
+   substituem) [Voltar à simulação] [Adicionar] e põe todos de uma vez; depois a seleção zera e as
+   linhas ficam com o ✓. A seleção vale entre páginas até o F5 (trocar de modo zera); a linha marcada
+   acompanha as edições e sai sozinha se deixar de poder entrar. A pergunta de um item só do 🛒 saiu.
 2. **O item é congelado**: guarda os números da tela no momento (`lib/carrinho.ts`, `congelarItem`).
    Mudar a simulação depois não mexe nele. Para mudar, adiciona de novo e o novo substitui (mesma chave
    da linha, com a ocorrência).
 3. **"Ver carrinho"** no cabeçalho do resultado, com `N itens · Total a pagar: R$`: o total **com
    impostos** (bruto + ST + IPI; Gabriel, 03/12/2026: "a ideia central é ver o total do pedido a pagar
    com impostos" — antes era só Σ qtd. negociada × custo). O mesmo total no topo da tela do carrinho
-   e no cabeçalho de cada termo ("a pagar R$ …"). A tela do carrinho é tela cheia: um bloco por termo
+   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral na metade direita** da tela (04/12/2026; antes, tela cheia), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
    (fornecedor + filial + região + cenário), com a **filial no selo amarelo** (o mesmo do quadro),
    representante, prazo, frete/entrega e validade (padrão: hoje até o fim do mês), e os itens.
    **Abaixo dos itens, a discriminação do total a pagar** (Gabriel, 03/12/2026): total bruto + ST +
    IPI = total a pagar, o total da NF-e do termo (`totalNfe`, sp34), com ST e IPI como na NF-e de
-   hoje; verba e créditos não abatem a nota e não entram. Com mais de um termo, o total a pagar do
-   carrinho inteiro fica no fim da tela.
+   hoje; verba e créditos não abatem a nota e não entram. O total a pagar do
+   carrinho inteiro fica no rodapé. O painel tem três faixas (04/12/2026): o cabeçalho preso, com o
+   título e o "Voltar à simulação" na linha de cima (à direita) e o resumo e os controles de exibição
+   embaixo; a lista de termos, que é a única parte que rola; e o rodapé preso, com o "Esvaziar" à
+   esquerda e o "Total a pagar" do carrinho e o "Emitir pedido" à direita, sempre à vista.
+   **"Ver impostos"** em cada termo (04/12/2026, abre e fecha ao clicar): decompõe todos os impostos da
+   NF-e, só das unidades compradas — ST e IPI ("somam ao preço") e ICMS, PIS, COFINS, CBS, IBS
+   estadual e municipal ("já estão no preço") — e o **total em impostos**. ICMS, PIS e COFINS são os
+   da nota no cenário (o crédito da Reforma sem o fator da bonificação, guardados no item); CBS e IBS
+   saem da alíquota efetiva sobre a base de entrada do simulador (preço × (1 + IPI% + frete%) − ICMS −
+   PIS − COFINS). Item que entrou no carrinho antes disto mostra só ST e IPI, com aviso.
 4. **"Emitir pedido"** abre `/simulador-preco/termo` numa aba nova: um Termo por folha A4, fiel ao
    modelo do docx, e a impressão abre sozinha (imprimir ou salvar em PDF pelo navegador). As partes
    (razão social, CNPJ, IE, endereço) vêm da API nova `GET /api/simulador-preco/partes` (sp36,
@@ -706,7 +725,7 @@ e o **"Importar simulação"**, que lista as salvas das filiais e regiões da te
 (pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
 `lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
 
-Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47) e sp37 (modo Compra, 12). Peças: `lib/carrinho.ts`,
+Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47), sp37 (modo Compra, 12), sp38 (impostos do termo, 20) e sp39 (seleção da grade, 16). Peças: `lib/carrinho.ts`,
 `lib/carrinhoDaTela.ts`, `lib/termoDeNegociacao.ts`, `hooks/useCarrinho.ts`, `Carrinho.tsx`,
 `TermoDeNegociacao.tsx`, a rota `app/simulador-preco/termo`; na API, `PartesFiliais` e
 `PartesFornecedores` em `SimuladorPrecoQueries`, `ParteDoTermo` e o endpoint `partes`.

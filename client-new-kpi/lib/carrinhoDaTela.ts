@@ -1,7 +1,14 @@
 import { congelarItem, motivoParaNaoEntrar, type EntradaDoItem, type ItemDoCarrinho } from "@/lib/carrinho";
-import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
-import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
-import type { AliquotaRtc, CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
+import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import {
+  calcular,
+  percentuaisEfetivos,
+  precoEfetivo,
+  stEfetivo,
+  type LinhaCalculada,
+  type PercentuaisDaLinha,
+} from "@/lib/simuladorPreco";
+import type { AjusteDaLinha, AliquotaRtc, CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
  * A ponte entre o quadro do produto e o carrinho (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.1):
@@ -32,6 +39,26 @@ export interface PedidoDaLinha {
   percentuais: PercentuaisDaLinha;
   reforma: ReformaDaLinha;
   campos: CamposDaReforma | undefined;
+}
+
+/**
+ * O pedido de uma linha da grade, ou nulo se ela não pode entrar no carrinho (sem qtd. negociada, sem
+ * preço novo…). É a MESMA conta que a linha faz para as próprias células (`Linha` em
+ * TabelaSimulador.tsx): o "marcar todos" da página usa esta, sem depender de cada linha avisar.
+ */
+export function pedidoDaLinha(e: {
+  chave: string;
+  produto: ProdutoSimulado;
+  ajuste: AjusteDaLinha | undefined;
+  campos: CamposDaReforma | undefined;
+  contexto: ContextoReforma;
+}): PedidoDaLinha | null {
+  const { produto: p, ajuste } = e;
+  const percentuais = percentuaisEfetivos(p, ajuste);
+  const linha = calcular(precoEfetivo(p, ajuste), percentuais, stEfetivo(p, ajuste));
+  const reforma = reformaDaLinha({ produto: p, linha, percentuais, st: stEfetivo(p, ajuste), campos: e.campos }, e.contexto);
+  if (motivoParaNaoEntrar(e.campos, reforma) !== null) return null;
+  return { chave: e.chave, produto: p, linha, percentuais, reforma, campos: e.campos };
 }
 
 /** O item congelado, ou o motivo de a filial não poder entrar. */

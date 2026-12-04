@@ -7,22 +7,28 @@ import type { ItemDoCarrinho } from "@/lib/carrinho";
 /** Foco de teclado visível, o mesmo anel do quadro do produto. */
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+const TH = "px-2 py-1.5 text-center font-medium text-[var(--text-secondary)]";
+const TD = "px-2 py-1.5";
 
 /**
- * A pergunta do 🛒 da linha da grade (Gabriel, 03/12/2026): "Deseja adicionar X unidades do produto
- * X ao carrinho para filial X?" [Adicionar] [Voltar à simulação]. É um `<dialog>` com `showModal`,
- * como o quadro do produto: o navegador prende o foco e o Esc vale "Voltar à simulação". O foco
- * começa no Adicionar, então o Enter confirma.
+ * A pergunta do "Adicionar selecionados" (spec 2026-12-04-carrinho-por-selecao-design): a lista do que
+ * vai entrar — produto, filial e quantidades — e quantos substituem itens que já estão no carrinho.
+ * [Voltar à simulação] [Adicionar]. Substitui a pergunta de um item só do 🛒 (03/12/2026).
+ *
+ * É um `<dialog>` com `showModal`, como o quadro do produto: o navegador prende o foco e o Esc vale
+ * "Voltar à simulação". O foco começa no Adicionar, então o Enter confirma. Com muitos itens, a LISTA
+ * rola por dentro (a exceção ao quadro sem rolagem: ela não tem tamanho fixo); a pergunta e os
+ * botões ficam sempre à vista.
  */
 export function ConfirmacaoDoCarrinho({
-  item,
-  jaEsta,
+  itens,
+  noCarrinho,
   onAdicionar,
   onVoltar,
 }: {
-  item: ItemDoCarrinho;
-  /** O mesmo produto, filial e região já está no carrinho: o novo substitui. */
-  jaEsta: boolean;
+  itens: readonly ItemDoCarrinho[];
+  /** As chaves que já estão no carrinho: o item novo substitui o de lá. */
+  noCarrinho: ReadonlySet<string>;
   onAdicionar: () => void;
   onVoltar: () => void;
 }) {
@@ -35,11 +41,8 @@ export function ConfirmacaoDoCarrinho({
     adicionar.current?.focus();
   }, []);
 
-  const unidades = `${QTD.format(item.qtdComprada)} ${item.qtdComprada === 1 ? "unidade" : "unidades"}`;
-  const bonificadas =
-    item.qtdBonificada > 0
-      ? ` (+${QTD.format(item.qtdBonificada)} ${item.qtdBonificada === 1 ? "bonificada" : "bonificadas"})`
-      : "";
+  const n = itens.length;
+  const substituem = itens.filter((i) => noCarrinho.has(i.chave)).length;
 
   return (
     <dialog
@@ -49,25 +52,53 @@ export function ConfirmacaoDoCarrinho({
         e.preventDefault();
         onVoltar();
       }}
-      className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50"
+      className="m-auto w-[min(48rem,calc(100vw-2rem))] rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50"
     >
       <div className="flex flex-col gap-4 px-5 py-4">
         <p id={idTexto} className="leading-relaxed">
-          Deseja adicionar <strong className="tabular">{unidades}</strong>
-          {bonificadas} do produto{" "}
-          <strong>
-            <span className="tabular">{item.codProd}</span> · {item.descricao}
-          </strong>{" "}
-          ao carrinho para a{" "}
-          {/* A filial no selo amarelo, o mesmo do quadro do produto. */}
-          <span className="tabular inline-block rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-1.5 font-bold whitespace-nowrap text-[var(--warning)]">
-            Filial {item.codFilial.trim()}
-          </span>
-          ?
+          Deseja adicionar <strong className="tabular">{n === 1 ? "1 produto" : `${n} produtos`}</strong> ao carrinho?
         </p>
-        {jaEsta && (
+        <div className="max-h-[min(24rem,55dvh)] overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-[var(--border)]">
+          <table className="w-full border-collapse text-[length:var(--fs-base)]">
+            <thead className="sticky top-0 bg-[var(--surface-2)]">
+              <tr className="border-b border-[var(--border-strong)]">
+                <th className={TH}>Cód.</th>
+                <th className={cn(TH, "text-left")}>Produto</th>
+                <th className={TH}>Filial</th>
+                <th className={TH}>Qtd.</th>
+                <th className={TH}>Bonif.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {itens.map((i) => (
+                <tr key={i.chave} className="border-b border-[var(--border)] last:border-b-0">
+                  <td className={cn(TD, "tabular text-center")}>{i.codProd}</td>
+                  <td className={TD}>
+                    {i.descricao}
+                    {noCarrinho.has(i.chave) && (
+                      <span className="ml-2 text-[length:var(--fs-apoio)] whitespace-nowrap text-[var(--text-secondary)]">
+                        (substitui o do carrinho)
+                      </span>
+                    )}
+                  </td>
+                  <td className={cn(TD, "text-center")}>
+                    {/* A filial no selo amarelo, o mesmo do quadro do produto e do carrinho. */}
+                    <span className="tabular inline-block rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-1.5 font-bold whitespace-nowrap text-[var(--warning)]">
+                      Filial {i.codFilial.trim()}
+                    </span>
+                  </td>
+                  <td className={cn(TD, "tabular text-right")}>{QTD.format(i.qtdComprada)}</td>
+                  <td className={cn(TD, "tabular text-right")}>{i.qtdBonificada > 0 ? QTD.format(i.qtdBonificada) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {substituem > 0 && (
           <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-            Já está no carrinho: substitui o anterior.
+            {substituem === 1
+              ? "1 deles já está no carrinho: o novo substitui o anterior."
+              : `${substituem} deles já estão no carrinho: os novos substituem os anteriores.`}
           </p>
         )}
         <div className="flex justify-end gap-3">

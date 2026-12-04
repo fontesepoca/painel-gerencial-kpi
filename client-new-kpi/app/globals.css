@@ -2322,6 +2322,28 @@ html[data-tema="claro"] .cartao-login {
   .painel-de-modulo { animation: none; }
 }
 
+/* O carrinho da pré-compra como painel lateral (04/12/2026): entra deslizando da direita, e o véu
+   aparece junto. Só posição e opacidade, sem cor: vale igual nos dois temas. Sem movimento para
+   quem pediu menos movimento. */
+@keyframes carrinho-entra {
+  from { transform: translateX(2rem); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes carrinho-veu-entra {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.carrinho-lateral {
+  animation: carrinho-entra var(--dur-fast) ease-out;
+}
+.carrinho-veu {
+  animation: carrinho-veu-entra var(--dur-fast) ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carrinho-lateral,
+  .carrinho-veu { animation: none; }
+}
+
 /* GRUPOS QUE ENCOLHEM E COLUNAS ESCOLHIDAS (specs 2026-12-02-simulador-grupos-recolhiveis e
    2026-12-03-simulador-escolher-colunas): desde 03/12/2026 a regra que esconde as colunas é montada
    pela tela (`cssDasColunas`, lib/colunasDaGrade.ts, num <style> junto da tabela), pelas posições
