@@ -17,4 +17,7 @@ public class ParteDoTermo
     public string? Cep { get; init; }
     public string? Cidade { get; init; }
     public string? Uf { get; init; }
+
+    /// <summary>Só do fornecedor: os dias de PRAZO1..PRAZO6, "30/60/90". A filial deixa nulo.</summary>
+    public string? PrazoPagamento { get; init; }
 }

@@ -82,7 +82,10 @@ export function useCarrinho(baseId: string | null, matricula: number | null) {
   const mudar = useCallback(
     (mudanca: (atual: Carrinho) => Carrinho) => {
       if (chave === null) return;
-      gravar(chave, mudanca(ler(chave)));
+      const atual = ler(chave);
+      const novo = mudanca(atual);
+      // Nada mudou (o mesmo objeto): não regrava nem avisa as outras telas.
+      if (novo !== atual) gravar(chave, novo);
     },
     [chave],
   );

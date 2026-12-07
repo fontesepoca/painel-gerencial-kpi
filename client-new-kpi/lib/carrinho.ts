@@ -1,4 +1,4 @@
-import { ZERO, de, multiplicar, paraNumero, somar, type Decimal } from "@/lib/decimalExato";
+import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar, subtrair, type Decimal } from "@/lib/decimalExato";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
 import type { CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
@@ -67,6 +67,20 @@ export interface ItemDoCarrinho {
   custoNet: number;
   /** Créditos (ICMS + PIS/COFINS + CBS + IBS) em R$ por unidade média. */
   creditoUnit: number;
+  /**
+   * ICMS, PIS e COFINS da NF-e NO CENÁRIO, em R$ por unidade COMPRADA (04/12/2026, para decompor os
+   * impostos do termo) — ver {@link impostosDaNota}. Opcionais: um item que entrou no carrinho antes
+   * disto não os tem, e o termo dele mostra só o ST e o IPI ({@link ImpostosDoTermo.semDecomposicao}).
+   */
+  icmsUnit?: number;
+  pisUnit?: number;
+  cofinsUnit?: number;
+  /**
+   * A verba chegou ao custo ou passou dele quando o item entrou (04/12/2026): o custo líquido foi ao
+   * piso de R$ 0,01. O carrinho avisa; o termo, que vai para o fornecedor, não. Opcional: os itens
+   * de antes não o têm.
+   */
+  verbaPassaDoCusto?: boolean;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -109,7 +123,7 @@ export interface EntradaDoItem {
     | "percFreteFobEnt"
   > & { numRegiao?: number | null };
   campos: CamposDaReforma | undefined;
-  linha: Pick<LinhaCalculada, "vlUltPCompra" | "vlIpi" | "vlSt">;
+  linha: Pick<LinhaCalculada, "vlUltPCompra" | "vlIpi" | "vlSt" | "vlPisEnt" | "vlCofinsEnt">;
   /**
    * Os percentuais que VALEM na linha (os editados no quadro ou na grade, senão os do SQL): os mesmos
    * que entraram no `calcular` da `linha` — o termo não pode mostrar uma alíquota e um NET de outra
@@ -167,11 +181,59 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     efetivaIbsUf: n0(r.efetivaIbsUf),
     efetivaIbsMun: n0(r.efetivaIbsMun),
     custoNet: n0(r.custoNet),
+    ...(r.verbaPassaDoCusto ? { verbaPassaDoCusto: true } : {}),
     creditoUnit: paraNumero(
       [r.creditoIcms, r.creditoPisCofins, r.creditoCbs, r.creditoIbs].reduce<Decimal>((s, v) => somar(s, de(n0(v))), ZERO),
     ),
+    ...impostosDaNota({
+      creditoIcms: n0(r.creditoIcms),
+      creditoPisCofins: n0(r.creditoPisCofins),
+      vlPisEnt: n0(linha.vlPisEnt),
+      vlCofinsEnt: n0(linha.vlCofinsEnt),
+      qtdComprada: n0(c?.qtdComprada),
+      qtdBonificada: n0(c?.qtdBonificada),
+      bonifGeraCredito: c?.bonifGeraCredito ?? false,
+    }),
   };
 }
+
+/**
+ * O ICMS, o PIS e o COFINS da NF-e, em R$ por unidade COMPRADA, a partir dos créditos da Reforma
+ * (sp38). O crédito de cada um já é o valor de hoje × o fator do cenário (ICMS/ST; PIS/COFINS ativo
+ * ou não) × o **fator da bonificação** (comprada ÷ total, quando a bonificada não gera crédito —
+ * `precoReforma.ts`, D16). Desfazer este último devolve o imposto da nota de uma unidade comprada,
+ * no cenário: em 2033 o ICMS é zero, e a decomposição não soma ICMS de hoje com IBS de amanhã.
+ * O PIS/COFINS vem num crédito só e se reparte na proporção do PIS e do COFINS de hoje.
+ */
+export function impostosDaNota(e: {
+  creditoIcms: number;
+  creditoPisCofins: number;
+  vlPisEnt: number;
+  vlCofinsEnt: number;
+  qtdComprada: number;
+  qtdBonificada: number;
+  bonifGeraCredito: boolean;
+}): { icmsUnit: number; pisUnit: number; cofinsUnit: number } {
+  const qc = de(e.qtdComprada);
+  const total = somar(qc, de(e.qtdBonificada));
+  // ÷ fator = × total ÷ comprada; com fator 1 (gera crédito, ou sem bonificada) fica como está.
+  const semFator = (credito: number): Decimal =>
+    e.bonifGeraCredito || e.qtdBonificada <= 0 || e.qtdComprada <= 0
+      ? de(credito)
+      : dividirArredondando(multiplicar(de(credito), total), qc, CASAS);
+  const pisCofins = semFator(e.creditoPisCofins);
+  const hoje = somar(de(e.vlPisEnt), de(e.vlCofinsEnt));
+  // Sem PIS e COFINS de hoje para repartir (não deveria haver crédito), tudo fica no COFINS: nada se perde.
+  const pis = e.vlPisEnt > 0 && e.vlPisEnt + e.vlCofinsEnt > 0 ? dividirArredondando(multiplicar(pisCofins, de(e.vlPisEnt)), hoje, CASAS) : ZERO;
+  return {
+    icmsUnit: paraNumero(semFator(e.creditoIcms)),
+    pisUnit: paraNumero(pis),
+    cofinsUnit: paraNumero(subtrair(pisCofins, pis)),
+  };
+}
+
+/** As casas das contas por unidade: as do simulador (`CASAS_DO_CALCULO`). */
+const CASAS = 6;
 
 /** Os itens novos por cima; a mesma chave SUBSTITUI (o item é congelado: adicionar de novo é o jeito de mudar). */
 export function adicionarItens(c: Carrinho, novos: readonly ItemDoCarrinho[]): { carrinho: Carrinho; substituidos: number } {
@@ -218,6 +280,45 @@ const dataIso = (d: Date) => `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)
 export function condicoesPadrao(agora: Date): CondicoesDoTermo {
   const fimDoMes = new Date(agora.getFullYear(), agora.getMonth() + 1, 0);
   return { representante: "", prazo: "", freteEntrega: "", validadeInicio: dataIso(agora), validadeFim: dataIso(fimDoMes) };
+}
+
+/**
+ * O prazo de pagamento do cadastro do fornecedor (o plano de pagamento ou o PRAZO1..PRAZO6; Gabriel,
+ * 04/12/2026) como o termo o escreve. A API manda os dias separados por "/":
+ * "30/60/90" → "30/60/90 dias". O dia 0 é à vista (escolha do Gabriel): "0" → "À vista",
+ * "0/14" → "À vista e 14 dias". Sem cadastro → vazio.
+ */
+export function prazoDoCadastro(prazo: string | null | undefined): string {
+  const dias = (prazo ?? "")
+    .split("/")
+    .map((d) => d.trim())
+    .filter((d) => d !== "");
+  if (dias.length === 0) return "";
+  const aVista = dias.some((d) => Number(d) === 0);
+  const aPrazo = dias.filter((d) => Number(d) !== 0);
+  if (aPrazo.length === 0) return "À vista";
+  const texto = `${aPrazo.join("/")} dias`;
+  return aVista ? `À vista e ${texto}` : texto;
+}
+
+/**
+ * "Preenchido e editável" (Gabriel, 04/12/2026): o termo que ainda não tem condições gravadas ganha
+ * as condições padrão com o prazo do cadastro do fornecedor. Só UMA vez — depois a entrada existe e
+ * o que o comprador escrever (ou apagar) fica. Fornecedor sem prazo cadastrado não grava nada. Sem
+ * mudança, devolve o MESMO carrinho (o chamador não regrava nem entra em laço).
+ */
+export function preencherPrazosDoCadastro(c: Carrinho, prazos: ReadonlyMap<number, string | null>, agora: Date): Carrinho {
+  let novas: Record<string, CondicoesDoTermo> | null = null;
+  for (const i of c.itens) {
+    if (i.codFornec === null) continue;
+    const chave = chaveDoTermo(i);
+    if (c.condicoes[chave] !== undefined || novas?.[chave] !== undefined) continue;
+    const prazo = prazoDoCadastro(prazos.get(i.codFornec));
+    if (!prazo) continue;
+    novas ??= { ...c.condicoes };
+    novas[chave] = { ...condicoesPadrao(agora), prazo };
+  }
+  return novas ? { ...c, condicoes: novas } : c;
 }
 
 export interface TermoAgrupado {
@@ -302,6 +403,96 @@ export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
     bonificacaoValor: paraNumero(bonificacao),
     verbas: paraNumero(verbas),
     creditos: paraNumero(creditos),
+  };
+}
+
+/**
+ * A parte sobre a base, em % (o % ao lado dos totais do carrinho; Gabriel, 04/12/2026): 1.500 de
+ * 20.000 = 7,5. Base zero ou negativa → nulo (a tela não mostra o %). Arredondar só na exibição.
+ */
+export function percentualDe(parte: number, base: number): number | null {
+  if (!(base > 0)) return null;
+  return (parte / base) * 100;
+}
+
+/** Os impostos de um termo, em R$, só sobre as unidades COMPRADAS (Gabriel, 04/12/2026). */
+export interface ImpostosDoTermo {
+  /** Somam ao preço (estão no "Total a pagar"). */
+  st: number;
+  ipi: number;
+  /** Já estão dentro do preço (destacados na nota). */
+  icms: number;
+  pis: number;
+  cofins: number;
+  cbs: number;
+  ibsUf: number;
+  ibsMun: number;
+  /** Todos acima. */
+  total: number;
+  /** Itens que entraram antes da decomposição: deles só contam o ST e o IPI. */
+  semDecomposicao: number;
+}
+
+type ItemParaImpostos = Pick<
+  ItemDoCarrinho,
+  "qtdComprada" | "custoCompra" | "percIpi" | "percFreteFob" | "vlIpi" | "vlSt" | "efetivaCbs" | "efetivaIbsUf" | "efetivaIbsMun"
+> &
+  Partial<Pick<ItemDoCarrinho, "icmsUnit" | "pisUnit" | "cofinsUnit">>;
+
+const numero = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * OS IMPOSTOS DO TERMO, DECOMPOSTOS (Gabriel, 04/12/2026; sp38): todos os da NF-e, só das unidades
+ * compradas — o mesmo recorte do "Total a pagar".
+ *
+ * - ST e IPI: os R$ por unidade de hoje, como no total a pagar.
+ * - ICMS, PIS e COFINS: os da nota no cenário ({@link impostosDaNota}).
+ * - CBS e IBS: a alíquota efetiva do cenário sobre a mesma base de entrada do simulador (`precoReforma.ts`,
+ *   V), por unidade comprada: preço × (1 + IPI% + frete%) − ICMS − PIS − COFINS.
+ */
+export function impostosDoTermo(itens: readonly ItemParaImpostos[]): ImpostosDoTermo {
+  let st = ZERO;
+  let ipi = ZERO;
+  let icms = ZERO;
+  let pis = ZERO;
+  let cofins = ZERO;
+  let cbs = ZERO;
+  let ibsUf = ZERO;
+  let ibsMun = ZERO;
+  let semDecomposicao = 0;
+  for (const i of itens) {
+    const qc = de(n0(i.qtdComprada));
+    st = somar(st, multiplicar(qc, de(n0(i.vlSt))));
+    ipi = somar(ipi, multiplicar(qc, de(n0(i.vlIpi))));
+    if (!numero(i.icmsUnit) || !numero(i.pisUnit) || !numero(i.cofinsUnit)) {
+      semDecomposicao++;
+      continue;
+    }
+    const icmsUn = de(i.icmsUnit);
+    const pisUn = de(i.pisUnit);
+    const cofinsUn = de(i.cofinsUnit);
+    icms = somar(icms, multiplicar(qc, icmsUn));
+    pis = somar(pis, multiplicar(qc, pisUn));
+    cofins = somar(cofins, multiplicar(qc, cofinsUn));
+    const acrescimos = porCento(somar(de(n0(i.percIpi)), de(n0(i.percFreteFob))));
+    const baseUn = subtrair(subtrair(subtrair(multiplicar(de(n0(i.custoCompra)), somar(de(1), acrescimos)), icmsUn), pisUn), cofinsUn);
+    const base = multiplicar(qc, baseUn);
+    cbs = somar(cbs, multiplicar(base, porCento(de(n0(i.efetivaCbs)))));
+    ibsUf = somar(ibsUf, multiplicar(base, porCento(de(n0(i.efetivaIbsUf)))));
+    ibsMun = somar(ibsMun, multiplicar(base, porCento(de(n0(i.efetivaIbsMun)))));
+  }
+  const total = [st, ipi, icms, pis, cofins, cbs, ibsUf, ibsMun].reduce((s, v) => somar(s, v), ZERO);
+  return {
+    st: paraNumero(st),
+    ipi: paraNumero(ipi),
+    icms: paraNumero(icms),
+    pis: paraNumero(pis),
+    cofins: paraNumero(cofins),
+    cbs: paraNumero(cbs),
+    ibsUf: paraNumero(ibsUf),
+    ibsMun: paraNumero(ibsMun),
+    total: paraNumero(total),
+    semDecomposicao,
   };
 }
 

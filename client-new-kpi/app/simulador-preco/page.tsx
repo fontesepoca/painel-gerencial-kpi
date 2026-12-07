@@ -9,18 +9,21 @@ import {
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { Carrinho } from "@/components/simulador-preco/Carrinho";
 import { useCarrinho } from "@/hooks/useCarrinho";
-import { adicionarItens, resumoDoCarrinho, type ItemDoCarrinho } from "@/lib/carrinho";
+import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
+import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
+import { RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
 import { itemParaOCarrinho, type PedidoDaLinha } from "@/lib/carrinhoDaTela";
+import {
+  SELECAO_VAZIA,
+  atualizarLinha,
+  marcarLinha,
+  marcarPagina,
+  type SelecaoDoCarrinho,
+} from "@/lib/selecaoDoCarrinho";
+import type { SelecaoNaGrade } from "@/components/simulador-preco/TabelaSimulador";
 import { ConfirmacaoDoCarrinho } from "@/components/simulador-preco/ConfirmacaoDoCarrinho";
 import { InterruptorDoModo } from "@/components/simulador-preco/InterruptorDoModo";
-import {
-  COMPRA_VAZIA,
-  edicoesNaCompra,
-  importarSimulacao,
-  simulacoesParaImportar,
-  type EdicoesDaCompra,
-  type ModoDoSimulador,
-} from "@/lib/modoCompra";
+import type { ModoDoSimulador } from "@/lib/modoCompra";
 import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
@@ -106,9 +109,10 @@ const BOTAO =
   FOCO;
 
 /** Os botões da paginação, mais baixos: moram na linha fina de informações (30/11/2026). */
+// Os botões de página na forma dos botões do cabeçalho do DRE (04/12/2026): canto pequeno, borda fina.
 const BOTAO_PAGINA =
-  "h-7 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-2 text-[var(--text-secondary)] " +
-  "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 " +
+  "rounded-[var(--radius-sm)] border border-[var(--border)] px-2 py-0.5 text-[var(--text-secondary)] " +
+  "enabled:hover:border-[var(--border-strong)] enabled:hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 " +
   FOCO;
 
 /** O que está aberto no quadro: um produto da consulta, um produto novo, ou nada. */
@@ -128,8 +132,6 @@ const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
 
 /** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
 const SEM_REGIOES: readonly RegiaoDaFilial[] = [];
-/** O "salvo" do modo Compra: nada — a compra abre limpa (spec 2026-12-03-simulador-modo-compra-design). */
-const NADA_SALVO = {};
 
 export default function SimuladorPrecoPage() {
   const [filtros, setFiltros] = useState<EstadoDosFiltros>({
@@ -192,21 +194,51 @@ export default function SimuladorPrecoPage() {
   /** O aviso curto depois de adicionar ao carrinho; some sozinho. `quando` reinicia o tempo num aviso igual. */
   const [aviso, setAviso] = useState<{ texto: string; quando: number } | null>(null);
   /**
-   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em Simulação. Na
-   * Compra a grade abre limpa, e as edições vão para `compra` — só na memória da aba, até o F5,
-   * sem nunca gravar por cima da simulação salva.
+   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em Simulação.
+   * UMA EDIÇÃO SÓ (Gabriel, 04/12/2026: "sincronize as edições da simulação com o modo compra"): os
+   * dois modos mostram e mudam as MESMAS edições — o salvo e o rascunho —, e o Salvar grava nos dois.
+   * Antes a Compra abria limpa, com edições só dela, e trazia a simulação pelo "Importar simulação".
+   * O que o modo muda: na Compra, o carrinho e sem produtos novos; na Simulação, os produtos novos.
    */
   const [modo, setModo] = useState<ModoDoSimulador>("simulacao");
   const emCompra = modo === "compra";
-  const [compra, setCompra] = useState<EdicoesDaCompra>(COMPRA_VAZIA);
-  /** O 🛒 da linha da grade (03/12/2026): a linha que pediu, esperando a confirmação. */
-  const [pedidoDoCarrinho, setPedidoDoCarrinho] = useState<PedidoDaLinha | null>(null);
+  /**
+   * A SELEÇÃO DA GRADE PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): as linhas
+   * marcadas, com o pedido de cada uma, e a pergunta do "Adicionar selecionados" aberta ou não.
+   */
+  const [selecao, setSelecao] = useState<SelecaoDoCarrinho>(SELECAO_VAZIA);
+  const [confirmandoSelecao, setConfirmandoSelecao] = useState(false);
+  const selecionarLinha = useCallback(
+    (chave: string, pedido: PedidoDaLinha | null) => setSelecao((s) => marcarLinha(s, chave, pedido)),
+    [],
+  );
+  const atualizarSelecao = useCallback(
+    (chave: string, pedido: PedidoDaLinha | null) => setSelecao((s) => atualizarLinha(s, chave, pedido)),
+    [],
+  );
+  const marcarPaginaToda = useCallback(
+    (pedidos: PedidoDaLinha[], marcar: boolean) => setSelecao((s) => marcarPagina(s, pedidos, marcar)),
+    [],
+  );
+  const marcadas = useMemo(() => new Set(selecao.keys()), [selecao]);
   /** A tela do carrinho (tela cheia, spec 5.3). */
   const [vendoCarrinho, setVendoCarrinho] = useState(false);
   const resumoCarrinho = useMemo(() => resumoDoCarrinho(carrinho), [carrinho]);
   /** As linhas que já estão no carrinho (a chave do item é a chave da linha na tela): o check verde. */
   const chavesNoCarrinho = useMemo(() => new Set(carrinho.itens.map((i) => i.chave)), [carrinho]);
   const fecharCarrinho = useCallback(() => setVendoCarrinho(false), []);
+  /**
+   * O PRAZO DE PAGAMENTO DO CADASTRO (Gabriel, 04/12/2026: "preenchido e editável"): os fornecedores
+   * do carrinho vêm da API com o prazo da PCFORNEC, e o termo que ainda não tem condições ganha esse
+   * prazo UMA vez — depois o comprador muda à vontade no carrinho. Falhou a API: o campo fica vazio.
+   */
+  const partesDoCarrinho = usePartesDoTermo(usuario?.base.id ?? null, carrinho, carrinhoPronto);
+  useEffect(() => {
+    const fornecedores = partesDoCarrinho.data?.fornecedores;
+    if (!fornecedores) return;
+    const prazos = new Map(fornecedores.map((f) => [Number(f.codigo), f.prazoPagamento] as const));
+    mudarCarrinho((c) => preencherPrazosDoCadastro(c, prazos, new Date()));
+  }, [partesDoCarrinho.data, mudarCarrinho]);
   useEffect(() => {
     if (aviso === null) return;
     const t = window.setTimeout(() => setAviso(null), 4000);
@@ -295,13 +327,10 @@ export default function SimuladorPrecoPage() {
   };
 
   /** As edições de cada consulta da tela, e todas juntas pela chave na tela (`7|90@49555|10`). */
-  // No modo Compra, nada salvo por baixo: só as edições da compra.
+  // As mesmas nos dois modos (04/12/2026).
   const ajustesPorConsulta = useMemo(
-    () =>
-      emCompra
-        ? ajustesDasConsultas(NADA_SALVO, compra.ajustes, consultasDaTela)
-        : ajustesDasConsultas(simulacao.consultas, rascunhos, consultasDaTela),
-    [emCompra, compra.ajustes, simulacao.consultas, rascunhos, consultasDaTela],
+    () => ajustesDasConsultas(simulacao.consultas, rascunhos, consultasDaTela),
+    [simulacao.consultas, rascunhos, consultasDaTela],
   );
   const ajustes = useMemo(() => achatarNaTela(ajustesPorConsulta), [ajustesPorConsulta]);
 
@@ -314,20 +343,13 @@ export default function SimuladorPrecoPage() {
       // A chave na tela diz a consulta (filial e região) e a linha.
       const alvo = lerChaveNaTela(chave);
       if (!alvo) return;
-      if (emCompra) {
-        setCompra((c) => {
-          const daConsulta = c.ajustes[alvo.consulta] ?? {};
-          return { ...c, ajustes: { ...c.ajustes, [alvo.consulta]: trocarAjuste(daConsulta, alvo.linha, mudar(daConsulta[alvo.linha])) } };
-        });
-        return;
-      }
       setRascunhos((r) => {
         // O rascunho nasce do que estava salvo: a primeira edição parte do que a pessoa já via.
         const daConsulta = r[alvo.consulta] ?? simulacao.consultas[alvo.consulta] ?? {};
         return { ...r, [alvo.consulta]: trocarAjuste(daConsulta, alvo.linha, mudar(daConsulta[alvo.linha])) };
       });
     },
-    [simulacao.consultas, emCompra],
+    [simulacao.consultas],
   );
 
   /**
@@ -336,11 +358,8 @@ export default function SimuladorPrecoPage() {
    */
   const totaisSalvos = simulacao.totais;
   const totaisPorConsulta = useMemo(
-    () =>
-      emCompra
-        ? ajustesDasConsultas(NADA_SALVO, compra.totais, consultasDaTela)
-        : ajustesDasConsultas(totaisSalvos ?? {}, rascunhoTotais, consultasDaTela),
-    [emCompra, compra.totais, totaisSalvos, rascunhoTotais, consultasDaTela],
+    () => ajustesDasConsultas(totaisSalvos ?? {}, rascunhoTotais, consultasDaTela),
+    [totaisSalvos, rascunhoTotais, consultasDaTela],
   );
 
   /** Os campos da Reforma que valem em cada linha: os digitados com a parte dos totais por cima. */
@@ -357,16 +376,12 @@ export default function SimuladorPrecoPage() {
   /** Troca os totais de uma família de UMA consulta — no rascunho, como o `ajustar`. */
   const ajustarTotais = useCallback(
     (consulta: string, familia: number, novo: TotaisDaFamilia) => {
-      if (emCompra) {
-        setCompra((c) => ({ ...c, totais: { ...c.totais, [consulta]: trocarTotais(c.totais[consulta] ?? {}, familia, novo) } }));
-        return;
-      }
       setRascunhoTotais((r) => {
         const daConsulta = r[consulta] ?? totaisSalvos?.[consulta] ?? {};
         return { ...r, [consulta]: trocarTotais(daConsulta, familia, novo) };
       });
     },
-    [totaisSalvos, emCompra],
+    [totaisSalvos],
   );
 
   /**
@@ -586,46 +601,55 @@ export default function SimuladorPrecoPage() {
     const r = regioesDaConsulta.find((x) => x.codFilial.trim() === (codFilial ?? "").trim());
     return { numRegiao: r?.numRegiao ?? null, nomeRegiao: r?.nome ?? "" };
   };
-  /** Põe um item (do quadro ou do 🛒 da grade) e avisa; o mesmo produto, filial e região é substituído. */
-  const porNoCarrinho = (item: ItemDoCarrinho) => {
+  /** Põe os itens (do quadro ou dos selecionados da grade) e avisa; o mesmo produto, filial e região é substituído. */
+  const porNoCarrinho = (itens: readonly ItemDoCarrinho[]) => {
+    if (itens.length === 0) return;
     let substituidos = 0;
     mudarCarrinho((c) => {
-      const r = adicionarItens(c, [item]);
+      const r = adicionarItens(c, itens);
       substituidos = r.substituidos;
       return r.carrinho;
     });
+    const n = itens.length;
     setAviso({
-      texto: `1 item adicionado ao carrinho${substituidos > 0 ? " (1 substituído)" : ""}`,
+      texto:
+        `${n === 1 ? "1 item adicionado" : `${n} itens adicionados`} ao carrinho` +
+        (substituidos > 0 ? ` (${substituidos === 1 ? "1 substituído" : `${substituidos} substituídos`})` : ""),
       quando: Date.now(),
     });
   };
-  /** O item do 🛒 da grade, congelado com o cenário e a região de agora. */
-  const itemDoPedido = (p: PedidoDaLinha, agora: Date) =>
-    itemParaOCarrinho({ ...p, cenario: cenarioDoCarrinho, ...regiaoDaFilial(p.produto.codFilial), agora }).item;
-  const itemEmConfirmacao = pedidoDoCarrinho ? itemDoPedido(pedidoDoCarrinho, new Date()) : null;
+  /** Os itens das linhas marcadas, congelados com o cenário e a região de agora. */
+  const itensDaSelecao = (agora: Date) =>
+    [...selecao.values()].flatMap((p) => {
+      const item = itemParaOCarrinho({ ...p, cenario: cenarioDoCarrinho, ...regiaoDaFilial(p.produto.codFilial), agora }).item;
+      return item === null ? [] : [item];
+    });
+  const itensEmConfirmacao = confirmandoSelecao ? itensDaSelecao(new Date()) : [];
+  // O RODAPÉ DA SELEÇÃO (Gabriel, 04/12/2026): as marcadas congeladas como iriam agora, somadas pela
+  // mesma conta do carrinho e do termo. São poucas linhas por vez.
+  const itensSelecionados = selecao.size > 0 ? itensDaSelecao(new Date()) : [];
+  const totaisDaSelecao = selecao.size > 0 ? totaisDoTermo(itensSelecionados) : null;
+  /** As marcadas com a verba chegando ao custo ou passando dele: o rodapé avisa (04/12/2026). */
+  const verbaAcimaNaSelecao = itensSelecionados.filter((i) => i.verbaPassaDoCusto).length;
+  // Só no modo Compra, com o carrinho já lido do navegador. Estável entre teclas: as funções são
+  // `useCallback`, e só a seleção troca o objeto.
+  const selecaoNaGrade = useMemo<SelecaoNaGrade | undefined>(
+    () =>
+      emCompra && carrinhoPronto
+        ? { marcadas, onSelecionar: selecionarLinha, onAtualizar: atualizarSelecao, onMarcarPagina: marcarPaginaToda }
+        : undefined,
+    [emCompra, carrinhoPronto, marcadas, selecionarLinha, atualizarSelecao, marcarPaginaToda],
+  );
 
   // ── O modo (spec 2026-12-03-simulador-modo-compra-design) ──
   const trocarModo = (novo: ModoDoSimulador) => {
     setModo(novo);
-    // O "Só simulados" era a lista do outro modo; o quadro e a pergunta do 🛒 também.
+    // O "Só simulados" era a lista do outro modo; o quadro, a seleção do carrinho e a pergunta também.
     setSoSimulados(null);
     setPagina(1);
     setQuadro(null);
-    setPedidoDoCarrinho(null);
-  };
-  const paraImportar = emCompra ? simulacoesParaImportar(regioesDaConsulta, simulacao) : [];
-  const importar = (consultaEscolhida: string) => {
-    const escolhida = paraImportar.find((s) => s.consulta === consultaEscolhida);
-    if (!escolhida) return;
-    const ja = edicoesNaCompra(compra, consultaEscolhida);
-    if (ja > 0 && !window.confirm(`Substituir ${ja === 1 ? "a edição" : `as ${ja} edições`} desta compra na Filial ${escolhida.codFilial.trim()} pela simulação salva?`)) {
-      return;
-    }
-    setCompra((c) => importarSimulacao(c, simulacao, consultaEscolhida));
-    setAviso({
-      texto: `Simulação da Filial ${escolhida.codFilial.trim()} importada (${escolhida.produtos === 1 ? "1 produto" : `${escolhida.produtos} produtos`})`,
-      quando: Date.now(),
-    });
+    setSelecao(SELECAO_VAZIA);
+    setConfirmandoSelecao(false);
   };
   const novoDoQuadro = quadro?.tipo === "novo" && quadro.id ? novosNaTela.find((n) => n.id === quadro.id) : undefined;
 
@@ -729,7 +753,7 @@ export default function SimuladorPrecoPage() {
             consulta, aparece com produto novo ou alteração não salva, para o Salvar seguir ao alcance.
             Os produtos novos vivem DENTRO da tabela, no topo (D26 revista em 23/11/2026). */}
         {/* Com item no carrinho o cartão aparece mesmo sem consulta: o "Ver carrinho" fica à mão (spec pré-compra 5.2). */}
-        {(temConsulta || (emCompra ? resumoCarrinho.itens > 0 : temNovos || novos.length > 0 || pendencias > 0)) && (
+        {(temConsulta || pendencias > 0 || (emCompra ? resumoCarrinho.itens > 0 : temNovos || novos.length > 0)) && (
           <section
             className={cn(
               "flex flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]",
@@ -776,17 +800,12 @@ export default function SimuladorPrecoPage() {
                     const varias = consultasDaTela.length > 1;
                     if (
                       !window.confirm(
-                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados.${emCompra ? " A simulação salva não muda." : " Só fica gravado no Salvar."}`,
+                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados. Só fica gravado no Salvar.`,
                       )
                     ) {
                       return;
                     }
                     const vazias = Object.fromEntries(consultasDaTela.map((c) => [c, {}]));
-                    if (emCompra) {
-                      // Na compra, nada a salvar: volta direto às edições vazias.
-                      setCompra((c) => ({ ajustes: { ...c.ajustes, ...vazias }, totais: { ...c.totais, ...vazias } }));
-                      return;
-                    }
                     setRascunhos((r) => ({ ...r, ...vazias }));
                     // Os totais da negociação das filiais e regiões vão junto (01/12/2026).
                     setRascunhoTotais((r) => ({ ...r, ...vazias }));
@@ -797,11 +816,6 @@ export default function SimuladorPrecoPage() {
                   onSalvar={salvar}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
-                  carrinho={resumoCarrinho}
-                  onVerCarrinho={() => setVendoCarrinho(true)}
-                  modo={modo}
-                  paraImportar={paraImportar}
-                  onImportar={importar}
                 />
               }
               resumo={
@@ -874,10 +888,24 @@ export default function SimuladorPrecoPage() {
                 travasDaCompra={travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
                 onBaseDaVerba={mudarBaseDaVerba}
-                // O 🛒 da linha (03/12/2026): o setter do useState é estável, e o memo das linhas fica.
-                onCarrinho={emCompra && carrinhoPronto ? setPedidoDoCarrinho : undefined}
+                // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha).
+                selecao={selecaoNaGrade}
                 noCarrinho={chavesNoCarrinho}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
+              />
+            )}
+            {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)
+                e, com grade, as linhas marcadas e o "Adicionar ao carrinho" à direita. No modo Compra,
+                com ou sem consulta — o cartão aparece sem consulta quando o carrinho tem itens. */}
+            {emCompra && carrinhoPronto && (
+              <RodapeDaSelecao
+                carrinho={resumoCarrinho}
+                onVerCarrinho={() => setVendoCarrinho(true)}
+                comGrade={temConsulta}
+                linhas={selecao.size}
+                totais={totaisDaSelecao}
+                verbaAcima={verbaAcimaNaSelecao}
+                onAdicionar={() => setConfirmandoSelecao(true)}
               />
             )}
           </section>
@@ -918,7 +946,7 @@ export default function SimuladorPrecoPage() {
                     ajustar(linhaDoQuadro.chave, () => ajuste);
                     if (totaisDoQuadro && consultaDoQuadro) ajustarTotais(consultaDoQuadro, totaisDoQuadro.familia, totaisDoQuadro.valores);
                     // …e o item da filial aberta, congelado como está no quadro.
-                    porNoCarrinho(item);
+                    porNoCarrinho([item]);
                     setQuadro(null);
                   },
                 }
@@ -926,16 +954,17 @@ export default function SimuladorPrecoPage() {
           }
         />
       )}
-      {pedidoDoCarrinho && itemEmConfirmacao && (
+      {confirmandoSelecao && itensEmConfirmacao.length > 0 && (
         <ConfirmacaoDoCarrinho
-          item={itemEmConfirmacao}
-          jaEsta={carrinho.itens.some((i) => i.chave === itemEmConfirmacao.chave)}
+          itens={itensEmConfirmacao}
+          noCarrinho={chavesNoCarrinho}
           onAdicionar={() => {
-            const item = itemDoPedido(pedidoDoCarrinho, new Date());
-            if (item) porNoCarrinho(item);
-            setPedidoDoCarrinho(null);
+            porNoCarrinho(itensDaSelecao(new Date()));
+            // A seleção zera; as linhas que entraram ficam com o check verde (Gabriel, 04/12/2026).
+            setSelecao(SELECAO_VAZIA);
+            setConfirmandoSelecao(false);
           }}
-          onVoltar={() => setPedidoDoCarrinho(null)}
+          onVoltar={() => setConfirmandoSelecao(false)}
         />
       )}
       {vendoCarrinho && (

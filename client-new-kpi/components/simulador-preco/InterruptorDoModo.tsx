@@ -19,7 +19,7 @@ export function InterruptorDoModo({ modo, onMudar }: { modo: ModoDoSimulador; on
       onClick={() => onMudar(compra ? "simulacao" : "compra")}
       title={
         compra
-          ? "Modo compra: carrinho e Importar simulação. Clique para voltar ao modo simulação"
+          ? "Modo compra: as mesmas edições da simulação, com o carrinho. Clique para voltar ao modo simulação"
           : "Modo simulação: simular e salvar. Clique para ir ao modo compra (carrinho)"
       }
       className="nao-imprime flex shrink-0 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)] transition-colors duration-[var(--dur-fast)] hover:text-[var(--text-primary)]"

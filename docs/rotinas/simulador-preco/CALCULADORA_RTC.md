@@ -586,9 +586,16 @@ quadro ou o painel de colunas aberto). Nada guardado no navegador.
 Spec `docs/superpowers/specs/2026-12-03-simulador-cartao-do-resultado-design.md`. O cartão de cima
 ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto, Parâmetros, Novo
 produto, Consultar). A barra e a grade viraram um cartão só (`CabecalhoDoResultado`): título
-"Simulação" com o selo inteiro (D17), busca, Só simulados, Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
+"Simulação" com o selo inteiro (D17), busca, Só simulados (desde 04/12/2026 "Ver simulados"), Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
 resumo da consulta com a paginação. O Desfazer foi para o ⋯, com o Limpar. A tela cheia leva o cartão
 inteiro, e o mesmo botão volta ("Voltar ao normal"), como no DRE.
+
+Em 04/12/2026 o Gabriel pediu o **Desfazer** fora do ⋯, **visível no cabeçalho**. Agora ele é um
+botão que vem depois do ⋯ e antes do Salvar. Por um momento ficou logo depois do "Importar
+simulação", mas o Importar saiu com a edição única (ver "Modo Simulação × modo Compra"). A conta
+continua a mesma: volta ao SQL todas as edições da consulta, de todos os fornecedores, e pergunta
+antes. O botão aparece com consulta e só fica ativo com produto simulado. O ⋯ ficou só com o Limpar,
+e aparece nos dois modos.
 
 O **Consultar** tem a altura do **Apurar** do DRE (03/12/2026): vai do topo dos rótulos ao pé dos
 controles; o "Novo produto" fica na linha dos controles. Antes da primeira consulta, a mensagem "Escolha a filial e clique em
@@ -666,19 +673,38 @@ pré-compra:
    **Check verde** (Gabriel, 03/12/2026): a linha cuja filial já está no carrinho ganha um ✓ verde
    (`--positive`) no canto do 🛒; clicar de novo pergunta e substitui. Se a linha mudou e não calcula
    mais, fica só o 🛒 apagado com o ✓, sem botão: o item guardado continua no carrinho.
+   **Seleção no lugar do 🛒** (Gabriel, 04/12/2026; spec
+   `docs/superpowers/specs/2026-12-04-carrinho-por-selecao-design.md`, sp39): na mesma coluna, o 🛒
+   virou um **checkbox** (fora do Tab, só na linha que pode entrar), com o ✓ verde ao lado quando já
+   está no carrinho. O título da coluna, **"Adicionar ao carrinho"** (dica "Clique aqui para adicionar
+   todos"), tem embaixo o **"marcar todos"** das linhas desta página que podem
+   entrar (meio marcado com parte delas). A barra de ações ganhou **"Adicionar N selecionados"**, à
+   esquerda do "Ver carrinho": pergunta com a lista (produto, filial, qtd., bonif. e quantos
+   substituem) [Voltar à simulação] [Adicionar] e põe todos de uma vez; depois a seleção zera e as
+   linhas ficam com o ✓. A seleção vale entre páginas até o F5 (trocar de modo zera); a linha marcada
+   acompanha as edições e sai sozinha se deixar de poder entrar. A pergunta de um item só do 🛒 saiu.
 2. **O item é congelado**: guarda os números da tela no momento (`lib/carrinho.ts`, `congelarItem`).
    Mudar a simulação depois não mexe nele. Para mudar, adiciona de novo e o novo substitui (mesma chave
    da linha, com a ocorrência).
 3. **"Ver carrinho"** no cabeçalho do resultado, com `N itens · Total a pagar: R$`: o total **com
    impostos** (bruto + ST + IPI; Gabriel, 03/12/2026: "a ideia central é ver o total do pedido a pagar
    com impostos" — antes era só Σ qtd. negociada × custo). O mesmo total no topo da tela do carrinho
-   e no cabeçalho de cada termo ("a pagar R$ …"). A tela do carrinho é tela cheia: um bloco por termo
+   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral na metade direita** da tela (04/12/2026; antes, tela cheia), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
    (fornecedor + filial + região + cenário), com a **filial no selo amarelo** (o mesmo do quadro),
    representante, prazo, frete/entrega e validade (padrão: hoje até o fim do mês), e os itens.
    **Abaixo dos itens, a discriminação do total a pagar** (Gabriel, 03/12/2026): total bruto + ST +
    IPI = total a pagar, o total da NF-e do termo (`totalNfe`, sp34), com ST e IPI como na NF-e de
-   hoje; verba e créditos não abatem a nota e não entram. Com mais de um termo, o total a pagar do
-   carrinho inteiro fica no fim da tela.
+   hoje; verba e créditos não abatem a nota e não entram. O total a pagar do
+   carrinho inteiro fica no rodapé. O painel tem três faixas (04/12/2026): o cabeçalho preso, com o
+   título e o "Voltar à simulação" na linha de cima (à direita) e o resumo e os controles de exibição
+   embaixo; a lista de termos, que é a única parte que rola; e o rodapé preso, com o "Esvaziar" à
+   esquerda e o "Total a pagar" do carrinho e o "Emitir pedido" à direita, sempre à vista.
+   **"Ver impostos"** em cada termo (04/12/2026, abre e fecha ao clicar): decompõe todos os impostos da
+   NF-e, só das unidades compradas — ST e IPI ("somam ao preço") e ICMS, PIS, COFINS, CBS, IBS
+   estadual e municipal ("já estão no preço") — e o **total em impostos**. ICMS, PIS e COFINS são os
+   da nota no cenário (o crédito da Reforma sem o fator da bonificação, guardados no item); CBS e IBS
+   saem da alíquota efetiva sobre a base de entrada do simulador (preço × (1 + IPI% + frete%) − ICMS −
+   PIS − COFINS). Item que entrou no carrinho antes disto mostra só ST e IPI, com aviso.
 4. **"Emitir pedido"** abre `/simulador-preco/termo` numa aba nova: um Termo por folha A4, fiel ao
    modelo do docx, e a impressão abre sozinha (imprimir ou salvar em PDF pelo navegador). As partes
    (razão social, CNPJ, IE, endereço) vêm da API nova `GET /api/simulador-preco/partes` (sp36,
@@ -706,14 +732,240 @@ e o **"Importar simulação"**, que lista as salvas das filiais e regiões da te
 (pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
 `lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
 
-Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47) e sp37 (modo Compra, 12). Peças: `lib/carrinho.ts`,
+**Uma edição só nos dois modos (04/12/2026).** Pedido do Gabriel: "sincronize as edições da
+simulação com o modo compra". Ele escolheu **uma edição só**. O parágrafo acima é o histórico:
+
+- **Edições.** Simulação e Compra mostram e mudam as **mesmas** edições: a simulação salva mais o
+  rascunho. O que muda num modo aparece no outro na hora.
+- **Salvar.** O "Salvar simulação", o aviso de alterações não salvas e o ⋯ (Limpar) aparecem nos dois
+  modos. Editar na Compra muda a simulação, e ela é gravada no Salvar.
+- **O que saiu.** O "Importar simulação", as edições próprias da Compra e o `sp37`. O
+  `lib/modoCompra.ts` ficou só com o tipo `ModoDoSimulador`.
+- **O que o modo ainda muda.** Na Compra aparecem o carrinho e o rodapé da seleção, e os produtos
+  novos não aparecem, porque não entram no termo. Na Simulação aparecem os produtos novos e o "Novo
+  produto".
+- O Desfazer pergunta "Só fica gravado no Salvar" nos dois modos.
+
+Testes: sp34 (carrinho, 65 conferências), sp35 (termo, 47), sp37 (modo Compra, 12; removido em 04/12/2026), sp38 (impostos do termo, 20) e sp39 (seleção da grade, 16). Peças: `lib/carrinho.ts`,
 `lib/carrinhoDaTela.ts`, `lib/termoDeNegociacao.ts`, `hooks/useCarrinho.ts`, `Carrinho.tsx`,
 `TermoDeNegociacao.tsx`, a rota `app/simulador-preco/termo`; na API, `PartesFiliais` e
 `PartesFornecedores` em `SimuladorPrecoQueries`, `ParteDoTermo` e o endpoint `partes`.
 
+### Rodapé da seleção e "Verba > custo" (04/12/2026)
+
+Do estudo de redesenho da grade, que o Gabriel desfez em 04/12/2026, ficaram duas peças:
+
+- **Rodapé da seleção** (`RodapeDaSelecao.tsx`, modo Compra). Fica fixo embaixo da grade, dentro do
+  cartão do resultado. Com linhas marcadas, mostra:
+  - quantas linhas estão marcadas;
+  - as unidades, com a bonificação à parte;
+  - as verbas;
+  - o total a pagar com impostos.
+
+  A conta é `totaisDoTermo`, a mesma do carrinho e do termo, sobre os itens congelados como iriam
+  agora. Ao lado vai o botão "Adicionar ao carrinho", que abre a mesma pergunta com a lista. O botão
+  "Adicionar selecionados" da barra de ações continua: ficam os dois. Sem nenhuma linha marcada, o
+  rodapé mostra só a instrução e não some, para a grade não pular.
+- **"Verba > custo" no GROSS depois reforma.** *(Revisto no mesmo dia: ver "Verba maior que o custo, com aviso" abaixo. A verba que passa do custo agora tem preço.)* Quando a verba passa do custo, não há preço novo. Em vez
+  do "—", a célula mostra o triângulo de aviso e "Verba > custo", com a frase inteira na dica. Os
+  outros motivos sem preço (índice ≥ 100% e falta de base da verba) continuam com o "—".
+- **Correção (04/12/2026): produto sem última compra.** O Gabriel viu "Verba > custo" em produtos
+  sem última compra e sem verba nenhuma.
+  - **Causa:** com custo zero, o custo líquido também dá zero, e `calcularReforma` usava um só
+    motivo para todo custo líquido ≤ 0.
+  - **Correção:** agora o motivo é **"custo"** só quando há verba (verba > 0). Sem verba, o motivo
+    é o novo **"semCusto"** ("sem custo de compra (o produto não tem última compra; digite o
+    custo)").
+  - **Como aparece:** na grade, "—" com a frase na dica; no quadro do produto, a frase inteira.
+  - **Teste:** o 8c do `sp21` (162 conferências), com custo zero sem verba = "semCusto" e custo
+    zero com verba fixa = "custo". *(O motivo "custo" saiu na revisão abaixo; o "semCusto" ficou.)*
+
+Nenhum número muda.
+
+**O carrinho todo no rodapé (Gabriel, 04/12/2026).** O cabeçalho do cartão perdeu os dois botões do
+carrinho:
+
+- **"Adicionar selecionados" saiu.** O botão de adicionar agora é só o do rodapé.
+- **"Ver carrinho" foi para o rodapé.** Primeiro ficou na esquerda. Depois, também em 04/12/2026, o
+  Gabriel pediu que ele ficasse **logo à esquerda do "Adicionar ao carrinho"**. Os dois botões ficam
+  juntos na ponta direita.
+
+O rodapé, da esquerda para a direita:
+
+1. O resumo do que já está no carrinho: "No carrinho: N itens · R$".
+2. As linhas marcadas, com as somas delas. Sem linha marcada, aparece a instrução.
+3. O "Ver carrinho" e o "Adicionar ao carrinho". Sem linha marcada, fica só o "Ver carrinho".
+
+No modo Compra, o rodapé aparece também sem consulta, quando o carrinho tem itens.
+
+### Cabeçalho do cartão no padrão do DRE (04/12/2026)
+
+O Gabriel pediu para conferir o cabeçalho contra o da "Visão gerencial" do DRE
+(`cabecalho-da-apuracao` em `app/dre-gerencial/page.tsx`). Havia quatro diferenças, todas corrigidas:
+
+1. **Disposição.** O resumo da consulta (base, produtos, simulados, hora, região, paginação) era uma
+   segunda linha de ponta a ponta. Agora fica **embaixo do título "Simulação"**, na coluna da
+   esquerda, como a linha de período e filiais do DRE. Os controles ficam à direita, centrados na
+   altura dessa coluna. A paginação vem no fim do resumo. A base perdeu a pílula e virou texto em
+   destaque, como a "base apurada" do DRE.
+2. **Botões.** "Ver simulados", "Filtros", "Tela cheia", "Importar simulação" (saiu em 04/12/2026) e "⋯" ganharam a forma
+   do "Exibição", "Expandir" e "Exportar" do DRE:
+   - canto pequeno e borda fina (`--border`);
+   - texto de apoio;
+   - ao passar o mouse, a borda escurece, sem fundo.
+
+   Aberto, o menu fica com a borda azul. O "Filtros" não pinta mais o botão de azul com opção fora
+   do padrão: mostra a contagem no selo redondo, como o "Exibição". A contagem do "Ver simulados" usa
+   o mesmo selo. O "Salvar simulação" continua cheio, mas com a mesma forma e altura dos outros. Os
+   botões de página seguem a mesma forma.
+3. **Busca.** Usa a caixa do "Filtrar linhas…": 13rem, fundo `--surface-1`, lupa de 1,1em e foco com
+   contorno azul.
+4. **Espaço entre os controles.** Passou a `gap-x-4`, como no DRE.
+
+Ficam como diferenças de propósito:
+- o selo do cenário ao lado do título (D17: perto dos preços);
+- o "Salvar" cheio, a única ação que grava.
+
+### Setas do teclado na grade (04/12/2026)
+
+Pedido do Gabriel: "as setas do teclado precisam navegar entre os inputs que o tab navega". A função é
+`navegarComSetas` em `TabelaSimulador.tsx`. Os campos do Tab são os seis com `data-campo`:
+
+- custo de compra;
+- qtd. negociada;
+- qtd. bonificada;
+- verba %;
+- base da verba;
+- verba (R$/un).
+
+O resto da linha continua fora do Tab e fora das setas.
+
+| Tecla | O que faz |
+|---|---|
+| **↑ ↓** | Vai para o mesmo campo na linha de cima ou de baixo. A célula travada pelos totais não é campo e é pulada. |
+| **← →** | Vai para o campo anterior ou o seguinte, na ordem do Tab, passando de uma linha para a outra. Num campo de texto, só anda quando o cursor está na ponta ou com o texto todo selecionado, como fica ao chegar no campo. No meio do número, a seta continua andando pelo texto. |
+| **Lista da base (NET/GROSS)** | As setas também navegam, para não trocar a base sem querer ao passar por ela. A escolha é pela letra (N, G) ou por Alt+↓. |
+
+O Enter e o Shift+Enter no custo, o Tab e o F2 continuam como eram.
+
+### Prazo de pagamento do cadastro do fornecedor (04/12/2026)
+
+Pedido do Gabriel: "prazo de pagamento do contrato já podemos buscar do cadastro do fornecedor".
+A escolha dele foi **preenchido e editável**. O SQL foi aprovado por ele.
+
+- **De onde vem (revisto em 04/12/2026).** A primeira versão lia só `PCFORNEC.PRAZO1..PRAZO6`,
+  e o fornecedor 1 saía sem prazo. O Gabriel achou no Tracer da rotina de cadastro que o prazo
+  está no **plano de pagamento**: `PCFORNEC.CODPARCELA` → `PCPARCELASC` (cabeçalho) e
+  `PCPARCELASI` (uma linha por parcela: `PRAZO` em dias, ordem em `SEQPARCELA`). Não era erro de
+  cadastro. `SimuladorPrecoQueries.PartesFornecedores` devolve os dias separados por "/" nesta
+  ordem:
+  1. as parcelas do plano (plano 20 = `28`; 74 = `28/35/42`; 135 = `0/14`). O plano vale mesmo
+     quando o PRAZO1..6 também está preenchido, por escolha do Gabriel;
+  2. plano à vista sem parcelas (`TIPOPARCELA = 'AV'`, o 90 "0-A VISTA") = `0`;
+  3. sem plano, os dias de PRAZO1..PRAZO6 maiores que zero.
+
+  Nada disso deixa o campo vazio. Conferido pelo Gabriel no banco: fornecedor 1 = `28` (plano
+  20), fornecedor 2 = `30/60/90` (plano 78). Nos fornecedores ativos, 1.464 têm plano, 318 têm
+  PRAZO1, 289 têm os dois e 11.653 não têm nenhum. A leitura do texto da descrição dos 70 planos
+  em uso batia com o número de parcelas em todos, mas a `PCPARCELASI` é mais segura.
+- **À vista.** O dia 0 sai escrito, por escolha do Gabriel: `0` → "À vista"; `0/14` → "À vista e 14
+  dias"; o resto continua "30/60/90 dias" (`prazoDoCadastro`).
+- **⚠️ Permissão.** O usuário da API (EDI) precisa de SELECT na `PCPARCELASC` e na `PCPARCELASI`
+  (o Gabriel rodou as consultas como PROD). Sem ele, a consulta das partes falha, e o termo sai com
+  `[ ]` e o carrinho sem prazo.
+- **Por onde passa.** `ParteDoTermo.PrazoPagamento` → `ParteDto` → `prazoPagamento` no front (só no
+  fornecedor). A consulta das partes saiu da página do termo e virou o hook
+  `usePartesDoTermo`, usado pelo termo e pelo simulador.
+- **No carrinho.** Quando as partes chegam, o termo que ainda não tem condições gravadas ganha as
+  condições padrão com o prazo escrito como "30/60/90 dias" (`preencherPrazosDoCadastro` em
+  `lib/carrinho.ts`). Isso acontece **uma vez só**. Depois disso, o que o comprador escrever ou
+  apagar fica, e o cadastro nunca passa por cima. Fornecedor sem prazo cadastrado não grava nada, e
+  o campo fica vazio.
+- **No termo.** Sai o prazo do carrinho. Se esse campo estiver vazio, sai o do cadastro.
+- `useCarrinho.mudar` não regrava quando a mudança devolve o mesmo carrinho.
+- Teste: `sp40_prazo_do_cadastro.mjs` (20 conferências).
+
+### Coluna da filial mais justa (04/12/2026)
+
+Pedido do Gabriel: "reduzir mais o padding da coluna de filiais". Quem manda na largura é o título
+"FILIAL", já que o conteúdo ("F12") é menor. Por isso `--largura-da-filial` (em `globals.css`) deixou
+de ser fixo, em 4.5rem, e passou a acompanhar a fonte do título: `calc(var(--fs-rotulo) * 4.4)`.
+
+| Modo | Antes | Agora |
+|---|---|---|
+| Padrão | 72px | 48px |
+| Leitura ampliada | 72px | 57px |
+
+Medido no navegador, com o recuo de 4px dos dois lados:
+
+| Modo | "FILIAL" | "F999" |
+|---|---|---|
+| Padrão | 45px | 42px |
+| Leitura ampliada | 52px | 51px |
+
+Na impressão a coluna acompanha o `--fs-rotulo` de lá. No celular continua 3.5rem.
+
+### % dos impostos no carrinho (04/12/2026)
+
+Pedido do Gabriel: mostrar, ao lado dos totais do carrinho, o total em % do imposto. Ele escolheu a
+**carga total na nota**. Muda o bloco de totais de cada termo (`TotalAPagar` em `Carrinho.tsx`):
+
+| Linha | O % é sobre |
+|---|---|
+| + ST, + IPI | o total bruto |
+| **Impostos na nota** (linha nova, abaixo do Total a pagar) | o total a pagar |
+
+- **O que entra na carga.** Todos os impostos de `impostosDoTermo`: ST, IPI, ICMS, PIS, COFINS, CBS
+  e IBS, só das unidades compradas. É o mesmo "Total em impostos" do "Ver impostos".
+- **Item sem decomposição.** Item que entrou antes dessa conta deixa a carga parcial, porque dele
+  só contam o ST e o IPI. A linha ganha um `*`, e a dica explica.
+- **No "Ver impostos".** Cada imposto ganha o seu % do total a pagar; somados, dão a carga na nota.
+- **A linha "Impostos na nota" é o abre-fecha** (Gabriel, 04/12/2026, revisão de UX). Saiu o botão
+  "Ver impostos / Ocultar impostos", que ficava embaixo do bloco e abria o detalhe num quadro à
+  esquerda, longe do clique. Agora:
+  - a linha inteira é clicável (R$ e % também);
+  - o rótulo não muda, só a seta gira (▸ / ▾). É um botão de verdade, com Tab, Enter, Espaço e
+    `aria-expanded`;
+  - cada imposto desce logo abaixo da linha, nas mesmas colunas de R$ e %, recuado e com um fio à
+    esquerda;
+  - o "Total em impostos" repetido saiu.
+
+  As colunas alinham por `grid-cols-subgrid`.
+- A conta é `percentualDe` em `lib/carrinho.ts`. Base zero ou negativa não mostra %. A tela exibe
+  uma casa ("7,5%"). Teste: 5 conferências novas no `sp38` (25 no total).
+
+### Verba maior que o custo, com aviso (04/12/2026)
+
+O Gabriel: "Precisamos deixar a opção da verba ser maior que o custo, pode ocorrer em algumas
+situações. Mas com um aviso ao comprador".
+
+- **A conta (escolha do Gabriel: "conta normal, mas com valor mínimo do custo sendo 1 centavo").**
+  Com verba e custo líquido (custo NET − verba) ≤ 0, `calcularReforma` usa o **piso de R$ 0,01** como
+  custo líquido e segue a conta normal até o preço novo. Sem o piso, o preço sairia zero ou negativo.
+  - O resultado ganha `verbaPassaDoCusto: true`.
+  - Sem verba, custo líquido ≤ 0 continua sem preço, com o motivo "semCusto" (produto sem custo).
+  - O motivo "custo" saiu de `MotivoSemPreco`: a verba não tira mais o preço.
+  - A verba exatamente igual ao custo também vai ao piso (custo líquido 0).
+- **Onde o comprador vê o aviso** (⚠ "Verba > custo", com a frase inteira na dica):
+  - **grade:** no GROSS depois reforma, o preço com a linha de aviso embaixo;
+  - **quadro do produto:** uma faixa de aviso com a verba R$/un e o custo NET R$/un;
+  - **rodapé da seleção:** "N com verba > custo" entre as linhas marcadas;
+  - **confirmação de "Adicionar ao carrinho":** o ⚠ ao lado de cada produto e um parágrafo com a
+    contagem;
+  - **carrinho:** o ⚠ ao lado do produto. O item guarda `verbaPassaDoCusto` quando entra
+    (`congelarItem`); os itens de antes não o têm.
+- **O Termo de Negociação impresso não leva o aviso**: ele vai para o fornecedor. Confirmado pelo
+  Gabriel (04/12/2026): "só no carrinho".
+- **Testes:** `sp21` 8b e 8c reescritos (159 conferências): verba de 150% e de 100% do NET vão ao
+  piso, com preço; custo zero com verba fixa vai ao piso; custo zero sem verba = "semCusto". `sp34`
+  ganhou 2 conferências (67): o item guarda o aviso só quando a conta o deu.
+
 ## Em aberto
 
-- [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (o "Importar simulação" do modo Compra) para o banco (hoje Local Storage).
+- [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
+      pelo Gabriel e conferidos como EDI (04/12/2026; bloco 3 do `sp7_grants_e_sinonimos.sql`).
+
+- [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).

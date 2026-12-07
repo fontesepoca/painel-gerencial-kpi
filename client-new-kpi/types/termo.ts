@@ -13,6 +13,8 @@ export interface ParteDoTermo {
   cep: string | null;
   cidade: string | null;
   uf: string | null;
+  /** Só do fornecedor: os dias do cadastro (PRAZO1..PRAZO6), "30/60/90". Nulo = sem cadastro. */
+  prazoPagamento: string | null;
 }
 
 export interface PartesDoTermo {

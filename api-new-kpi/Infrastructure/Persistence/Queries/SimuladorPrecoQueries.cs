@@ -98,6 +98,19 @@ public static class SimuladorPrecoQueries
     /// Os fornecedores do Termo de Negociação (sp36, conferida pelo Gabriel em 03/12/2026). Na
     /// <c>PCFORNEC</c> a razão social é <c>FORNECEDOR</c>, a rua é <c>ENDER</c> e a UF é
     /// <c>ESTADO</c>. Um bind: <c>:fornecedores</c>, texto "815,902".
+    ///
+    /// <para><b>O prazo de pagamento</b> (Gabriel, 04/12/2026; conferido por ele no banco), em
+    /// dias separados por "/", nesta ordem:</para>
+    /// <list type="number">
+    /// <item>O PLANO DE PAGAMENTO do cadastro (<c>PCFORNEC.CODPARCELA</c>): as parcelas da
+    /// <c>PCPARCELASI</c> (<c>PRAZO</c>, na ordem de <c>SEQPARCELA</c>). Plano 20 = "28", plano 74 =
+    /// "28/35/42", plano 135 = "0/14". É o que a tela de cadastro mostra, e vale mesmo quando o
+    /// PRAZO1..6 também está preenchido (escolha do Gabriel).</item>
+    /// <item>Plano à vista SEM parcelas (<c>TIPOPARCELA = 'AV'</c>, o 90 "0-A VISTA") = "0".</item>
+    /// <item>Sem plano: os dias de <c>PRAZO1</c> a <c>PRAZO6</c> que passam de zero, "30/60/90".</item>
+    /// </list>
+    /// <para>Nada disso = nulo, e o campo do carrinho fica vazio. O dia 0 o front escreve "À vista".
+    /// O usuário da API precisa de SELECT na <c>PCPARCELASC</c> e na <c>PCPARCELASI</c>.</para>
     /// </summary>
     public const string PartesFornecedores = """
         SELECT TO_CHAR(F.CODFORNEC) AS CODIGO,
@@ -109,7 +122,28 @@ public static class SimuladorPrecoQueries
                F.BAIRRO             AS BAIRRO,
                F.CEP                AS CEP,
                F.CIDADE             AS CIDADE,
-               F.ESTADO             AS UF
+               F.ESTADO             AS UF,
+               COALESCE(
+                 -- 1º o plano de pagamento do cadastro, parcela por parcela
+                 (SELECT LISTAGG(TO_CHAR(I.PRAZO), '/')
+                           WITHIN GROUP (ORDER BY I.SEQPARCELA NULLS FIRST, I.PRAZO)
+                    FROM PCPARCELASI I
+                   WHERE I.CODPARCELA = F.CODPARCELA),
+                 -- 2º plano à vista sem parcelas (o 90)
+                 (SELECT '0'
+                    FROM PCPARCELASC P
+                   WHERE P.CODPARCELA = F.CODPARCELA
+                     AND P.TIPOPARCELA = 'AV'),
+                 -- 3º sem plano: o PRAZO1..PRAZO6
+                 RTRIM(
+                      CASE WHEN F.PRAZO1 > 0 THEN TO_CHAR(F.PRAZO1) || '/' END
+                   || CASE WHEN F.PRAZO2 > 0 THEN TO_CHAR(F.PRAZO2) || '/' END
+                   || CASE WHEN F.PRAZO3 > 0 THEN TO_CHAR(F.PRAZO3) || '/' END
+                   || CASE WHEN F.PRAZO4 > 0 THEN TO_CHAR(F.PRAZO4) || '/' END
+                   || CASE WHEN F.PRAZO5 > 0 THEN TO_CHAR(F.PRAZO5) || '/' END
+                   || CASE WHEN F.PRAZO6 > 0 THEN TO_CHAR(F.PRAZO6) || '/' END
+                 , '/')
+               )                    AS PRAZOPAGAMENTO
           FROM PCFORNEC F
          WHERE INSTR(',' || :fornecedores || ',', ',' || TO_CHAR(F.CODFORNEC) || ',') > 0
         """;

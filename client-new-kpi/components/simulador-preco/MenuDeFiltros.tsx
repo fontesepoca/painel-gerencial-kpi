@@ -64,19 +64,24 @@ export function MenuDeFiltros({
             ? `Filtros: ${fora} ${fora === 1 ? "opção fora do padrão" : "opções fora do padrão"} (Curva ABC, fora de linha)`
             : "Filtros: Curva ABC e fora de linha"
         }
+        // O "EXIBIÇÃO" DO DRE (MenuDeExibicao.tsx; Gabriel, 04/12/2026: o cabeçalho no padrão do DRE):
+        // o mesmo botão pequeno, a borda azul só com o menu aberto, e o que está fora do padrão contado
+        // no selo redondo — sem pintar o botão inteiro de azul, como era.
         className={cn(
-          "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border px-3 font-medium whitespace-nowrap",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]",
-          fora > 0
-            ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)] hover:bg-[var(--primary-glow)]"
-            : "border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
-          aberto && fora === 0 && "border-[var(--primary)] text-[var(--text-primary)]",
+          "flex shrink-0 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border px-2.5 py-1.5 whitespace-nowrap",
+          "text-[length:var(--fs-apoio)] font-medium",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          aberto
+            ? "border-[var(--primary)] text-[var(--text-primary)]"
+            : "border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
         )}
       >
         <IconeFiltros className="size-4" />
         Filtros
         {fora > 0 && (
-          <span className="tabular rounded-full bg-[var(--primary)] px-1.5 text-[length:var(--fs-apoio)] text-white">{fora}</span>
+          <span className="tabular grid min-w-[1.4em] place-items-center rounded-full bg-[var(--primary)] px-1 text-[length:var(--fs-rotulo)] font-semibold text-[var(--surface-1)]">
+            {fora}
+          </span>
         )}
       </button>
       {aberto && (

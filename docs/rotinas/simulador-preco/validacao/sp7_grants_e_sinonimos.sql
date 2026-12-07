@@ -94,3 +94,13 @@ create or replace synonym "PCLINHAPROD"             for "EPOCA"."PCLINHAPROD";
 create or replace synonym "PCPRINCIPATIVO"          for "EPOCA"."PCPRINCIPATIVO";
 create or replace synonym "PCEXPISCOFINSITEM"       for "EPOCA"."PCEXPISCOFINSITEM";
 create or replace synonym "PCTABTRIBENT"            for "EPOCA"."PCTABTRIBENT";
+
+-- ── 3. O PRAZO DE PAGAMENTO DO FORNECEDOR (04/12/2026) ──────────────────────
+-- O plano de pagamento do cadastro (PCFORNEC.CODPARCELA → PCPARCELASC e PCPARCELASI),
+-- lido pela PartesFornecedores. GRANT e sinônimos criados pelo Gabriel e conferidos como EDI (04/12/2026):
+
+create or replace synonym "PCPARCELASC" for "EPOCA"."PCPARCELASC";
+create or replace synonym "PCPARCELASI" for "EPOCA"."PCPARCELASI";
+
+-- Conferência, como EDI (sem o EPOCA. na frente): os planos 20, 74 e 135.
+-- SELECT * FROM PCPARCELASI WHERE CODPARCELA IN (20, 74, 135) ORDER BY CODPARCELA, SEQPARCELA;

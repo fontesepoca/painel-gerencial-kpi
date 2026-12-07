@@ -4,6 +4,7 @@ import { filialInicialDoNovo } from "@/lib/filtroSimulador";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatarValor4 } from "@/lib/formato";
+import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import {
   CAMPOS_PERCENTUAIS,
   calcular,
@@ -930,6 +931,22 @@ export function QuadroSimulacao(props: Props) {
             <div className="min-w-0">
               {r === null && (
                 <p className="mb-2 text-[var(--negative)]">Corrija os campos marcados para ver o resultado.</p>
+              )}
+              {/* A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026), com aviso: a conta segue com o custo
+                  líquido no mínimo de R$ 0,01, e a faixa diz quanto é a verba e quanto é o custo. */}
+              {reformaDoQuadro?.caso === "calculado" && reformaDoQuadro.resultado.verbaPassaDoCusto && (
+                <p
+                  role="status"
+                  className="mb-2 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--text-primary)]"
+                >
+                  <IconeAviso titulo="Verba maior que o custo" className="mt-0.5 shrink-0 text-[var(--warning)]" />
+                  <span>
+                    <b className="text-[var(--warning)]">Verba maior que o custo.</b> A verba (
+                    <span className="tabular">R$ {formatarValor4(reformaDoQuadro.resultado.verba ?? 0)}</span>/un) chega ao custo NET (
+                    <span className="tabular">R$ {formatarValor4(reformaDoQuadro.resultado.custoNet ?? 0)}</span>/un) ou passa dele: o preço
+                    novo saiu do custo líquido mínimo de R$ 0,01. Confira a verba antes de comprar.
+                  </span>
+                </p>
               )}
               {/* O título do cenário e o selo subiram para a barra do título (quadro sem rolagem). */}
               {auditoria ? (

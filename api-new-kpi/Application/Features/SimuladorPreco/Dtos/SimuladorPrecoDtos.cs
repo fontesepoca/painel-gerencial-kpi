@@ -143,6 +143,7 @@ public record VinculoDeRegiaoDto(string CodFilial, int NumRegiao, string? NomeRe
 /// <summary>
 /// Uma parte do Termo de Negociação (spec 2026-12-03-pre-compra-carrinho-e-termo, 6.4). Campos
 /// nulos = sem cadastro: o termo imprime o espaço em branco para preencher à mão.
+/// <c>PrazoPagamento</c> só no fornecedor ("30/60/90", dias do cadastro; 04/12/2026).
 /// </summary>
 public record ParteDto(
     string Codigo,
@@ -154,7 +155,8 @@ public record ParteDto(
     string? Bairro,
     string? Cep,
     string? Cidade,
-    string? Uf);
+    string? Uf,
+    string? PrazoPagamento);
 
 /// <summary>As filiais compradoras e os fornecedores pedidos; código sem cadastro não vem.</summary>
 public record PartesDoTermoDto(IReadOnlyList<ParteDto> Filiais, IReadOnlyList<ParteDto> Fornecedores);

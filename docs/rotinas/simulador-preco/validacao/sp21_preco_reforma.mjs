@@ -250,20 +250,23 @@ function entrada(troca = {}) {
   eq(diferencas(r.precoNovo, 11), { reais: null, pct: null }, "índice ≤ 0: diferenças nulas");
 }
 
-// ── 8b. Custo líquido ≤ 0 (verba de 150%): mesmo tratamento do índice ≤ 0 ──────
-// Sem isto, o preço novo sairia NEGATIVO: Y − 1,5 × Y < 0, dividido por um índice positivo.
+// ── 8b. Verba maior que o custo (verba de 150%): PODE, com aviso (Gabriel, 04/12/2026) ──────
+// Antes ficava sem preço. Agora a conta segue normal, mas o custo líquido nunca fica abaixo de
+// R$ 0,01 — sem o piso, o preço sairia NEGATIVO (Y − 1,5 × Y < 0, dividido por um índice positivo).
 {
   const r = calcularReforma(entrada({ campos: { verbaPct: 150, baseVerba: "NET" } }));
-  eq(r.custoLiquido < 0, true, "verba 150%: custo líquido (AD) negativo");
-  eq(r.semPrecoPor, "custo", "custo líquido ≤ 0: o motivo é o custo, não o índice");
-  eq(r.precoBase, null, "custo líquido ≤ 0: preço base (AJ) nulo");
-  eq(r.baseSaida, null, "custo líquido ≤ 0: base de saída nula");
-  eq(r.cbs, null, "custo líquido ≤ 0: CBS nula");
-  eq(r.ibs, null, "custo líquido ≤ 0: IBS nulo");
-  eq(r.precoNovo, null, "custo líquido ≤ 0: preço novo nulo");
-  eq(diferencas(r.precoNovo, 11), { reais: null, pct: null }, "custo líquido ≤ 0: diferenças nulas");
-  // Exatamente zero (verba 100% na base NET) também não tem preço.
-  eq(calcularReforma(entrada({ campos: { verbaPct: 100, baseVerba: "NET" } })).precoNovo, null, "verba 100%: custo líquido zero, preço novo nulo");
+  eq(r.verbaPassaDoCusto, true, "verba 150%: a verba passa do custo (aviso)");
+  eq(r.custoLiquido, 0.01, "verba 150%: custo líquido (AD) no piso de R$ 0,01");
+  eq(r.semPrecoPor, null, "verba 150%: há preço novo");
+  eq(Math.abs(r.precoBase - 0.01 / 0.665) < 1e-6, true, "verba 150%: preço base = 0,01 ÷ índice");
+  eq(r.precoNovo !== null && r.precoNovo > 0, true, "verba 150%: preço novo positivo");
+  // Exatamente zero (verba 100% na base NET) também vai ao piso, com aviso.
+  const cem = calcularReforma(entrada({ campos: { verbaPct: 100, baseVerba: "NET" } }));
+  eq(cem.custoLiquido, 0.01, "verba 100%: custo líquido zero vai ao piso");
+  eq(cem.verbaPassaDoCusto, true, "verba 100%: aviso");
+  // Sem verba passando do custo, sem aviso.
+  eq(calcularReforma(entrada()).verbaPassaDoCusto, false, "linha base: sem aviso");
+  eq(calcularReforma(entrada({ campos: { verbaPct: 10, baseVerba: "NET" } })).verbaPassaDoCusto, false, "verba 10%: sem aviso");
 }
 
 // ── 9. As edições do quadro valem para o preço novo ───────────────────────────

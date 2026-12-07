@@ -108,8 +108,14 @@ export interface ResultadoReforma {
   custoNet: number | null;
   /** (AC) */
   verba: number | null;
-  /** (AD) */
+  /** (AD). Com a verba passando do custo, o piso de R$ 0,01 (04/12/2026). */
   custoLiquido: number | null;
+  /**
+   * A verba chega ao custo ou passa dele (Gabriel, 04/12/2026: "pode ocorrer em algumas situações,
+   * mas com um aviso ao comprador"): o custo líquido foi ao piso de R$ 0,01 e o preço saiu dele.
+   * A grade, o quadro, a confirmação do carrinho e o carrinho avisam.
+   */
+  verbaPassaDoCusto: boolean;
   /** (AI) */
   indice: number;
   /** (AJ) */
@@ -128,7 +134,9 @@ export interface ResultadoReforma {
   faltaQtdComprada: boolean;
   /**
    * Por que o preço novo é nulo, quando há alíquota: "indice" = impostos + margem ≥ 100%;
-   * "custo" = custo líquido ≤ 0 (a verba passa do custo); "baseVerba" = há verba % e nenhuma base
+   * "semCusto" = custo líquido ≤ 0 SEM verba — o produto não tem custo de compra (sem última compra
+   * e nada digitado; 04/12/2026). A verba que passa do custo NÃO tira o preço desde 04/12/2026: vai
+   * ao piso de R$ 0,01, com o aviso `verbaPassaDoCusto`; "baseVerba" = há verba % e nenhuma base
    * (NET ou GROSS) escolhida — D13, sem padrão desde 01/12/2026. Nulo quando há preço, ou quando
    * falta a alíquota (aí quem chama já mostra a situação da calculadora).
    */
@@ -136,12 +144,19 @@ export interface ResultadoReforma {
 }
 
 /** Por que não há preço novo. */
-export type MotivoSemPreco = "indice" | "custo" | "baseVerba";
+export type MotivoSemPreco = "indice" | "semCusto" | "baseVerba";
 
 /** O texto de cada motivo de não haver preço novo (grade e quadro usam o mesmo). */
+/**
+ * O aviso da verba que chega ao custo ou passa dele (Gabriel, 04/12/2026): a mesma frase na grade,
+ * no quadro, na confirmação do carrinho e no carrinho.
+ */
+export const AVISO_VERBA_PASSA_DO_CUSTO =
+  "A verba chega ao custo ou passa dele: o custo líquido foi ao mínimo de R$ 0,01 e o preço novo saiu dele. Confira a verba antes de comprar.";
+
 export const MOTIVO_SEM_PRECO: Readonly<Record<MotivoSemPreco, string>> = {
   indice: "impostos + margem ≥ 100% no cenário",
-  custo: "a verba passa do custo (custo líquido ≤ 0)",
+  semCusto: "sem custo de compra (o produto não tem última compra; digite o custo)",
   baseVerba: "escolha NET ou GROSS para a verba",
 };
 
@@ -184,6 +199,8 @@ const dividido = (a: Fracao, b: Fracao): Fracao => fracao(a.n * b.d, a.d * b.n);
 const pct = (a: Fracao): Fracao => fracao(a.n, a.d * 100n);
 
 const UM = fracao(1n, 1n);
+/** O piso do custo líquido quando a verba passa do custo: R$ 0,01 (Gabriel, 04/12/2026). */
+const PISO_DO_CUSTO_LIQUIDO = fracao(1n, 100n);
 const NADA = fracao(0n, 1n);
 
 /** `ROUND(f, casas)` do Oracle, direto da fração: sem nenhum arredondamento antes. */
@@ -283,7 +300,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   // Combinação sem algum tributo (INCONSISTENCIA_ENTRADA): a reforma não tem como ser calculada.
   const { cbs: tCbs, ibsUf: tIbsUf, ibsMun: tIbsMun } = e.aliquota;
   if (tCbs === null || tIbsUf === null || tIbsMun === null) {
-    return { ...inicio, ...semAliquota, regimeNaoInformado, faltaQtdComprada, semPrecoPor: null };
+    return { ...inicio, ...semAliquota, regimeNaoInformado, faltaQtdComprada, verbaPassaDoCusto: false, semPrecoPor: null };
   }
 
   // Efetiva de cada tributo: nominal do cenário × (1 − redução da combinação). IBS = UF + Mun.
@@ -319,14 +336,19 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
       custoNet: exibir(custoNet),
       regimeNaoInformado,
       faltaQtdComprada,
+      verbaPassaDoCusto: false,
       semPrecoPor: "baseVerba",
     };
   }
   const baseDaVerba = campos.baseVerba === "GROSS" ? precoMedio : custoNet;
   const verba = mais(vezes(baseDaVerba, pct(verbaPct)), deNumero(campos.verbaFixa ?? 0));
 
-  // (AD) Custo líquido: Y − AC.
-  const custoLiquido = menos(custoNet, verba);
+  // (AD) Custo líquido: Y − AC. A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026): com verba e
+  // custo líquido ≤ 0, a conta segue com o piso de R$ 0,01 — sem ele o preço sairia zero ou
+  // negativo — e a linha avisa. Sem verba, custo líquido ≤ 0 é falta de custo: sem preço (abaixo).
+  const custoLiquidoDaConta = menos(custoNet, verba);
+  const verbaPassaDoCusto = custoLiquidoDaConta.n <= 0n && verba.n > 0n;
+  const custoLiquido = verbaPassaDoCusto ? PISO_DO_CUSTO_LIQUIDO : custoLiquidoDaConta;
 
   const meio = {
     ...inicio,
@@ -341,10 +363,11 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     custoLiquido: exibir(custoLiquido),
     regimeNaoInformado,
     faltaQtdComprada,
+    verbaPassaDoCusto,
   };
 
-  // Índice ≤ 0: o preço base em diante é "—", como o preço de hoje. Custo líquido ≤ 0 (verba
-  // maior que o custo) também: o preço novo sairia zero ou negativo, e a diferença, absurda.
+  // Índice ≤ 0: o preço base em diante é "—", como o preço de hoje. Custo líquido ≤ 0 SEM verba
+  // (sem custo de compra) também. Com verba, o piso acima já deixou o custo líquido positivo.
   if (indice.n <= 0n || custoLiquido.n <= 0n) {
     return {
       ...meio,
@@ -353,7 +376,8 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
       cbs: null,
       ibs: null,
       precoNovo: null,
-      semPrecoPor: indice.n <= 0n ? "indice" : "custo",
+      // Custo líquido ≤ 0 aqui é só SEM verba: falta de custo (04/12/2026).
+      semPrecoPor: indice.n <= 0n ? "indice" : "semCusto",
     };
   }
 

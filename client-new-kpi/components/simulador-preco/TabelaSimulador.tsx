@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useMemo, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
@@ -17,7 +17,8 @@ import {
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { motivoParaNaoEntrar } from "@/lib/carrinho";
-import type { PedidoDaLinha } from "@/lib/carrinhoDaTela";
+import { pedidoDaLinha, type PedidoDaLinha } from "@/lib/carrinhoDaTela";
+import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
 import { lerCampoDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
@@ -134,7 +135,7 @@ export function TabelaSimulador({
   travasDaCompra,
   onCampoDaCompra,
   onBaseDaVerba,
-  onCarrinho,
+  selecao,
   noCarrinho,
   rotuloDoCenario,
   carregando = false,
@@ -178,12 +179,13 @@ export function TabelaSimulador({
   /** Grava a base da verba % (NET/GROSS) da linha — nulo apaga (03/12/2026). */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
   /**
-   * O 🛒 da linha (Gabriel, 03/12/2026): só aparece quando a filial pode entrar no carrinho. Sem ele
-   * (modo Simulação), a coluna inteira fica escondida. Estável
-   * (`useCallback` na página): senão o `memo` de cada linha redesenharia a página inteira.
+   * A SELEÇÃO PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): o checkbox da linha e o
+   * "marcar todos" da página, na coluna que era do 🛒. Sem ela (modo Simulação), a coluna inteira
+   * fica escondida. As funções são estáveis (`useCallback` na página): senão o `memo` de cada linha
+   * redesenharia a página inteira.
    */
-  onCarrinho?: (pedido: PedidoDaLinha) => void;
-  /** As chaves (na tela) das linhas que já estão no carrinho: o 🛒 delas ganha o check verde. */
+  selecao?: SelecaoNaGrade;
+  /** As chaves (na tela) das linhas que já estão no carrinho: o check verde ao lado do checkbox. */
   noCarrinho?: ReadonlySet<string>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
@@ -236,8 +238,8 @@ export function TabelaSimulador({
   // Sem o 🛒 (modo Simulação, spec 2026-12-03-simulador-modo-compra-design): a coluna some pelo
   // mesmo caminho do painel de colunas, sem mexer na escolha da pessoa.
   const escondidas = useMemo(
-    () => posicoesEscondidas(onCarrinho ? ocultas : new Set([...ocultas, "carrinho"]), recolhidos),
-    [ocultas, recolhidos, onCarrinho],
+    () => posicoesEscondidas(selecao ? ocultas : new Set([...ocultas, "carrinho"]), recolhidos),
+    [ocultas, recolhidos, selecao],
   );
   const cssDaGrade = useMemo(() => cssDasColunas(escondidas), [escondidas]);
   const colunasVisiveis = totalAVista(escondidas);
@@ -490,14 +492,19 @@ export function TabelaSimulador({
               <br />
               (R$/un)
             </th>
-            {/* O 🛒 da linha (Gabriel, 03/12/2026): adiciona a filial ao carrinho sem abrir o quadro. */}
-            <th
-              className={cn(TH, "col-interna px-1")}
-              style={TH_FUNDO_COMPRA}
-              title="Adicionar ao carrinho: o botão aparece na linha com qtd. negociada e preço novo calculado"
-            >
-              <span aria-hidden>🛒</span>
-              <span className="sr-only">Carrinho</span>
+            {/* O "MARCAR TODOS" DA PÁGINA (spec 2026-12-04-carrinho-por-selecao-design): marca as linhas
+                desta página que podem entrar no carrinho; o "Adicionar ao carrinho" fica no rodapé da grade (04/12/2026). */}
+            <th className={cn(TH, "col-interna px-1")} style={TH_FUNDO_COMPRA}>
+              {selecao && (
+                <MarcarTodos
+                  linhas={linhas}
+                  ajustes={ajustes}
+                  camposReforma={camposReforma}
+                  reforma={reforma}
+                  reformaPorFilial={reformaPorFilial}
+                  selecao={selecao}
+                />
+              )}
             </th>
             <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
             <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
@@ -575,8 +582,10 @@ export function TabelaSimulador({
               travas={travasDaCompra?.[chave]}
               onCampoDaCompra={onCampoDaCompra}
               onBaseDaVerba={onBaseDaVerba}
-              onCarrinho={onCarrinho}
-              // Um booleano por linha, e não o conjunto: o `memo` só redesenha a linha que mudou.
+              // Booleanos por linha, e não os conjuntos: o `memo` só redesenha a linha que mudou.
+              selecionada={selecao?.marcadas.has(chave) ?? false}
+              onSelecionar={selecao?.onSelecionar}
+              onAtualizarSelecao={selecao?.onAtualizar}
               noCarrinho={noCarrinho?.has(chave) ?? false}
             />
             {totais.has(i) && <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} />}
@@ -633,7 +642,9 @@ const Linha = memo(function Linha({
   travas,
   onCampoDaCompra,
   onBaseDaVerba,
-  onCarrinho,
+  selecionada = false,
+  onSelecionar,
+  onAtualizarSelecao,
   noCarrinho = false,
 }: {
   produto: ProdutoSimulado;
@@ -657,9 +668,13 @@ const Linha = memo(function Linha({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) — nulo apaga. */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
-  /** Pede para pôr a linha no carrinho (a página confirma). */
-  onCarrinho?: (pedido: PedidoDaLinha) => void;
-  /** Esta filial deste produto já está no carrinho (03/12/2026): o check verde no 🛒. */
+  /** A linha está marcada para o carrinho. */
+  selecionada?: boolean;
+  /** O checkbox da linha: com o pedido, marca; nulo, desmarca. Sem ele (modo Simulação), sem coluna. */
+  onSelecionar?: (chave: string, pedido: PedidoDaLinha | null) => void;
+  /** A linha marcada avisa a conta nova (ou nulo, se deixou de poder entrar). */
+  onAtualizarSelecao?: (chave: string, pedido: PedidoDaLinha | null) => void;
+  /** Esta filial deste produto já está no carrinho (03/12/2026): o check verde. */
   noCarrinho?: boolean;
 }) {
   const novo = modo === "novo";
@@ -697,6 +712,21 @@ const Linha = memo(function Linha({
   );
   const pc = simulado ? percentuaisEfetivos(p, ajuste) : percentuaisDe(p);
 
+  // O pedido da linha para o carrinho: a conta que ela mostra, se pode entrar (com qtd. negociada e
+  // preço novo — a regra do quadro). Só no modo Compra (com o checkbox).
+  const pedido = useMemo<PedidoDaLinha | null>(
+    () =>
+      onSelecionar && conta !== null && reforma !== null && motivoParaNaoEntrar(campos, reforma) === null
+        ? { chave, produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), reforma, campos }
+        : null,
+    [onSelecionar, conta, reforma, campos, chave, p, ajuste],
+  );
+  // A linha MARCADA acompanha as edições: a cada conta nova, a seleção guarda a nova; se a linha
+  // deixou de poder entrar, sai da seleção sozinha (spec 2026-12-04-carrinho-por-selecao-design).
+  useEffect(() => {
+    if (selecionada) onAtualizarSelecao?.(chave, pedido);
+  }, [selecionada, pedido, chave, onAtualizarSelecao]);
+
   const vl = <K extends keyof NonNullable<typeof r> & keyof ProdutoSimulado>(k: K) =>
     (r ? r[k] : p[k]) as number | null;
 
@@ -729,7 +759,10 @@ const Linha = memo(function Linha({
         if (e.key === "F2") {
           e.preventDefault();
           onAbrir(chave);
+          return;
         }
+        // As setas andam pelos mesmos campos do Tab (Gabriel, 04/12/2026).
+        navegarComSetas(e);
       }}
     >
       {/*
@@ -859,6 +892,7 @@ const Linha = memo(function Linha({
               value={texto}
               placeholder={p.vlUltPCompra === null ? "" : formatarValor4(p.vlUltPCompra)}
               data-campo-preco
+              data-campo="custoCompra"
               onChange={(e) => onPreco(chave, e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") onPreco(chave, "");
@@ -920,6 +954,7 @@ const Linha = memo(function Linha({
             />
           ) : (
             <CelulaDaCompra
+              campo={campo}
               rotulo={`${ROTULO_DA_COMPRA[campo]} do produto ${p.codProd}`}
               gravado={ajuste?.reforma?.[campo] ?? null}
               trava={travas?.[campo] ?? null}
@@ -928,37 +963,39 @@ const Linha = memo(function Linha({
           )}
         </td>
       ))}
-      {/* O 🛒 (Gabriel, 03/12/2026): pequeno, só com qtd. negociada e preço novo (a regra do quadro),
-          e FORA DO TAB — quem usa o teclado vai pelo quadro (F2). A página pergunta antes de pôr. */}
-      {/* O CHECK VERDE (Gabriel, 03/12/2026): esta filial deste produto já está no carrinho. Clicar
-          de novo pergunta e substitui (a pergunta avisa). Se a linha não puder mais entrar (mudou
-          depois de adicionada), fica só o check, sem botão: o item guardado continua no carrinho. */}
+      {/* O CHECKBOX DO CARRINHO (04/12/2026; antes, o 🛒 com uma pergunta por linha): só com qtd.
+          negociada e preço novo (a regra do quadro), e FORA DO TAB — quem usa o teclado vai pelo quadro
+          (F2). O CHECK VERDE (03/12/2026): esta filial deste produto já está no carrinho. Se a linha não
+          puder mais entrar (mudou depois de adicionada), fica só o 🛒 apagado com o check: o item
+          guardado continua no carrinho. */}
       {/* CENTRADO nos dois sentidos (Gabriel, 03/12/2026): sem o `TD`, que traz `align-top` e `px` da casa —
           o `cn` não resolve conflito, e um `align-middle` somado a ele perderia pela ordem da folha. */}
       <td className="col-interna px-1 py-[var(--celula-y)] text-center align-middle" style={TD_FUNDO_COMPRA}>
-        {onCarrinho && conta !== null && reforma !== null && motivoParaNaoEntrar(campos, reforma) === null ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() =>
-              onCarrinho({ chave, produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), reforma, campos })
-            }
-            title={noCarrinho ? "Já está no carrinho. Clique para adicionar de novo (substitui)" : "Adicionar ao carrinho"}
-            aria-label={
-              noCarrinho
-                ? `O produto ${p.codProd} já está no carrinho: adicionar de novo`
-                : `Adicionar o produto ${p.codProd} ao carrinho`
-            }
-            className={cn(
-              "relative inline-flex size-6 items-center justify-center rounded-[var(--radius-sm)] border bg-[var(--surface-1)] text-[length:var(--fs-apoio)] leading-none",
-              noCarrinho ? "border-[var(--positive)] hover:bg-[var(--positive-glow)]" : "border-[var(--primary)] hover:bg-[var(--primary-glow)]",
-            )}
-          >
-            <span aria-hidden>🛒</span>
+        {onSelecionar && pedido !== null ? (
+          // O CHECKBOX (spec 2026-12-04-carrinho-por-selecao-design): FORA DO TAB, como o 🛒 era. O check
+          // verde ao lado diz que esta filial já está no carrinho; marcar de novo substitui (a pergunta avisa).
+          <span className="relative inline-flex items-center justify-center">
+            <input
+              type="checkbox"
+              tabIndex={-1}
+              checked={selecionada}
+              onChange={(e) => onSelecionar(chave, e.target.checked ? pedido : null)}
+              title={
+                noCarrinho
+                  ? "Já está no carrinho. Marque para adicionar de novo (substitui)"
+                  : "Marcar para adicionar ao carrinho (\"Adicionar ao carrinho\", no rodapé da grade)"
+              }
+              aria-label={
+                noCarrinho
+                  ? `Marcar o produto ${p.codProd}, que já está no carrinho, para adicionar de novo`
+                  : `Marcar o produto ${p.codProd} para o carrinho`
+              }
+              className="size-4 cursor-pointer accent-[var(--primary)]"
+            />
             {noCarrinho && <CheckVerde />}
-          </button>
+          </span>
         ) : (
-          onCarrinho &&
+          onSelecionar &&
           noCarrinho && (
             <span
               title="Já está no carrinho (com os números de quando foi adicionado). Esta linha não calcula mais o preço novo."
@@ -1070,7 +1107,95 @@ const Linha = memo(function Linha({
  * busca aplicada. O campo de destino vem com o texto selecionado, para digitar por cima, e
  * rola para a vista sem pular a página inteira.
  */
-/** O selinho verde com o ✓ no canto do 🛒: a linha já está no carrinho. O `--positive` muda com o tema. */
+/** O que a tabela recebe da página para a seleção do carrinho (só no modo Compra). */
+export interface SelecaoNaGrade {
+  /** As chaves (na tela) das linhas marcadas. */
+  marcadas: ReadonlySet<string>;
+  /** O checkbox da linha: com o pedido, marca; nulo, desmarca. */
+  onSelecionar: (chave: string, pedido: PedidoDaLinha | null) => void;
+  /** A linha marcada com uma conta nova (nulo: deixou de poder entrar). */
+  onAtualizar: (chave: string, pedido: PedidoDaLinha | null) => void;
+  /** O "marcar todos": marca (ou desmarca) estes pedidos, os da página que podem entrar. */
+  onMarcarPagina: (pedidos: PedidoDaLinha[], marcar: boolean) => void;
+}
+
+/**
+ * O "MARCAR TODOS" do título da coluna (spec 2026-12-04-carrinho-por-selecao-design): as linhas DESTA
+ * página que podem entrar no carrinho. Meio marcado quando só parte delas está marcada; com todas,
+ * desmarca. Fora do Tab, como os checkboxes das linhas.
+ *
+ * As linhas que podem entrar saem da mesma conta das linhas (`pedidoDaLinha`), feita aqui de novo para
+ * a página inteira — só no modo Compra, e no máximo uma página (100 linhas).
+ */
+function MarcarTodos({
+  linhas,
+  ajustes,
+  camposReforma,
+  reforma,
+  reformaPorFilial,
+  selecao,
+}: {
+  linhas: { produto: ProdutoSimulado; chave: string }[];
+  ajustes: Readonly<Record<string, AjusteDaLinha>>;
+  camposReforma: Readonly<Record<string, CamposDaReforma | undefined>>;
+  reforma: ContextoReforma;
+  reformaPorFilial?: Readonly<Record<string, ContextoReforma>>;
+  selecao: SelecaoNaGrade;
+}) {
+  const pedidos = useMemo(
+    () =>
+      linhas.flatMap(({ produto, chave }) => {
+        const pedido = pedidoDaLinha({
+          chave,
+          produto,
+          ajuste: ajustes[chave],
+          campos: camposReforma[chave],
+          contexto: (produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma,
+        });
+        return pedido === null ? [] : [pedido];
+      }),
+    [linhas, ajustes, camposReforma, reforma, reformaPorFilial],
+  );
+  const estado = estadoDaPagina(
+    selecao.marcadas,
+    pedidos.map((p) => p.chave),
+  );
+  // `indeterminate` só existe como propriedade do elemento, não como atributo do HTML.
+  const caixa = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (caixa.current) caixa.current.indeterminate = estado === "algumas";
+  }, [estado]);
+  const nenhuma = pedidos.length === 0;
+  // O TÍTULO DA COLUNA (Gabriel, 04/12/2026): "Adicionar ao carrinho" em cima do "marcar todos", em
+  // duas linhas como os vizinhos ("Verba / (R$/un)"). O título e a caixa são um `label` só: clicar
+  // no texto também marca. A dica é a que o Gabriel pediu; com tudo marcado, diz que desmarca.
+  const dica = nenhuma
+    ? "Nenhuma linha desta página pode entrar no carrinho (falta qtd. negociada ou preço novo)"
+    : estado === "todas"
+      ? "Clique aqui para desmarcar todos"
+      : "Clique aqui para adicionar todos";
+  return (
+    <label title={dica} className={cn("flex flex-col items-center gap-1", nenhuma ? "cursor-not-allowed" : "cursor-pointer")}>
+      <span>
+        Adicionar
+        <br />
+        ao carrinho
+      </span>
+      <input
+        ref={caixa}
+        type="checkbox"
+        tabIndex={-1}
+        checked={estado === "todas"}
+        disabled={nenhuma}
+        onChange={() => selecao.onMarcarPagina(pedidos, estado !== "todas")}
+        aria-label="Marcar todas as linhas desta página para o carrinho"
+        className="size-4 cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      />
+    </label>
+  );
+}
+
+/** O selinho verde com o ✓ no canto do checkbox: a linha já está no carrinho. O `--positive` muda com o tema. */
 function CheckVerde() {
   return (
     <span
@@ -1142,6 +1267,58 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {vazias(7)}
     </tr>
   );
+}
+
+/**
+ * AS SETAS NA GRADE (Gabriel, 04/12/2026: "as setas do teclado precisam navegar entre os inputs que o
+ * tab navega"). Os campos do Tab são os marcados com `data-campo`: o custo de compra, as qtd.
+ * negociada e bonificada, a verba %, a base da verba e a verba (R$/un). O resto da linha está fora do
+ * Tab (`tabIndex={-1}`) e fica fora das setas também.
+ *
+ * - ↑ e ↓: o MESMO campo na linha de cima ou de baixo (célula travada pelos totais não é campo: pula).
+ * - ← e →: o campo anterior ou o seguinte, na ordem do Tab — inclusive de uma linha para a outra.
+ *   Num campo de texto, só quando o cursor já está na ponta (ou o texto todo selecionado, como fica
+ *   ao chegar pelo Tab ou pelas setas): no meio do número, a seta continua andando pelo texto.
+ * - Na lista da base (NET/GROSS), as setas também navegam; a escolha é pela letra (N, G) ou pelo
+ *   Alt+↓, que abre a lista. Senão, ↑ e ↓ trocariam a base sem querer ao passar por ela.
+ *
+ * Pela ordem do DOM, e não pelo índice dos dados: é a ordem que a pessoa vê, já com a busca.
+ */
+function navegarComSetas(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const alvo = e.target;
+  if (!(alvo instanceof HTMLInputElement || alvo instanceof HTMLSelectElement)) return;
+  const campo = alvo.dataset.campo;
+  if (!campo) return;
+  const tabela = alvo.closest("table");
+  if (!tabela) return;
+  let destino: HTMLInputElement | HTMLSelectElement | undefined;
+  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    const daColuna = Array.from(tabela.querySelectorAll<HTMLInputElement | HTMLSelectElement>(`[data-campo="${campo}"]`));
+    destino = daColuna[daColuna.indexOf(alvo) + (e.key === "ArrowDown" ? 1 : -1)];
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const direita = e.key === "ArrowRight";
+    if (alvo instanceof HTMLInputElement && !cursorNaPonta(alvo, direita)) return;
+    const todos = Array.from(tabela.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-campo]"));
+    destino = todos[todos.indexOf(alvo) + (direita ? 1 : -1)];
+  } else {
+    return;
+  }
+  // Na primeira ou na última, a seta não faz nada — mas também não mexe na base nem no texto.
+  e.preventDefault();
+  if (!destino) return;
+  destino.focus();
+  if (destino instanceof HTMLInputElement) destino.select();
+  destino.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** O cursor está na ponta para onde a seta aponta, ou o texto todo está selecionado (ou vazio). */
+function cursorNaPonta(campo: HTMLInputElement, direita: boolean): boolean {
+  const { selectionStart: ini, selectionEnd: fim, value } = campo;
+  if (ini === null || fim === null) return true;
+  if (ini === 0 && fim === value.length) return true;
+  if (ini !== fim) return false;
+  return direita ? fim === value.length : ini === 0;
 }
 
 function irParaOutroPreco(atual: HTMLInputElement, passo: 1 | -1) {
@@ -1235,6 +1412,7 @@ function CelulaDaBase({
     <select
       aria-label={rotulo}
       aria-invalid={falta}
+      data-campo="baseVerba"
       title={falta ? "Escolha NET ou GROSS: com verba % e sem base não há preço novo." : undefined}
       value={base ?? ""}
       onChange={(e) => onGravar(e.target.value === "NET" ? "NET" : e.target.value === "GROSS" ? "GROSS" : null)}
@@ -1264,11 +1442,14 @@ const NUMERO_DA_COMPRA = new Intl.NumberFormat("pt-BR", { maximumFractionDigits:
  * da negociação, a célula fica bloqueada e mostra a parte do produto.
  */
 function CelulaDaCompra({
+  campo,
   rotulo,
   gravado,
   trava,
   onGravar,
 }: {
+  /** O campo da coluna (`data-campo`): as setas ↑ ↓ andam por ele, de linha em linha. */
+  campo: CampoDaCompra;
   rotulo: string;
   gravado: number | null;
   trava: { valor: number; dica: string } | null;
@@ -1293,6 +1474,7 @@ function CelulaDaCompra({
       aria-label={rotulo}
       aria-invalid={invalido}
       inputMode="decimal"
+      data-campo={campo}
       value={texto ?? exibido}
       placeholder="0"
       onFocus={() => setTexto(exibido)}
