@@ -5,6 +5,7 @@ import { formatarValor } from "@/lib/formato";
 import type { TotaisDoTermo } from "@/lib/carrinho";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { IconeImpressora } from "@/components/dre-gerencial/impressao";
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
@@ -48,7 +49,7 @@ export function RodapeDaSelecao({
     <footer
       aria-label="Carrinho da pré-compra"
       className={cn(
-        "flex flex-wrap items-center gap-x-6 gap-y-2 border-t px-4 py-2",
+        "nao-imprime flex flex-wrap items-center gap-x-6 gap-y-2 border-t px-4 py-2",
         marcadas ? "border-[var(--primary)] bg-[var(--primary-dim)]" : "border-[var(--border)]",
       )}
     >
@@ -137,5 +138,67 @@ function Par({ rotulo, forte = false, children }: { rotulo: string; forte?: bool
         {children}
       </dd>
     </div>
+  );
+}
+
+/**
+ * O RODAPÉ DA IMPRESSÃO (spec 2026-12-07-simulador-impressao-da-grade-design), no modo Simulação: o
+ * mesmo lugar e o mesmo visual do rodapé do carrinho. As linhas marcadas para imprimir, o Desmarcar e o
+ * "Imprimir marcadas". Sem marcadas, fica a instrução — o rodapé não some e volta, para a grade não
+ * pular. Não vai ao papel (`nao-imprime`).
+ */
+export function RodapeDaImpressao({
+  linhas,
+  onDesmarcar,
+  onImprimir,
+}: {
+  /** Quantas linhas estão marcadas para imprimir (de qualquer página). */
+  linhas: number;
+  onDesmarcar: () => void;
+  onImprimir: () => void;
+}) {
+  const marcadas = linhas > 0;
+  return (
+    <footer
+      aria-label="Linhas marcadas para imprimir"
+      className={cn(
+        "nao-imprime flex flex-wrap items-center gap-x-6 gap-y-2 border-t px-4 py-2",
+        marcadas ? "border-[var(--primary)] bg-[var(--primary-dim)]" : "border-[var(--border)]",
+      )}
+    >
+      {!marcadas && (
+        <p className="ml-auto text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+          Marque as linhas na coluna “Marcar para imprimir” para imprimir só elas. Sem marcar, Exportar ▸ Imprimir sai com esta página.
+        </p>
+      )}
+      {marcadas && (
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <p className="mr-4 font-semibold text-[var(--primary)]">{linhas === 1 ? "1 linha marcada" : `${linhas} linhas marcadas`}</p>
+          <button
+            type="button"
+            onClick={onDesmarcar}
+            title="Desmarca todas as linhas, de todas as páginas"
+            className={cn(
+              FOCO,
+              "inline-flex h-[var(--altura-controle)] items-center rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 font-medium whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
+            )}
+          >
+            Desmarcar
+          </button>
+          <button
+            type="button"
+            onClick={onImprimir}
+            title="Abre o diálogo de impressão só com as linhas marcadas (para PDF, escolha Salvar como PDF)"
+            className={cn(
+              FOCO,
+              "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white shadow-[var(--shadow-card)] hover:brightness-110",
+            )}
+          >
+            <IconeImpressora />
+            Imprimir marcadas
+          </button>
+        </div>
+      )}
+    </footer>
   );
 }

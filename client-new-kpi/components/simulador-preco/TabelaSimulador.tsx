@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
@@ -16,10 +16,9 @@ import {
   valoresDaSaida,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
-import { motivoParaNaoEntrar } from "@/lib/carrinho";
-import { pedidoDaLinha, type PedidoDaLinha } from "@/lib/carrinhoDaTela";
 import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
-import { lerCampoDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
+import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/lib/linhaMarcada";
+import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
@@ -138,6 +137,8 @@ export function TabelaSimulador({
   selecao,
   noCarrinho,
   rotuloDoCenario,
+  pagina = 1,
+  reformaPorChave,
   carregando = false,
   className,
 }: {
@@ -187,6 +188,13 @@ export function TabelaSimulador({
   selecao?: SelecaoNaGrade;
   /** As chaves (na tela) das linhas que já estão no carrinho: o check verde ao lado do checkbox. */
   noCarrinho?: ReadonlySet<string>;
+  /** A página da consulta (07/12/2026): a posição de cada linha marcada na folha impressa. */
+  pagina?: number;
+  /**
+   * O contexto da Reforma por CHAVE de linha, que vence o da filial (07/12/2026): na impressão das
+   * marcadas, cada linha leva as alíquotas da página onde foi vista (lib/linhaMarcada.ts).
+   */
+  reformaPorChave?: Readonly<Record<string, ContextoReforma>>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
@@ -251,6 +259,13 @@ export function TabelaSimulador({
   const [filialOculta, setFilialOculta] = useState(false);
   // Os títulos das vendas pelo calendário (opção A do Gabriel, 02/12/2026): Dez/26, Nov/26…
   const meses = rotulosDasVendas(new Date());
+  // O contexto da Reforma de cada linha: o da chave (impressão das marcadas, 07/12/2026), o da
+  // filial, ou o da página. Estável: o "marcar todos" o usa num `useMemo`.
+  const contextoDe = useCallback(
+    (produto: ProdutoSimulado, chave: string) =>
+      reformaPorChave?.[chave] ?? ((produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma),
+    [reformaPorChave, reformaPorFilial, reforma],
+  );
   return (
     // O invólucro existe só para a TELA DE ESPERA POR CIMA (Gabriel, 24/11/2026): ela fica fora da
     // área que rola e fora do esmaecido. Ele repassa o `flex-1 min-h-0` para a `.tabela-rolagem`
@@ -286,7 +301,7 @@ export function TabelaSimulador({
                   ABSOLUTO no canto esquerdo (a célula fixa é `sticky`, já serve de referência): no
                   fluxo, ele empurrava o "▾ Produto" para fora do eixo e deixava a linha mais alta que
                   a dos outros títulos de grupo. */}
-              <span className="absolute top-1/2 left-1.5 flex -translate-y-1/2 items-center gap-1">
+              <span className="nao-imprime absolute top-1/2 left-1.5 flex -translate-y-1/2 items-center gap-1">
                 <SeletorDeColunas
                   ocultas={ocultas}
                   onOcultas={setOcultas}
@@ -494,14 +509,16 @@ export function TabelaSimulador({
             </th>
             {/* O "MARCAR TODOS" DA PÁGINA (spec 2026-12-04-carrinho-por-selecao-design): marca as linhas
                 desta página que podem entrar no carrinho; o "Adicionar ao carrinho" fica no rodapé da grade (04/12/2026). */}
-            <th className={cn(TH, "col-interna px-1")} style={TH_FUNDO_COMPRA}>
+            <th className={cn(TH, "col-selecao col-interna px-1")} style={TH_FUNDO_COMPRA}>
               {selecao && (
                 <MarcarTodos
                   linhas={linhas}
+                  novos={novos}
+                  pagina={pagina}
                   ajustes={ajustes}
                   camposReforma={camposReforma}
-                  reforma={reforma}
-                  reformaPorFilial={reformaPorFilial}
+                  travasDaCompra={travasDaCompra}
+                  contextoDe={contextoDe}
                   selecao={selecao}
                 />
               )}
@@ -539,7 +556,7 @@ export function TabelaSimulador({
           {novos.length > 0 && (
             <>
               <TituloDoGrupo texto={`Produtos novos simulados (${novos.length})`} colunas={colunasVisiveis} />
-              {novos.map(({ produto, chave }) => (
+              {novos.map(({ produto, chave }, i) => (
                 <Linha
                   key={chave}
                   produto={produto}
@@ -550,7 +567,13 @@ export function TabelaSimulador({
                   onPreco={onPreco}
                   onRedefinir={onRemoverNovo}
                   onAbrir={onAbrirNovo}
-                  reforma={reforma}
+                  reforma={contextoDe(produto, chave)}
+                  // Na impressão (modo Simulação), o produto novo também se marca (07/12/2026).
+                  ordem={ordemDaLinha(pagina, i, true)}
+                  paraQue={selecao?.paraQue}
+                  selecionada={selecao?.marcadas.has(chave) ?? false}
+                  onSelecionar={selecao?.onSelecionar}
+                  onAtualizarSelecao={selecao?.onAtualizar}
                 />
               ))}
               {linhas.length > 0 && (
@@ -578,7 +601,7 @@ export function TabelaSimulador({
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
-              reforma={(produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma}
+              reforma={contextoDe(produto, chave)}
               travas={travasDaCompra?.[chave]}
               onCampoDaCompra={onCampoDaCompra}
               onBaseDaVerba={onBaseDaVerba}
@@ -586,6 +609,8 @@ export function TabelaSimulador({
               selecionada={selecao?.marcadas.has(chave) ?? false}
               onSelecionar={selecao?.onSelecionar}
               onAtualizarSelecao={selecao?.onAtualizar}
+              paraQue={selecao?.paraQue}
+              ordem={ordemDaLinha(pagina, i, false)}
               noCarrinho={noCarrinho?.has(chave) ?? false}
             />
             {totais.has(i) && <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} />}
@@ -645,6 +670,8 @@ const Linha = memo(function Linha({
   selecionada = false,
   onSelecionar,
   onAtualizarSelecao,
+  paraQue = "carrinho",
+  ordem = 0,
   noCarrinho = false,
 }: {
   produto: ProdutoSimulado;
@@ -668,12 +695,16 @@ const Linha = memo(function Linha({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) — nulo apaga. */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
-  /** A linha está marcada para o carrinho. */
+  /** A linha está marcada (para o carrinho ou para imprimir). */
   selecionada?: boolean;
-  /** O checkbox da linha: com o pedido, marca; nulo, desmarca. Sem ele (modo Simulação), sem coluna. */
-  onSelecionar?: (chave: string, pedido: PedidoDaLinha | null) => void;
-  /** A linha marcada avisa a conta nova (ou nulo, se deixou de poder entrar). */
-  onAtualizarSelecao?: (chave: string, pedido: PedidoDaLinha | null) => void;
+  /** O checkbox da linha: com a linha marcada, marca; nulo, desmarca. Sem ele, sem checkbox. */
+  onSelecionar?: (chave: string, marcada: LinhaMarcada | null) => void;
+  /** A linha marcada avisa a conta nova (ou nulo, se deixou de poder entrar no carrinho). */
+  onAtualizarSelecao?: (chave: string, marcada: LinhaMarcada | null) => void;
+  /** Para que é a marcação (07/12/2026): o carrinho (modo Compra) ou a impressão (modo Simulação). */
+  paraQue?: ParaQue;
+  /** A posição da linha na folha impressa (`ordemDaLinha`). Número, para o `memo` não redesenhar à toa. */
+  ordem?: number;
   /** Esta filial deste produto já está no carrinho (03/12/2026): o check verde. */
   noCarrinho?: boolean;
 }) {
@@ -712,20 +743,21 @@ const Linha = memo(function Linha({
   );
   const pc = simulado ? percentuaisEfetivos(p, ajuste) : percentuaisDe(p);
 
-  // O pedido da linha para o carrinho: a conta que ela mostra, se pode entrar (com qtd. negociada e
-  // preço novo — a regra do quadro). Só no modo Compra (com o checkbox).
-  const pedido = useMemo<PedidoDaLinha | null>(
+  // A LINHA MARCADA (spec 2026-12-07-simulador-impressao-da-grade-design): o que a seleção guarda
+  // desta linha. No carrinho, só com pedido (qtd. negociada e preço novo — a regra do quadro); na
+  // impressão, toda linha, com o contexto da Reforma desta página. A mesma conta do "marcar todos".
+  const marcada = useMemo<LinhaMarcada | null>(
     () =>
-      onSelecionar && conta !== null && reforma !== null && motivoParaNaoEntrar(campos, reforma) === null
-        ? { chave, produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), reforma, campos }
+      onSelecionar
+        ? linhaMarcada({ chave, ordem, novo, produto: p, ajuste, campos, contexto, travas }, paraQue)
         : null,
-    [onSelecionar, conta, reforma, campos, chave, p, ajuste],
+    [onSelecionar, chave, ordem, novo, p, ajuste, campos, contexto, travas, paraQue],
   );
   // A linha MARCADA acompanha as edições: a cada conta nova, a seleção guarda a nova; se a linha
-  // deixou de poder entrar, sai da seleção sozinha (spec 2026-12-04-carrinho-por-selecao-design).
+  // deixou de poder entrar no carrinho, sai da seleção sozinha (spec 2026-12-04-carrinho-por-selecao-design).
   useEffect(() => {
-    if (selecionada) onAtualizarSelecao?.(chave, pedido);
-  }, [selecionada, pedido, chave, onAtualizarSelecao]);
+    if (selecionada) onAtualizarSelecao?.(chave, marcada);
+  }, [selecionada, marcada, chave, onAtualizarSelecao]);
 
   const vl = <K extends keyof NonNullable<typeof r> & keyof ProdutoSimulado>(k: K) =>
     (r ? r[k] : p[k]) as number | null;
@@ -925,7 +957,8 @@ const Linha = memo(function Linha({
             aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
             className={cn(
               FOCO,
-              "grid size-6 place-items-center text-[var(--text-muted)] hover:bg-[var(--surface-3)]",
+              // `nao-imprime`: o ↺/✕ é controle, não valor (impressão da grade, 07/12/2026).
+              "nao-imprime grid size-6 place-items-center text-[var(--text-muted)] hover:bg-[var(--surface-3)]",
               novo ? "hover:text-[var(--negative)]" : "hover:text-[var(--text-primary)]",
               !novo && !temAjuste && "invisible",
             )}
@@ -970,25 +1003,31 @@ const Linha = memo(function Linha({
           guardado continua no carrinho. */}
       {/* CENTRADO nos dois sentidos (Gabriel, 03/12/2026): sem o `TD`, que traz `align-top` e `px` da casa —
           o `cn` não resolve conflito, e um `align-middle` somado a ele perderia pela ordem da folha. */}
-      <td className="col-interna px-1 py-[var(--celula-y)] text-center align-middle" style={TD_FUNDO_COMPRA}>
-        {onSelecionar && pedido !== null ? (
+      {/* `col-selecao`: a coluna sai do papel (globals.css, impressão da grade). */}
+      <td className="col-selecao col-interna px-1 py-[var(--celula-y)] text-center align-middle" style={TD_FUNDO_COMPRA}>
+        {onSelecionar && marcada !== null ? (
           // O CHECKBOX (spec 2026-12-04-carrinho-por-selecao-design): FORA DO TAB, como o 🛒 era. O check
           // verde ao lado diz que esta filial já está no carrinho; marcar de novo substitui (a pergunta avisa).
+          // No modo Simulação, o mesmo checkbox marca para IMPRIMIR (spec 2026-12-07), toda linha.
           <span className="relative inline-flex items-center justify-center">
             <input
               type="checkbox"
               tabIndex={-1}
               checked={selecionada}
-              onChange={(e) => onSelecionar(chave, e.target.checked ? pedido : null)}
+              onChange={(e) => onSelecionar(chave, e.target.checked ? marcada : null)}
               title={
-                noCarrinho
-                  ? "Já está no carrinho. Marque para adicionar de novo (substitui)"
-                  : "Marcar para adicionar ao carrinho (\"Adicionar ao carrinho\", no rodapé da grade)"
+                paraQue === "impressao"
+                  ? "Marcar para imprimir (Exportar ▸ Imprimir, ou Imprimir marcadas no rodapé)"
+                  : noCarrinho
+                    ? "Já está no carrinho. Marque para adicionar de novo (substitui)"
+                    : "Marcar para adicionar ao carrinho (\"Adicionar ao carrinho\", no rodapé da grade)"
               }
               aria-label={
-                noCarrinho
-                  ? `Marcar o produto ${p.codProd}, que já está no carrinho, para adicionar de novo`
-                  : `Marcar o produto ${p.codProd} para o carrinho`
+                paraQue === "impressao"
+                  ? `Marcar o produto ${novo ? p.descricao : p.codProd} para imprimir`
+                  : noCarrinho
+                    ? `Marcar o produto ${p.codProd}, que já está no carrinho, para adicionar de novo`
+                    : `Marcar o produto ${p.codProd} para o carrinho`
               }
               className="size-4 cursor-pointer accent-[var(--primary)]"
             />
@@ -1107,79 +1146,109 @@ const Linha = memo(function Linha({
  * busca aplicada. O campo de destino vem com o texto selecionado, para digitar por cima, e
  * rola para a vista sem pular a página inteira.
  */
-/** O que a tabela recebe da página para a seleção do carrinho (só no modo Compra). */
+/**
+ * O que a tabela recebe da página para a seleção: o carrinho no modo Compra, a impressão no modo
+ * Simulação (spec 2026-12-07-simulador-impressao-da-grade-design). A seleção guarda `LinhaMarcada`.
+ */
 export interface SelecaoNaGrade {
+  /** Para que é a marcação: decide quais linhas podem ser marcadas e os textos da coluna. */
+  paraQue: ParaQue;
   /** As chaves (na tela) das linhas marcadas. */
   marcadas: ReadonlySet<string>;
-  /** O checkbox da linha: com o pedido, marca; nulo, desmarca. */
-  onSelecionar: (chave: string, pedido: PedidoDaLinha | null) => void;
-  /** A linha marcada com uma conta nova (nulo: deixou de poder entrar). */
-  onAtualizar: (chave: string, pedido: PedidoDaLinha | null) => void;
-  /** O "marcar todos": marca (ou desmarca) estes pedidos, os da página que podem entrar. */
-  onMarcarPagina: (pedidos: PedidoDaLinha[], marcar: boolean) => void;
+  /** O checkbox da linha: com a linha marcada, marca; nulo, desmarca. */
+  onSelecionar: (chave: string, marcada: LinhaMarcada | null) => void;
+  /** A linha marcada com uma conta nova (nulo: deixou de poder entrar no carrinho). */
+  onAtualizar: (chave: string, marcada: LinhaMarcada | null) => void;
+  /** O "marcar todos": marca (ou desmarca) estas linhas, as da página que podem ser marcadas. */
+  onMarcarPagina: (linhas: LinhaMarcada[], marcar: boolean) => void;
 }
 
 /**
  * O "MARCAR TODOS" do título da coluna (spec 2026-12-04-carrinho-por-selecao-design): as linhas DESTA
- * página que podem entrar no carrinho. Meio marcado quando só parte delas está marcada; com todas,
+ * página que podem ser marcadas. Meio marcado quando só parte delas está marcada; com todas,
  * desmarca. Fora do Tab, como os checkboxes das linhas.
  *
- * As linhas que podem entrar saem da mesma conta das linhas (`pedidoDaLinha`), feita aqui de novo para
- * a página inteira — só no modo Compra, e no máximo uma página (100 linhas).
+ * As linhas saem da mesma conta das linhas (`linhaMarcada`), feita aqui de novo para a página
+ * inteira — no máximo uma página. No carrinho, só as que podem entrar; na impressão (modo Simulação,
+ * 07/12/2026), todas, com os produtos novos.
  */
 function MarcarTodos({
   linhas,
+  novos,
+  pagina,
   ajustes,
   camposReforma,
-  reforma,
-  reformaPorFilial,
+  travasDaCompra,
+  contextoDe,
   selecao,
 }: {
   linhas: { produto: ProdutoSimulado; chave: string }[];
+  novos: { produto: ProdutoSimulado; chave: string }[];
+  pagina: number;
   ajustes: Readonly<Record<string, AjusteDaLinha>>;
   camposReforma: Readonly<Record<string, CamposDaReforma | undefined>>;
-  reforma: ContextoReforma;
-  reformaPorFilial?: Readonly<Record<string, ContextoReforma>>;
+  travasDaCompra?: Readonly<Record<string, TravasDaCompra>>;
+  /** O contexto da Reforma de cada linha (o da filial, ou o da página). */
+  contextoDe: (produto: ProdutoSimulado, chave: string) => ContextoReforma;
   selecao: SelecaoNaGrade;
 }) {
-  const pedidos = useMemo(
-    () =>
-      linhas.flatMap(({ produto, chave }) => {
-        const pedido = pedidoDaLinha({
+  const imprimir = selecao.paraQue === "impressao";
+  const marcaveis = useMemo(() => {
+    const daConsulta = linhas.flatMap(({ produto, chave }, i) => {
+      const m = linhaMarcada(
+        {
           chave,
+          ordem: ordemDaLinha(pagina, i, false),
+          novo: false,
           produto,
           ajuste: ajustes[chave],
           campos: camposReforma[chave],
-          contexto: (produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma,
-        });
-        return pedido === null ? [] : [pedido];
-      }),
-    [linhas, ajustes, camposReforma, reforma, reformaPorFilial],
-  );
+          contexto: contextoDe(produto, chave),
+          travas: travasDaCompra?.[chave],
+        },
+        selecao.paraQue,
+      );
+      return m === null ? [] : [m];
+    });
+    // Os produtos novos não têm ajuste nem campos: a linha deles mostra o que foi digitado no quadro.
+    const dosNovos = novos.flatMap(({ produto, chave }, i) => {
+      const m = linhaMarcada(
+        { chave, ordem: ordemDaLinha(pagina, i, true), novo: true, produto, ajuste: undefined, campos: undefined, contexto: contextoDe(produto, chave), travas: undefined },
+        selecao.paraQue,
+      );
+      return m === null ? [] : [m];
+    });
+    return [...dosNovos, ...daConsulta];
+  }, [linhas, novos, pagina, ajustes, camposReforma, travasDaCompra, contextoDe, selecao.paraQue]);
   const estado = estadoDaPagina(
     selecao.marcadas,
-    pedidos.map((p) => p.chave),
+    marcaveis.map((m) => m.chave),
   );
   // `indeterminate` só existe como propriedade do elemento, não como atributo do HTML.
   const caixa = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (caixa.current) caixa.current.indeterminate = estado === "algumas";
   }, [estado]);
-  const nenhuma = pedidos.length === 0;
+  const nenhuma = marcaveis.length === 0;
   // O TÍTULO DA COLUNA (Gabriel, 04/12/2026): "Adicionar ao carrinho" em cima do "marcar todos", em
   // duas linhas como os vizinhos ("Verba / (R$/un)"). O título e a caixa são um `label` só: clicar
   // no texto também marca. A dica é a que o Gabriel pediu; com tudo marcado, diz que desmarca.
+  // No modo Simulação, "Marcar para imprimir" (07/12/2026).
   const dica = nenhuma
-    ? "Nenhuma linha desta página pode entrar no carrinho (falta qtd. negociada ou preço novo)"
+    ? imprimir
+      ? "Nenhuma linha nesta página"
+      : "Nenhuma linha desta página pode entrar no carrinho (falta qtd. negociada ou preço novo)"
     : estado === "todas"
       ? "Clique aqui para desmarcar todos"
-      : "Clique aqui para adicionar todos";
+      : imprimir
+        ? "Clique aqui para marcar todos para imprimir"
+        : "Clique aqui para adicionar todos";
   return (
     <label title={dica} className={cn("flex flex-col items-center gap-1", nenhuma ? "cursor-not-allowed" : "cursor-pointer")}>
       <span>
-        Adicionar
+        {imprimir ? "Marcar para" : "Adicionar"}
         <br />
-        ao carrinho
+        {imprimir ? "imprimir" : "ao carrinho"}
       </span>
       <input
         ref={caixa}
@@ -1187,8 +1256,8 @@ function MarcarTodos({
         tabIndex={-1}
         checked={estado === "todas"}
         disabled={nenhuma}
-        onChange={() => selecao.onMarcarPagina(pedidos, estado !== "todas")}
-        aria-label="Marcar todas as linhas desta página para o carrinho"
+        onChange={() => selecao.onMarcarPagina(marcaveis, estado !== "todas")}
+        aria-label={imprimir ? "Marcar todas as linhas desta página para imprimir" : "Marcar todas as linhas desta página para o carrinho"}
         className="size-4 cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-40"
       />
     </label>
@@ -1381,8 +1450,8 @@ function ValorEPercentual({
   );
 }
 
-/** As células da Compra bloqueadas pelos totais (só bonificada e verba podem bloquear). */
-export type TravasDaCompra = Partial<Record<CampoDaCompra, { valor: number; dica: string }>>;
+/** As células da Compra bloqueadas pelos totais. Mora em lib/edicaoDaCompra.ts desde 07/12/2026 (a linha marcada usa). */
+export type { TravasDaCompra } from "@/lib/edicaoDaCompra";
 
 const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
   qtdComprada: "Quantidade negociada",
@@ -1565,7 +1634,8 @@ function TituloRecolhivel({
           para crescer com a leitura ampliada; a borda é a cor do grupo, e azul ao passar o mouse. */}
       <span
         aria-hidden
-        className="grid size-[1.25em] shrink-0 place-items-center rounded-[3px] border-[1.5px] group-hover/titulo:border-[var(--primary)]!"
+        // `nao-imprime` (07/12/2026): no papel fica só o nome do grupo.
+        className="nao-imprime grid size-[1.25em] shrink-0 place-items-center rounded-[3px] border-[1.5px] group-hover/titulo:border-[var(--primary)]!"
         style={{ borderColor: cor }}
       >
         <svg viewBox="0 0 10 10" className="size-[0.75em]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">

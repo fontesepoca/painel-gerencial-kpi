@@ -7,13 +7,19 @@ import type { PedidoDaLinha } from "@/lib/carrinhoDaTela";
  *
  * Toda função devolve O MESMO mapa quando nada muda: a linha avisa a página a cada conta nova, e um
  * mapa novo sem mudança redesenharia a página à toa (e avisaria de novo).
+ *
+ * GENÉRICA desde 07/12/2026 (spec 2026-12-07-simulador-impressao-da-grade-design): a página guarda
+ * `LinhaMarcada` (lib/linhaMarcada.ts), que serve ao carrinho e à impressão. As funções só olham a
+ * chave e a identidade do valor.
  */
-export type SelecaoDoCarrinho = ReadonlyMap<string, PedidoDaLinha>;
+export type Selecao<V extends { chave: string }> = ReadonlyMap<string, V>;
+export type SelecaoDoCarrinho = Selecao<PedidoDaLinha>;
 
-export const SELECAO_VAZIA: SelecaoDoCarrinho = new Map();
+// `never`: vazia, serve de seleção de qualquer valor.
+export const SELECAO_VAZIA: Selecao<never> = new Map<string, never>();
 
 /** O clique no checkbox da linha: com o pedido, marca; sem ele (nulo), desmarca. */
-export function marcarLinha(sel: SelecaoDoCarrinho, chave: string, pedido: PedidoDaLinha | null): SelecaoDoCarrinho {
+export function marcarLinha<V extends { chave: string }>(sel: Selecao<V>, chave: string, pedido: V | null): Selecao<V> {
   if (pedido === null) {
     if (!sel.has(chave)) return sel;
     const nova = new Map(sel);
@@ -28,13 +34,13 @@ export function marcarLinha(sel: SelecaoDoCarrinho, chave: string, pedido: Pedid
  * A linha marcada que fez uma conta nova: o pedido dela é trocado pelo novo. Se ela deixou de poder
  * entrar (nulo), sai da seleção sozinha. Linha que não está marcada não entra por aqui.
  */
-export function atualizarLinha(sel: SelecaoDoCarrinho, chave: string, pedido: PedidoDaLinha | null): SelecaoDoCarrinho {
+export function atualizarLinha<V extends { chave: string }>(sel: Selecao<V>, chave: string, pedido: V | null): Selecao<V> {
   if (!sel.has(chave)) return sel;
   return marcarLinha(sel, chave, pedido);
 }
 
 /** O "marcar todos" do título: marca (ou desmarca) as linhas DESTA página que podem entrar. */
-export function marcarPagina(sel: SelecaoDoCarrinho, pedidos: readonly PedidoDaLinha[], marcar: boolean): SelecaoDoCarrinho {
+export function marcarPagina<V extends { chave: string }>(sel: Selecao<V>, pedidos: readonly V[], marcar: boolean): Selecao<V> {
   if (pedidos.length === 0) return sel;
   const nova = new Map(sel);
   for (const p of pedidos) {

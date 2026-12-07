@@ -1089,11 +1089,95 @@ produto calcula (o "Preço de venda" verde do fim da cascata).
   coluna. As linhas de alvo do arrastar continuam com o traço azul. Medido no navegador, nos dois
   temas.
 
+### Impressão da grade (07/12/2026)
+
+O Gabriel pediu para imprimir a grade, e não só o termo. Decisão dele: "no modo simulação temos que
+ter um checkbox para impressão, no mesmo lugar do modo adicionar ao carrinho". Assim valem os dois
+jeitos: a página da tela e as linhas escolhidas.
+Spec: [2026-12-07-simulador-impressao-da-grade-design.md](../../superpowers/specs/2026-12-07-simulador-impressao-da-grade-design.md).
+Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026-12-07-simulador-impressao-da-grade.md).
+
+- **O que sai no papel:**
+  - **Nada marcado:** sai a página da grade como está na tela, com as edições não salvas, as colunas
+    escolhidas e os grupos encolhidos.
+  - **Linhas marcadas:** saem só elas, de qualquer página, na ordem da grade (produtos novos
+    primeiro), não na ordem em que foram marcadas.
+- **Ctrl+P sem o botão:** sai sempre a página da tela. Para sair só com as marcadas, use o menu ou o
+  botão do rodapé.
+- **Onde fica:**
+  - O menu **Exportar** (Imprimir e PDF) é o mesmo da DRE, na barra do resultado, nos dois modos.
+    Ele diz antes o que vai sair: "Imprime as 12 linhas marcadas" ou "Imprime esta página (50 linhas)".
+    O Excel não aparece: o `onExcel` ausente esconde o item, e na DRE nada muda.
+  - **No modo Simulação,** a coluna do checkbox do carrinho vira "Marcar para imprimir". Toda linha
+    pode ser marcada, inclusive os produtos novos.
+  - O rodapé da impressão mostra "N linhas marcadas · Desmarcar · Imprimir marcadas".
+  - **No modo Compra,** as marcadas são as do carrinho, e o menu imprime essas mesmas.
+- **Uma seleção só (`lib/linhaMarcada.ts`):** a linha marcada guarda tudo o que precisa para se
+  desenhar de novo: o produto, as edições, os campos da Reforma, as travas e as alíquotas da página
+  onde foi vista.
+  - O carrinho lê só o `pedido` dela (`pedidosDaSelecao`).
+  - Por guardar as alíquotas, uma linha marcada na página 1 sai com a Reforma certa quando a
+    impressão é feita na página 3.
+  - Os números são os da última vez que a linha foi vista, como no carrinho.
+  - A seleção fica na memória da tela: nada vai para o navegador. Trocar de modo zera a seleção.
+  - As funções de `selecaoDoCarrinho.ts` ficaram genéricas, sem mudar o comportamento (sp39 igual).
+- **Como as marcadas chegam ao papel:**
+  - Por um instante, a mesma tabela troca as linhas da página pelas marcadas (`flushSync`), o diálogo
+    abre e, ao fechar, ela volta.
+  - Durante a impressão a tabela fica sem seleção, para nenhuma linha da folha reescrever a seleção.
+  - Não abre nova aba: a aba nova não teria as edições não salvas sem passar pelo `localStorage`.
+- **A folha:**
+  - **Folha e fonte:** são calibradas pelo `useEscalaDeImpressao` da DRE (A4 ou A3 pela largura
+    real da tabela).
+  - **Cabeçalho, só no papel:** filial e região, cenário, fornecedores, filtros ligados, "Página X
+    de Y" ou "N linhas marcadas", data, hora e usuário.
+  - **Saem da folha:** o checkbox, o ↺/✕ da linha, os botões de colunas e o "+/−" dos grupos. Os
+    campos de edição saem só com o valor.
+- **GROSS depois reforma no papel:** texto preto em negrito, com borda verde dos lados, em vez do
+  verde escuro com texto branco. Uma coluna inteira em verde escuro gasta tinta, e numa impressora sem
+  cor o texto branco fica apagado.
+- **Teste:** `sp41_impressao_da_grade.mjs`, com 27 conferências:
+  - a ordem na folha;
+  - o que entra em cada uso;
+  - só os pedidos para o carrinho;
+  - o texto do menu;
+  - as duas correções da revisão.
+- **Corrigido na revisão final (mesmo dia):**
+  - **Colunas desalinhadas no papel.** A coluna do checkbox saía com `display: none`, mas os
+    `colSpan` dos grupos continuavam contando com ela. Agora ela fica vazia e sem largura, na
+    medição e no papel (medido no navegador: largura 0 e "Entrada" alinhado ao IPI).
+  - **Ordem trocada ao mudar de página.** Enquanto a próxima página carrega, a grade mostra a
+    anterior, e as linhas dela ganhavam o número da página nova. Duas correções:
+    - a tabela recebe a página dos dados na tela;
+    - a atualização mantém a posição de quando a linha foi marcada (`atualizarMarcada`).
+  - **Cenário antigo nas marcadas.** Uma linha marcada antes de trocar de cenário saía com o cenário
+    antigo, enquanto o cabeçalho da folha dizia o novo. Agora a folha usa o cenário, os parâmetros e o
+    crédito do Simples de agora; da linha vêm só as alíquotas (`contextoNaFolha`).
+  - **Check verde no modo Simulação.** O check "já está no carrinho" aparecia ao lado do checkbox de
+    impressão. Agora ele só aparece no modo Compra.
+- **Ficou para depois (pequeno, anotado na revisão):**
+  - as marcadas continuam depois de um novo Consultar com outros filtros, como no carrinho;
+  - linha marcada antes de as alíquotas chegarem sai com a Reforma "—";
+  - a rolagem da grade não volta à posição depois de imprimir as marcadas;
+  - o "Impresso em" do Ctrl+P traz a hora do último desenho da tela;
+  - o Total de produto com várias filiais soma só as filiais marcadas;
+  - o aviso e a gaveta do carrinho podem sair no Ctrl+P.
+- **Falta conferir no navegador, logado:**
+  - a troca pelas marcadas e a volta;
+  - o cabeçalho da folha;
+  - a folha escolhida.
+
+  Sem login, só foi conferido que as regras de papel estão carregadas no CSS.
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
       pelo Gabriel e conferidos como EDI (04/12/2026; bloco 3 do `sp7_grants_e_sinonimos.sql`).
 
+- [ ] **Impressão da grade — BACKLOG (Gabriel, 07/12/2026):** ele testou e "temos pontos a alinhar",
+      mas fica para depois: a prioridade agora é gravar a pré-compra no banco do Winthor. Os pontos
+      ainda não foram listados — pedir a lista ao Gabriel quando o assunto voltar. Somar os pequenos
+      da revisão final (seção "Impressão da grade", "Ficou para depois").
 - [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
 

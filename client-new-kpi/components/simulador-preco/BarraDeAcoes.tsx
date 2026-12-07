@@ -88,6 +88,8 @@ export interface PropsDasAcoes {
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
   expandida: boolean;
   onAlternarTelaCheia: () => void;
+  /** O menu Exportar (Imprimir e PDF) da grade (spec 2026-12-07-simulador-impressao-da-grade-design). */
+  exportar?: ReactNode;
 }
 
 /**
@@ -156,6 +158,9 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           onForaDeLinha={p.onForaDeLinha}
         />
       )}
+      {/* EXPORTAR (07/12/2026): imprimir a página ou as marcadas, antes da tela cheia — no DRE ele
+          também fica ao lado do expandir. */}
+      {p.exportar}
       {/* TELA CHEIA, como o `BotaoExpandir` do DRE (Gabriel, 03/12/2026): ícone E texto, e o MESMO
           botão volta — ele vai junto com o cartão para a tela cheia. Esc também volta. */}
       {p.temConsulta && (
@@ -362,7 +367,8 @@ export function CabecalhoDoResultado({
     // linha só, com a IDENTIFICAÇÃO à esquerda — o título e, embaixo dele, o resumo da consulta, como a
     // linha de período e filiais embaixo da "Visão gerencial" — e os controles à direita, centrados na
     // altura dela. Antes o resumo era uma segunda linha de ponta a ponta, embaixo dos controles.
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
+    // `nao-imprime` (07/12/2026): título, busca, ações e paginação são tela; a folha tem o cabeçalho dela.
+    <div className="nao-imprime flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <h2 className="text-[length:var(--fs-rotulo)] font-semibold tracking-[0.14em] whitespace-nowrap text-[var(--text-secondary)] uppercase">

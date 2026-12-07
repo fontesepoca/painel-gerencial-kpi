@@ -1,6 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { FolhaDaImpressao } from "@/components/dre-gerencial/impressao";
+import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
+import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   FiltrosSimulador,
@@ -11,14 +15,23 @@ import { Carrinho } from "@/components/simulador-preco/Carrinho";
 import { useCarrinho } from "@/hooks/useCarrinho";
 import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
-import { RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
-import { itemParaOCarrinho, type PedidoDaLinha } from "@/lib/carrinhoDaTela";
+import { RodapeDaImpressao, RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
+import { MenuExportar } from "@/components/dre-gerencial/MenuExportar";
+import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
+import {
+  atualizarMarcada,
+  contextoNaFolha,
+  linhasParaImprimir,
+  pedidosDaSelecao,
+  textoDoQueImprime,
+  type LinhaMarcada,
+} from "@/lib/linhaMarcada";
 import {
   SELECAO_VAZIA,
   atualizarLinha,
   marcarLinha,
   marcarPagina,
-  type SelecaoDoCarrinho,
+  type Selecao,
 } from "@/lib/selecaoDoCarrinho";
 import type { SelecaoNaGrade } from "@/components/simulador-preco/TabelaSimulador";
 import { ConfirmacaoDoCarrinho } from "@/components/simulador-preco/ConfirmacaoDoCarrinho";
@@ -206,18 +219,21 @@ export default function SimuladorPrecoPage() {
    * A SELEÇÃO DA GRADE PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): as linhas
    * marcadas, com o pedido de cada uma, e a pergunta do "Adicionar selecionados" aberta ou não.
    */
-  const [selecao, setSelecao] = useState<SelecaoDoCarrinho>(SELECAO_VAZIA);
+  // Uma seleção só para os dois modos (spec 2026-12-07-simulador-impressao-da-grade-design): no Compra,
+  // para o carrinho (lê o `pedido`); no Simulação, para imprimir. Trocar de modo zera.
+  const [selecao, setSelecao] = useState<Selecao<LinhaMarcada>>(SELECAO_VAZIA);
   const [confirmandoSelecao, setConfirmandoSelecao] = useState(false);
   const selecionarLinha = useCallback(
-    (chave: string, pedido: PedidoDaLinha | null) => setSelecao((s) => marcarLinha(s, chave, pedido)),
+    (chave: string, marcada: LinhaMarcada | null) => setSelecao((s) => marcarLinha(s, chave, marcada)),
     [],
   );
   const atualizarSelecao = useCallback(
-    (chave: string, pedido: PedidoDaLinha | null) => setSelecao((s) => atualizarLinha(s, chave, pedido)),
+    // A posição na folha fica a de quando foi marcada (revisão final, 07/12/2026: `atualizarMarcada`).
+    (chave: string, marcada: LinhaMarcada | null) => setSelecao((s) => atualizarMarcada(s, chave, marcada)),
     [],
   );
   const marcarPaginaToda = useCallback(
-    (pedidos: PedidoDaLinha[], marcar: boolean) => setSelecao((s) => marcarPagina(s, pedidos, marcar)),
+    (linhas: LinhaMarcada[], marcar: boolean) => setSelecao((s) => marcarPagina(s, linhas, marcar)),
     [],
   );
   const marcadas = useMemo(() => new Set(selecao.keys()), [selecao]);
@@ -620,7 +636,7 @@ export default function SimuladorPrecoPage() {
   };
   /** Os itens das linhas marcadas, congelados com o cenário e a região de agora. */
   const itensDaSelecao = (agora: Date) =>
-    [...selecao.values()].flatMap((p) => {
+    pedidosDaSelecao(selecao).flatMap((p) => {
       const item = itemParaOCarrinho({ ...p, cenario: cenarioDoCarrinho, ...regiaoDaFilial(p.produto.codFilial), agora }).item;
       return item === null ? [] : [item];
     });
@@ -631,13 +647,20 @@ export default function SimuladorPrecoPage() {
   const totaisDaSelecao = selecao.size > 0 ? totaisDoTermo(itensSelecionados) : null;
   /** As marcadas com a verba chegando ao custo ou passando dele: o rodapé avisa (04/12/2026). */
   const verbaAcimaNaSelecao = itensSelecionados.filter((i) => i.verbaPassaDoCusto).length;
-  // Só no modo Compra, com o carrinho já lido do navegador. Estável entre teclas: as funções são
-  // `useCallback`, e só a seleção troca o objeto.
+  // Nos dois modos (07/12/2026): no Compra, com o carrinho já lido do navegador. Estável entre teclas:
+  // as funções são `useCallback`, e só a seleção troca o objeto.
   const selecaoNaGrade = useMemo<SelecaoNaGrade | undefined>(
     () =>
-      emCompra && carrinhoPronto
-        ? { marcadas, onSelecionar: selecionarLinha, onAtualizar: atualizarSelecao, onMarcarPagina: marcarPaginaToda }
-        : undefined,
+      // No Compra, o carrinho (com o carrinho já lido do navegador); no Simulação, a impressão (07/12/2026).
+      emCompra && !carrinhoPronto
+        ? undefined
+        : {
+            paraQue: emCompra ? "carrinho" : "impressao",
+            marcadas,
+            onSelecionar: selecionarLinha,
+            onAtualizar: atualizarSelecao,
+            onMarcarPagina: marcarPaginaToda,
+          },
     [emCompra, carrinhoPronto, marcadas, selecionarLinha, atualizarSelecao, marcarPaginaToda],
   );
 
@@ -653,6 +676,77 @@ export default function SimuladorPrecoPage() {
   };
   const novoDoQuadro = quadro?.tipo === "novo" && quadro.id ? novosNaTela.find((n) => n.id === quadro.id) : undefined;
 
+  // ── A impressão da grade (spec 2026-12-07-simulador-impressao-da-grade-design) ──
+  /**
+   * IMPRIMIR AS MARCADAS: por um instante, a MESMA tabela troca as linhas da página pelas marcadas (de
+   * qualquer página), o diálogo abre e, ao fechar, ela volta. `flushSync` desenha a troca antes do
+   * `window.print()`, que bloqueia até o diálogo fechar. A mesma instância da tabela guarda as colunas
+   * escondidas e os grupos encolhidos — a folha sai como a tela. Sem marcadas (e no Ctrl+P), sai a página.
+   */
+  const [imprimindoMarcadas, setImprimindoMarcadas] = useState(false);
+  const imprimir = () => {
+    if (selecao.size === 0) {
+      window.print();
+      return;
+    }
+    flushSync(() => setImprimindoMarcadas(true));
+    try {
+      window.print();
+    } finally {
+      setImprimindoMarcadas(false);
+    }
+  };
+  /** As props da tabela com as marcadas: cada linha com as edições e as alíquotas de quando foi vista. */
+  const folhaDasMarcadas = useMemo(() => {
+    if (!imprimindoMarcadas) return null;
+    const { novos: n, consulta: c } = linhasParaImprimir(selecao);
+    const todas = [...n, ...c];
+    const por = <T,>(valor: (l: LinhaMarcada) => T | undefined) =>
+      Object.fromEntries(todas.flatMap((l) => {
+        const v = valor(l);
+        return v === undefined ? [] : [[l.chave, v] as const];
+      }));
+    return {
+      linhas: c.map((l) => ({ produto: l.produto, chave: l.chave })),
+      novos: n.map((l) => ({ produto: l.produto, chave: l.chave })),
+      ajustes: por((l) => l.ajuste),
+      camposReforma: por((l) => l.campos),
+      travasDaCompra: por((l) => l.travas),
+      // O cenário é o de agora (o do cabeçalho da folha); da linha vêm só as alíquotas (revisão final).
+      reformaPorChave: por((l) => contextoNaFolha(l.contexto, cenarios)),
+    };
+  }, [imprimindoMarcadas, selecao, cenarios]);
+  // A folha e a fonte pela largura real da tabela (o mesmo da DRE). A3 deitada é a folha segura.
+  const areaDaImpressao = useRef<HTMLElement>(null);
+  useEscalaDeImpressao(areaDaImpressao, temConsulta);
+  /** O que a folha diz de si mesma: filial, cenário, filtros, o que saiu, quando e quem. */
+  const cabecalhoDaFolha = temConsulta
+    ? [
+        regioesDaConsulta
+          .map((r) => {
+            const filial = (filiais.data ?? []).find((f) => f.codFilial.trim() === r.codFilial.trim());
+            return `Filial ${filial?.label ?? r.codFilial.trim()} · região ${r.numRegiao}${r.nome ? ` ${r.nome}` : ""}`;
+          })
+          .join("; "),
+        `Cenário: ${definicaoDoCenario.rotulo}`,
+        aplicado.fornecedores.length > 0 ? `Fornecedores: ${aplicado.fornecedores.join(", ")}` : "Todos os fornecedores",
+        [
+          buscaAtrasada !== "" ? `Busca: ${buscaAtrasada}` : null,
+          classesParaApi(classes) !== null ? `Curva ABC: ${classes.join(", ")}` : null,
+          soSimulados !== null ? "Só simulados" : null,
+          foraDeLinha ? "Com fora de linha" : null,
+        ]
+          .filter((f) => f !== null)
+          .join(" · "),
+        imprimindoMarcadas
+          ? selecao.size === 1
+            ? "1 linha marcada"
+            : `${selecao.size} linhas marcadas`
+          : `Página ${pagina} de ${Math.max(totalPaginas, 1)} da consulta`,
+        `Impresso em ${new Date().toLocaleString("pt-BR")}${usuario ? ` por ${usuario.nome} (${usuario.matricula})` : ""}`,
+      ].filter((l) => l !== "")
+    : [];
+
   return (
     // A CASCA DO DRE (23/11/2026): mesma trilha, mesma largura máxima, mesmo cartão de filtros —
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
@@ -664,7 +758,8 @@ export default function SimuladorPrecoPage() {
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e
           aproveita a janela inteira, em qualquer monitor. */}
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
-        <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
+        {/* `nao-imprime` (07/12/2026): os filtros vão ao papel resumidos no cabeçalho da folha. */}
+        <section className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
           <FiltrosSimulador
             filtros={filtros}
             onMudar={setFiltros}
@@ -755,6 +850,7 @@ export default function SimuladorPrecoPage() {
         {/* Com item no carrinho o cartão aparece mesmo sem consulta: o "Ver carrinho" fica à mão (spec pré-compra 5.2). */}
         {(temConsulta || pendencias > 0 || (emCompra ? resumoCarrinho.itens > 0 : temNovos || novos.length > 0)) && (
           <section
+            ref={areaDaImpressao}
             className={cn(
               "flex flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]",
               (temConsulta || novos.length > 0) && "min-h-0 flex-1",
@@ -816,6 +912,13 @@ export default function SimuladorPrecoPage() {
                   onSalvar={salvar}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
+                  // IMPRIMIR E PDF (spec 2026-12-07-simulador-impressao-da-grade-design): o menu da DRE, sem
+                  // o Excel. O texto de apoio diz o que vai sair: as marcadas ou esta página.
+                  exportar={
+                    temConsulta ? (
+                      <MenuExportar onImprimir={imprimir} avisoDaImpressao={textoDoQueImprime(selecao.size, linhas.length + novos.length)} />
+                    ) : undefined
+                  }
                 />
               }
               resumo={
@@ -867,36 +970,51 @@ export default function SimuladorPrecoPage() {
                 ) : undefined
               }
             />
+            {/* A folha (só no papel): o tamanho escrito pelo useEscalaDeImpressao, e o cabeçalho dela. */}
+            {temConsulta && <FolhaDaImpressao folha="a3-deitada" />}
+            {temConsulta && <CabecalhoDaFolha linhas={cabecalhoDaFolha} />}
             {(temConsulta || novos.length > 0) && (
               <TabelaSimulador
                 // A `key` muda com a página e a busca: o contêiner nasce de novo, e a rolagem volta ao
                 // topo (revisão final, 23/11/2026). Sem isto, quem rolava até o fim da página 1 e ia
                 // à próxima via a página 2 já rolada para o fim. São no máximo 100 linhas por vez.
                 key={JSON.stringify(pedido)}
-                linhas={temConsulta ? linhas : []}
-                carregando={consulta.isPlaceholderData}
-                ajustes={ajustes}
-                camposReforma={camposReforma}
+                // Imprimindo as marcadas, a tabela recebe só elas (com as edições de quando foram vistas).
+                linhas={folhaDasMarcadas?.linhas ?? (temConsulta ? linhas : [])}
+                carregando={folhaDasMarcadas ? false : consulta.isPlaceholderData}
+                ajustes={folhaDasMarcadas?.ajustes ?? ajustes}
+                camposReforma={folhaDasMarcadas?.camposReforma ?? camposReforma}
                 onPreco={mudarPreco}
                 onRedefinir={redefinir}
                 onAbrir={abrir}
-                novos={novos}
+                novos={folhaDasMarcadas?.novos ?? novos}
                 onAbrirNovo={abrirNovo}
                 onRemoverNovo={removerNovo}
                 reforma={contextoReforma}
                 reformaPorFilial={reformaPorFilial}
-                travasDaCompra={travasDaCompra}
+                reformaPorChave={folhaDasMarcadas?.reformaPorChave}
+                travasDaCompra={folhaDasMarcadas?.travasDaCompra ?? travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
                 onBaseDaVerba={mudarBaseDaVerba}
-                // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha).
-                selecao={selecaoNaGrade}
-                noCarrinho={chavesNoCarrinho}
+                // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha). No modo
+                // Simulação, o mesmo checkbox marca para imprimir (07/12/2026); a página dá a ordem na folha.
+                // Imprimindo as marcadas, sem seleção: nenhuma linha da folha reescreve a seleção.
+                selecao={folhaDasMarcadas ? undefined : selecaoNaGrade}
+                // A página dos DADOS na tela, e não a pedida (revisão final, 07/12/2026): enquanto a próxima
+                // carrega, a grade mostra a anterior, e as linhas dela não podem ganhar o número da nova.
+                pagina={dados?.pagina ?? pagina}
+                // O check verde "já no carrinho" é do modo Compra; no Simulação a coluna é a da impressão.
+                noCarrinho={emCompra ? chavesNoCarrinho : undefined}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
               />
             )}
             {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)
                 e, com grade, as linhas marcadas e o "Adicionar ao carrinho" à direita. No modo Compra,
                 com ou sem consulta — o cartão aparece sem consulta quando o carrinho tem itens. */}
+            {/* O RODAPÉ DA IMPRESSÃO (07/12/2026): no modo Simulação, no lugar do rodapé do carrinho. */}
+            {!emCompra && temConsulta && (
+              <RodapeDaImpressao linhas={selecao.size} onDesmarcar={() => setSelecao(SELECAO_VAZIA)} onImprimir={imprimir} />
+            )}
             {emCompra && carrinhoPronto && (
               <RodapeDaSelecao
                 carrinho={resumoCarrinho}
@@ -1048,7 +1166,7 @@ function FaixaDaCalculadora({ mensagem, validacao }: { mensagem: string | null; 
   return (
     <p
       role="alert"
-      className="rounded-[var(--radius-md)] border border-[var(--negative)] bg-[var(--negative-glow)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--negative)]"
+      className="nao-imprime rounded-[var(--radius-md)] border border-[var(--negative)] bg-[var(--negative-glow)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--negative)]"
     >
       {validacao && detalhe ? (
         detalhe
