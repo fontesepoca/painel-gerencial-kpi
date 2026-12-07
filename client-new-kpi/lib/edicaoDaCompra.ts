@@ -11,6 +11,12 @@ import type { AjusteDaLinha, TotaisPorFamilia } from "@/types/simulador-preco";
 /** `verbaPct` desde 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade): nunca trava. */
 export type CampoDaCompra = "qtdComprada" | "qtdBonificada" | "verbaPct" | "verbaFixa";
 
+/**
+ * As células da Compra bloqueadas pelos totais (só bonificada e verba podem bloquear). Veio do
+ * TabelaSimulador.tsx em 07/12/2026: a linha marcada (lib/linhaMarcada.ts) guarda as travas dela.
+ */
+export type TravasDaCompra = Partial<Record<CampoDaCompra, { valor: number; dica: string }>>;
+
 /** O que se digita: vírgula decimal, fracionado vale; vazio = nulo (padrão); inválido ou negativo = NaN. */
 export function lerCampoDaCompra(texto: string): number | null {
   return lerPreco(texto);

@@ -28,8 +28,12 @@ export function MenuExportar({
   avisoDaImpressao,
 }: {
   onImprimir: () => void;
-  /** `null` desabilita o item — sem apuração na tela não há o que exportar. */
-  onExcel: (() => void) | null;
+  /**
+   * `null` desabilita o item — sem apuração na tela não há o que exportar. AUSENTE (`undefined`) não
+   * mostra o item: a grade do Simulador de Preço ainda não tem Excel (spec 2026-12-07, impressão da
+   * grade), e um item que nunca se habilita seria promessa.
+   */
+  onExcel?: (() => void) | null;
   /** O `import()` do xlsx e a escrita do arquivo, em andamento. */
   excelOcupado?: boolean;
   /**
@@ -109,6 +113,7 @@ export function MenuExportar({
             }}
           />
 
+          {onExcel !== undefined && (
           <ItemDoMenu
             icone={<IconePlanilha />}
             rotulo="Exportar Excel"
@@ -126,6 +131,7 @@ export function MenuExportar({
                   }
             }
           />
+          )}
         </div>
       )}
     </div>

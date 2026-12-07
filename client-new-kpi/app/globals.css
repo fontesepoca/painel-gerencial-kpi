@@ -2659,3 +2659,76 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
     border-bottom-color: #000;
   }
 }
+
+/* ── A GRADE DO SIMULADOR NO PAPEL (spec 2026-12-07-simulador-impressao-da-grade-design) ──
+   As regras gerais da `.tabela-rolagem` no papel (sem rolagem, sem sticky, o cabeçalho repetido a
+   cada folha) já valem para a grade; aqui fica só o que é dela. A folha e a fonte vêm do
+   `useEscalaDeImpressao`, como na DRE. Também durante a medição (`.calibrando`), para a largura
+   medida ser a do papel. */
+/* A coluna do checkbox (carrinho ou "marcar para imprimir") é controle: no papel ela fica VAZIA E
+   SEM LARGURA, mas fica. Com `display: none` (a primeira versão) a célula saía e os `colSpan` dos
+   grupos não: o título "Compra" cobria uma coluna a mais, Entrada, Custo, Saída, Preço e Reforma
+   ficavam um passo à direita, e as linhas de largura total ganhavam uma coluna vazia no fim (revisão
+   final, 07/12/2026). Vale na medição (`.calibrando`) e no papel. */
+.calibrando .tabela-simulador .col-selecao {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: none !important;
+}
+.calibrando .tabela-simulador .col-selecao > * {
+  display: none !important;
+}
+
+@media print {
+  .tabela-simulador .col-selecao {
+    width: 0 !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+  .tabela-simulador .col-selecao > * {
+    display: none !important;
+  }
+
+  /* Os campos de edição saem só com o VALOR: sem caixa, sem fundo e sem a seta do select. No papel
+     não se digita, e a caixa desenhada pareceria um campo em branco para preencher à mão. */
+  .tabela-simulador input,
+  .tabela-simulador select {
+    border-color: transparent !important;
+    background: none !important;
+    box-shadow: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    color: inherit !important;
+  }
+
+  /* GROSS DEPOIS REFORMA no papel: TEXTO PRETO EM NEGRITO E BORDA VERDE nos lados, em vez do verde
+     escuro com texto branco da tela (spec). A folha é de tinta: uma coluna inteira cheia de verde
+     escuro gasta cartucho, e numa impressora sem cor vira cinza escuro com texto branco apagado. A
+     borda verde ainda separa a coluna; em preto e branco, sai como borda cinza. O aviso "Verba >
+     custo" volta ao âmbar do tema (o amarelo claro era só para o fundo verde). */
+  .tabela-rolagem thead th.col-gross-reforma,
+  .tabela-rolagem tbody td.col-gross-reforma,
+  .tabela-rolagem tbody tr.alvo-acima > td.col-gross-reforma,
+  .tabela-rolagem tbody tr.alvo-abaixo > td.col-gross-reforma {
+    background: none !important;
+    color: #000 !important;
+    font-weight: 700;
+    box-shadow:
+      inset 2px 0 0 #047857,
+      inset -2px 0 0 #047857 !important;
+  }
+  .tabela-rolagem tbody td.col-gross-reforma {
+    --warning: inherit;
+  }
+
+  /* A página carregando (a anterior esmaecida e o relógio por cima) não vai ao papel esmaecida. */
+  .tabela-rolagem[aria-busy="true"] {
+    opacity: 1 !important;
+  }
+}

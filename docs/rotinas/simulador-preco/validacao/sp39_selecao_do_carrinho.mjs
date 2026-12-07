@@ -1,5 +1,6 @@
 /**
- * sp39: a seleção da grade para o carrinho (spec 2026-12-04-carrinho-por-selecao-design) —
+ * sp39: a seleção da grade para o carrinho (spec 2026-12-04-carrinho-por-selecao-design) — genérica
+ * desde 07/12/2026 (a mesma seleção serve à impressão: lib/linhaMarcada.ts e sp41) —
  * `client-new-kpi/lib/selecaoDoCarrinho.ts`. Sem banco e sem rede:
  *
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
