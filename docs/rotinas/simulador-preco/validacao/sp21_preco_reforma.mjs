@@ -67,8 +67,8 @@ function entrada(troca = {}) {
 // ── 1. A linha base, cenário 2027 ─────────────────────────────────────────────
 //   R = 1,2 · V = 10 − 1,2 = 8,8 · W = 8,8 × 11,2% = 0,9856 · X = 8,8 × 0,1% = 0,0088
 //   Y = 7,8056 · AI = 1 − 0,215 − 0,12 = 0,665 · AJ = 11,737744…
-//   AK = AJ × 0,88 = 10,329215… · AM = 1,1568… → 1,16 · AO = 0,01033… → 0,01
-//   AR = 11,737744… + 1,16 + 0,01 = 12,907744… → 12,907744 (6 casas desde 01/12/2026; eram 3)
+//   AK = AJ × 0,88 = 10,329215… · AM = 1,15687… → 1,1569 · AO = 0,010329… → 0,0103 (4 casas desde 07/12/2026; eram 2)
+//   AR = 11,737744… + 1,1569 + 0,0103 = 12,904944… → 12,904944 (6 casas desde 01/12/2026; eram 3)
 {
   const r = calcularReforma(entrada());
   eq(r.rateio, 0, "base: rateio (M) zero sem bonificada");
@@ -84,13 +84,13 @@ function entrada(troca = {}) {
   eq(r.verba, 0, "base: verba (AC) zero");
   eq(r.custoLiquido, 7.8056, "base: custo líquido (AD)");
   eq(r.indice, 0.665, "base: índice (AI) sem a CBS");
-  eq(r.cbs, 1.16, "base: CBS por fora (AM), 2 casas");
-  eq(r.ibs, 0.01, "base: IBS por fora (AO), 2 casas");
-  eq(r.precoNovo, 12.907744, "base: preço novo (AR), 6 casas, sobre o AJ exato");
+  eq(r.cbs, 1.1569, "base: CBS por fora (AM), 4 casas (eram 2 até 07/12/2026: 1,16)");
+  eq(r.ibs, 0.0103, "base: IBS por fora (AO), 4 casas (eram 2 até 07/12/2026: 0,01)");
+  eq(r.precoNovo, 12.904944, "base: preço novo (AR), 6 casas, sobre o AJ exato");
   eq(r.regimeNaoInformado, false, "base: regime N informado");
 
   const d = diferencas(r.precoNovo, 11);
-  eq(d, { reais: 1.907744, pct: 17.343127 }, "diferença contra um prFinal de 11 (AT, AU)");
+  eq(d, { reais: 1.904944, pct: 17.317673 }, "diferença contra um prFinal de 11 (AT, AU)");
   eq(diferencas(r.precoNovo, 0), { reais: null, pct: null }, "prFinal zero: sem diferença");
   eq(diferencas(null, 11), { reais: null, pct: null }, "preço novo nulo: sem diferença");
   eq(diferencas(12.908, null), { reais: null, pct: null }, "prFinal nulo: sem diferença");
@@ -132,7 +132,7 @@ function entrada(troca = {}) {
   eq(r.precoMedio, 10, "só bonificada: sem rateio, preço médio = preço");
   eq(r.rateio, 0, "só bonificada: rateio zero");
   eq(r.creditoIcms, 1.2, "só bonificada: crédito de ICMS cheio (fator 1)");
-  eq(r.precoNovo, 12.907744, "só bonificada: preço novo = o do caso base");
+  eq(r.precoNovo, 12.904944, "só bonificada: preço novo = o do caso base");
   eq(r.faltaQtdComprada, true, "só bonificada: avisa que falta a qtd. comprada");
   eq(r.semPrecoPor, null, "só bonificada: há preço");
 }
@@ -217,8 +217,8 @@ function entrada(troca = {}) {
   eq(r.ibs, 0, "CST 410: IBS zero");
   eq(r.custoNet, 8.8, "CST 410: custo NET = base de entrada");
   // CST fora da tabela segue a regra "sim, sim".
-  eq(calcularReforma(entrada({ cst: "999" })).precoNovo, 12.907744, "CST fora da tabela: gera crédito e tributa");
-  eq(calcularReforma(entrada({ cst: null })).precoNovo, 12.907744, "CST nulo: gera crédito e tributa");
+  eq(calcularReforma(entrada({ cst: "999" })).precoNovo, 12.904944, "CST fora da tabela: gera crédito e tributa");
+  eq(calcularReforma(entrada({ cst: null })).precoNovo, 12.904944, "CST nulo: gera crédito e tributa");
 }
 
 // ── 7. 2026 contra a calculadora (Testes 1 e 3) ───────────────────────────────
@@ -276,7 +276,7 @@ function entrada(troca = {}) {
   eq(r.creditoIcms, 1.44, "preço 12: crédito de ICMS = vlIcmsEnt novo (12 × 12%)");
   // Trocar a CBS de hoje (percCbs) não muda o preço novo: ela vai pela calculadora ou cenário.
   const outraCbs = calcularReforma(entrada({ percentuais: { ...percentuais, percCbs: 5 } }));
-  eq(outraCbs.precoNovo, 12.907744, "percCbs trocado: preço novo igual");
+  eq(outraCbs.precoNovo, 12.904944, "percCbs trocado: preço novo igual");
   // Uma margem trocada vale.
   eq(calcularReforma(entrada({ percentuais: { ...percentuais, margem: 25 } })).indice, 0.63, "margem trocada vale no índice");
 }
@@ -297,7 +297,7 @@ function entrada(troca = {}) {
   eq(semPis.indice, 0.665, "PIS/COFINS inativo: fora do índice");
   // O ST entra no preço novo × o fator.
   const comSt = calcularReforma(entrada({ st: 2 }));
-  eq(comSt.precoNovo, 14.907744, "ST 2 × fator 1 somado ao preço novo");
+  eq(comSt.precoNovo, 14.904944, "ST 2 × fator 1 somado ao preço novo");
 }
 
 // ── 11. Sem quantidades: sem rateio ───────────────────────────────────────────
@@ -308,7 +308,7 @@ function entrada(troca = {}) {
   eq(r.rateio, 0, "sem quantidades: rateio zero");
   eq(r.precoMedio, 10, "sem quantidades: preço médio = preço");
   eq(r.creditoIcms, 1.2, "sem quantidades: crédito de ICMS cheio");
-  eq(r.precoNovo, 12.907744, "sem quantidades: mesmo preço novo da linha base");
+  eq(r.precoNovo, 12.904944, "sem quantidades: mesmo preço novo da linha base");
 }
 
 // ── 12. Tributo ausente: nulos ────────────────────────────────────────────────

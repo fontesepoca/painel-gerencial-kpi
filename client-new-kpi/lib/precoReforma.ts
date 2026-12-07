@@ -30,8 +30,8 @@ import type {
  *
  * <b>Sem arredondar no meio.</b> As divisões do caminho (preço médio, fator da bonificação, preço
  * base) não terminam em decimal, então a conta é feita em FRAÇÃO exata de `bigint` e só
- * arredonda onde a spec manda: CBS e IBS em 2 casas, como a Receita; preço novo e diferenças em
- * 3, como o preço de hoje — sempre com o `ROUND` do Oracle (meio para longe do zero). Os passos
+ * arredonda onde a spec manda: CBS e IBS em 4 casas (Gabriel, 07/12/2026; eram 2, como a Receita);
+ * preço novo e diferenças em 3, como o preço de hoje — sempre com o `ROUND` do Oracle (meio para longe do zero). Os passos
  * intermediários do resultado são só para exibir (memória de cálculo), com 10 casas.
  */
 
@@ -122,9 +122,9 @@ export interface ResultadoReforma {
   precoBase: number | null;
   /** (AK) */
   baseSaida: number | null;
-  /** (AM), 2 casas. */
+  /** (AM), 4 casas (eram 2 até 07/12/2026). */
   cbs: number | null;
-  /** (AO), 2 casas. */
+  /** (AO), 4 casas (eram 2 até 07/12/2026). */
   ibs: number | null;
   /** (AR), 6 casas (era 3 até 01/12/2026). */
   precoNovo: number | null;
@@ -201,6 +201,11 @@ const pct = (a: Fracao): Fracao => fracao(a.n, a.d * 100n);
 const UM = fracao(1n, 1n);
 /** O piso do custo líquido quando a verba passa do custo: R$ 0,01 (Gabriel, 04/12/2026). */
 const PISO_DO_CUSTO_LIQUIDO = fracao(1n, 100n);
+/**
+ * As casas da CBS e do IBS por fora: 4 (Gabriel, 07/12/2026: "vamos usar 4 casas"). Eram 2, como a
+ * Receita arredonda na nota; com 2, um IBS de R$ 0,0025 virava zero no preço.
+ */
+export const CASAS_CBS_IBS = 4;
 const NADA = fracao(0n, 1n);
 
 /** `ROUND(f, casas)` do Oracle, direto da fração: sem nenhum arredondamento antes. */
@@ -386,9 +391,9 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   // (AK) Base de saída: AJ × (1 − ICMS saída × fator − (PIS + COFINS) × ativo).
   const baseSaida = vezes(precoBase, menos(UM, pct(tributosSaida)));
 
-  // (AM) e (AO) CBS e IBS por fora: AK × efetiva, se o CST tributa a saída; 2 casas, como a Receita.
-  const cbs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqCbs), 2) : arredondar(ZERO, 2);
-  const ibs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqIbs), 2) : arredondar(ZERO, 2);
+  // (AM) e (AO) CBS e IBS por fora: AK × efetiva, se o CST tributa a saída; 4 casas (07/12/2026).
+  const cbs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqCbs), CASAS_CBS_IBS) : arredondar(ZERO, CASAS_CBS_IBS);
+  const ibs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqIbs), CASAS_CBS_IBS) : arredondar(ZERO, CASAS_CBS_IBS);
 
   // (AR) Preço novo: AJ (exato) + AM + AO + ST × fator ICMS/ST; 6 casas (era 3 até 01/12/2026).
   const precoNovo = arredondarFracao(

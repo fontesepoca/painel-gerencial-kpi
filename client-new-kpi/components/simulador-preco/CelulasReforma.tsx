@@ -31,8 +31,8 @@ export function CabecalhoReforma() {
       <th className={cn(TH, "col-bloco text-center")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
         Situação RFB
       </th>
-      <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">CBS (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída. A Receita arredonda em 2 casas; a tela mostra 4.">IBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída, em 4 casas.">CBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída, em 4 casas.">IBS (R$)</th>
       {/* NET e GROSS (Gabriel, 01/12/2026): NET sem tributos (custo líquido + margem = a base de
           saída); GROSS com todos (o preço depois da reforma). Títulos em duas linhas. */}
       <th className={cn(TH_NUM, "col-interna")} title="NET depois da Reforma: sem tributos — custo líquido + margem (a base de saída, AK).">
@@ -40,7 +40,11 @@ export function CabecalhoReforma() {
         <br />
         reforma
       </th>
-      <th className={cn(TH_NUM, "col-interna")} title="GROSS depois da Reforma: com todos os tributos — preço base + CBS + IBS + ST × fator do cenário.">
+      {/* Em verde (Gabriel, 07/12/2026): é o preço que o quadro do produto calcula ("Preço de venda"). */}
+      <th
+        className={cn(TH_NUM, "col-interna col-gross-reforma")}
+        title="GROSS depois da Reforma: com todos os tributos — preço base + CBS + IBS + ST × fator do cenário. É o preço de venda que o quadro do produto calcula."
+      >
         GROSS depois
         <br />
         reforma
@@ -112,7 +116,7 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>
       {/* NET depois da reforma: a base de saída (AK), sem tributos (01/12/2026). */}
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.baseSaida !== null ? formatarValor4(r.baseSaida) : TRACO}</td>
-      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={titulo}>
+      <td className={cn(TD_NUM, "col-interna col-gross-reforma font-semibold")} title={titulo}>
         {r && r.precoNovo !== null ? (
           r.verbaPassaDoCusto ? (
             // A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026): o preço sai (custo líquido no piso de
