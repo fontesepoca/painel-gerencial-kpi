@@ -517,7 +517,7 @@ Spec `docs/superpowers/specs/2026-12-02-simulador-quadro-simplificado-design.md`
 - **Nenhuma conta nova:** `lib/cascataDoPreco.ts` só reorganiza o `ResultadoReforma`; a sp29 confere
   que a cascata fecha no preço depois da reforma (bonificação, verba NET/GROSS, IPI, frete, PIS/COFINS,
   Simples, CST 400, sem preço).
-- **A conferir (Gabriel):** a alíquota da linha de créditos = total dos créditos ÷ preço médio.
+- ~~**A conferir (Gabriel):** a alíquota da linha de créditos = total dos créditos ÷ preço médio.~~ Saiu em 07/12/2026: cada crédito virou uma linha com a sua base e a sua alíquota (ver "Base × taxa = valor").
 
 ### Compra editável na grade (02/12/2026)
 
@@ -959,6 +959,135 @@ situações. Mas com um aviso ao comprador".
 - **Testes:** `sp21` 8b e 8c reescritos (159 conferências): verba de 150% e de 100% do NET vão ao
   piso, com preço; custo zero com verba fixa vai ao piso; custo zero sem verba = "semCusto". `sp34`
   ganhou 2 conferências (67): o item guarda o aviso só quando a conta o deu.
+
+### Base × taxa = valor no quadro simplificado (07/12/2026)
+
+O Gabriel viu 18,18% e 81,82% na coluna "Alíquota" da bonificação, e nenhum dos dois é imposto.
+Pediu uma estrutura "clara e evidente, sem margens para erros". Aprovou a prévia ("Sim, implemente").
+
+- **As colunas:** Item · Base (R$) · × Taxa · = Valor (R$) · % do preço. Cada linha mostra a conta
+  que se confere na calculadora; embaixo da base vai do que ela é ("custo de compra", "preço base").
+- **A etiqueta de cada taxa**, com uma legenda acima da tabela:
+  - **alíquota** (azul, `--primary`): imposto;
+  - **proporção** (verde, `--positive`): conta de quantidade, como 100 ÷ 550;
+  - **comercial** (rosa, `--faixa-vermelha-cheia`): margem, verba e frete — a etiqueta diz qual;
+  - **R$ fixo** (cinza): valor digitado ou da nota (verba fixa, ST).
+- **As linhas que mudaram** (`lib/cascataDoPreco.ts`):
+  - **(=) Preço médio pago** depois da bonificação, só quando há bonificação;
+  - **IPI** e **frete FOB** separados (eram "IPI e frete");
+  - os créditos, cada um na sua linha (eram "Créditos de impostos" com detalhe ao clicar):
+    **crédito de ICMS** (custo × alíquota × proporção das pagas, quando a bonificação não gera
+    crédito), **crédito de PIS e COFINS** (custo − ICMS × alíquota) e **crédito de CBS + IBS** (base
+    de entrada × alíquota efetiva);
+  - a **verba** vem depois dos créditos, na ordem da conta: base NET ou GROSS × verba % + R$ fixo;
+  - o **preço base** mostra a fórmula: custo líquido ÷ índice (100% − margem − impostos de saída);
+  - **CBS** e **IBS** por fora em linhas separadas (eram "CBS + IBS por fora" com detalhe).
+  - Nenhuma linha abre ao clicar: as setas ▸ saíram.
+- **Nota no rodapé:** os valores aparecem com 4 casas e a conta usa o número exato; uma soma à mão
+  pode diferir em 0,0001.
+- **Nenhum número muda.** As taxas são exibição: o teste confere que base × taxas = valor em toda
+  linha (CBS e IBS com 0,00005 de tolerância, pelo arredondamento em 4 casas).
+- **A fórmula do preço base no hover (Gabriel, 07/12/2026):** passando o mouse na linha, a dica
+  mostra a fórmula com os números ("5,1118 ÷ (100% − margem 17% − ICMS de saída 12%) = 5,1118 ÷ 71% =
+  7,1997"), por que é divisão (margem e impostos são % do próprio preço base, "por dentro") e a
+  conferência (5,1118 + 1,2240 + 0,8640 = 7,1997).
+- **Teste:** `sp29` reescrito (136 conferências), com o exemplo do Gabriel (450 + 100, sem crédito
+  na bonificação, verba fixa R$ 1).
+
+### A base é o valor de onde a linha parte (07/12/2026)
+
+O Gabriel: "'base' é o valor que utilizamos para calcular a próxima etapa. Você está considerando
+'Base' depois de aplicar a margem e ICMS." Ele tinha razão: a margem e o ICMS de saída mostravam como
+base o preço base (7,1997), que é o resultado que eles mesmos formam. Ele pediu os cálculos e as
+descrições no hover de cada célula, e lembrou que as etapas podem expandir.
+
+- **Regra nova:** toda base é um valor que já apareceu ACIMA na tabela — o custo de compra ou um
+  subtotal (=). O teste confere isso linha a linha.
+- **Subtotais novos na etapa Custo**, para cada base ter de onde vir:
+  - **(=) Custo sem ICMS** (ou "sem ICMS, PIS e COFINS"): a base do crédito de CBS + IBS;
+  - **(=) Custo NET**: a base da verba NET.
+  - Ordem: custo de compra → bonificação → preço médio pago → IPI/frete → créditos de ICMS e
+    PIS/COFINS → custo sem ICMS → crédito de CBS + IBS → custo NET → verba → custo líquido real.
+- **Formação parte do custo líquido.** Margem = custo líquido × 17% ÷ 71%; ICMS de saída = custo
+  líquido × 12% ÷ 71%; preço base = custo líquido ÷ 71%. Os valores são os mesmos de antes (17% e 12%
+  do preço base); a conta só mostra de onde parte. A taxa "÷ 71%" não tem etiqueta: é um passo da
+  conta, com a nota "100% − 17% − 12%".
+- **Por fora parte do preço base.** CBS = preço base × 88% (100% − ICMS de saída) × 0,36%, arredondada a
+  2 casas; IBS igual. Antes a base era "preço base − ICMS", que não aparecia em lugar nenhum.
+- **O crédito de PIS e COFINS** parte do custo de compra × (100% − ICMS de entrada) × alíquota.
+- **Hover em cada célula:**
+  - **Item:** o que a linha é;
+  - **Base:** de que linha ela vem;
+  - **cada taxa:** o que é e de onde vem ("450 pagas ÷ 550 recebidas", "100% − 17% − 12% = 71%");
+  - **Valor:** a conta com os números ("5,1118 × 17% ÷ 71% = 1,2240"). Nos subtotais é a soma desde o
+    subtotal anterior ("10,0000 − 1,8182 = 8,1818"). Na CBS e no IBS mostra a conta exata e o
+    arredondamento em 4 casas. Nas linhas zeradas, o motivo;
+  - **% do preço:** "1,2240 ÷ 8,8173 (o preço de venda) = 13,88% do preço".
+- **Expandir:**
+  - as linhas com ▸ abrem o passo a passo: bonificação, créditos, verba % + fixa, margem, ICMS de
+    saída, preço base, CBS e IBS;
+  - o título de cada etapa abre ou fecha todos os passos dela.
+  - A dica do preço base (07/12/2026, mais cedo) virou o passo a passo dele.
+- **Teste:** `sp29` com 455 conferências: os subtotais fecham, a base de toda linha é um valor de
+  cima, todo valor tem a conta no hover, base × taxas = valor.
+
+### CBS e IBS por fora em 4 casas (07/12/2026)
+
+O Gabriel: "Você está arredondando no CBS, 'A receita arredonda em 2 casas', mas vamos usar 4 casas".
+
+- **A conta:** `calcularReforma` arredonda a CBS e o IBS por fora em **4 casas** (`CASAS_CBS_IBS`). Eram 2,
+  como a Receita arredonda na nota. O preço novo continua em 6 casas.
+- **Os números mudam** (pouco). No exemplo do Gabriel (CD Colgate, filial 7), a CBS passa de 0,02 para
+  0,0228 e o IBS de 0,00 para 0,0025: o preço de venda sobe 0,0053. No caso base do `sp21`, CBS 1,16 → 1,1569,
+  IBS 0,01 → 0,0103 e preço novo 12,907744 → 12,904944.
+- **Telas:** o passo a passo e o hover da CBS e do IBS não falam mais do arredondamento da Receita. A
+  dica das colunas CBS e IBS da grade diz "em 4 casas". O modo auditoria mostra as 4 casas (antes
+  cortava em 3).
+- **Testes:** `sp21` com os valores novos (159 conferências) e `sp29` conferindo as 4 casas.
+
+### Confirmar também no rodapé do quadro (07/12/2026)
+
+O Gabriel pediu o botão Confirmar no rodapé do quadro do produto. Quem lê a decomposição até o fim
+termina no rodapé, e o Confirmar só existia no cabeçalho.
+
+- **Produto do cadastro:** o rodapé fica [Continuar simulando] [Confirmar] [🛒 Adicionar ao carrinho],
+  da saída mais leve à mais forte. O Confirmar é **secundário** (contorno azul): o botão cheio continua
+  sendo um só, o do carrinho.
+- **Produto novo:** antes não tinha rodapé; agora tem [Cancelar] [Confirmar], com o Confirmar cheio
+  (é a ação principal ali).
+- O Confirmar do rodapé é o mesmo `type="submit"` do cabeçalho: mesma trava ("Corrija os campos
+  marcados no quadro", escrita à esquerda) e o Enter num campo continua confirmando. O cabeçalho
+  continua com Cancelar e Confirmar.
+- O rodapé (`RodapeDoCarrinho`) virou `RodapeDoQuadro` e aparece nos dois modos.
+
+### GROSS depois reforma em verde (07/12/2026)
+
+O Gabriel pediu destaque verde na coluna GROSS depois reforma, porque é o preço que o quadro do
+produto calcula (o "Preço de venda" verde do fim da cascata).
+
+- **Na grade:** a coluna tem fundo `--faixa-verde` e número em `--positive`. O cabeçalho é opaco (a
+  mistura do verde sobre o `--surface-1`), porque ele é fixo e os números passariam por trás ao rolar.
+  As células são transparentes, então a zebra, a linha editada e o realce do hover continuam aparecendo.
+  Classe `col-gross-reforma` no `globals.css`.
+- **No quadro:** na lista NET/GROSS ao lado da cascata, o "GROSS depois reforma" tem o mesmo verde.
+- **Medido no navegador, nos dois temas:**
+  - escuro: célula rgba(108, 239, 163, 0,13) com texto #34d399;
+  - claro: rgba(0, 230, 96, 0,09) com texto #047857.
+- **Revisto no mesmo dia: texto branco e negrito (Gabriel: "a fonte da coluna precisa ser branca e
+  negrito").** O branco não lê sobre a faixa verde transparente (no tema claro ela é quase branca),
+  então o fundo da coluna, cabeçalho e células, virou um verde escuro e opaco, um por tema:
+  `--coluna-gross` = #065f46 no escuro e #047857 no claro. O texto é branco e em negrito (700).
+  - **Contraste medido no navegador:** 7,68:1 no escuro e 5,48:1 no claro (o mínimo é 4,5).
+  - **O aviso "Verba > custo"** dentro da coluna usa o `--warning` trocado por #fef3c7 (4,9:1 e 6,9:1),
+    porque o âmbar dos temas não lê sobre o verde.
+  - **O que se perdeu:** a zebra e a cor de linha editada não aparecem nesta coluna. O realce do hover
+    continua aparecendo.
+  - **No quadro:** o "GROSS depois reforma" continua com o verde claro de antes.
+- **As linhas horizontais da coluna (Gabriel, 07/12/2026: "precisam de um destaque também").** O
+  traço entre as linhas da grade é a borda da linha em `--border` (8% a 10%), que sumia sobre o verde
+  escuro. Agora cada célula da coluna desenha o seu traço em branco a 35%, junto com o divisor da
+  coluna. As linhas de alvo do arrastar continuam com o traço azul. Medido no navegador, nos dois
+  temas.
 
 ## Em aberto
 

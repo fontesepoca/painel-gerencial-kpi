@@ -37,6 +37,8 @@
 
   /* ── Cores semânticas de dado ── */
   --positive: #10b981;
+  /* Fundo da coluna GROSS depois reforma, com texto branco (07/12/2026): 7,7:1 com o branco. */
+  --coluna-gross: #065f46;
   --positive-glow: rgb(16 185 129 / 0.12);
   --negative: #f43f5e;
   --negative-glow: rgb(244 63 94 / 0.12);
@@ -182,6 +184,8 @@ html[data-tema="claro"] {
   /* Verde, vermelho e âmbar do escuro no branco: 2,48, 3,50 e 2,15. Estes medem
      5,42, 5,93 e 4,84 — e são a cor dos números do DRE. */
   --positive: #047857;
+  /* Fundo da coluna GROSS depois reforma, com texto branco (07/12/2026): 5,5:1 com o branco. */
+  --coluna-gross: #047857;
   --negative: #be123c;
   --warning: #b45309;
 
@@ -1099,6 +1103,37 @@ html[data-leitura="ampliada"] .selecao-vazia {
    os números apareceriam através dela. */
 .tabela-rolagem thead th {
   background: var(--surface-1);
+}
+
+/* GROSS DEPOIS REFORMA EM VERDE (Gabriel, 07/12/2026): é o preço que o quadro do produto
+   calcula — o "Preço de venda" verde do fim da cascata. Texto BRANCO e em NEGRITO (pedido do
+   mesmo dia), então o fundo é um verde ESCURO e opaco, um por tema (--coluna-gross): o branco
+   lê com 7,7:1 no escuro e 5,5:1 no claro (o mínimo é 4,5). Opaco também porque o cabeçalho é
+   fixo. A zebra e a linha editada não aparecem nesta coluna; o realce do hover
+   (`background-image`) aparece por cima.
+   · O aviso "Verba > custo" usa o --warning, que aqui vira um amarelo bem claro (#fef3c7: 4,9:1 no claro, 6,9:1 no escuro): o âmbar
+     dos temas não lê sobre o verde escuro. */
+.tabela-rolagem thead th.col-gross-reforma,
+.tabela-rolagem tbody td.col-gross-reforma {
+  background-color: var(--coluna-gross);
+  color: #fff;
+  font-weight: 700;
+}
+.tabela-rolagem tbody td.col-gross-reforma {
+  --warning: #fef3c7;
+}
+/* As linhas horizontais da coluna (Gabriel, 07/12/2026: "precisam de um destaque também"). O
+   traço entre as linhas da grade é a borda da LINHA em --border (8% a 10%), que some sobre o
+   verde escuro: aqui cada célula desenha o seu, em branco a 35%, junto do divisor da coluna
+   (o mesmo box-shadow do .col-interna). As linhas de alvo do arrastar repetem o traço azul. */
+.tabela-rolagem tbody td.col-gross-reforma {
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 rgb(255 255 255 / 0.35);
+}
+.tabela-rolagem tbody tr.alvo-acima > td.col-gross-reforma {
+  box-shadow: inset 0 2px 0 0 var(--primary), inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 rgb(255 255 255 / 0.35);
+}
+.tabela-rolagem tbody tr.alvo-abaixo > td.col-gross-reforma {
+  box-shadow: inset 0 -2px 0 0 var(--primary), inset 1px 0 0 var(--divisor-coluna);
 }
 
 .celula-descricao {

@@ -967,16 +967,15 @@ export function QuadroSimulacao(props: Props) {
             </div>
           )}
         </div>
-        {/* Cancelar e Confirmar estão na barra do título (Gabriel, 30/11/2026: quadro sem rolagem). O
-            rodapé do carrinho (pré-compra, 03/12/2026) é UMA linha: o mínimo de altura a mais. */}
-        {carrinho && (
-          <RodapeDoCarrinho
-            podeAdicionar={podeAdicionar}
-            motivo={motivoDaAberta}
-            onContinuar={props.onFechar}
-            onAdicionar={adicionar}
-          />
-        )}
+        {/* Cancelar e Confirmar estão na barra do título (Gabriel, 30/11/2026: quadro sem rolagem), e
+            o Confirmar também no rodapé (Gabriel, 07/12/2026): quem lê a decomposição até o fim
+            termina aqui, e não precisa voltar ao topo. O rodapé é UMA linha: o mínimo de altura a mais. */}
+        <RodapeDoQuadro
+          podeConfirmar={podeConfirmar}
+          motivo={carrinho ? motivoDaAberta : podeConfirmar ? null : "Corrija os campos marcados no quadro."}
+          onFechar={props.onFechar}
+          carrinho={carrinho ? { podeAdicionar, onAdicionar: adicionar } : null}
+        />
       </form>
     </dialog>
   );
@@ -986,21 +985,28 @@ export function QuadroSimulacao(props: Props) {
 const formatoQtd = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 
 /**
- * O rodapé do carrinho. A filial é a da linha aberta na grade (Gabriel, 03/12/2026, desfazendo a
- * escolha de filiais no clique): o botão adiciona só ela. Quando ela não pode entrar, o motivo fica
- * escrito à esquerda, à vista, e não só na dica.
+ * O rodapé do quadro: as saídas, da mais leve à mais forte, da esquerda para a direita.
+ *
+ * - <b>Continuar simulando</b> (produto do cadastro) ou <b>Cancelar</b> (produto novo): fecha sem
+ *   guardar nada.
+ * - <b>Confirmar</b> (Gabriel, 07/12/2026): leva as edições à linha da grade e fecha. É o mesmo
+ *   `type="submit"` do cabeçalho. Com o carrinho ao lado, é secundário (contorno azul): o botão cheio
+ *   é um só por tela, o do carrinho. Sem carrinho (produto novo), ele é o botão cheio.
+ * - <b>Adicionar ao carrinho</b>: confirma as edições e adiciona a filial aberta na grade (Gabriel,
+ *   03/12/2026: só ela). Quando ela não pode entrar, o motivo fica escrito à esquerda, à vista.
  */
-function RodapeDoCarrinho({
-  podeAdicionar,
+function RodapeDoQuadro({
+  podeConfirmar,
   motivo,
-  onContinuar,
-  onAdicionar,
+  onFechar,
+  carrinho,
 }: {
-  podeAdicionar: boolean;
+  podeConfirmar: boolean;
   motivo: string | null;
-  onContinuar: () => void;
-  onAdicionar: () => void;
+  onFechar: () => void;
+  carrinho: { podeAdicionar: boolean; onAdicionar: () => void } | null;
 }) {
+  const podeAdicionar = carrinho?.podeAdicionar ?? false;
   return (
     // Botões maiores que os do resto do quadro (Gabriel, 03/12/2026): são a saída principal dele.
     <footer className="flex min-w-0 items-center justify-end gap-3 border-t border-[var(--border)] px-5 py-3">
@@ -1011,15 +1017,32 @@ function RodapeDoCarrinho({
       )}
       <button
         type="button"
-        onClick={onContinuar}
-        title="Fecha o quadro sem adicionar e sem confirmar as edições deste quadro"
+        onClick={onFechar}
+        title={carrinho ? "Fecha o quadro sem adicionar e sem confirmar as edições deste quadro" : "Fecha o quadro sem guardar o que foi digitado"}
         className={cn(FOCO, "h-11 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-5 text-[length:var(--fs-base)] font-medium whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]")}
       >
-        Continuar simulando
+        {carrinho ? "Continuar simulando" : "Cancelar"}
       </button>
       <button
+        type="submit"
+        disabled={!podeConfirmar}
+        title={podeConfirmar ? "Leva as edições deste quadro à linha da grade e fecha, sem adicionar ao carrinho" : (motivo ?? undefined)}
+        className={cn(
+          FOCO,
+          "h-11 shrink-0 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-semibold whitespace-nowrap",
+          !podeConfirmar
+            ? "cursor-not-allowed bg-[var(--surface-3)] text-[var(--text-muted)]"
+            : carrinho
+              ? "border border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary-dim)]"
+              : "bg-[var(--primary)] text-white shadow-[var(--shadow-card)] hover:brightness-110",
+        )}
+      >
+        Confirmar
+      </button>
+      {carrinho && (
+      <button
         type="button"
-        onClick={onAdicionar}
+        onClick={carrinho.onAdicionar}
         disabled={!podeAdicionar}
         title={motivo ?? "Confirma as edições deste quadro e adiciona esta filial ao carrinho"}
         className={cn(
@@ -1032,6 +1055,7 @@ function RodapeDoCarrinho({
       >
         <span aria-hidden>🛒</span> Adicionar ao carrinho
       </button>
+      )}
     </footer>
   );
 }

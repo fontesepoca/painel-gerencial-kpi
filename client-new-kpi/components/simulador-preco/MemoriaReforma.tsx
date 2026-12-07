@@ -213,9 +213,8 @@ function Corpo({ reforma, natureza }: { reforma: ReformaDaLinha | null; natureza
           dica: `+ CBS por fora (AM)${cst.tributaSaida ? "" : " · CST não tributa a saída"}`,
           aliquota: pctTexto(r.efetivaCbs),
           valor: r.cbs,
-          casas: 2,
         },
-        { rotulo: "+ IBS por fora (AO)", dica: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs, casas: 2 },
+        { rotulo: "+ IBS por fora (AO)", dica: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs },
         // O "×" e o fator presos por espaço inseparável: a alíquota quebra só entre as partes.
         { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor4(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
       ],
@@ -275,7 +274,7 @@ function Corpo({ reforma, natureza }: { reforma: ReformaDaLinha | null; natureza
                       um número: assim nenhum valor some nem invade a coluna vizinha. */}
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right">{i.aliquota ?? ""}</td>
                   <td className="border-l border-[var(--border)] tabular px-1 py-px text-right whitespace-nowrap">
-                    <NumeroQueCabe texto={i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, i.casas === 2 ? 3 : 4)} cabe={9} />
+                    <NumeroQueCabe texto={i.valor === null || i.valor === undefined ? "" : valorTabela(i.valor, 4)} cabe={9} />
                   </td>
                   <td className="border-l border-[var(--border)] tabular py-px pr-2 pl-1 text-right whitespace-nowrap"><NumeroQueCabe texto={i.semPeso ? "" : peso(i.valor)} cabe={7} /></td>
                 </tr>
@@ -370,8 +369,6 @@ interface ItemDaDecomposicao {
   /** Total parcial: negrito, com traço em cima. */
   forte?: boolean;
   apagado?: boolean;
-  /** CBS e IBS vêm com 2 casas, como a Receita; o resto com 3. */
-  casas?: 2 | 3;
   /** Linha só informativa (a base de saída): sem "% no preço". */
   semPeso?: boolean;
 }

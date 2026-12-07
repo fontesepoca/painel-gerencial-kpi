@@ -60,19 +60,56 @@ function reforma({ pc = PC, preco = 10, st = 0, campos = {}, cenario = "2027", p
 const porId = (c) => Object.fromEntries(c.linhas.map((l) => [l.id, l]));
 const v = (c, id) => porId(c)[id]?.valor ?? 0;
 
+/**
+ * Base × taxa = valor (Gabriel, 07/12/2026): em toda linha com base, a conta da tela confere com o
+ * valor — × e ÷ pela taxa em %, + pela taxa em R$. CBS e IBS por fora arredondam a 4 casas (eram 2, a
+ * Receita), então ali a tolerância é de meia casa (0,00005); no resto, a conta é a mesma.
+ */
+function confereAConta(c, nome) {
+  for (const l of c.linhas) {
+    if (l.taxas.length === 0 || l.valor === null) continue;
+    let conta = l.base ?? 0;
+    for (const t of l.taxas) {
+      if (t.unidade === "R$") conta = t.op === "+" ? conta + t.valor : t.valor;
+      else if (t.op === "÷") conta = conta / (t.valor / 100);
+      else conta = conta * (t.valor / 100);
+    }
+    const tolerancia = l.id === "cbs" || l.id === "ibs" ? 0.00005 : 1e-6;
+    perto(conta, Math.abs(l.valor), `${nome}: ${l.id} — base × taxa = valor`, tolerancia);
+  }
+}
+
 /** A cascata fecha: cada etapa dá o subtotal, e o resultado é o preço depois da reforma. */
 function confereQueFecha(r, nome) {
   const c = cascataDoPreco(r);
-  perto(v(c, "custoCompra") + v(c, "ipiFrete") + v(c, "bonificacao") + v(c, "verba") + v(c, "creditos"),
+  perto(v(c, "custoCompra") + v(c, "bonificacao") + v(c, "ipi") + v(c, "frete") + v(c, "credIcms") + v(c, "credPisCofins")
+    + v(c, "credCbsIbs") + v(c, "verba"),
     v(c, "custoLiquido"), `${nome}: 1. Custo fecha no custo líquido`);
+  if (porId(c).precoMedio) {
+    perto(v(c, "custoCompra") + v(c, "bonificacao"), v(c, "precoMedio"), `${nome}: custo − bonificação = preço médio pago`);
+  }
+  perto(v(c, "custoCompra") + v(c, "bonificacao") + v(c, "ipi") + v(c, "frete") + v(c, "credIcms") + v(c, "credPisCofins"),
+    v(c, "custoSemIcms"), `${nome}: até os créditos de hoje = custo sem ICMS`);
+  perto(v(c, "custoSemIcms") + v(c, "credCbsIbs"), v(c, "custoNet"), `${nome}: custo sem ICMS − CBS/IBS = custo NET`);
+  perto(v(c, "custoNet") + v(c, "verba"), v(c, "custoLiquido"), `${nome}: custo NET − verba = custo líquido`);
+  // A base de toda linha é um valor que já apareceu ACIMA (o custo de compra ou um subtotal).
+  const vistos = [];
+  for (const l of c.linhas) {
+    if (l.base !== null) {
+      eq(vistos.some((x) => Math.abs(x - l.base) < 1e-9), true, `${nome}: ${l.id} — a base é um valor de cima`);
+    }
+    if (l.valor !== null && (l.sinal === "=" || l.sinal === "")) vistos.push(l.valor);
+  }
+  // Todo valor tem a conta no hover; todo item, a descrição.
+  for (const l of c.linhas) {
+    if (l.valor !== null && l.id !== "custoCompra") eq(typeof l.conta, "string", `${nome}: ${l.id} — a conta no hover do valor`);
+    eq(l.descricao.length > 0, true, `${nome}: ${l.id} — a descrição no hover do item`);
+  }
   perto(v(c, "custoLiquido") + v(c, "margem") + v(c, "icmsSaida") + v(c, "pisCofinsSaida"),
     v(c, "precoBase"), `${nome}: 2. Formação fecha no preço base`);
-  perto(v(c, "precoBase") + v(c, "cbsIbs") + v(c, "st"), v(c, "precoVenda"), `${nome}: 3. Por fora fecha no preço de venda`);
+  perto(v(c, "precoBase") + v(c, "cbs") + v(c, "ibs") + v(c, "st"), v(c, "precoVenda"), `${nome}: 3. Por fora fecha no preço de venda`);
   perto(c.precoVenda, r.resultado.precoNovo, `${nome}: o preço de venda é o preço depois da reforma`, 0);
-  const cred = porId(c).creditos;
-  perto((cred.detalhes ?? []).reduce((s, d) => s + (d.valor ?? 0), 0), cred.valor, `${nome}: os detalhes dos créditos somam a linha`);
-  const fora = porId(c).cbsIbs;
-  perto((fora.detalhes ?? []).reduce((s, d) => s + (d.valor ?? 0), 0), fora.valor, `${nome}: CBS + IBS = a soma do detalhe`);
+  confereAConta(c, nome);
   return c;
 }
 
@@ -80,14 +117,47 @@ function confereQueFecha(r, nome) {
 {
   const c = confereQueFecha(reforma(), "base");
   eq(c.linhas.map((l) => l.id),
-    ["custoCompra", "bonificacao", "verba", "creditos", "custoLiquido", "margem", "icmsSaida", "precoBase", "cbsIbs", "st", "precoVenda"],
-    "base: a ordem da planilha; sem IPI/frete (zero) e sem PIS/COFINS de saída (inativo em 2027)");
+    ["custoCompra", "bonificacao", "credIcms", "custoSemIcms", "credCbsIbs", "custoNet", "verba", "custoLiquido", "margem", "icmsSaida", "precoBase", "cbs", "ibs", "st", "precoVenda"],
+    "base: sem bonificação não há preço médio; sem IPI, frete, PIS/COFINS (zero ou inativos em 2027)");
   eq(porId(c).bonificacao.valor, 0, "a bonificação aparece mesmo zerada (Gabriel, 02/12/2026)");
   eq(c.linhas.map((l) => l.etapa).filter((e, i, a) => a.indexOf(e) === i), ["custo", "formacao", "porFora", "resultado"],
     "as quatro etapas, em ordem");
   eq(c.motivoSemPreco, null, "base: com preço");
-  const cred = porId(c).creditos;
-  perto(cred.aliquota, (-cred.valor / reforma().resultado.precoMedio) * 100, "alíquota dos créditos = créditos ÷ preço médio (a conferir pelo Gabriel)");
+  eq(porId(c).bonificacao.taxas.map((t) => t.tipo), ["proporcao"], "a bonificação é PROPORÇÃO, não alíquota (07/12/2026)");
+  eq(porId(c).credIcms.taxas.map((t) => t.tipo), ["aliquota"], "sem bonificação: o crédito de ICMS só tem a alíquota");
+}
+
+// ── 1b. O exemplo do Gabriel (07/12/2026): 450 negociadas, 100 bonificadas, sem crédito na bonificação ──
+{
+  const r = reforma({ pc: { ...PC, percIcmsEnt: 25, margem: 17 }, cenario: "2026", reducao: 60,
+    campos: { qtdComprada: 450, qtdBonificada: 100, bonifGeraCredito: false, verbaFixa: 1 } });
+  const c = confereQueFecha(r, "450 + 100");
+  const l = porId(c);
+  eq(c.linhas.map((x) => x.id).slice(0, 9), ["custoCompra", "bonificacao", "precoMedio", "credIcms", "custoSemIcms", "credCbsIbs", "custoNet", "verba", "custoLiquido"],
+    "450 + 100: o preço médio pago entra depois da bonificação");
+  perto(l.bonificacao.taxas[0].valor, (100 / 550) * 100, "bonificação: 100 ÷ 550 = 18,18%");
+  eq([l.bonificacao.taxas[0].nota, l.bonificacao.nota], ["100 ÷ 550", "100 grátis de 550 recebidas"], "bonificação: de onde saiu");
+  perto(l.precoMedio.valor, (10 * 450) / 550, "preço médio pago = 10 × 450 ÷ 550");
+  eq(l.credIcms.taxas.map((t) => t.tipo), ["aliquota", "proporcao"], "crédito de ICMS: alíquota × proporção das pagas");
+  perto(l.credIcms.taxas[1].valor, (450 / 550) * 100, "crédito de ICMS: só as 450 pagas (81,82%)");
+  eq(l.credIcms.nota, "só as 450 pagas geram crédito", "crédito de ICMS: a nota");
+  eq(l.verba.taxas.map((t) => [t.op, t.tipo]), [["", "fixo"]], "verba só fixa: R$ fixo, sem base");
+  eq(l.verba.base, null, "verba só fixa: sem base");
+  perto(l.precoBase.base / (l.precoBase.taxas[0].valor / 100), l.precoBase.valor, "preço base = custo líquido ÷ índice");
+  const passos = l.precoBase.passos;
+  eq(passos[0], "Preço base = custo líquido ÷ (100% − margem − impostos de saída)", "preço base: a fórmula no passo a passo");
+  eq(passos[1].endsWith("÷ (100% − 17% − 12%)"), true, "preço base: o índice com os %");
+  eq(/÷ 71% = \d+,\d{4}$/.test(passos[2]), true, "preço base: ÷ 71% = o preço base, com 4 casas");
+  eq(passos[3].startsWith("Conferência: ") && passos[3].split(" + ").length === 3, true, "preço base: a conferência soma custo + margem + ICMS");
+  // A margem e o ICMS de saída partem do CUSTO LÍQUIDO (Gabriel, 07/12/2026), não do preço base.
+  eq([l.margem.base, l.icmsSaida.base], [l.custoLiquido.valor, l.custoLiquido.valor], "formação: a base é o custo líquido");
+  eq(l.margem.taxas.map((t) => [t.op, t.tipo]), [["×", "comercial"], ["÷", null]], "margem: × margem% ÷ índice");
+  eq(l.margem.conta.endsWith(`× 17% ÷ 71% = ${l.margem.conta.split(" = ")[1]}`), true, "margem: a conta no hover");
+  eq([l.cbs.base, l.cbs.taxas[0].valor], [l.precoBase.valor, 88], "CBS: parte do preço base × (100% − ICMS 12%)");
+  eq(l.cbs.conta, `${l.cbs.conta.split(" = ")[0]} = ${l.cbs.conta.split(" = ")[1]}`, "CBS: a conta no hover");
+  eq(/^\d+,\d{4}$/.test(l.cbs.conta.split(" = ").at(-1).replace(/.*: /, "")), true, "CBS: o valor em 4 casas (07/12/2026)");
+  eq(l.precoMedio.conta, `10,0000 − 1,8182 = 8,1818`, "preço médio: a conta do subtotal no hover");
+  eq(l.bonificacao.passos.length, 4, "bonificação: o passo a passo (paga, recebe, preço médio, bonificação)");
 }
 
 // ── 2. Tudo ligado: bonificação, verba NET, IPI, frete e PIS/COFINS ativo (2026) ─
@@ -95,7 +165,10 @@ function confereQueFecha(r, nome) {
   const pc = { ...PC, percIpi: 10, percFreteFob: 2, perPis: 1.65, perCofins: 7.6 };
   const r = reforma({ pc, st: 2, cenario: "2026", campos: { qtdComprada: 100, qtdBonificada: 10, verbaPct: 5, baseVerba: "NET", verbaFixa: 0.1 } });
   const c = confereQueFecha(r, "tudo ligado (NET)");
-  eq(["ipiFrete", "pisCofinsSaida"].every((id) => porId(c)[id]), true, "IPI/frete e PIS/COFINS de saída aparecem quando ≠ 0");
+  eq(["ipi", "frete", "credPisCofins", "pisCofinsSaida"].every((id) => porId(c)[id]), true, "IPI, frete e PIS/COFINS aparecem quando ≠ 0");
+  eq([porId(c).ipi.taxas[0].tipo, porId(c).frete.taxas[0].tipo], ["aliquota", "comercial"], "o IPI é imposto; o frete, não");
+  eq(porId(c).verba.taxas.map((t) => [t.op, t.tipo, t.etiqueta ?? null]), [["×", "comercial", "verba"], ["+", "fixo", null]],
+    "verba % + fixa: base × verba% + R$ fixo");
   eq(porId(c).bonificacao.valor < 0, true, "a bonificação reduz o custo (preço médio < custo)");
   eq(porId(c).verba.valor < 0, true, "a verba reduz o custo");
   confereQueFecha(reforma({ pc, cenario: "2026", campos: { qtdComprada: 100, qtdBonificada: 10, verbaPct: 5, baseVerba: "GROSS" } }), "verba GROSS");
@@ -106,8 +179,8 @@ function confereQueFecha(r, nome) {
   confereQueFecha(reforma({ prod: produto({ simplesNacional: "S" }) }), "Simples");
   confereQueFecha(reforma({ reducao: 60 }), "redução de 60%");
   const isento = confereQueFecha(reforma({ prod: produto({ cst: "400" }) }), "CST 400 (sem crédito, não tributa a saída)");
-  eq([v(isento, "cbsIbs"), porId(isento).creditos.detalhes.find((d) => d.id === "credCbs").valor], [0, -0],
-    "CST 400: sem CBS/IBS por fora e sem crédito de CBS");
+  eq([v(isento, "cbs") + v(isento, "ibs"), v(isento, "credCbsIbs")], [0, -0], "CST 400: sem CBS/IBS por fora e sem crédito de CBS/IBS");
+  eq([porId(isento).cbs.taxas.length, porId(isento).credCbsIbs.taxas.length], [0, 0], "CST 400: sem taxa, com a nota do motivo");
 }
 
 // ── 4. Sem preço: nada lança, sem resultado, com o motivo ────────────────────
