@@ -1178,6 +1178,11 @@ Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026
       mas fica para depois: a prioridade agora é gravar a pré-compra no banco do Winthor. Os pontos
       ainda não foram listados — pedir a lista ao Gabriel quando o assunto voltar. Somar os pequenos
       da revisão final (seção "Impressão da grade", "Ficou para depois").
+- [ ] **Usuário da API trocado de EDI para EPCTI (Gabriel, 08/12/2026)**, para a pré-compra poder
+      gravar. Com o EPCTI, o fornecedor respondeu e a consulta do simulador deu tabela não encontrada.
+      As tabelas de cada tela estão no [SCHEMA_BANCO.md](SCHEMA_BANCO.md); a conferência, rodada como
+      EPCTI, é a `sp42_acesso_do_usuario_da_api.sql`. Depois dela: os grants e sinônimos que faltarem
+      (como a sp7 fez para o EDI) e atualizar a AUTENTICACAO.md e o SCHEMA_BANCO.md da plataforma.
 - [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
 
