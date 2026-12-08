@@ -9,6 +9,14 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
   trabalhe com o resultado que ele colar de volta.
 - **Alterar tabela legada do Winthor** (`PC*`). Nada de `INSERT`, `UPDATE`, `DELETE`, DDL ou
   migration. Migration só em tabela nova com prefixo próprio.
+- **Gravar fora da lista oficial.** Todo `INSERT`, `UPDATE`, `DELETE`, `MERGE` e chamada de
+  procedure da API está na lista de [docs/plataforma/GRAVACAO_NO_BANCO.md](docs/plataforma/GRAVACAO_NO_BANCO.md),
+  com a operação, o arquivo do SQL e o repositório que o executa. Gravação nova segue a skill
+  `nova-gravacao` e só entra na lista com aprovação do Gabriel. **Desde 08/12/2026 o banco não
+  protege mais:** o usuário da API (`EPCTI`) tem `INSERT`, `UPDATE`, `DELETE` e `ALTER` em
+  ~1.157 tabelas do Winthor. Quem barra é o guarda `gv1`.
+- **DDL pela API.** `CREATE`, `ALTER`, `DROP`, `GRANT`, sinônimo, `EXECUTE IMMEDIATE`: nunca no
+  código. Estrutura do banco muda por script `.sql` revisado pelo Gabriel e rodado pelo DBA.
 - **Commitar credencial.** `appsettings.json` vai com valores vazios; segredo mora em
   `appsettings.{Ambiente}.json` (ignorado) ou variável de ambiente.
 - **Logar** senha, token, string de conexão ou dado sensível — inclusive dentro de mensagem
@@ -27,6 +35,17 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
   commits da `main` e, na tela, as duas contas subidas em 25/09 pareciam ter voltado a ser
   informativas. **O filtro não desfez nada — ele nunca teve a regra.** O efeito para quem
   olha é idêntico, e é por isso que a conferência tem de ser por lista, não por impressão.
+
+## Exceções de gravação aprovadas
+
+Gravação em tabela do Winthor (`PC*`), em tabela da Época que uma rotina Delphi também grava
+(`TAB_PRE_PEDIDO_*`, `TAB_LOG_EXEC_ROTINA`…) e qualquer `DELETE` só existem com uma linha
+aqui, **escrita e aprovada pelo Gabriel**, além da linha na lista oficial do
+[GRAVACAO_NO_BANCO.md](docs/plataforma/GRAVACAO_NO_BANCO.md). Sem linha aqui, é proibido.
+
+| Data | Objeto | Operação | Escopo exato | Motivo | Aprovado por |
+|---|---|---|---|---|---|
+| — | nenhuma até agora | | | | |
 
 ## Obrigatório
 
@@ -61,6 +80,7 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
 ## Antes de entregar
 
 - `dotnet build` sem aviso e `npx tsc --noEmit` limpo.
+- O guarda da gravação passa: `node docs/plataforma/validacao/gv1_guarda_da_gravacao.mjs`.
 - Nada de credencial no diff.
 - Documentação atualizada junto com a mudança, não depois.
 
@@ -74,6 +94,7 @@ Em `.claude/skills/{nome}/SKILL.md`.
 | **`new-query`** | acrescentar uma consulta Oracle a uma rotina existente |
 | **`new-page`** | criar uma rota do App Router já conectada à API |
 | **`conferir-dre`** | validar números contra as planilhas exportadas da 9815 — o ciclo da Fase 4 |
+| **`nova-gravacao`** | qualquer gravação no banco: tabela nova, coluna nova, `INSERT`/`UPDATE`/`DELETE`/`MERGE`, procedure que grava |
 
 `new-component` fica para quando a tela da 9815 existir e as convenções de componente
 estiverem provadas na prática.

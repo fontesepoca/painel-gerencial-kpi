@@ -22,6 +22,7 @@ geral estava enterrada na 9815 não é.
 | [ARQUITETURA.md](plataforma/ARQUITETURA.md) | antes de adicionar uma rotina — módulos, descoberta por reflexão, o passo a passo |
 | [CONVENCOES_ORACLE.md](plataforma/CONVENCOES_ORACLE.md) | antes da primeira query — ODP.NET, Dapper, e as armadilhas que já custaram caro |
 | [SCHEMA_BANCO.md](plataforma/SCHEMA_BANCO.md) | tabelas do Winthor, o que é leitura e o que é escrita |
+| [GRAVACAO_NO_BANCO.md](plataforma/GRAVACAO_NO_BANCO.md) | **antes de gravar qualquer coisa** — a lista oficial do que a API grava, o padrão e o guarda `gv1` |
 | [PADROES_DE_TELA.md](plataforma/PADROES_DE_TELA.md) | ao construir qualquer tela — impressão, exportação, tela cheia, celular, controles de exibição |
 | [AUTENTICACAO.md](plataforma/AUTENTICACAO.md) | login, sessão, permissão por rotina do Winthor |
 | [PREFERENCIAS.md](plataforma/PREFERENCIAS.md) | as opções de tela guardadas por usuário no banco — a tabela, a API, como uma tela nova usa |
