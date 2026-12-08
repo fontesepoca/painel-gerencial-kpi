@@ -49,12 +49,20 @@ export default async function Home() {
             </h2>
 
             <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-              <CartaoDeRotina
-                href="/dre-gerencial"
-                icone="dre"
-                nome="DRE Gerencial"
-                descricao="Demonstrativo de resultado por filial e período, em quatro dimensões de análise, com detalhamento por duplo clique e exportação."
-              />
+              <div className="flex flex-col gap-4">
+                <CartaoDeRotina
+                  href="/dre-gerencial"
+                  icone="dre"
+                  nome="DRE Gerencial"
+                  descricao="Demonstrativo de resultado por filial e período, em quatro dimensões de análise, com detalhamento por duplo clique e exportação."
+                />
+                <CartaoDeRotina
+                  href="/dashboard-dre/executiva"
+                  icone="dre"
+                  nome="Dashboard DRE"
+                  descricao="Visão executiva e centros de custo: KPIs, margens e variação contra o período e o ano anteriores, com investigação até o lançamento."
+                />
+              </div>
 
               {/* O cartão de acesso ao lado da rotina, e não escondido no menu: a pergunta
                   "por que a filial 12 não aparece" nasce aqui, antes de a pessoa abrir o DRE

@@ -201,6 +201,19 @@ const pedido = (url, init = {}) => new Request(`http://bff.local${url}`, init);
     401,
     "preferências sem sessão: 401, sem chamar a API",
   );
+  // O Dashboard do DRE (07/12/2026): mesma rotina 9815, mesma regra. Faltar aqui deu
+  // "Rota inexistente." no primeiro Apurar — a API tinha a rota, o BFF não deixava chegar.
+  eq(
+    decidirRepasse(["dashboard-dre", "executiva"], true),
+    { tipo: "repassar", caminho: "/api/dashboard-dre/executiva" },
+    "dashboard com sessão: repassa",
+  );
+  const dashboardSemSessao = decidirRepasse(["dashboard-dre", "investigacao"], false);
+  eq(
+    dashboardSemSessao.tipo === "recusar" && dashboardSemSessao.status,
+    401,
+    "dashboard sem sessão: 401, sem chamar a API",
+  );
   eq(
     decidirRepasse(["dre-gerencial", "a/b"], true),
     { tipo: "repassar", caminho: "/api/dre-gerencial/a%2Fb" },

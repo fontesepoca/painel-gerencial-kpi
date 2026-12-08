@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { FiltrosDre } from "@/components/dre-gerencial/FiltrosDre";
+import { AntesDaApuracao, Apurando } from "@/components/ui/EstadosDaApuracao";
 import { TabelaEFaixas } from "@/components/dre-gerencial/TabelaEFaixas";
 import { FiltroDeLinhas } from "@/components/dre-gerencial/FiltroDeLinhas";
 import { FolhaDaImpressao } from "@/components/dre-gerencial/impressao";
@@ -803,15 +804,9 @@ function descreverPeriodo(dados: Apuracao): string {
 }
 
 /**
- * A tela antes da primeira apuração — e o lugar onde o que falta preencher é dito.
- *
- * **Aqui, e não no filtro.** Uma linha de aviso sob a grade empurra o botão Apurar e cresce
- * o header, que é altura tirada da tabela; e "escolha ao menos uma filial" é o estado normal
- * de quem acabou de abrir a tela, não um erro que mereça alarme junto dos controles. Aqui há
- * espaço de sobra, e é para cá que o olho vai quando a tabela ainda não existe.
- *
- * O botão desabilitado continua carregando o mesmo texto no `title`, para quem estiver com
- * o ponteiro lá.
+ * A tela antes da primeira apuração. O impedimento tem precedência sobre a estimativa: não faz
+ * sentido anunciar quanto vai demorar algo que ainda não pode rodar. O desenho é o compartilhado
+ * com o Dashboard (`AntesDaApuracao`).
  */
 function Inicial({
   motivo,
@@ -821,79 +816,10 @@ function Inicial({
   estimativa: string | null;
 }) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-16 text-center">
-      <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-        {motivo ?? "Escolha as filiais e o período, e clique em Apurar."}
-      </p>
-      <p className="mt-2 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-        {/* O impedimento tem precedência sobre a estimativa: não faz sentido anunciar
-            quanto vai demorar algo que ainda não pode rodar. */}
-        {(motivo === null && estimativa) ||
-          "A apuração percorre todo o período no banco e leva de alguns segundos a alguns minutos."}
-      </p>
-    </div>
-  );
-}
-
-/**
- * Estado de apuração em andamento.
- *
- * A apuração leva de segundos a vários minutos, e nesse intervalo a única pergunta
- * de quem espera é "travou?". Uma barra indeterminada sozinha não responde: depois
- * de dois minutos, movimento repetitivo lê como tela congelada.
- *
- * Por isso o cronômetro. Ele é a única informação **verdadeira** que temos para
- * mostrar — a consulta não reporta avanço, então qualquer porcentagem seria
- * inventada. Um número que muda a cada segundo prova que a página está viva, e de
- * quebra dá ao usuário a noção de quanto costuma demorar.
- */
-function Apurando() {
-  const [segundos, setSegundos] = useState(0);
-
-  useEffect(() => {
-    const t = setInterval(() => setSegundos((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const mm = Math.floor(segundos / 60);
-  const ss = `${segundos % 60}`.padStart(2, "0");
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-6 py-14 text-center"
-    >
-      {/* Três pontos em cascata: o movimento continua legível de longe e com pouca
-          visão, ao contrário de uma barra de 2px. */}
-      <div className="mb-6 flex justify-center gap-2.5" aria-hidden>
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="pulsa size-3 rounded-full bg-[var(--primary)]"
-            style={{ animationDelay: `${i * 0.16}s` }}
-          />
-        ))}
-      </div>
-
-      <p className="text-[length:var(--fs-base)] text-[var(--text-primary)]">
-        Apurando o DRE…
-      </p>
-
-      <p className="tabular mt-3 text-[length:var(--fs-titulo)] font-semibold text-[var(--text-primary)]">
-        {mm}:{ss}
-      </p>
-
-      <div className="mx-auto mt-5 h-[3px] w-56 overflow-hidden rounded-full bg-[var(--surface-3)]">
-        <div className="cometa h-full w-1/3 rounded-full bg-[var(--primary)]" />
-      </div>
-
-      <p className="mx-auto mt-5 max-w-md text-[length:var(--fs-apoio)] leading-relaxed text-[var(--text-muted)]">
-        A consulta percorre o período inteiro no banco e não reporta progresso —
-        por isso o relógio, e não uma porcentagem. Não recarregue a página: isso
-        dispararia uma segunda apuração.
-      </p>
-    </div>
+    <AntesDaApuracao titulo={motivo ?? "Escolha as filiais e o período, e clique em Apurar."}>
+      {(motivo === null && estimativa) ||
+        "A apuração percorre todo o período no banco e leva de alguns segundos a alguns minutos."}
+    </AntesDaApuracao>
   );
 }
 

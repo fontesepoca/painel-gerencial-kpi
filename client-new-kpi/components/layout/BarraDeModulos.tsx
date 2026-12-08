@@ -158,8 +158,10 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
             <ul className="flex flex-col p-1.5">
               {modulo.telas.map((tela) => {
                 const atual = telaAtiva(pathname, tela.href);
+                // A chave é o href: o `codigo` é a permissão, e telas diferentes podem dividir a
+                // mesma (o DRE e as telas do dashboard são todas da rotina 9815).
                 return (
-                  <li key={tela.codigo}>
+                  <li key={tela.href}>
                     <Link
                       href={tela.href}
                       aria-current={atual ? "page" : undefined}

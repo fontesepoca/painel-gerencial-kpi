@@ -48,6 +48,20 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         descricao: "Resultado por filial e período",
         href: "/dre-gerencial",
       },
+      {
+        codigo: ROTINA_DRE,
+        nome: "Visão Executiva",
+        icone: "dre",
+        descricao: "KPIs, margens e comparação por período",
+        href: "/dashboard-dre/executiva",
+      },
+      {
+        codigo: ROTINA_DRE,
+        nome: "Centros de Custo",
+        icone: "dre",
+        descricao: "Gasto por centro e variação",
+        href: "/dashboard-dre/centros",
+      },
     ],
   },
 ];
