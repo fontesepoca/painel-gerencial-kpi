@@ -38,14 +38,21 @@ export function AntesDaApuracao({ titulo, children }: { titulo: string; children
  * Por isso o cronômetro. Ele é a única informação **verdadeira** que temos para mostrar — a
  * consulta não reporta avanço, então qualquer porcentagem seria inventada. Um número que muda a
  * cada segundo prova que a página está viva, e de quebra dá a noção de quanto costuma demorar.
+ *
+ * `desde` (08/12/2026): a hora em que o PEDIDO saiu. O Dashboard passa a do cronômetro dele, e
+ * o relógio continua de onde estava quando a pessoa troca de aba e volta; sem `desde` (o DRE
+ * Gerencial), conta da montagem, que ali é o mesmo instante do clique.
  */
-export function Apurando({ titulo = "Apurando o DRE…" }: { titulo?: string }) {
-  const [segundos, setSegundos] = useState(0);
+export function Apurando({ titulo = "Apurando o DRE…", desde }: { titulo?: string; desde?: number }) {
+  const [montagem] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
 
   useEffect(() => {
-    const t = setInterval(() => setSegundos((s) => s + 1), 1000);
+    const t = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  const segundos = Math.max(0, Math.floor((agora - (desde ?? montagem)) / 1000));
 
   const mm = Math.floor(segundos / 60);
   const ss = `${segundos % 60}`.padStart(2, "0");

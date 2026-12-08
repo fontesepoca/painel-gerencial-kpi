@@ -55,5 +55,21 @@ export function IconeDaTela({ icone, className }: { icone: IconeDeTela; classNam
           <path d="M6.5 14.6h7" />
         </Traco>
       );
+    case "dashboard":
+      // Um painel, e não uma folha: quatro quadros de tamanhos diferentes, como a tela tem.
+      // No maior, o mostrador com o ponteiro (o KPI contra a base); no largo de baixo, a linha
+      // de tendência subindo. Colunas ficaram de fora de propósito — são o ícone do módulo, e o
+      // dashboard tem de se distinguir dele também.
+      return (
+        <Traco className={className}>
+          <rect x="2.5" y="2.5" width="8" height="8" rx="1.6" />
+          <rect x="12.5" y="2.5" width="5" height="3.2" rx="1.1" />
+          <rect x="12.5" y="7.3" width="5" height="3.2" rx="1.1" />
+          <rect x="2.5" y="12.5" width="15" height="5" rx="1.6" />
+          <path d="M4.1 8.3a2.4 2.4 0 0 1 4.8 0" />
+          <path d="M6.5 8.3 7.9 6.2" />
+          <path d="M4.8 15.9l2.6-1.8 2.4 1 2.8-2.1 2.6.9" />
+        </Traco>
+      );
   }
 }

@@ -1,4 +1,8 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useFiltrosDoDashboard } from "@/hooks/useFiltrosDoDashboard";
+import { useCronometro } from "@/hooks/useDashboardDre";
 import { Apurando } from "@/components/ui/EstadosDaApuracao";
 import { ComoApurar } from "./ComoApurar";
 
@@ -36,6 +40,13 @@ export function EstadoDaApuracao({
       </div>
     );
   }
-  if (carregando) return <Apurando />;
+  if (carregando) return <ApurandoDoPainel />;
   return <>{children}</>;
+}
+
+/** O "Apurando" com o relógio do pedido — trocar de aba e voltar não o zera. */
+function ApurandoDoPainel() {
+  const { filtros } = useFiltrosDoDashboard();
+  const cronometro = useCronometro(filtros);
+  return <Apurando desde={cronometro?.inicio} />;
 }

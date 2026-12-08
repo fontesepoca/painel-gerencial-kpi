@@ -23,10 +23,16 @@ export interface TelaDoMenu {
   /** Uma linha: o que a pessoa encontra ao abrir. */
   descricao: string;
   href: string;
+  /**
+   * Onde a tela conta como aberta, quando não é só o `href` e as subpáginas dele. O Dashboard
+   * DRE abre na Visão Executiva, mas é a mesma entrada em Centros, na tela de um centro e na
+   * Investigação.
+   */
+  area?: string;
 }
 
 export type IconeDeModulo = "gerencial";
-export type IconeDeTela = "dre";
+export type IconeDeTela = "dre" | "dashboard";
 
 export interface ModuloDoMenu {
   id: string;
@@ -48,19 +54,16 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         descricao: "Resultado por filial e período",
         href: "/dre-gerencial",
       },
+      // UMA entrada para as três telas do dashboard (08/12/2026): elas são abas de uma mesma
+      // apuração, e duas entradas no menu ("Visão Executiva", "Centros de Custo") faziam parecer
+      // duas rotinas. As abas ficam dentro da tela.
       {
         codigo: ROTINA_DRE,
-        nome: "Visão Executiva",
-        icone: "dre",
-        descricao: "KPIs, margens e comparação por período",
+        nome: "Dashboard DRE",
+        icone: "dashboard",
+        descricao: "KPIs, centros de custo e o que mudou",
         href: "/dashboard-dre/executiva",
-      },
-      {
-        codigo: ROTINA_DRE,
-        nome: "Centros de Custo",
-        icone: "dre",
-        descricao: "Gasto por centro e variação",
-        href: "/dashboard-dre/centros",
+        area: "/dashboard-dre",
       },
     ],
   },
@@ -70,6 +73,11 @@ export const MODULOS: readonly ModuloDoMenu[] = [
 export function modulosVisiveis(rotinas: readonly string[] | undefined): ModuloDoMenu[] {
   return MODULOS.map((m) => ({ ...m, telas: m.telas.filter((t) => podeAbrir(rotinas, t.codigo)) }))
     .filter((m) => m.telas.length > 0);
+}
+
+/** A tela do menu está aberta: a área dela, se tiver, ou o `href` e as subpáginas. */
+export function telaDoMenuAtiva(pathname: string, tela: Pick<TelaDoMenu, "href" | "area">): boolean {
+  return telaAtiva(pathname, tela.area ?? tela.href);
 }
 
 /** A tela está aberta — ela mesma ou uma subpágina dela, como o detalhamento do DRE. */

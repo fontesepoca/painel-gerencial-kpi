@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSessao } from "@/hooks/useSessao";
 import { cn } from "@/lib/cn";
-import { modulosVisiveis, telaAtiva, type ModuloDoMenu } from "@/lib/navegacao";
+import { modulosVisiveis, telaDoMenuAtiva, type ModuloDoMenu } from "@/lib/navegacao";
 import { IconeDaTela, IconeDoModulo } from "./Icones";
 
 /**
@@ -41,7 +41,7 @@ const ESPERA_PARA_FECHAR_MS = 150;
 
 function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
   const pathname = usePathname();
-  const ativo = modulo.telas.some((t) => telaAtiva(pathname, t.href));
+  const ativo = modulo.telas.some((t) => telaDoMenuAtiva(pathname, t));
 
   const [aberto, setAberto] = useState(false);
   const fechamento = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,7 +157,7 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
 
             <ul className="flex flex-col p-1.5">
               {modulo.telas.map((tela) => {
-                const atual = telaAtiva(pathname, tela.href);
+                const atual = telaDoMenuAtiva(pathname, tela);
                 // A chave é o href: o `codigo` é a permissão, e telas diferentes podem dividir a
                 // mesma (o DRE e as telas do dashboard são todas da rotina 9815).
                 return (

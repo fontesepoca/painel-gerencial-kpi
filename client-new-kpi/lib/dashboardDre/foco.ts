@@ -24,8 +24,43 @@ function detalheValido(d: unknown): DetalheDisponivel | null {
     tipo: "lancamentos",
     bloco: typeof o.bloco === "string" ? o.bloco : null,
     chave: typeof o.chave === "string" ? o.chave : null,
-    sobra: Array.isArray(o.sobra) ? o.sobra.filter((s): s is string => typeof s === "string") : null,
+    sobra: Array.isArray(o.sobra)
+      ? o.sobra.filter((s): s is string => typeof s === "string")
+      : null,
   };
+}
+
+/**
+ * A tela de um centro de custo (08/12/2026): `/dashboard-dre/centros/<chave>`, com os filtros e o
+ * foco do centro na query. O foco carrega o `detalhe` — sem ele a tela teria de apurar o DRE
+ * inteiro só para descobrir onde estão os lançamentos do centro. Um foco que já estivesse na
+ * query (vindo da Investigação, por exemplo) é trocado, não somado.
+ */
+export function caminhoDoCentro(query: string, f: Foco): string {
+  const p = new URLSearchParams(query);
+  p.delete("foco");
+  const resto = p.toString();
+  return `/dashboard-dre/centros/${encodeURIComponent(f.chave)}?${resto ? `${resto}&` : ""}${paraFoco(f)}`;
+}
+
+/** A chave do path. Decodifica se preciso; codificação inválida volta como veio, sem exceção. */
+export function chaveDoCaminho(segmento: string): string {
+  try {
+    return decodeURIComponent(segmento);
+  } catch {
+    return segmento;
+  }
+}
+
+/**
+ * A query que o Apurar escreve, com o foco da atual preservado. Sem isto, apurar outro período na
+ * tela de um centro apagava qual centro ela mostra; na Investigação, a linha investigada.
+ */
+export function manterFoco(novaQuery: string, atual: URLSearchParams): string {
+  const foco = atual.get("foco");
+  return foco === null
+    ? novaQuery
+    : `${novaQuery}&foco=${encodeURIComponent(foco)}`;
 }
 
 /** Lê o parâmetro `foco`; qualquer coisa fora do formato é "sem foco", nunca exceção. */
@@ -33,7 +68,13 @@ export function lerFoco(valor: string | null): Foco | null {
   if (!valor) return null;
   try {
     const o = JSON.parse(valor) as Record<string, unknown>;
-    if (typeof o !== "object" || o === null || typeof o.chave !== "string" || o.chave === "") return null;
+    if (
+      typeof o !== "object" ||
+      o === null ||
+      typeof o.chave !== "string" ||
+      o.chave === ""
+    )
+      return null;
     return {
       chave: o.chave,
       descricao: typeof o.descricao === "string" ? o.descricao : o.chave,

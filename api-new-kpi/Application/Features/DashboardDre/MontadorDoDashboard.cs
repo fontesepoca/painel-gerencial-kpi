@@ -4,8 +4,8 @@ using Epoca.Kpi.Api.Application.Features.DashboardDre.Dtos;
 namespace Epoca.Kpi.Api.Application.Features.DashboardDre;
 
 /// <summary>
-/// Monta as respostas da Visão Executiva e de Centros de Custo a partir de uma apuração lida.
-/// Funções puras: nada aqui toca banco, e tudo é conferido pelo dc115.
+/// Monta as respostas das três telas a partir de uma apuração lida. Funções puras: nada aqui toca
+/// banco, e tudo é conferido pelo dc115 e pelo dc116.
 /// </summary>
 public static class MontadorDoDashboard
 {
@@ -30,6 +30,40 @@ public static class MontadorDoDashboard
             Serie(l),
             Matriz(l, rb, rl),
             Composicao(l),
+            l.Apuracao.Avisos, l.Apuracao.ApuradoEm, l.Apuracao.DuracaoMs, baseAtual);
+    }
+
+    /// <summary>As três telas de uma só leitura — cada parte idêntica à montagem isolada (dc115).</summary>
+    public static PainelDto Painel(
+        LeituraDaApuracao l, string comparacao, string analise,
+        DateOnly inicioPedido, DateOnly fimPedido,
+        decimal pisoAbsoluto, decimal pisoPercentual, BaseDto? baseAtual) =>
+        new(
+            Executiva(l, comparacao, baseAtual),
+            Centros(l, comparacao, baseAtual),
+            Investigacao(l, comparacao, analise, inicioPedido, fimPedido, pisoAbsoluto, pisoPercentual, baseAtual));
+
+    /// <summary>
+    /// A Investigação: as duas pontes e as oscilações. Sem períodos no bloco 0 (apuração vazia),
+    /// o período é o pedido.
+    /// </summary>
+    public static InvestigacaoDto Investigacao(
+        LeituraDaApuracao l, string comparacao, string analise,
+        DateOnly inicioPedido, DateOnly fimPedido,
+        decimal pisoAbsoluto, decimal pisoPercentual, BaseDto? baseAtual)
+    {
+        var atual = l.Periodos(0);
+        var basep = l.Periodos(1);
+
+        return new InvestigacaoDto(
+            comparacao, analise,
+            atual.Count == 0 ? inicioPedido : atual.Min(p => p.DataInicio),
+            atual.Count == 0 ? fimPedido : atual.Max(p => p.DataFim),
+            basep.Count == 0 ? null : basep.Min(p => p.DataInicio),
+            basep.Count == 0 ? null : basep.Max(p => p.DataFim),
+            PonteDeVariacao.Ambas(l),
+            DiagnosticoDeOscilacoes.Calcular(l, pisoAbsoluto, pisoPercentual, DiagnosticoDeOscilacoes.LimitePadrao),
+            pisoAbsoluto, pisoPercentual,
             l.Apuracao.Avisos, l.Apuracao.ApuradoEm, l.Apuracao.DuracaoMs, baseAtual);
     }
 

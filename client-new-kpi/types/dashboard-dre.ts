@@ -143,3 +143,10 @@ export interface RespostaInvestigacao {
   duracaoMs: number;
   base: BaseDaResposta | null;
 }
+
+/** As três telas de uma só apuração — `POST /api/dashboard-dre/painel` (08/12/2026). */
+export interface RespostaPainel {
+  executiva: RespostaExecutiva;
+  centros: RespostaCentros;
+  investigacao: RespostaInvestigacao;
+}

@@ -149,5 +149,25 @@ Afirmar(centros.Centros[1].Atual == 5000m && centros.Centros[1].Base == 10000m &
     "centros: o gasto de TRANSPORTES caiu 5.000");
 Afirmar(centros.TotalAtual == 20000m && centros.TotalBase == 20000m, "centros: totais de gasto");
 
+// ── O painel (08/12/2026): as três telas de UMA apuração ─────────────────────────────────────
+// As três telas pediam a mesma apuração (mesmos filtros, mesma análise, comparar-anos) — só a
+// montagem mudava. O painel apura uma vez e monta as três; cada parte tem de ser idêntica à
+// montagem isolada, senão a tela mudaria de número por ter vindo pelo painel.
+Console.WriteLine();
+string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+var painel = MontadorDoDashboard.Painel(leitura, "anterior", "ccusto-principal",
+    new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31),
+    DiagnosticoDeOscilacoes.PisoAbsolutoPadrao, DiagnosticoDeOscilacoes.PisoPercentualPadrao, null);
+Afirmar(Json(painel.Executiva) == Json(MontadorDoDashboard.Executiva(leitura, "anterior", null)),
+    "painel: a Executiva é a mesma da montagem isolada");
+Afirmar(Json(painel.Centros) == Json(MontadorDoDashboard.Centros(leitura, "anterior", null)),
+    "painel: os Centros são os mesmos");
+Afirmar(Json(painel.Investigacao) == Json(MontadorDoDashboard.Investigacao(leitura, "anterior", "ccusto-principal",
+        new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31),
+        DiagnosticoDeOscilacoes.PisoAbsolutoPadrao, DiagnosticoDeOscilacoes.PisoPercentualPadrao, null)),
+    "painel: a Investigação é a mesma");
+Afirmar(painel.Investigacao.Pontes.Count == 2 && painel.Investigacao.BaseInicio == new DateOnly(2026, 6, 1),
+    "painel: a Investigação traz as duas pontes e o período base do bloco 1");
+
 Console.WriteLine(falhas == 0 ? $"\n✓ dc115 passou — {n} conferências\n" : $"\n✗ {falhas} falha(s) de {n}\n");
 return falhas == 0 ? 0 : 1;

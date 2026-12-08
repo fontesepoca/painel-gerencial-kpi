@@ -1,76 +1,82 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { exigirMesmaBase } from "@/lib/baseDaResposta";
 import { useSessao } from "@/hooks/useSessao";
-import { paraApi, type FiltrosDoDashboard } from "@/lib/dashboardDre/filtros";
-import type {
-  RespostaCentros,
-  RespostaExecutiva,
-  RespostaInvestigacao,
-} from "@/types/dashboard-dre";
+import { paraApi, paraQuery, type FiltrosDoDashboard } from "@/lib/dashboardDre/filtros";
+import {
+  assinarCronometro,
+  iniciarCronometro,
+  lerCronometro,
+  terminarCronometro,
+} from "@/lib/dashboardDre/cronometro";
+import type { RespostaPainel } from "@/types/dashboard-dre";
 
 /**
- * Uma apuração leva dezenas de segundos e custa conexões do pool. Por isso cada tela faz UMA,
- * contra a base escolhida na barra (até 07/12/2026 a Executiva fazia uma segunda, contra o ano
- * anterior; com a base livre, quem quer o ano anterior o escolhe como base), e com `staleTime`
- * longo — voltar de uma tela para outra usa o cache em vez de apurar de novo. A base da sessão entra na chave:
- * trocar de base não pode servir o resultado da anterior.
+ * **Uma apuração para as três telas** (08/12/2026). Executiva, Centros e Investigação pediam a
+ * MESMA apuração (mesmos filtros, mesma análise) e só montavam diferente; agora o Apurar pede o
+ * painel, a API apura uma vez e devolve as três. Antes, cada aba pedia a sua ao ser aberta — ir
+ * para Centros durante a apuração da Executiva começava outra do zero.
+ *
+ * A consulta é mantida viva pela moldura do dashboard (`CascaDoDashboard`), que não desmonta ao
+ * trocar de aba; as telas só leem a parte delas. `staleTime` longo: voltar a uma tela usa o que
+ * já veio. A base da sessão entra na chave: trocar de base não pode servir o resultado da outra.
  */
 const FRESCO_POR = 10 * 60 * 1000;
 
-function chave(parte: string, baseId: string | undefined, f: FiltrosDoDashboard, extra?: unknown) {
-  return ["dashboard-dre", parte, baseId ?? null, f, extra ?? null] as const;
-}
-
-async function postar<T extends { base?: { id: string } | null }>(
-  caminho: string,
-  corpo: unknown,
-  baseId: string | undefined,
-): Promise<T> {
-  return exigirMesmaBase(await apiClient.post<T>(caminho, corpo), baseId);
-}
-
-export function useExecutiva(filtros: FiltrosDoDashboard, ligado: boolean) {
+export function usePainel(filtros: FiltrosDoDashboard, ligado: boolean) {
   const { data: usuario } = useSessao();
   const baseId = usuario?.base.id;
 
   return useQuery({
-    queryKey: chave("executiva", baseId, filtros),
-    queryFn: () => postar<RespostaExecutiva>("/api/dashboard-dre/executiva", paraApi(filtros), baseId),
+    queryKey: ["dashboard-dre", "painel", baseId ?? null, filtros] as const,
+    queryFn: async () => {
+      const chave = paraQuery(filtros);
+      iniciarCronometro(chave);
+      try {
+        const p = await apiClient.post<RespostaPainel>(
+          "/api/dashboard-dre/painel",
+          paraApi(filtros),
+        );
+        // As três partes conferidas: cada uma carrega a base que a apurou.
+        exigirMesmaBase(p.executiva, baseId);
+        exigirMesmaBase(p.centros, baseId);
+        exigirMesmaBase(p.investigacao, baseId);
+        return p;
+      } finally {
+        terminarCronometro(chave);
+      }
+    },
     enabled: ligado && baseId !== undefined,
     staleTime: FRESCO_POR,
+    // Trocar de aba monta um observador novo, e com o padrão uma consulta em ERRO seria pedida
+    // de novo a cada aba aberta — uma apuração de minutos por clique numa aba. Quem pede de novo
+    // é só o Apurar (`useFiltrosDoDashboard.aplicar` refaz as consultas com erro).
+    retryOnMount: false,
   });
 }
 
-export function useCentros(filtros: FiltrosDoDashboard, ligado: boolean) {
-  const { data: usuario } = useSessao();
-  const baseId = usuario?.base.id;
-
-  return useQuery({
-    queryKey: chave("centros", baseId, filtros),
-    queryFn: () =>
-      postar<RespostaCentros>("/api/dashboard-dre/centros", paraApi(filtros), baseId),
-    enabled: ligado && baseId !== undefined,
-    staleTime: FRESCO_POR,
-  });
+/** Cada tela lê a sua parte do painel, com o estado da consulta única. */
+function usePartePainel<K extends keyof RespostaPainel>(
+  filtros: FiltrosDoDashboard,
+  ligado: boolean,
+  k: K,
+) {
+  const q = usePainel(filtros, ligado);
+  return { data: q.data?.[k], isFetching: q.isFetching, error: q.error };
 }
 
-/** As duas pontes vêm na mesma resposta: trocar de totalizador na tela não apura de novo. */
-export function useInvestigacao(filtros: FiltrosDoDashboard, ligado: boolean) {
-  const { data: usuario } = useSessao();
-  const baseId = usuario?.base.id;
+export const useExecutiva = (f: FiltrosDoDashboard, ligado: boolean) =>
+  usePartePainel(f, ligado, "executiva");
+export const useCentros = (f: FiltrosDoDashboard, ligado: boolean) =>
+  usePartePainel(f, ligado, "centros");
+export const useInvestigacao = (f: FiltrosDoDashboard, ligado: boolean) =>
+  usePartePainel(f, ligado, "investigacao");
 
-  return useQuery({
-    queryKey: chave("investigacao", baseId, filtros),
-    queryFn: () =>
-      postar<RespostaInvestigacao>(
-        "/api/dashboard-dre/investigacao",
-        paraApi(filtros),
-        baseId,
-      ),
-    enabled: ligado && baseId !== undefined,
-    staleTime: FRESCO_POR,
-  });
+/** O cronômetro da apuração DESTES filtros — nulo se o último pedido foi de outros. */
+export function useCronometro(filtros: FiltrosDoDashboard) {
+  const c = useSyncExternalStore(assinarCronometro, lerCronometro, () => null);
+  return c !== null && c.chave === paraQuery(filtros) ? c : null;
 }

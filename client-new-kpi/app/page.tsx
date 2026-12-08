@@ -58,9 +58,9 @@ export default async function Home() {
                 />
                 <CartaoDeRotina
                   href="/dashboard-dre/executiva"
-                  icone="dre"
+                  icone="dashboard"
                   nome="Dashboard DRE"
-                  descricao="Visão executiva e centros de custo: KPIs, margens e variação contra o período e o ano anteriores, com investigação até o lançamento."
+                  descricao="KPIs, margens e centros de custo comparados com o período base que você escolher — e, em cada centro, o que mudou até a conta e o lançamento."
                 />
               </div>
 

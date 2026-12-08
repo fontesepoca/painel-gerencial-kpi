@@ -137,3 +137,10 @@ public record InvestigacaoDto(
     DateTimeOffset ApuradoEm,
     long DuracaoMs,
     BaseDto? Base);
+
+/// <summary>
+/// As três telas de UMA apuração (08/12/2026). As três pediam a mesma apuração — mesmos filtros,
+/// mesma análise, comparar-anos —, e só a montagem mudava; o painel apura uma vez e monta as três,
+/// que o front guarda e as abas só leem.
+/// </summary>
+public record PainelDto(ExecutivaDto Executiva, CentrosDto Centros, InvestigacaoDto Investigacao);

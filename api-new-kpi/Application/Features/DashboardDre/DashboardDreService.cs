@@ -58,22 +58,27 @@ public sealed class DashboardDreService
         var lida = await ApurarAsync(f, AnaliseDaInvestigacao, ct);
         if (lida.Falha) return Result<InvestigacaoDto>.Invalido(lida.Erro!);
 
-        var l = lida.Valor!;
-        var pa = pisoAbsoluto ?? DiagnosticoDeOscilacoes.PisoAbsolutoPadrao;
-        var pp = pisoPercentual ?? DiagnosticoDeOscilacoes.PisoPercentualPadrao;
-        var atual = l.Periodos(0);
-        var basep = l.Periodos(1);
+        return Result<InvestigacaoDto>.Ok(MontadorDoDashboard.Investigacao(
+            lida.Valor!, f.Comparacao, AnaliseDaInvestigacao, f.DataInicio, f.DataFim,
+            pisoAbsoluto ?? DiagnosticoDeOscilacoes.PisoAbsolutoPadrao,
+            pisoPercentual ?? DiagnosticoDeOscilacoes.PisoPercentualPadrao,
+            Base()));
+    }
 
-        return Result<InvestigacaoDto>.Ok(new InvestigacaoDto(
-            f.Comparacao, AnaliseDaInvestigacao,
-            atual.Count == 0 ? f.DataInicio : atual.Min(p => p.DataInicio),
-            atual.Count == 0 ? f.DataFim : atual.Max(p => p.DataFim),
-            basep.Count == 0 ? null : basep.Min(p => p.DataInicio),
-            basep.Count == 0 ? null : basep.Max(p => p.DataFim),
-            PonteDeVariacao.Ambas(l),
-            DiagnosticoDeOscilacoes.Calcular(l, pa, pp, DiagnosticoDeOscilacoes.LimitePadrao),
-            pa, pp,
-            l.Apuracao.Avisos, l.Apuracao.ApuradoEm, l.Apuracao.DuracaoMs, Base()));
+    /// <summary>
+    /// As três telas de UMA apuração (08/12/2026) — o que o front pede ao clicar em Apurar. As
+    /// três análises são a mesma constante, então a leitura serve às três; pedir as três rotas
+    /// separadas custaria três apurações iguais, ~5 conexões cada, de um pool de 20.
+    /// </summary>
+    public async Task<Result<PainelDto>> PainelAsync(FiltroDashboardDto f, CancellationToken ct)
+    {
+        var lida = await ApurarAsync(f, AnaliseDaInvestigacao, ct);
+        if (lida.Falha) return Result<PainelDto>.Invalido(lida.Erro!);
+
+        return Result<PainelDto>.Ok(MontadorDoDashboard.Painel(
+            lida.Valor!, f.Comparacao, AnaliseDaInvestigacao, f.DataInicio, f.DataFim,
+            DiagnosticoDeOscilacoes.PisoAbsolutoPadrao, DiagnosticoDeOscilacoes.PisoPercentualPadrao,
+            Base()));
     }
 
     private async Task<Result<LeituraDaApuracao>> ApurarAsync(FiltroDashboardDto f, string analise, CancellationToken ct)

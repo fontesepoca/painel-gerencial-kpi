@@ -16,6 +16,11 @@ public sealed class DashboardDreController : ControllerBase
 
     public DashboardDreController(DashboardDreService servico) => _servico = servico;
 
+    /// <summary>As três telas de uma só apuração — o que o botão Apurar pede (08/12/2026).</summary>
+    [HttpPost("painel")]
+    public async Task<IActionResult> Painel([FromBody] FiltroDashboardDto filtro, CancellationToken ct) =>
+        Responder(await _servico.PainelAsync(filtro, ct));
+
     [HttpPost("executiva")]
     public async Task<IActionResult> Executiva([FromBody] FiltroDashboardDto filtro, CancellationToken ct) =>
         Responder(await _servico.ExecutivaAsync(filtro, ct));
