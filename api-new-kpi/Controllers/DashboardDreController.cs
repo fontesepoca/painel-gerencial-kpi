@@ -1,4 +1,5 @@
 using Epoca.Kpi.Api.Application.Common;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
 using Epoca.Kpi.Api.Application.Features.DashboardDre;
 using Epoca.Kpi.Api.Application.Features.DashboardDre.Dtos;
 using Microsoft.AspNetCore.Authorization;
@@ -6,9 +7,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Epoca.Kpi.Api.Controllers;
 
-/// <summary>Dashboard do DRE — mesma rotina 9815, mesmos números. Ver DashboardDreService.</summary>
+/// <summary>
+/// Dashboard do DRE — mesma rotina 9815, mesmos números. Ver DashboardDreService. A permissão é
+/// a da 9815 também: sem a claim, 403 (ver <see cref="Politicas"/>).
+/// </summary>
 [ApiController]
-[Authorize]
+[Authorize(Policy = Politicas.DreGerencial)]
+[FiliaisDaSessao]
 [Route("api/dashboard-dre")]
 public sealed class DashboardDreController : ControllerBase
 {

@@ -1,4 +1,5 @@
 using Epoca.Kpi.Api.Application.Common.Bases;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
 using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
 
 namespace Epoca.Kpi.Api.Application.Features.DashboardDre.Dtos;
@@ -17,7 +18,7 @@ public record FiltroDashboardDto(
     bool OcultarBaixas = true,
     IReadOnlyList<decimal>? Fornecedores = null,
     DateOnly? BaseInicio = null,
-    DateOnly? BaseFim = null);
+    DateOnly? BaseFim = null) : IPedidoComFiliais;
 
 /// <summary>Variação contra a base. <c>Percentual</c> em pontos (25 = +25%); nulo se a base é zero.</summary>
 public record VariacaoDto(decimal Base, decimal Absoluta, decimal? Percentual);
