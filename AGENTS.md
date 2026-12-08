@@ -10,8 +10,9 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
 - **Alterar tabela legada do Winthor** (`PC*`). Nada de `INSERT`, `UPDATE`, `DELETE`, DDL ou
   migration. Migration só em tabela nova com prefixo próprio.
 - **Gravar fora da lista oficial.** Todo `INSERT`, `UPDATE`, `DELETE`, `MERGE` e chamada de
-  procedure da API está na lista de [docs/plataforma/GRAVACAO_NO_BANCO.md](docs/plataforma/GRAVACAO_NO_BANCO.md),
-  com a operação, o arquivo do SQL e o repositório que o executa. Gravação nova segue a skill
+  procedure da API está na lista `GravacaoNoBanco` do `api-new-kpi/appsettings.json`, com a
+  operação, o arquivo do SQL, o repositório que o executa e a aprovação (regras em
+  [docs/plataforma/GRAVACAO_NO_BANCO.md](docs/plataforma/GRAVACAO_NO_BANCO.md)). Gravação nova segue a skill
   `nova-gravacao` e só entra na lista com aprovação do Gabriel. **Desde 08/12/2026 o banco não
   protege mais:** o usuário da API (`EPCTI`) tem `INSERT`, `UPDATE`, `DELETE` e `ALTER` em
   ~1.157 tabelas do Winthor. Quem barra é o guarda `gv1`.
@@ -40,8 +41,8 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
 
 Gravação em tabela do Winthor (`PC*`), em tabela da Época que uma rotina Delphi também grava
 (`TAB_PRE_PEDIDO_*`, `TAB_LOG_EXEC_ROTINA`…) e qualquer `DELETE` só existem com uma linha
-aqui, **escrita e aprovada pelo Gabriel**, além da linha na lista oficial do
-[GRAVACAO_NO_BANCO.md](docs/plataforma/GRAVACAO_NO_BANCO.md). Sem linha aqui, é proibido.
+aqui, **escrita e aprovada pelo Gabriel**, além do objeto na lista `GravacaoNoBanco` do
+`api-new-kpi/appsettings.json`. Sem linha aqui, é proibido.
 
 | Data | Objeto | Operação | Escopo exato | Motivo | Aprovado por |
 |---|---|---|---|---|---|
@@ -63,6 +64,21 @@ aqui, **escrita e aprovada pelo Gabriel**, além da linha na lista oficial do
 - **Uma rotina = um módulo.** Pasta em `Application/Features/`, classe implementando
   `IModuleInstaller`. Nunca registre serviço de rotina no `Program.cs`.
 - **Alias UPPERCASE** em toda query, para o Dapper mapear. Ver `docs/plataforma/CONVENCOES_ORACLE.md`.
+- **Lista ou regra que o código ou um teste lê mora no `api-new-kpi/appsettings.json`**, e não
+  em markdown. Decisão do Gabriel em 08/12/2026, quando a lista do que a API grava saiu do
+  GRAVACAO_NO_BANCO.md e foi para a seção `GravacaoNoBanco`. O molde para algo parecido:
+  - **uma seção própria** no `appsettings.json` versionado (o de produção, não o
+    `Development`), com uma chave `"//_<assunto>"` logo antes dizendo para que serve, quem lê
+    e onde está a explicação, como as que já existem (`//_bases`, `//_compressao`);
+  - **campos com nome**, todos obrigatórios, incluindo quem aprovou e quando quando a lista
+    for de permissão;
+  - **quem lê confere o formato** e falha com item incompleto. Teste-guarda lê só o arquivo
+    versionado: um `appsettings.{Ambiente}.json` ou variável de ambiente no servidor não muda
+    o que ele aceita;
+  - **o markdown explica e aponta**: o porquê, o que é cada campo, um exemplo. A lista em si
+    não é copiada para o documento, para não haver duas versões.
+  
+  Exemplos: `Bases` (regras por base) e `GravacaoNoBanco` (o que a API pode gravar).
 
 ## Armadilhas do framework
 

@@ -13,7 +13,7 @@ Consulta de leitura continua na skill `new-query`.
 
 ## Antes de escrever qualquer coisa
 
-1. **Ler o que já existe.** A lista oficial (`GRAVACAO_NO_BANCO.md`, entre os marcadores), a
+1. **Ler o que já existe.** A lista oficial (`api-new-kpi/appsettings.json` → `GravacaoNoBanco:Objetos`), a
    seção "Exceções de gravação aprovadas" do `AGENTS.md` e o `SCHEMA_BANCO.md` da rotina. Se a
    tabela já é gravada, reaproveite a porta que existe; não abra outra.
 2. **Classificar o objeto:**
@@ -36,9 +36,10 @@ Consulta de leitura continua na skill `new-query`.
    [pr0](../../../docs/plataforma/validacao/pr0_tab_web_preferencia_tela.sql): blocos com
    "como quem roda" (0: quem sou; 1: DDL, sequence, grant; 2: sinônimo; 3: conferência só
    leitura). Você **entrega**; o Gabriel revisa e o DBA roda. Nunca rode, nunca peça a senha.
-2. **Linha na lista oficial** do `GRAVACAO_NO_BANCO.md`: objeto, operações, arquivo do SQL,
-   repositório, chave por base, "Aprovado: Gabriel, <data>". Se for exceção, a linha nas
-   Exceções do `AGENTS.md` também.
+2. **Objeto na lista oficial**, em `api-new-kpi/appsettings.json` → `GravacaoNoBanco:Objetos`
+   (o arquivo versionado, não o `Development`): `Objeto`, `Operacoes`, `SqlEm`, `ExecutadoPor`,
+   `ChavePorBase`, `Aprovado` ("Gabriel, <data>"). Todos obrigatórios. Se for exceção, a linha
+   nas Exceções do `AGENTS.md` também.
 3. **RED: o guarda falha.** Peça para rodar
    `node docs/plataforma/validacao/gv1_guarda_da_gravacao.mjs`. Tem de reclamar que a lista
    aponta para um arquivo que não existe ou para uma gravação que o código não tem. Se passar,

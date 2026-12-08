@@ -1,8 +1,10 @@
 # Gravação no banco — a lista oficial e o padrão
 
-Tudo o que a API **grava** no Oracle está neste documento: a lista de tabelas, o jeito de gravar
-e o teste que impede gravar fora dele. Ler antes de qualquer tabela nova, coluna nova,
-`INSERT`, `UPDATE`, `DELETE`, `MERGE` ou chamada de procedure.
+O jeito de gravar no Oracle, e o teste que impede gravar fora dele. Ler antes de qualquer
+tabela nova, coluna nova, `INSERT`, `UPDATE`, `DELETE`, `MERGE` ou chamada de procedure.
+
+**A lista do que a API grava fica no [`api-new-kpi/appsettings.json`](../../api-new-kpi/appsettings.json),
+seção `GravacaoNoBanco`.** Este documento explica as regras; a lista é a configuração.
 
 O procedimento passo a passo é a skill [`nova-gravacao`](../../.claude/skills/nova-gravacao/SKILL.md).
 Este documento é a **referência**; a skill é o **roteiro**.
@@ -29,7 +31,7 @@ Além disso, o `EPCTI` é **dono** das tabelas próprias da Época (`FILIAIS`, `
 
 **O banco deixou de proteger.** A proteção agora é do código, em três camadas:
 
-1. **A lista oficial** (abaixo): o que não está nela não pode ser gravado.
+1. **A lista oficial** (no `appsettings.json`): o que não está nela não pode ser gravado.
 2. **Uma porta só por assunto**: o SQL de gravação num arquivo só, executado por um
    repositório só.
 3. **O guarda** [`gv1`](validacao/gv1_guarda_da_gravacao.mjs): lê o código da API e falha se
@@ -39,18 +41,36 @@ Além disso, o `EPCTI` é **dono** das tabelas próprias da Época (`FILIAIS`, `
 
 ## A lista oficial
 
-O guarda lê **esta tabela**: o documento e o teste não podem divergir. Uma linha por objeto
-gravado. Mudar a lista exige aprovação do Gabriel, registrada na coluna "Aprovado".
+Mora em `api-new-kpi/appsettings.json` → `GravacaoNoBanco:Objetos` (desde 08/12/2026). Fica
+na configuração para ser lida direto, sem abrir este documento. É o arquivo **versionado**: o
+guarda lê só ele, então um `appsettings.{Ambiente}.json` ou uma variável de ambiente no servidor
+não libera gravação nenhuma. Um objeto por tabela ou procedure gravada:
 
-- **Operações:** `INSERT`, `UPDATE`, `DELETE`, `MERGE`, ou `EXECUTE` (procedure).
-- **SQL em:** o único arquivo `*Queries.cs` em que esse SQL pode aparecer.
-- **Executado por:** o único repositório que pode rodá-lo (`ExecuteAsync`).
+```json
+"GravacaoNoBanco": {
+  "Objetos": [
+    {
+      "Objeto": "TAB_WEB_PREFERENCIA_TELA",
+      "Operacoes": ["MERGE"],
+      "SqlEm": "PreferenciasQueries.cs",
+      "ExecutadoPor": "PreferenciasRepository.cs",
+      "ChavePorBase": "PreferenciasNoBanco",
+      "Aprovado": "Gabriel, 25/11/2026 (docs/plataforma/PREFERENCIAS.md)"
+    }
+  ]
+}
+```
 
-<!-- LISTA-DE-GRAVACAO:INICIO -->
-| Objeto | Operações | SQL em | Executado por | Chave por base | Aprovado |
-|---|---|---|---|---|---|
-| `TAB_WEB_PREFERENCIA_TELA` | `MERGE` | `PreferenciasQueries.cs` | `PreferenciasRepository.cs` | `PreferenciasNoBanco` | Gabriel, 25/11/2026 ([PREFERENCIAS.md](PREFERENCIAS.md)) |
-<!-- LISTA-DE-GRAVACAO:FIM -->
+| Campo | O que é |
+|---|---|
+| `Objeto` | a tabela ou a procedure, sem o dono na frente, como a API escreve |
+| `Operacoes` | `INSERT`, `UPDATE`, `DELETE`, `MERGE` ou `EXECUTE` (procedure) |
+| `SqlEm` | o único arquivo `*Queries.cs` em que esse SQL pode aparecer |
+| `ExecutadoPor` | o único repositório que pode rodá-lo (`ExecuteAsync`) |
+| `ChavePorBase` | a chave `Bases:<Id>:<...>` que liga a gravação em cada base |
+| `Aprovado` | quem aprovou e quando. Sem isso o guarda recusa a lista |
+
+Todos os campos são obrigatórios. Mudar a lista exige aprovação do Gabriel.
 
 **O que nunca entra na lista sem uma decisão escrita do Gabriel, com data e motivo:**
 tabela do Winthor (`PC*`), tabela da Época que uma rotina Delphi também grava (`TAB_PRE_PEDIDO_*`,
@@ -120,9 +140,11 @@ Da raiz do repositório. Não toca no banco. Faz parte do "Antes de entregar" do
 - **Bloco 1:** o guarda testa a si mesmo com casos inventados. Tem de barrar `UPDATE PCFORNEC`,
   `DELETE` sem `FROM`, gravação no arquivo errado, `ExecuteAsync` num repositório de leitura,
   procedure fora da lista, DDL e `EXECUTE IMMEDIATE`. Comentário e `SELECT ... FOR UPDATE`
-  passam.
-- **Bloco 2:** varre todos os `.cs` da API contra a lista. Também falha se a **lista** mentir:
-  objeto listado sem gravação no código, ou arquivo listado que não existe.
+  passam. Também tem de recusar uma lista incompleta: sem a seção, sem `Aprovado`, sem
+  repositório, com operação que não existe.
+- **Bloco 2:** lê a lista do `appsettings.json` e varre todos os `.cs` da API contra ela. Também
+  falha se a **lista** mentir: objeto listado sem gravação no código, ou arquivo listado que não
+  existe.
 
 **O que o guarda não pega:** SQL que não está escrito no código (vindo de configuração ou de
 arquivo lido em tempo de execução, o que já é proibido pela regra 8) e procedure que grava por

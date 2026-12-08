@@ -19,10 +19,11 @@
  *   7. e a própria lista não pode mentir: tabela listada sem gravação no código, ou arquivo
  *      listado que não existe, também falha.
  *
- * A LISTA OFICIAL mora em docs/plataforma/GRAVACAO_NO_BANCO.md, entre os marcadores
- * <!-- LISTA-DE-GRAVACAO:INICIO --> e <!-- LISTA-DE-GRAVACAO:FIM -->. Este teste a lê de lá:
- * o documento e o guarda não podem divergir. Gravação nova = linha nova na lista, aprovada
- * pelo Gabriel, seguindo a skill `nova-gravacao`.
+ * A LISTA OFICIAL mora em api-new-kpi/appsettings.json, seção "GravacaoNoBanco" (desde
+ * 08/12/2026; antes era uma tabela no GRAVACAO_NO_BANCO.md). Este teste lê DESTE arquivo,
+ * o versionado: um appsettings.{Ambiente}.json ou variável de ambiente não libera nada.
+ * Gravação nova = objeto novo na lista, com "Aprovado" do Gabriel, seguindo a skill
+ * `nova-gravacao`.
  *
  * Antes de varrer o código, o guarda testa A SI MESMO com casos inventados (bloco 1): cada
  * um tem de ser barrado, e os inocentes (comentário, SELECT ... FOR UPDATE) não.
@@ -33,32 +34,40 @@ import { basename, join, relative } from "node:path";
 
 const RAIZ = process.cwd();
 const API = join(RAIZ, "api-new-kpi");
-const DOC = join(RAIZ, "docs", "plataforma", "GRAVACAO_NO_BANCO.md");
+const CONFIG = join(API, "appsettings.json");
 
-if (!existsSync(API) || !existsSync(DOC)) {
+if (!existsSync(API) || !existsSync(CONFIG)) {
   console.error("Rode da raiz do repositório (onde ficam api-new-kpi/ e docs/).");
   process.exit(2);
 }
 
 // ── A lista oficial ────────────────────────────────────────────────────────────────────
 
+const OPERACOES = ["INSERT", "UPDATE", "DELETE", "MERGE", "EXECUTE"];
+
 /**
- * Lê a tabela entre os marcadores. Colunas: Objeto | Operações | SQL em | Executado por | …
- * Operações: INSERT, UPDATE, DELETE, MERGE ou EXECUTE (procedure), separadas por vírgula.
+ * Lê "GravacaoNoBanco:Objetos" do texto do appsettings.json. Cada objeto precisa de Objeto,
+ * Operacoes (só INSERT, UPDATE, DELETE, MERGE, EXECUTE), SqlEm, ExecutadoPor, ChavePorBase e
+ * Aprovado. Entrada incompleta é erro: a lista não aceita linha sem dono nem aprovação.
  */
-export function lerLista(markdown) {
-  const inicio = markdown.indexOf("<!-- LISTA-DE-GRAVACAO:INICIO -->");
-  const fim = markdown.indexOf("<!-- LISTA-DE-GRAVACAO:FIM -->");
-  if (inicio < 0 || fim < 0 || fim < inicio) throw new Error("marcadores da lista não encontrados no documento");
-  const linhas = markdown.slice(inicio, fim).split(/\r?\n/).filter((l) => l.trim().startsWith("|"));
-  const corpo = linhas.slice(2); // cabeçalho e separador
-  return corpo.map((l) => {
-    const c = l.split("|").slice(1, -1).map((x) => x.replace(/`/g, "").trim());
+export function lerLista(textoJson) {
+  const config = JSON.parse(textoJson.replace(/^﻿/, ""));
+  const objetos = config?.GravacaoNoBanco?.Objetos;
+  if (!Array.isArray(objetos)) throw new Error('appsettings.json sem "GravacaoNoBanco": { "Objetos": [ ... ] }');
+  return objetos.map((o, i) => {
+    const onde = `GravacaoNoBanco:Objetos:${i}`;
+    for (const campo of ["Objeto", "SqlEm", "ExecutadoPor", "ChavePorBase", "Aprovado"]) {
+      if (typeof o?.[campo] !== "string" || o[campo].trim() === "") throw new Error(`${onde}: falta "${campo}"`);
+    }
+    if (!Array.isArray(o.Operacoes) || o.Operacoes.length === 0) throw new Error(`${onde}: falta "Operacoes"`);
+    const operacoes = o.Operacoes.map((x) => String(x).trim().toUpperCase());
+    const estranha = operacoes.find((x) => !OPERACOES.includes(x));
+    if (estranha) throw new Error(`${onde}: operação "${estranha}" não existe (use ${OPERACOES.join(", ")})`);
     return {
-      objeto: c[0].toUpperCase(),
-      operacoes: c[1].toUpperCase().split(/[,\s]+/).filter(Boolean),
-      sqlEm: c[2],
-      executadoPor: c[3],
+      objeto: o.Objeto.trim().toUpperCase(),
+      operacoes,
+      sqlEm: o.SqlEm.trim(),
+      executadoPor: o.ExecutadoPor.trim(),
     };
   });
 }
@@ -233,11 +242,21 @@ ok(
   varrer([{ caminho: "Queries/PreferenciasQueries.cs", texto: "SELECT 1 FROM DUAL" }], LISTA_DE_TESTE).some((v) => v.startsWith("lista oficial")),
   "deveria BARRAR: lista que diz que grava e o código não grava",
 );
+const ITEM_OK = { Objeto: "tab_a", Operacoes: ["insert", "UPDATE"], SqlEm: "AQueries.cs", ExecutadoPor: "ARepository.cs", ChavePorBase: "ANoBanco", Aprovado: "Gabriel, 08/12/2026" };
+const json = (objetos) => JSON.stringify({ Logging: {}, GravacaoNoBanco: { Objetos: objetos } });
 ok(
-  lerLista("x\n<!-- LISTA-DE-GRAVACAO:INICIO -->\n| Objeto | Operações | SQL em | Executado por |\n|---|---|---|---|\n| `TAB_A` | `INSERT, UPDATE` | `AQueries.cs` | `ARepository.cs` |\n<!-- LISTA-DE-GRAVACAO:FIM -->")
-    .every((l) => l.objeto === "TAB_A" && l.operacoes.join() === "INSERT,UPDATE" && l.sqlEm === "AQueries.cs"),
-  "lerLista lê a tabela do documento",
+  lerLista("﻿" + json([ITEM_OK])).every((l) => l.objeto === "TAB_A" && l.operacoes.join() === "INSERT,UPDATE" && l.sqlEm === "AQueries.cs"),
+  "lerLista lê o appsettings (com BOM; minúsculas viram maiúsculas)",
 );
+const recusa = (texto, oque) => {
+  n++;
+  assert.throws(() => lerLista(texto), undefined, `deveria RECUSAR a lista: ${oque}`);
+};
+recusa(JSON.stringify({ Logging: {} }), "appsettings sem a seção GravacaoNoBanco");
+recusa(json([{ ...ITEM_OK, Aprovado: "" }]), "objeto sem aprovação");
+recusa(json([{ ...ITEM_OK, ExecutadoPor: undefined }]), "objeto sem repositório");
+recusa(json([{ ...ITEM_OK, Operacoes: ["TRUNCATE"] }]), "operação que não existe");
+recusa(json([{ ...ITEM_OK, Operacoes: [] }]), "objeto sem operação");
 
 console.log(`Bloco 1 — o guarda barrou o que devia e deixou o resto: ${n} conferências.`);
 
@@ -254,7 +273,7 @@ function arquivosCs(pasta) {
   return saida;
 }
 
-const lista = lerLista(readFileSync(DOC, "utf8"));
+const lista = lerLista(readFileSync(CONFIG, "utf8"));
 const todos = arquivosCs(API);
 const nomes = new Set(todos.map((c) => basename(c)));
 
@@ -273,7 +292,7 @@ problemas.push(
 if (problemas.length > 0) {
   console.error(`\nO GUARDA BARROU ${problemas.length} ponto(s) no código da API:\n`);
   for (const p of problemas) console.error(`  ✗ ${p}`);
-  console.error("\nGravação nova no banco segue a skill .claude/skills/nova-gravacao e entra na lista de docs/plataforma/GRAVACAO_NO_BANCO.md, com aprovação do Gabriel.");
+  console.error("\nGravação nova no banco segue a skill .claude/skills/nova-gravacao e entra na lista 'GravacaoNoBanco' do api-new-kpi/appsettings.json, com aprovação do Gabriel.");
   process.exit(1);
 }
 

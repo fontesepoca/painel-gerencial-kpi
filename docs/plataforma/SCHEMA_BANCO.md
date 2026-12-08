@@ -9,8 +9,9 @@ não é o dicionário completo das tabelas.
 > **Regra absoluta:** nada nesta lista é escrito, exceto `tab_log_exec_rotina`.
 > Migration nunca roda em tabela legada. Ver [AGENTS.md](../../AGENTS.md).
 >
-> **O que a API grava, em qualquer rotina, está na lista oficial do
-> [GRAVACAO_NO_BANCO.md](GRAVACAO_NO_BANCO.md)** (desde 08/12/2026), conferida pelo guarda `gv1`.
+> **O que a API grava, em qualquer rotina, está na lista `GravacaoNoBanco` do
+> `api-new-kpi/appsettings.json`** (desde 08/12/2026), com as regras no
+> [GRAVACAO_NO_BANCO.md](GRAVACAO_NO_BANCO.md) e conferida pelo guarda `gv1`.
 > Este documento continua sendo o das tabelas que o DRE **lê**.
 
 ---
