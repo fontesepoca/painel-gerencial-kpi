@@ -3,6 +3,8 @@ using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.DashboardDre.Dtos;
 using Epoca.Kpi.Api.Application.Features.DreGerencial;
 using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
+using Epoca.Kpi.Api.Domain.Entities;
+using Epoca.Kpi.Api.Domain.Interfaces;
 
 namespace Epoca.Kpi.Api.Application.Features.DashboardDre;
 
@@ -25,20 +27,30 @@ public sealed class DashboardDreService
     private const string AnaliseDaInvestigacao = "ccusto-principal";
 
     private readonly DreGerencialService _dre;
+    private readonly IDreGerencialRepository _repositorio;
     private readonly IBaseAtual _baseAtual;
+    private readonly ILogger<DashboardDreService> _log;
 
-    public DashboardDreService(DreGerencialService dre, IBaseAtual baseAtual)
+    public DashboardDreService(
+        DreGerencialService dre,
+        IDreGerencialRepository repositorio,
+        IBaseAtual baseAtual,
+        ILogger<DashboardDreService> log)
     {
         _dre = dre;
+        _repositorio = repositorio;
         _baseAtual = baseAtual;
+        _log = log;
     }
 
     public async Task<Result<ExecutivaDto>> ExecutivaAsync(FiltroDashboardDto f, CancellationToken ct)
     {
+        var contasTask = ContasDoEquilibrioAsync(f, ct);
         var lida = await ApurarAsync(f, AnaliseDaExecutiva, ct);
-        return lida.Falha
-            ? Result<ExecutivaDto>.Invalido(lida.Erro!)
-            : Result<ExecutivaDto>.Ok(MontadorDoDashboard.Executiva(lida.Valor!, f.Comparacao, Base()));
+        if (lida.Falha) return Result<ExecutivaDto>.Invalido(lida.Erro!);
+
+        var pe = Equilibrio(f, lida.Valor!, await contasTask);
+        return Result<ExecutivaDto>.Ok(MontadorDoDashboard.Executiva(lida.Valor!, f.Comparacao, Base(), pe));
     }
 
     public async Task<Result<CentrosDto>> CentrosAsync(FiltroDashboardDto f, CancellationToken ct)
@@ -72,14 +84,61 @@ public sealed class DashboardDreService
     /// </summary>
     public async Task<Result<PainelDto>> PainelAsync(FiltroDashboardDto f, CancellationToken ct)
     {
+        // As contas do Ponto de Equilíbrio começam JUNTO com a apuração: são duas varreduras
+        // de PCLANC a mais (principal e base), e em paralelo não somam no tempo do painel.
+        var contasTask = ContasDoEquilibrioAsync(f, ct);
         var lida = await ApurarAsync(f, AnaliseDaInvestigacao, ct);
         if (lida.Falha) return Result<PainelDto>.Invalido(lida.Erro!);
 
+        var pe = Equilibrio(f, lida.Valor!, await contasTask);
         return Result<PainelDto>.Ok(MontadorDoDashboard.Painel(
             lida.Valor!, f.Comparacao, AnaliseDaInvestigacao, f.DataInicio, f.DataFim,
             DiagnosticoDeOscilacoes.PisoAbsolutoPadrao, DiagnosticoDeOscilacoes.PisoPercentualPadrao,
-            Base()));
+            Base(), pe));
     }
+
+    /// <summary>As contas do principal e da base, ou o motivo de não haver cálculo.</summary>
+    private sealed record ContasDoEquilibrio(
+        IReadOnlyList<DespesaPorConta>? Atual,
+        IReadOnlyList<DespesaPorConta>? Base,
+        string? Motivo);
+
+    private async Task<ContasDoEquilibrio> ContasDoEquilibrioAsync(FiltroDashboardDto f, CancellationToken ct)
+    {
+        // Com fornecedor, o DRE rateia a despesa pela participação dele, e a lista por conta não
+        // tem esse rateio: as variáveis sairiam do DRE inteiro e as fixas, do rateado.
+        if (f.Fornecedores is { Count: > 0 })
+            return new(null, null,
+                "Não é calculado com filtro de fornecedor: o DRE rateia as despesas pela participação " +
+                "do fornecedor, e a separação em fixas e variáveis é por conta, sem esse rateio.");
+
+        var regime = RegimeDre.Resolver(f.Regime);
+        var periodoBase = PeriodosDoDashboard.Resolver(f.DataInicio, f.DataFim, f.Comparacao, f.BaseInicio, f.BaseFim);
+        // Pedido inválido: a apuração devolve o erro; aqui só não há o que calcular.
+        if (regime is null || periodoBase.Falha) return new(null, null, "Pedido inválido.");
+
+        try
+        {
+            var atualTask = _repositorio.ObterDespesasPorContaAsync(f.Filiais, f.DataInicio, f.DataFim, regime, ct);
+            var baseTask = _repositorio.ObterDespesasPorContaAsync(
+                f.Filiais, periodoBase.Valor.Inicio, periodoBase.Valor.Fim, regime, ct);
+            await Task.WhenAll(atualTask, baseTask);
+            return new(await atualTask, await baseTask, null);
+        }
+        catch (Exception erro) when (erro is not OperationCanceledException)
+        {
+            // O cartão é um a mais na tela: se a consulta dele falhar, o painel continua de pé
+            // e o cartão diz que não calculou.
+            _log.LogError(erro, "Falha ao consultar as contas do Ponto de Equilíbrio.");
+            return new(null, null, "Não foi possível consultar as contas do cálculo. Clique em Apurar para tentar de novo.");
+        }
+    }
+
+    private PontoDeEquilibrioDto Equilibrio(FiltroDashboardDto f, LeituraDaApuracao l, ContasDoEquilibrio c) =>
+        c.Atual is null
+            ? PontoDeEquilibrio.Indisponivel(c.Motivo ?? "Não calculado.")
+            : PontoDeEquilibrio.Calcular(
+                l, c.Atual, c.Base, _baseAtual.Base.Regras.CentrosDepoisDoOperacional, f.OcultarBaixas);
 
     private async Task<Result<LeituraDaApuracao>> ApurarAsync(FiltroDashboardDto f, string analise, CancellationToken ct)
     {

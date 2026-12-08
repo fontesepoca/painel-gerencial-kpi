@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useFiltrosDoDashboard } from "@/hooks/useFiltrosDoDashboard";
+import { ModalDoEquilibrio } from "@/components/dashboard-dre/ModalDoEquilibrio";
 import { useExecutiva } from "@/hooks/useDashboardDre";
 import { EstadoDaApuracao } from "@/components/dashboard-dre/EstadoDaApuracao";
 import { CartaoDeKpi } from "@/components/dashboard-dre/CartaoDeKpi";
@@ -25,6 +27,7 @@ const SERIES_DE_MARGEM = [
 export default function VisaoExecutiva() {
   const { filtros, pronto, query } = useFiltrosDoDashboard();
   const { data: dados, isFetching, error } = useExecutiva(filtros, pronto);
+  const [contasAbertas, setContasAbertas] = useState(false);
 
   return (
     <EstadoDaApuracao pronto={pronto} carregando={isFetching && !dados} erro={error}>
@@ -37,9 +40,45 @@ export default function VisaoExecutiva() {
 
           <section aria-label="Indicadores" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {dados.kpis.map((k) => (
-              <CartaoDeKpi key={k.codigo} kpi={k} />
+              <CartaoDeKpi
+                key={k.codigo}
+                kpi={k}
+                acao={
+                  k.codigo === "ponto-de-equilibrio" && dados.pontoDeEquilibrio?.disponivel ? (
+                    <button
+                      type="button"
+                      onClick={() => setContasAbertas(true)}
+                      aria-haspopup="dialog"
+                      title="Ver as contas do cálculo e como cada uma foi considerada"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-strong)] px-2 py-0.5 text-[length:var(--fs-apoio)] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+                    >
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        className="size-3.5 shrink-0"
+                      >
+                        <path d="M3.5 5h13M3.5 10h13M3.5 15h8" />
+                      </svg>
+                      Ver contas
+                    </button>
+                  ) : undefined
+                }
+              />
             ))}
           </section>
+
+          {dados.pontoDeEquilibrio?.disponivel && (
+            <ModalDoEquilibrio
+              pe={dados.pontoDeEquilibrio}
+              aberto={contasAbertas}
+              periodo={dados}
+              onFechar={() => setContasAbertas(false)}
+            />
+          )}
 
           <section aria-label="Tendência" className="grid gap-4 lg:grid-cols-2">
             <Painel titulo="Tendência de resultado">

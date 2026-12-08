@@ -9,8 +9,8 @@ Plano: `docs/superpowers/plans/2026-12-07-dashboard-dre.md`.
 - **Os números são os do DRE.** Cada tela é uma apuração `comparar-anos` (período atual + base) do
   `DreGerencialService`; não existe segundo DRE nem cálculo no front. Valem as regras da base do
   login e as divergências de `docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md`.
-- **Sem orçado** (não há fonte) e **sem EBITDA** (o DRE não tem a linha; o cartão aparece como
-  "definição pendente"). **Sem tabela nova**: as telas só leem.
+- **Sem orçado** (não há fonte) e **sem EBITDA** (o DRE não tem a linha). No lugar do cartão do
+  EBITDA está o **Ponto de Equilíbrio** (ver abaixo). **Sem tabela nova**: as telas só leem.
 
 ## Rotas e API
 
@@ -40,10 +40,10 @@ personalizada (`comparacao=personalizado`, com `baseInicio`/`baseFim` na URL). A
 base sempre explícita e apura exatamente o intervalo que a barra mostra; sem as datas, vale a regra
 da comparação (`PeriodosDoDashboard.Resolver`).
 
-A Investigação devolve **as duas pontes** (Lucro Líquido e Resultado Operacional) e as oscilações
-**na mesma chamada** (a spec previa dois endpoints; tudo nasce da mesma apuração, que leva dezenas
-de segundos, então separar custaria mais apurações). Trocar de totalizador na tela só escolhe
-a ponte; não apura de novo.
+A Investigação mostra só as **maiores oscilações** (08/12/2026, pedido do Gabriel: o gráfico
+"Ponte de variação" saiu da tela). A API ainda devolve as duas pontes (Lucro Líquido e Resultado
+Operacional) junto com as oscilações, na mesma chamada; o front não as usa, e o componente
+do gráfico (`graficos/Cascata.tsx`) foi apagado.
 
 **Análise das três telas: C. Custo Principal** (`ccusto-principal`). É a análise em que o DRE
 aplica as regras da base (créditos promovidos, 8101 depois do RO), então RO e Despesas
@@ -76,6 +76,20 @@ trocando as datas), feitos ao abrir e guardados em cache. Regras (`compararCentr
 - Somado ao centavo, o painel de TRANSPORTES MATRIZ (filial 7, nov × out/2026) fechou com a
   linha da tabela: 3.103.573,55 × 3.297.846,79.
 
+**Ponto de Equilíbrio** (08/12/2026). Cartão da Visão Executiva: a receita líquida que cobre as
+despesas fixas, com a margem de segurança e a variação contra a base. As despesas operacionais se
+dividem pela marcação do `PCCONTA.FIXAVARIAVEL` — **como está no Winthor**, e ela é pouco confiável
+(1547 contas sem marcação contra 622 marcadas); branco conta como fixa. O botão **Ver contas do
+cálculo** abre `ModalDoEquilibrio`: a conta passo a passo (principal e base), o gráfico de receita
+contra custo total (`GraficoDoEquilibrio`, dd9 — o cruzamento é o PE; a base só como marcas no eixo)
+e a lista das contas, filtrável por Variáveis / Fixas / Sem marcação e ordenável por coluna (dd8).
+O menu **Exportar** da lista (o mesmo `MenuExportar` do DRE) imprime ou gera `.xlsx` com o que a
+tabela mostra — filtro e ordem ditos no cabeçalho —, mais a conta numa aba `Cálculo`
+(`exportarEquilibrio.ts`, dd10). A impressão abre numa aba própria, porque o `<dialog>` não se
+divide entre folhas. A lista vem de uma consulta por conta
+(`ConsultasPorConta`) que roda em paralelo à apuração, na mesma requisição. Com filtro de
+fornecedor, o cartão fica indisponível e diz por quê. Fórmulas e decisões: §25 do `DIVERGENCIAS.md`.
+
 ## Regras de cálculo
 
 - **Período base:** meses inteiros andam em meses (julho → junho; trimestre → trimestre anterior);
@@ -96,13 +110,16 @@ trocando as datas), feitos ao abrir e guardados em cache. Regras (`compararCentr
 
 ## Provas
 
-dc114, dc115, dc116 (API, `dotnet run`) e dd1 a dd6 (front,
+dc114, dc115, dc116, dc117 (API, `dotnet run`) e dd1 a dd10 (front,
 `node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs`),
 em `docs/rotinas/9815-dre-gerencial/validacao/` e `docs/plataforma/validacao/`.
 
 ## Pendências
 
-- Lista de contas do EBITDA (o negócio precisa definir).
+- Revisão da marcação fixa/variável no `PCCONTA` (o negócio precisa definir); o Ponto de
+  Equilíbrio só fica tão certo quanto ela.
+- Decisão: as receitas entre o Lucro Bruto e o SUBTOTAL POSITIVO entram ou não no Ponto de
+  Equilíbrio (§25 do `DIVERGENCIAS.md`).
 - Fonte de orçado, se um dia existir.
 - Registro do "porquê" de cada desvio — exige tabela `TAB_WEB_*`; segunda etapa.
 - Conferência com dados reais (Lucro Líquido do cartão = LUCRO LIQUIDO do DRE; ponte fecha) e

@@ -24,7 +24,8 @@ public record VariacaoDto(decimal Base, decimal Absoluta, decimal? Percentual);
 
 /// <summary>
 /// Um cartão. <c>MaiorEMelhor</c> diz a que lado a cor aponta: receita e lucro, sim; despesa,
-/// não. <c>Pendente</c> é o EBITDA, que o DRE não calcula.
+/// não. <c>Pendente</c> é o cartão sem número — hoje, o Ponto de Equilíbrio quando não pôde ser
+/// calculado, com o motivo em <c>Nota</c>.
 /// </summary>
 public record KpiDto(
     string Codigo,
@@ -33,7 +34,49 @@ public record KpiDto(
     bool Pendente,
     decimal? Valor,
     decimal? MargemPercentual,
-    VariacaoDto? Variacao);
+    VariacaoDto? Variacao,
+    string? Nota = null);
+
+/// <summary>
+/// Um lado (principal ou base) do Ponto de Equilíbrio. Valores de despesa em MÓDULO (gasto).
+/// <c>Conciliacao</c> é o que as Despesas Operacionais do DRE têm e a lista de contas fixas não
+/// explica — entra nas fixas, porque fixas = despesas operacionais − variáveis.
+/// Percentuais em pontos (52 = 52%).
+/// </summary>
+public record LadoDoEquilibrioDto(
+    decimal ReceitaLiquida,
+    decimal LucroBruto,
+    decimal Cmv,
+    decimal DespesasOperacionais,
+    decimal Variaveis,
+    decimal Fixas,
+    decimal Conciliacao,
+    decimal MargemDeContribuicao,
+    decimal? IndiceDeContribuicao,
+    decimal? PontoDeEquilibrio,
+    decimal? MargemDeSeguranca);
+
+/// <summary>
+/// Uma conta usada no cálculo. <c>Classificacao</c> é <c>fixa</c> ou <c>variavel</c>;
+/// <c>SemMarcacao</c> diz que o <c>PCCONTA.FIXAVARIAVEL</c> está em branco e a conta contou como
+/// fixa por padrão. Valores em módulo; <c>Base</c> é nulo quando não há período base.
+/// </summary>
+public record ContaDoEquilibrioDto(
+    long CodConta,
+    string Conta,
+    string Classificacao,
+    bool SemMarcacao,
+    decimal Atual,
+    decimal? Base);
+
+/// <summary>O Ponto de Equilíbrio (08/12/2026) — o cartão e o modal "Ver contas do cálculo".</summary>
+public record PontoDeEquilibrioDto(
+    bool Disponivel,
+    string? Motivo,
+    LadoDoEquilibrioDto? Atual,
+    LadoDoEquilibrioDto? Base,
+    VariacaoDto? Variacao,
+    IReadOnlyList<ContaDoEquilibrioDto> Contas);
 
 public record PontoDeSerieDto(
     string Rotulo,
@@ -74,7 +117,8 @@ public record ExecutivaDto(
     IReadOnlyList<string> Avisos,
     DateTimeOffset ApuradoEm,
     long DuracaoMs,
-    BaseDto? Base);
+    BaseDto? Base,
+    PontoDeEquilibrioDto? PontoDeEquilibrio = null);
 
 /// <summary>Gasto (valor em módulo) de um centro ou conta da análise. Só entra quem tem despesa.</summary>
 public record CentroDto(

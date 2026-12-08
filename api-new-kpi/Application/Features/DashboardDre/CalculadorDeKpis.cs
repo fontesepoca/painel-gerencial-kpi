@@ -3,13 +3,14 @@ using Epoca.Kpi.Api.Application.Features.DashboardDre.Dtos;
 namespace Epoca.Kpi.Api.Application.Features.DashboardDre;
 
 /// <summary>
-/// Os cartões da Visão Executiva — só o que o DRE já calcula (spec de 07/12/2026). O EBITDA vai
-/// como cartão pendente: depende de o negócio dizer quais contas são depreciação, amortização e
-/// financeiras, e inventar a lista aqui produziria um número que a 9815 não tem.
+/// Os cartões da Visão Executiva — o que o DRE já calcula (spec de 07/12/2026) e, desde
+/// 08/12/2026, o Ponto de Equilíbrio no lugar do EBITDA (ver <see cref="PontoDeEquilibrio"/>). O
+/// EBITDA saiu: dependia de o negócio dizer quais contas são depreciação, amortização e
+/// financeiras, e nunca passou de cartão pendente.
 /// </summary>
 public static class CalculadorDeKpis
 {
-    public static IReadOnlyList<KpiDto> Calcular(LeituraDaApuracao l)
+    public static IReadOnlyList<KpiDto> Calcular(LeituraDaApuracao l, PontoDeEquilibrioDto? pe = null)
     {
         var rl = l.Valor("receitas-liquidas", 0);
 
@@ -38,8 +39,28 @@ public static class CalculadorDeKpis
             Cartao("lucro-liquido", "Lucro Líquido", "lucro-liquido", comMargem: true),
             Cartao("despesas-operacionais", "Despesas Operacionais", "sub-total", comMargem: true,
                 maiorEMelhor: false, emModulo: true),
-            new KpiDto("ebitda", "EBITDA", MaiorEMelhor: true, Pendente: true, null, null, null),
+            CartaoDoEquilibrio(pe),
         ];
+    }
+
+    /// <summary>
+    /// O valor é o ponto de equilíbrio do período; a "margem" do cartão é a margem de segurança.
+    /// Subir é RUIM: é mais receita necessária para empatar.
+    /// </summary>
+    private static KpiDto CartaoDoEquilibrio(PontoDeEquilibrioDto? pe)
+    {
+        const string codigo = "ponto-de-equilibrio";
+        const string rotulo = "Ponto de Equilíbrio";
+
+        if (pe is null || !pe.Disponivel || pe.Atual is null)
+            return new KpiDto(codigo, rotulo, MaiorEMelhor: false, Pendente: true, null, null, null, pe?.Motivo);
+
+        return new KpiDto(
+            codigo, rotulo, MaiorEMelhor: false, Pendente: false,
+            pe.Atual.PontoDeEquilibrio, pe.Atual.MargemDeSeguranca, pe.Variacao,
+            pe.Atual.PontoDeEquilibrio is null
+                ? "A margem de contribuição não é positiva: nenhuma receita cobre as despesas fixas."
+                : null);
     }
 
     /// <summary>Valor ÷ Receita Líquida, em pontos. Nulo com receita zero: não existe margem sobre zero.</summary>

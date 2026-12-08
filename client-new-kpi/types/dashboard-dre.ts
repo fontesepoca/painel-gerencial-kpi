@@ -20,6 +20,43 @@ export interface Kpi {
   valor: number | null;
   margemPercentual: number | null;
   variacao: Variacao | null;
+  /** Por que o cartão está sem número (ex.: filtro de fornecedor). */
+  nota: string | null;
+}
+
+/** Um lado do Ponto de Equilíbrio. Despesas em módulo; percentuais em pontos (52 = 52%). */
+export interface LadoDoEquilibrio {
+  receitaLiquida: number;
+  lucroBruto: number;
+  cmv: number;
+  despesasOperacionais: number;
+  variaveis: number;
+  fixas: number;
+  /** O que as Despesas Operacionais do DRE têm e a lista de fixas não explica. Entra nas fixas. */
+  conciliacao: number;
+  margemDeContribuicao: number;
+  indiceDeContribuicao: number | null;
+  pontoDeEquilibrio: number | null;
+  margemDeSeguranca: number | null;
+}
+
+export interface ContaDoEquilibrio {
+  codConta: number;
+  conta: string;
+  classificacao: "fixa" | "variavel";
+  /** PCCONTA.FIXAVARIAVEL em branco: contou como fixa por padrão. */
+  semMarcacao: boolean;
+  atual: number;
+  base: number | null;
+}
+
+export interface PontoDeEquilibrio {
+  disponivel: boolean;
+  motivo: string | null;
+  atual: LadoDoEquilibrio | null;
+  base: LadoDoEquilibrio | null;
+  variacao: Variacao | null;
+  contas: ContaDoEquilibrio[];
 }
 
 export interface PontoDeSerie {
@@ -72,6 +109,7 @@ export interface RespostaExecutiva {
   apuradoEm: string;
   duracaoMs: number;
   base: BaseDaResposta | null;
+  pontoDeEquilibrio: PontoDeEquilibrio | null;
 }
 
 export interface Centro {

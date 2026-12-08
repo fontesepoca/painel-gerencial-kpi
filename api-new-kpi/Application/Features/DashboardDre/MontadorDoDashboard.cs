@@ -16,7 +16,8 @@ public static class MontadorDoDashboard
     private static readonly HashSet<string> PapeisSobreReceitaBruta =
         ["abat-desc", "devolucao", "st", "pis", "cofins"];
 
-    public static ExecutivaDto Executiva(LeituraDaApuracao l, string comparacao, BaseDto? baseAtual)
+    public static ExecutivaDto Executiva(
+        LeituraDaApuracao l, string comparacao, BaseDto? baseAtual, PontoDeEquilibrioDto? pe = null)
     {
         var (bi, bf) = Intervalo(l, 1);
         var (ai, af) = Intervalo(l, 0);
@@ -26,20 +27,22 @@ public static class MontadorDoDashboard
         return new ExecutivaDto(
             comparacao, ai, af,
             l.TemBase ? bi : null, l.TemBase ? bf : null,
-            CalculadorDeKpis.Calcular(l),
+            CalculadorDeKpis.Calcular(l, pe),
             Serie(l),
             Matriz(l, rb, rl),
             Composicao(l),
-            l.Apuracao.Avisos, l.Apuracao.ApuradoEm, l.Apuracao.DuracaoMs, baseAtual);
+            l.Apuracao.Avisos, l.Apuracao.ApuradoEm, l.Apuracao.DuracaoMs, baseAtual,
+            pe);
     }
 
     /// <summary>As três telas de uma só leitura — cada parte idêntica à montagem isolada (dc115).</summary>
     public static PainelDto Painel(
         LeituraDaApuracao l, string comparacao, string analise,
         DateOnly inicioPedido, DateOnly fimPedido,
-        decimal pisoAbsoluto, decimal pisoPercentual, BaseDto? baseAtual) =>
+        decimal pisoAbsoluto, decimal pisoPercentual, BaseDto? baseAtual,
+        PontoDeEquilibrioDto? pe = null) =>
         new(
-            Executiva(l, comparacao, baseAtual),
+            Executiva(l, comparacao, baseAtual, pe),
             Centros(l, comparacao, baseAtual),
             Investigacao(l, comparacao, analise, inicioPedido, fimPedido, pisoAbsoluto, pisoPercentual, baseAtual));
 

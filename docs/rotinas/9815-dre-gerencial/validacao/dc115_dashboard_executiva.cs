@@ -98,7 +98,9 @@ Afirmar(kpis["despesas-operacionais"].Valor == 20000m && kpis["despesas-operacio
     "Despesas operacionais: 20.000 = 20% da RL (valor em módulo)");
 Afirmar(!kpis["despesas-operacionais"].MaiorEMelhor && kpis["receita-liquida"].MaiorEMelhor,
     "despesa: maior é pior; receita: maior é melhor");
-Afirmar(kpis["ebitda"].Pendente && kpis["ebitda"].Valor is null, "EBITDA é o cartão pendente, sem valor");
+// O EBITDA saiu em 08/12/2026; no lugar, o Ponto de Equilíbrio (dc117). Sem as contas, pendente.
+Afirmar(!kpis.ContainsKey("ebitda") && kpis["ponto-de-equilibrio"].Pendente && kpis["ponto-de-equilibrio"].Valor is null,
+    "Ponto de Equilíbrio no lugar do EBITDA; sem as contas do cálculo, pendente e sem valor");
 
 // ── 3. Sem base (a apuração caiu em meses) ─────────────────────────────────────────────────
 var semBase = MontadorDre.Montar(estrutura, [colunas[0]], filtroSimples, 0, []);

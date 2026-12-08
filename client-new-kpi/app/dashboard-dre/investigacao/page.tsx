@@ -6,7 +6,6 @@ import { useFiltrosDoDashboard } from "@/hooks/useFiltrosDoDashboard";
 import { useInvestigacao } from "@/hooks/useDashboardDre";
 import { useDetalhe } from "@/hooks/useDreGerencial";
 import { EstadoDaApuracao } from "@/components/dashboard-dre/EstadoDaApuracao";
-import { Cascata } from "@/components/dashboard-dre/graficos/Cascata";
 import { BarrasHorizontais } from "@/components/dashboard-dre/graficos/BarrasHorizontais";
 import { TabelaDeLancamentos } from "@/components/dashboard-dre/TabelaDeLancamentos";
 import { semBaixasEstornadas } from "@/lib/baixasEstornadas";
@@ -21,14 +20,9 @@ import { filtroDoDetalhe } from "@/lib/dashboardDre/filtroDoDetalhe";
 import type { FiltrosDoDashboard } from "@/lib/dashboardDre/filtros";
 import type { DetalheDisponivel } from "@/types/dre-gerencial";
 
-const TOTALIZADORES = [
-  { id: "lucro-liquido", nome: "Lucro Líquido" },
-  { id: "resultado-operacional", nome: "Resultado Operacional" },
-] as const;
-
 /**
- * Investigação: do número ao lançamento. A ponte mostra de onde veio a variação; o diagnóstico
- * lista as maiores oscilações (nova × recorrente); clicar numa linha carrega os lançamentos dela,
+ * Investigação: do número ao lançamento. O diagnóstico lista as maiores oscilações (nova ×
+ * recorrente); clicar numa linha carrega os lançamentos dela,
  * com o desvio contra a média da conta e a concentração por fornecedor. Os lançamentos vêm do
  * MESMO detalhamento do DRE (duplo clique) — não há consulta nova.
  */
@@ -49,8 +43,6 @@ function Corpo({
   pronto: boolean;
 }) {
   const foco = lerFoco(useSearchParams().get("foco"));
-  const [totalizador, setTotalizador] =
-    useState<(typeof TOTALIZADORES)[number]["id"]>("lucro-liquido");
   const [escolhida, setEscolhida] = useState<{
     chave: string;
     descricao: string;
@@ -88,7 +80,6 @@ function Corpo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pronto]);
 
-  const ponte = data?.pontes.find((p) => p.totalizador === totalizador) ?? null;
   const { visiveis: lancamentos, ocultos } = semBaixasEstornadas(
     detalhe.data?.lancamentos ?? [],
     filtros.ocultarBaixas,
@@ -96,9 +87,6 @@ function Corpo({
   const focoForaDoDiagnostico =
     foco !== null &&
     data !== undefined &&
-    !data.pontes.some((p) =>
-      p.barras.some((b) => b.chaveOrdem === foco.chave),
-    ) &&
     !data.oscilacoes.some((o) => o.chaveOrdem === foco.chave);
   const conc = concentracao(
     lancamentos.map((l) => ({ fornecedor: l.fornecedor, valor: l.vPago })),
@@ -113,54 +101,6 @@ function Corpo({
     >
       {data && (
         <div className="flex flex-col gap-6">
-          <section className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[length:var(--fs-rotulo)] font-medium tracking-[0.1em] text-[var(--text-muted)] uppercase">
-                Ponte de variação
-              </h2>
-              <div
-                role="group"
-                aria-label="Totalizador da ponte"
-                className="flex gap-1"
-              >
-                {TOTALIZADORES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={totalizador === t.id}
-                    onClick={() => setTotalizador(t.id)}
-                    className="rounded-[var(--radius-sm)] px-3 py-1 text-[length:var(--fs-apoio)] text-[var(--text-muted)] aria-pressed:bg-[var(--primary-dim)] aria-pressed:text-[var(--text-primary)]"
-                  >
-                    {t.nome}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {ponte ? (
-              <Cascata
-                rotuloBase="Base"
-                valorBase={ponte.valorBase}
-                rotuloAtual="Atual"
-                valorAtual={ponte.valorAtual}
-                barras={ponte.barras.map((b) => ({
-                  rotulo: b.rotulo,
-                  delta: b.delta,
-                  chave: b.chaveOrdem,
-                }))}
-                selecionada={escolhida?.chave ?? null}
-                aoClicar={(chave) => {
-                  const b = ponte.barras.find((x) => x.chaveOrdem === chave);
-                  if (b) abrir(chave, b.rotulo, b.detalhe);
-                }}
-              />
-            ) : (
-              <p className="text-[length:var(--fs-base)] text-[var(--text-muted)]">
-                Sem período base para comparar.
-              </p>
-            )}
-          </section>
-
           <section className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4">
             <h2 className="text-[length:var(--fs-rotulo)] font-medium tracking-[0.1em] text-[var(--text-muted)] uppercase">
               Maiores oscilações
@@ -228,8 +168,7 @@ function Corpo({
               )}
               {detalhe.isIdle && (
                 <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-                  Clique numa barra da ponte ou numa oscilação para carregar os
-                  lançamentos.
+                  Clique numa oscilação para carregar os lançamentos.
                 </p>
               )}
               {detalhe.isPending && (

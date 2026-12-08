@@ -2,22 +2,34 @@ import { corDoSentido, sentido } from "@/lib/dashboardDre/sentido";
 import { formatarCompacto, formatarMoeda, formatarPercentual, formatarVariacao } from "@/lib/dashboardDre/formatar";
 import type { Kpi, Variacao } from "@/types/dashboard-dre";
 
+/** O que a "margem" de cada cartão quer dizer. */
+function rotuloDaMargem(codigo: string): string {
+  if (codigo === "despesas-operacionais") return "% da receita líquida";
+  if (codigo === "ponto-de-equilibrio") return "Margem de segurança";
+  return "Margem";
+}
+
 /**
- * Um cartão: o valor grande, a margem e a seta contra a base escolhida na barra. A cor segue o SENTIDO (receita subir é bom; despesa subir é ruim), e a seta é texto
- * (▲ ▼), então a informação não depende só da cor. O EBITDA é o cartão pendente: o DRE não
- * calcula, e inventar a lista de contas daria um número que a 9815 não tem.
+ * Um cartão: o valor grande, a margem e a seta contra a base escolhida na barra. A cor segue o
+ * SENTIDO (receita subir é bom; despesa subir é ruim), e a seta é texto (▲ ▼), então a informação
+ * não depende só da cor. Cartão sem número (`pendente`) mostra a `nota` da API — por que não há.
+ * `acao` é um botão compacto no canto superior direito (o "Ver contas" do Ponto de Equilíbrio).
  */
-export function CartaoDeKpi({ kpi }: { kpi: Kpi }) {
+export function CartaoDeKpi({ kpi, acao }: { kpi: Kpi; acao?: React.ReactNode }) {
   return (
     <article className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-[var(--shadow-card)]">
-      <h3 className="text-[length:var(--fs-rotulo)] font-medium tracking-[0.1em] text-[var(--text-muted)] uppercase">
-        {kpi.rotulo}
-      </h3>
+      {/* A ação divide a linha do rótulo: no pé, ela somava uma linha e o cartão ficava mais
+          alto que os vizinhos. A altura do botão cabe na do rótulo (`-my`). */}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[length:var(--fs-rotulo)] font-medium tracking-[0.1em] text-[var(--text-muted)] uppercase">
+          {kpi.rotulo}
+        </h3>
+        {acao && <div className="-my-1.5 shrink-0">{acao}</div>}
+      </div>
 
       {kpi.pendente ? (
         <p className="text-[length:var(--fs-base)] text-[var(--text-muted)]">
-          Definição pendente — depende de o negócio indicar quais contas são depreciação,
-          amortização e financeiras.
+          {kpi.nota ?? "Não calculado nesta apuração."}
         </p>
       ) : (
         <>
@@ -29,9 +41,11 @@ export function CartaoDeKpi({ kpi }: { kpi: Kpi }) {
           </p>
           {kpi.margemPercentual !== null && (
             <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-              {kpi.codigo === "despesas-operacionais" ? "% da receita líquida" : "Margem"}:{" "}
-              {formatarPercentual(kpi.margemPercentual)}
+              {rotuloDaMargem(kpi.codigo)}: {formatarPercentual(kpi.margemPercentual)}
             </p>
+          )}
+          {kpi.nota && (
+            <p className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">{kpi.nota}</p>
           )}
           <Seta rotulo="vs base" v={kpi.variacao} maiorEMelhor={kpi.maiorEMelhor} />
         </>
