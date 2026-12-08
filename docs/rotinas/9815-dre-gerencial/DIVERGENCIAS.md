@@ -44,6 +44,8 @@ linha no índice.
 | [21](#21-a-apuração-sem-as-baixas-estornadas-e-as-da-rotina-737-por-padrão--30102026) | Com o checkbox "Ocultar baixas estornadas e da rotina 737" — **marcado por padrão** —, a conta não soma baixa estornada nem a da 737 | todas as linhas de despesa; desmarcado, nada | `FINANCEIRO` de set/2026 na filial 25: 64.840,00 → **32.420,00**, e o lucro sobe o mesmo; na filial 7, as baixas vêm em pares e quase nada muda (704,14) | **a pedido** em 30/10/2026 · dc101 24/24, dc102 4/4 |
 | [22](#22-toda-linha-zerada-some-com-mostrar-zeradas-desmarcado--11112026) | Com "Mostrar zeradas" desmarcado, some toda linha zerada — também a que tem lançamentos que se anulam ou só lançamentos ocultos pelo checkbox de estornos | todas | **nenhum valor muda** — só quais linhas aparecem | **a pedido** em 11/11/2026 · dc109 |
 | [23](#23-o-checkbox-confirmados-separa-o-confirmado-do-realizado--24112026) | Checkbox **"Confirmados"**, desmarcado por padrão: marcado, o Vl. Realizado volta a ser só o pago (o da 9815) e o **Vl. Confirmado** ganha coluna; o Total soma o que está na tela | todas as linhas de despesa, só em competência | **nenhum valor muda** — separa a divergência 20 em duas colunas; %AV e %AH iguais | **a pedido** em 24/11/2026 · dc110, dc111, dc112 |
+| [24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) | `8101 DESPESAS FINANCEIRAS` sai das despesas operacionais e vai para depois do `RESULTADO OPERACIONAL`, junto da 8001 | só C. Custo Principal, só Época | **Sub-Total e RESULTADO OPERACIONAL mudam** pelo valor da 8101; LUCRO LIQUIDO igual | **a pedido** em 03/12/2026 · dc113 |
+| [25](#25-o-ponto-de-equilíbrio-do-dashboard-divide-as-despesas-pela-marcação-do-pccontafixavariavel--08122026) | Cartão **Ponto de Equilíbrio** no Dashboard DRE: despesas operacionais divididas em fixas e variáveis por `PCCONTA.FIXAVARIAVEL`, **sem conferir a marcação** | só o Dashboard DRE (Visão Executiva) | **nenhum valor do DRE muda** — número novo, que a 9815 não tem | **a pedido** em 08/12/2026 · dc117 34/34, dd8 9/9 |
 
 ---
 
@@ -1857,6 +1859,118 @@ apuração antes e depois da consulta nova.
 
 Tirar o `confirmadosTask` de `DreGerencialService.ApurarAsync` — sem a lista, o montador devolve
 `Confirmado` nulo, nenhum período tem `TemConfirmado` e o checkbox some sozinho da tela.
+
+## 24. DESPESAS FINANCEIRAS (8101) depois do RESULTADO OPERACIONAL — 03/12/2026
+
+**Pedido do Gabriel.** Em C. Custo Principal, a linha `8101 DESPESAS FINANCEIRAS` estava entre
+as despesas operacionais, acima do `Sub-Total -> Despesas Operacionais`. Passa para o bloco
+entre `RESULTADO OPERACIONAL` e `LUCRO LIQUIDO`, junto da `8001 RECEITAS FINANCEIRAS`.
+
+### O que muda
+
+| Linha | Antes | Depois |
+|---|---|---|
+| `Sub-Total -> Despesas Operacionais` | soma a 8101 | **não soma** (sobe o resultado) |
+| `RESULTADO OPERACIONAL` | LUCRO BRUTO + Sub-Total com a 8101 | **sobe o valor da 8101** |
+| `8101 DESPESAS FINANCEIRAS` | antes do Sub-Total | depois do RESULTADO OPERACIONAL, colada na RECEITAS FINANCEIRAS |
+| `LUCRO LIQUIDO` | — | **igual** (soma os dois blocos) |
+
+Não é só reordenar: a linha troca de bloco (`SSS` → `NSS`). É o que a 9815 não faz, e por isso é
+divergência. O valor da 8101 em si não muda.
+
+### Como
+
+- **Regra da base:** `Bases:<Id>:Regras:CentrosDepoisDoOperacional`. Época: `["8101"]`. Minas
+  Rural: `[]` — só se liga depois de medida contra a 9815 de lá.
+- **Só em C. Custo Principal**, onde a chave da linha é o centro de custo principal. Em Conta
+  Gerencial, Grupo de Contas e Centro de Custo nada muda.
+- **`MontadorDre.DescerParaPosOperacional`** reescreve as flags da estrutura e **`DepoisDaDescida`**
+  as das despesas, no mesmo `Destino` — um lado sozinho deixaria a linha zerada. O detalhamento
+  guarda o bloco de antes: os lançamentos não mudaram de lugar, só a soma de que participam.
+- A linha entra **logo antes do `LUCRO LIQUIDO`**, depois das demais pós-operacionais.
+
+### Provas
+
+| | |
+|---|---|
+| dc113 12/12 | Sub-Total e RESULTADO OPERACIONAL mudam, LUCRO LIQUIDO igual, posição, detalhe e Conta Gerencial intacta |
+| dc91 15/15, dc93 33/33, dc109 9/9, dc110 36/36, dc86 60/60, bf1 14/14 | sem regressão |
+
+**Pendente, com a API e o banco:** apurar C. Custo Principal e conferir que `Sub-Total` cai
+exatamente o valor da 8101, e que dc34, dc35, dc36 e dc65 (que precisam da API no ar) seguem
+verdes.
+
+### Como reverter
+
+Esvaziar `CentrosDepoisDoOperacional` da base no `appsettings.json`.
+
+## 25. O Ponto de Equilíbrio do dashboard divide as despesas pela marcação do `PCCONTA.FIXAVARIAVEL` — 08/12/2026
+
+**Pedido do Gabriel.** O cartão EBITDA da Visão Executiva (sempre "definição pendente") dá lugar ao
+**Ponto de Equilíbrio**, com o cálculo completo e a marcação de fixa/variável **como está no
+Winthor**, sem julgar se está certa. Um botão no cartão abre a lista das contas e como cada uma foi
+considerada.
+
+**Não muda número do DRE.** A 9815 não tem ponto de equilíbrio; o registro existe porque o cartão
+depende de uma escolha que a 9815 não faz: a classificação das despesas.
+
+### A marcação não é confiável — e é usada assim mesmo
+
+Entre as contas com grupo ≥ 200, o campo vem `F` em 179, `V` em 443 e **nulo em 1547**, com
+marcações contraditórias entre contas de mesma natureza. Decisões de 08/12/2026:
+
+- **Branco ou nulo conta como fixa**, e a lista diz isso ("Fixa · sem marcação", com filtro próprio).
+- Só `V` (sem diferenciar maiúsculas, após `Trim`) é variável.
+
+### O cálculo (`PontoDeEquilibrio.Calcular`)
+
+| Termo | Fórmula |
+|---|---|
+| Variáveis | soma das contas **operacionais** marcadas `V`, em módulo |
+| Fixas | `−Sub-Total − Variáveis` — o resto das despesas operacionais do DRE |
+| Margem de contribuição (MC) | `Lucro Bruto − Variáveis` (o CMV já é variável) |
+| Índice de contribuição | `MC ÷ Receita Líquida` |
+| **Ponto de equilíbrio** | `Fixas ÷ Índice`, nunca negativo; **não existe** (nulo, com nota) se o índice não é positivo |
+| Margem de segurança | `(Receita Líquida − PE) ÷ Receita Líquida` |
+
+- **Operacional** = `AntesRo = 'S'` e centro principal fora de `CentrosDepoisDoOperacional` (§24).
+  As contas promovidas já chegam com `AntesRo = 'S'`.
+- **Ocultar baixas** (§21) vale aqui também: `VlRealizado − VpagoOcultavel`.
+- **Fixas por diferença:** a consulta por conta (`ConsultasPorConta`, derivada da de despesas por
+  troca de texto) pode não fechar ao centavo com o Sub-Total; a diferença fica nas fixas e aparece
+  no modal como "Diferença para as Despesas Operacionais do DRE". O PE fecha sempre com o DRE.
+- **Com filtro de fornecedor o cartão fica indisponível**, com o motivo: o DRE rateia a despesa
+  pela participação do fornecedor, e a lista por conta não.
+- A consulta por conta roda **em paralelo** à apuração, na mesma requisição (`painel` e
+  `executiva`); se falhar, o cartão diz que não foi calculado e o resto do painel segue.
+
+### Provas
+
+| | |
+|---|---|
+| dc117 34/34 | fórmulas, exclusão da 8001 e da 8101, branco como fixa, ocultáveis, base, variação, cartão e a consulta derivada |
+| dd8 18/18 | filtro, resumo e ordenação da lista; sem base o total é nulo, nunca zero |
+| dd9 12/12 | o gráfico do modal: retas de receita e custo total, cruzamento no PE, faixas de prejuízo e lucro, casos sem cruzamento |
+| dd10 16/16 | impressão e `.xlsx` da lista, com o filtro e a ordem da tela e a conta numa aba `Cálculo` |
+| dc115 31/31, dc86 60/60, dd1–dd7 | sem regressão |
+
+**Conferido com dados reais em 08/12/2026** (filial 7, competência, nov × out/2026): as 80 contas
+listadas somam R$ 10.696.501,58 no principal e R$ 12.260.485,38 na base — o Sub-Total do DRE nos
+dois, com diferença zero. A consulta por conta fecha ao centavo com a apuração.
+
+### O gráfico, e o que ele NÃO mede
+
+O modal desenha a receita (`x`) contra o custo total (`fixas + x × (1 − MC ÷ RL)`). Na receita do
+período, a distância entre as retas é **Lucro Bruto + Sub-Total**, e não o `RESULTADO OPERACIONAL`
+do DRE: este parte do `SUBTOTAL POSITIVO`, que soma ao Lucro Bruto as linhas de receita entre ele e
+o Sub-Total. Medido na filial 7: nov/2026 −1.726.213,26 contra RO −1,69 mi (≈ 36 mil);
+out/2026 0,98 mi contra RO 1,94 mi (≈ 0,96 mi). O ponto de equilíbrio deixa essas receitas de fora
+— **decisão pendente do Gabriel**: mantê-las fora, ou abatê-las das fixas, o que faz a distância no
+gráfico bater com o RO.
+
+### Como reverter
+
+Em `CalculadorDeKpis`, devolver o cartão pendente do EBITDA no lugar de `CartaoDoEquilibrio`.
 
 ## As regras que nenhuma branch pode desfazer
 

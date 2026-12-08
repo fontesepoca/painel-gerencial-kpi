@@ -81,18 +81,31 @@ public static class MontadorDre
     private static (string Chave, string Ro, string Ll, string Lf) Destino(
         DespesaDre d,
         IReadOnlySet<string> subidas,
-        IReadOnlySet<string> operacionaisDaEstrutura)
+        IReadOnlySet<string> operacionaisDaEstrutura,
+        IReadOnlySet<string> descidas)
     {
         if (d.ContaSubida is not null)
         {
             return operacionaisDaEstrutura.Contains(d.GrupoConta)
-                ? (d.GrupoConta, "S", "S", "S")
+                ? (d.GrupoConta, "S", "S", "S").DepoisDaDescida(descidas)
                 : (d.ContaSubida, "S", "S", "S");
         }
 
         var (ro, ll, lf) = FlagsDepoisDaSubida(subidas, d.GrupoConta, d.AntesRo, d.AntesLl, d.AntesLf);
-        return (d.GrupoConta, ro, ll, lf);
+        return (d.GrupoConta, ro, ll, lf).DepoisDaDescida(descidas);
     }
+
+    /// <summary>
+    /// <b>Espelho de <see cref="DescerParaPosOperacional"/></b>: a chave que está em
+    /// <c>RegrasDaBase.CentrosDepoisDoOperacional</c> e é operacional (<c>SSS</c>) passa a
+    /// <c>NSS</c>, os mesmos flags que a estrutura recebe. Tem de valer nos DOIS lados do
+    /// casamento, senão a linha aparece zerada — ver <see cref="FlagsDepoisDaSubida"/>.
+    /// </summary>
+    private static (string Chave, string Ro, string Ll, string Lf) DepoisDaDescida(
+        this (string Chave, string Ro, string Ll, string Lf) t, IReadOnlySet<string> descidas) =>
+        descidas.Contains(t.Chave) && t is { Ro: "S", Ll: "S", Lf: "S" }
+            ? (t.Chave, "N", "S", "S")
+            : t;
 
     /// <summary>
     /// As linhas de crédito que sobem para logo abaixo do `LUCRO BRUTO` — ver
@@ -210,9 +223,18 @@ public static class MontadorDre
         IReadOnlyList<ColunaApuracao> colunas,
         DespesasFiltroDto filtro,
         long duracaoMs,
-        IReadOnlyCollection<long>? contasSubidasParaOperacional = null)
+        IReadOnlyCollection<long>? contasSubidasParaOperacional = null,
+        IReadOnlyCollection<string>? centrosDepoisDoOperacional = null)
     {
         var avisos = new List<string>();
+
+        // Os centros que descem das despesas operacionais para depois do RESULTADO OPERACIONAL
+        // (`RegrasDaBase.CentrosDepoisDoOperacional`). Só em C. Custo Principal: nas outras
+        // análises a chave não é o centro, e "8101" poderia ser outra coisa.
+        IReadOnlySet<string> descidas = string.Equals(
+                filtro.Analise, AnaliseComCreditosPromovidos, StringComparison.OrdinalIgnoreCase)
+            ? (centrosDepoisDoOperacional ?? []).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
 
         // As contas que sobem para as despesas operacionais, como texto — a chave das linhas
         // é texto. Vem da base (`RegrasDaBase`); vazia, nada sobe.
@@ -267,7 +289,7 @@ public static class MontadorDre
             // lançamento, e nenhuma das duas substitui a outra.
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -283,7 +305,7 @@ public static class MontadorDre
             .SelectMany(c => (c.Abertos ?? []).Select(d => (Coluna: c.Chave, Despesa: d)))
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -296,7 +318,7 @@ public static class MontadorDre
             .SelectMany(c => (c.Confirmados ?? []).Select(d => (Coluna: c.Chave, Despesa: d)))
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -310,7 +332,7 @@ public static class MontadorDre
         // Provisionado está ligado.
         var qtdAberto = colunas
             .SelectMany(c => c.Abertos ?? [])
-            .GroupBy(d => Destino(d, subidas, operacionaisDaEstrutura))
+            .GroupBy(d => Destino(d, subidas, operacionaisDaEstrutura, descidas))
             .ToDictionary(g => g.Key, g => g.Sum(d => d.QdeReg));
 
         // A ordem destes elos importa. `RemoverTotalDespesas` e `DescerAsInformativas`
@@ -323,9 +345,11 @@ public static class MontadorDre
                     PromoverCreditos(
                         MarcarInformativas(
                             SubirParaOperacional(
-                                estrutura
-                                    .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
-                                    .ToList(),
+                                DescerParaPosOperacional(
+                                    estrutura
+                                        .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
+                                        .ToList(),
+                                    descidas),
                                 subidas),
                             filtro.Analise),
                         filtro.Analise))));
@@ -593,6 +617,63 @@ public static class MontadorDre
 
             if (i == destino) resultado.AddRange(subindo);
 
+            resultado.Add(linhas[i]);
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// Desce <c>RegrasDaBase.CentrosDepoisDoOperacional</c> das despesas operacionais para o
+    /// bloco entre o <c>RESULTADO OPERACIONAL</c> e o <c>LUCRO LIQUIDO</c>, logo antes dele —
+    /// depois das demais linhas pós-operacionais, como a RECEITAS FINANCEIRAS.
+    ///
+    /// <para>Pedido do Gabriel em 03/12/2026 (DESPESAS FINANCEIRAS, centro 8101). <b>Muda o
+    /// Sub-Total e o RESULTADO OPERACIONAL</b> — a linha deixa de somar num e passa a ficar
+    /// depois do outro —, e <b>não muda o LUCRO LIQUIDO</b>, que soma os dois blocos. É a
+    /// divergência §24.</para>
+    ///
+    /// <para>As flags viram <c>NSS</c> aqui <b>e</b> em <see cref="DepoisDaDescida"/>, nas
+    /// despesas: se um lado mudar sozinho, a linha aparece zerada. O detalhamento guarda o
+    /// bloco de antes (<c>BlocoDeDetalheOriginal</c>), porque os lançamentos não mudaram de
+    /// lugar — só a soma de que participam.</para>
+    /// </summary>
+    private static List<LinhaEmMontagem> DescerParaPosOperacional(
+        List<LinhaEmMontagem> linhas, IReadOnlySet<string> descidas)
+    {
+        if (descidas.Count == 0) return linhas;
+
+        bool Desce(LinhaEmMontagem l) =>
+            !l.Calculada && descidas.Contains(l.Estrutura.CodGruConta)
+            && l.Estrutura is { AntesRo: "S", AntesLl: "S", AntesLf: "S" };
+
+        var lucroLiquido = linhas.FindIndex(l => l.Calculada && l.Rotulo == LucroLiquido);
+        if (lucroLiquido < 0 || !linhas.Any(Desce)) return linhas;
+
+        var descendo = linhas
+            .Where(Desce)
+            .Select(l => l with
+            {
+                BlocoDeDetalheOriginal = BlocoDeDetalhe(l.Estrutura),
+                Estrutura = new LinhaEstruturaDre
+                {
+                    Id = l.Estrutura.Id,
+                    CodGruConta = l.Estrutura.CodGruConta,
+                    Grupo = l.Estrutura.Grupo,
+                    InfContas = l.Estrutura.InfContas,
+                    Cor = l.Estrutura.Cor,
+                    AntesRo = "N",
+                    AntesLl = "S",
+                    AntesLf = "S",
+                },
+            })
+            .ToList();
+
+        var resultado = new List<LinhaEmMontagem>(linhas.Count);
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            if (i == lucroLiquido) resultado.AddRange(descendo);
+            if (Desce(linhas[i])) continue;
             resultado.Add(linhas[i]);
         }
 

@@ -26,7 +26,8 @@ export default async function Home() {
   }
 
   const { usuario } = sessao;
-  const primeiroNome = usuario.nome.trim().split(/\s+/)[0] ?? usuario.nomeGuerra;
+  const primeiroNome =
+    usuario.nome.trim().split(/\s+/)[0] ?? usuario.nomeGuerra;
   const telas = modulosVisiveis(usuario.rotinas).flatMap((m) => m.telas);
 
   return (
@@ -119,7 +120,8 @@ function SemRotinas() {
         </h2>
 
         <p className="text-[length:var(--fs-base)] leading-relaxed text-[var(--text-secondary)]">
-          Se estiver precisando de alguma rotina, entre em contato com o setor de TI.
+          Se estiver precisando de alguma rotina, entre em contato com o setor
+          de TI.
         </p>
       </div>
     </div>
@@ -135,8 +137,10 @@ function SemRotinas() {
  */
 function SeuAcesso({ filiais }: { filiais: readonly string[] }) {
   return (
-    <aside aria-label="Seu acesso" className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-5">
-
+    <aside
+      aria-label="Seu acesso"
+      className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-5"
+    >
       <div className="flex flex-wrap gap-1">
         {filiais.map((filial) => (
           <span
@@ -152,8 +156,8 @@ function SeuAcesso({ filiais }: { filiais: readonly string[] }) {
         {filiais.length === 1
           ? "Uma filial liberada"
           : `${filiais.length} filiais liberadas`}{" "}
-        no Winthor. O acesso às rotinas é o mesmo de lá — mudanças passam a valer no próximo
-        login.
+        no Winthor. O acesso às rotinas é o mesmo de lá — mudanças passam a
+        valer no próximo login.
       </p>
     </aside>
   );

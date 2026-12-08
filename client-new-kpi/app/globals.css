@@ -488,6 +488,60 @@ body {
   }
 }
 
+/* ── Grade da barra de filtros do DASHBOARD DRE, 07/12/2026 (NUMA LINHA, 08/12/2026) ──
+   Os mesmos controles da `.grade-filtros` do DRE, com outro conteúdo: Filial, Regime,
+   Estornados (interruptor), Principal, Base e Apurar. Grade própria porque as larguras são de
+   outros campos — as do DRE estão amarradas à posição de cada filho.
+
+   FLEX COM QUEBRA, e não grade de colunas fixas: as bases abaixo são o conteúdo de cada
+   campo, e quando a linha não comporta todas, um campo desce inteiro em vez de ser espremido
+   — data cortada é o defeito que a grade do DRE levou três medições para eliminar. Na quebra,
+   o `flex-grow` faz cada linha ocupar a largura toda, sem buraco à direita.
+
+   As bases somam ~74rem mais o botão: numa linha a partir de ~1300px de área útil. Os dois
+   períodos crescem juntos e por igual (mesmo `flex`), para as datas ficarem alinhadas. */
+.grade-filtros-dashboard {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .grade-filtros-dashboard {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 1rem 0.75rem;
+  }
+
+  .grade-filtros-dashboard > * {
+    min-width: 0;
+  }
+
+  /* Filial: o resumo é curto ("7", "7, 12"); a medida é a de "Nenhuma" com a seta — o que
+     não couber ("Todas (10)") corta com reticências, e o nome de cada filial vai na lista. */
+  .grade-filtros-dashboard > :nth-child(1) {
+    flex: 0 1 6.25rem;
+  }
+  /* Regime: a mesma medida do DRE. */
+  .grade-filtros-dashboard > :nth-child(2) {
+    flex: 0 0 12.4rem;
+  }
+  /* Estornados: o interruptor e "Ocultar"/"Incluir". */
+  .grade-filtros-dashboard > :nth-child(3) {
+    flex: 0 0 8rem;
+  }
+  /* Principal e Base: duas datas, a seta e o relógio. Não encolhem — data cortada mente. */
+  .grade-filtros-dashboard > :nth-child(4),
+  .grade-filtros-dashboard > :nth-child(5) {
+    flex: 1 0 20.5rem;
+  }
+  /* Apurar: largura do próprio conteúdo, colado à direita. */
+  .grade-filtros-dashboard > :last-child {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}
+
 /* Conteúdo que existe só no papel — o par de `.so-na-tela` fica escondido aqui e a
    regra se inverte dentro do `@media print`. Ver `Variacao` em `TabelaDre.tsx`. */
 .so-no-papel {
@@ -809,10 +863,38 @@ html[data-leitura="ampliada"] :focus-visible {
 
 /* Quem pediu menos movimento não perde a informação: os pontos ficam acesos e a
    barra cheia. O cronômetro segue contando — é ele que responde "travou?". */
+/* ── A cascata do DRE no estado inicial do Dashboard (08/12/2026) ──
+   Receita, custo e resultado crescem nessa ordem, ficam um instante e recolhem: é a tela que
+   a apuração vai montar, em miniatura. Cada barra cresce a partir da própria base (`origin`
+   posto no SVG), com atraso escalonado pela variável `--i`. */
+@keyframes cascata-cresce {
+  0%,
+  8% {
+    transform: scaleY(0);
+  }
+  30%,
+  78% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0);
+  }
+}
+
+.cascata-barra {
+  transform-box: fill-box;
+  animation: cascata-cresce 3.6s var(--ease-smooth) infinite;
+  animation-delay: calc(var(--i) * 0.22s);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pulsa {
     animation: none;
     opacity: 0.7;
+  }
+
+  .cascata-barra {
+    animation: none;
   }
 
   .cometa {
@@ -1882,6 +1964,29 @@ tr:has(.valor-clicavel:focus-visible) .tem-detalhe .valor-clicavel {
 
   .filiais-resumo {
     display: none !important;
+  }
+}
+
+/* ── MARCA-TEXTO NO PAPEL (30/11/2026, pedido do Gabriel) ─────────────────────
+   O período, a hora da apuração e as filiais saem em negrito sobre um amarelo suave, como
+   marca-texto: são o que diz DE QUE é a folha, e no papel ela circula sem a tela ao lado.
+   Só no `@media print` — na tela o cabeçalho continua discreto, e o papel é sempre claro,
+   então não há versão de tema escuro a fazer.
+
+   `print-color-adjust: exact` é obrigatório: sem ele o navegador descarta fundos na
+   impressão, e sobra só o negrito. `box-decoration-break: clone` mantém o fundo e o
+   respiro nas duas pontas quando a lista de filiais quebra de linha. */
+@media print {
+  .marca-texto {
+    font-weight: 700;
+    color: #1f1a00;
+    background-color: #fff3a8;
+    padding: 0 0.2em;
+    border-radius: 2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 

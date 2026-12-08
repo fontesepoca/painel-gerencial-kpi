@@ -311,6 +311,66 @@ public sealed class DreGerencialRepository : IDreGerencialRepository
         return despesas.ToList();
     }
 
+    public async Task<IReadOnlyList<DespesaPorConta>> ObterDespesasPorContaAsync(
+        IReadOnlyList<string> filiais,
+        DateOnly dataInicio,
+        DateOnly dataFim,
+        RegimeDre regime,
+        CancellationToken cancellationToken = default)
+    {
+        if (filiais.Count == 0)
+        {
+            return [];
+        }
+
+        var placeholdersA = string.Join(", ", filiais.Select((_, i) => $":filialA{i}"));
+        var placeholdersB = string.Join(", ", filiais.Select((_, i) => $":filialB{i}"));
+
+        // A versão do regime primeiro (a mesma escolha de `ObterDespesasAsync` para o realizado),
+        // depois a abertura por conta. Sem fornecedor: {4} e {5} voltam ao texto de sempre.
+        var sqlDoRegime = regime == RegimeDre.Competencia
+            ? ConsultasEmAberto.RealizadoEmCompetencia(DreGerencialQueries.DespesasCCustoPrincipal)
+            : DreGerencialQueries.DespesasCCustoPrincipal;
+
+        var sql = string.Format(
+            ConsultasPorConta.Despesas(sqlDoRegime),
+            placeholdersA,
+            regime.ExpressaoBucket,
+            regime.ExpressaoFiltro,
+            placeholdersB,
+            "0 as VPAGO_EXCLUSIVO_FORNEC,",
+            string.Empty,
+            SinalDeOcultavel(emAberto: false));
+
+        var inicio = dataInicio.ToDateTime(TimeOnly.MinValue);
+        var fim = dataFim.ToDateTime(TimeOnly.MinValue);
+
+        // A ordem dos binds é a de `ObterDespesasAsync` sem fornecedor — o ODP.NET liga por posição.
+        var parametros = new DynamicParameters();
+        for (var i = 0; i < filiais.Count; i++)
+        {
+            parametros.Add($"filialA{i}", filiais[i]);
+        }
+        parametros.Add("dtIni1", inicio);
+        parametros.Add("dtFim1", fim);
+        parametros.Add("dtIni2", inicio);
+        parametros.Add("dtFim2", fim);
+        for (var i = 0; i < filiais.Count; i++)
+        {
+            parametros.Add($"filialB{i}", filiais[i]);
+        }
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        var linhas = await conexao.QueryAsync<DespesaPorConta>(
+            new CommandDefinition(
+                Final(sql),
+                parametros,
+                commandTimeout: FolegoDaApuracao(dataInicio, dataFim),
+                cancellationToken: cancellationToken));
+
+        return linhas.ToList();
+    }
+
     public async Task<IReadOnlyList<FornecedorDre>> BuscarFornecedoresAsync(
         string busca,
         int limite,

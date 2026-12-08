@@ -89,11 +89,26 @@ public static class AutenticacaoConfiguration
                             : "Sessão expirada ou ausente. Entre novamente.";
 
                         await contexto.Response.WriteAsJsonAsync(ApiResponse<object>.Falha(mensagem));
+                    },
+
+                    // Logado, mas sem a rotina: 403 com o mesmo envelope do 401. Corpo vazio
+                    // faria o front mostrar um erro genérico; esta frase diz o que fazer.
+                    OnForbidden = async contexto =>
+                    {
+                        contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        contexto.Response.ContentType = "application/json; charset=utf-8";
+                        await contexto.Response.WriteAsJsonAsync(ApiResponse<object>.Falha(
+                            "Você não tem acesso a esta rotina. Peça a liberação no Winthor e entre de novo."));
                     }
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy(Politicas.DreGerencial, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireClaim(GeradorDeToken.ClaimRotina, RotinasDoWinthor.DreGerencial));
+        });
 
         return services;
     }

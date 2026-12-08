@@ -232,7 +232,14 @@ export interface {Rotina}Linha {
 }
 ```
 
-## 9. Verificação — nenhum wiring manual
+## 9. Verificação — e o ÚNICO wiring manual: o BFF
+
+Na API não há registro manual. **No front há um:** o navegador não fala com a API direto, e
+sim com o BFF do Next (`app/api/[...caminho]/route.ts`), que só repassa os prefixos da lista
+`REPASSADOS` em `client-new-kpi/lib/servidor/decidirRepasse.ts`. Controller novo com rota
+`api/{rotina}` → acrescente `"{rotina}"` ali, com o caso no `dc87_proxy_do_bff.mjs`. Sem isso a
+tela recebe **"Rota inexistente."** com a API respondendo normalmente (Dashboard DRE,
+07/12/2026).
 
 ```bash
 cd api-new-kpi && dotnet build && curl http://localhost:5207/api/health
@@ -251,6 +258,7 @@ O `health` tem que listar `{Rotina}` junto de `DreGerencial`.
 | `NullReferenceException` na materialização | Coluna anulável mapeada para tipo não anulável | `DateTime?`, `decimal?` |
 | Front chama e recebe `null` sem erro | `apiClient` devolve `dados`, e o back respondeu `sucesso: true` com `dados` nulo | Serviço tem que devolver lista vazia, nunca `null` |
 | Rota 404 com o controller existindo | `[Route]` em PascalCase | Rota em kebab-case: `api/extrato-cliente` |
+| Tela diz "Rota inexistente." e o `curl` na API responde 401 | O prefixo não está em `REPASSADOS` (`lib/servidor/decidirRepasse.ts`): é o BFF que recusa | Acrescentar o prefixo e o caso no `dc87` |
 
 ## Checklist final
 
@@ -261,6 +269,7 @@ O `health` tem que listar `{Rotina}` junto de `DreGerencial`.
 - [ ] Dinheiro em `decimal`; colunas anuláveis em tipos anuláveis
 - [ ] Serviço devolve `Result<T>`; controller devolve `ApiResponse<T>`
 - [ ] Rota em kebab-case
+- [ ] Prefixo da rota em `REPASSADOS` (`lib/servidor/decidirRepasse.ts`), com caso no `dc87`
 - [ ] `dotnet build` sem avisos e `npx tsc --noEmit` limpo
 - [ ] `GET /api/health` lista o módulo novo
 - [ ] `docs/` atualizado com a rotina nova

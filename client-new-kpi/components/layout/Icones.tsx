@@ -9,7 +9,13 @@ import type { IconeDeModulo, IconeDeTela } from "@/lib/navegacao";
  * Sem `"use client"` de propósito — a tela inicial é componente de servidor e usa os mesmos.
  */
 
-function Traco({ className, children }: { className?: string; children: ReactNode }) {
+function Traco({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <svg
       aria-hidden
@@ -26,7 +32,13 @@ function Traco({ className, children }: { className?: string; children: ReactNod
   );
 }
 
-export function IconeDoModulo({ icone, className }: { icone: IconeDeModulo; className?: string }) {
+export function IconeDoModulo({
+  icone,
+  className,
+}: {
+  icone: IconeDeModulo;
+  className?: string;
+}) {
   switch (icone) {
     case "gerencial":
       // Colunas crescentes sobre a linha de base: resultado ao longo do tempo.
@@ -41,7 +53,13 @@ export function IconeDoModulo({ icone, className }: { icone: IconeDeModulo; clas
   }
 }
 
-export function IconeDaTela({ icone, className }: { icone: IconeDeTela; className?: string }) {
+export function IconeDaTela({
+  icone,
+  className,
+}: {
+  icone: IconeDeTela;
+  className?: string;
+}) {
   switch (icone) {
     case "dre":
       // Um demonstrativo: a folha, as linhas de conta com o valor à direita e, embaixo, o
@@ -61,6 +79,22 @@ export function IconeDaTela({ icone, className }: { icone: IconeDeTela; classNam
         <Traco className={className}>
           <path d="M10.6 2.8h5.1a1.5 1.5 0 0 1 1.5 1.5v5.1a1.5 1.5 0 0 1-.44 1.06l-6.6 6.6a1.5 1.5 0 0 1-2.12 0l-4.6-4.6a1.5 1.5 0 0 1 0-2.12l6.6-6.6a1.5 1.5 0 0 1 1.06-.44Z" />
           <circle cx="13.6" cy="6.4" r="1.2" />
+        </Traco>
+      );
+    case "dashboard":
+      // Um painel, e não uma folha: quatro quadros de tamanhos diferentes, como a tela tem.
+      // No maior, o mostrador com o ponteiro (o KPI contra a base); no largo de baixo, a linha
+      // de tendência subindo. Colunas ficaram de fora de propósito — são o ícone do módulo, e o
+      // dashboard tem de se distinguir dele também.
+      return (
+        <Traco className={className}>
+          <rect x="2.5" y="2.5" width="8" height="8" rx="1.6" />
+          <rect x="12.5" y="2.5" width="5" height="3.2" rx="1.1" />
+          <rect x="12.5" y="7.3" width="5" height="3.2" rx="1.1" />
+          <rect x="2.5" y="12.5" width="15" height="5" rx="1.6" />
+          <path d="M4.1 8.3a2.4 2.4 0 0 1 4.8 0" />
+          <path d="M6.5 8.3 7.9 6.2" />
+          <path d="M4.8 15.9l2.6-1.8 2.4 1 2.8-2.1 2.6.9" />
         </Traco>
       );
   }

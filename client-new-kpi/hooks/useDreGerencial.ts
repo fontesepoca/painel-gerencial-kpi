@@ -21,11 +21,10 @@ import type {
  * sessão. O cruzamento acontece aqui, num lugar só: qualquer tela que peça filiais já recebe
  * a lista certa, sem precisar lembrar de filtrar.
  *
- * <b>Isto é filtro de tela, não de acesso.</b> A rota de apuração ainda aceita qualquer filial
- * que o corpo da requisição pedir — quem montar a chamada à mão continua alcançando tudo. O
- * fechamento de verdade é o `[Authorize]` na API com as filiais lidas do token, e está na fase
- * seguinte; ver `docs/plataforma/AUTENTICACAO.md`. Até lá, o que existe aqui evita o erro honesto, não o
- * mal-intencionado.
+ * <b>Isto é filtro de tela; o de acesso está na API.</b> Desde 08/12/2026 o `[FiliaisDaSessao]`
+ * dos controllers recusa com 403 a filial fora das claims `filial` do token, com a mesma
+ * normalização de `normalizarCodigo` — ver `docs/plataforma/AUTENTICACAO.md`. Aqui o recorte
+ * só evita oferecer na tela o que a API vai recusar.
  *
  * Cadastro muda raramente, então segura por meia hora.
  */

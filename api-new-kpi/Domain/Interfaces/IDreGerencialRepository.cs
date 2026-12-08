@@ -60,6 +60,19 @@ public interface IDreGerencialRepository
         bool soConfirmados = false);
 
     /// <summary>
+    /// As despesas de C. Custo Principal abertas por CONTA, com o <c>PCCONTA.FIXAVARIAVEL</c> — o
+    /// insumo do Ponto de Equilíbrio do dashboard (08/12/2026). A mesma consulta de
+    /// <see cref="ObterDespesasAsync"/>, no realizado e sem filtro de fornecedor; ver
+    /// <c>ConsultasPorConta</c>.
+    /// </summary>
+    Task<IReadOnlyList<DespesaPorConta>> ObterDespesasPorContaAsync(
+        IReadOnlyList<string> filiais,
+        DateOnly dataInicio,
+        DateOnly dataFim,
+        RegimeDre regime,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Os fornecedores que casam com <paramref name="busca"/>, por nome ou por código exato,
     /// no máximo <paramref name="limite"/> deles.
     ///

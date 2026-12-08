@@ -5,7 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSessao } from "@/hooks/useSessao";
 import { cn } from "@/lib/cn";
-import { modulosVisiveis, telaAtiva, type ModuloDoMenu } from "@/lib/navegacao";
+import {
+  modulosVisiveis,
+  telaDoMenuAtiva,
+  type ModuloDoMenu,
+} from "@/lib/navegacao";
 import { IconeDaTela, IconeDoModulo } from "./Icones";
 
 /**
@@ -41,7 +45,7 @@ const ESPERA_PARA_FECHAR_MS = 150;
 
 function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
   const pathname = usePathname();
-  const ativo = modulo.telas.some((t) => telaAtiva(pathname, t.href));
+  const ativo = modulo.telas.some((t) => telaDoMenuAtiva(pathname, t));
 
   const [aberto, setAberto] = useState(false);
   const fechamento = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,7 +66,10 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
 
   function fecharDepois() {
     cancelarFechamento();
-    fechamento.current = setTimeout(() => setAberto(false), ESPERA_PARA_FECHAR_MS);
+    fechamento.current = setTimeout(
+      () => setAberto(false),
+      ESPERA_PARA_FECHAR_MS,
+    );
   }
 
   useEffect(() => cancelarFechamento, []);
@@ -73,7 +80,8 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
     if (!aberto) return;
 
     function aoClicar(evento: MouseEvent) {
-      if (!containerRef.current?.contains(evento.target as Node)) setAberto(false);
+      if (!containerRef.current?.contains(evento.target as Node))
+        setAberto(false);
     }
 
     function aoTeclar(evento: KeyboardEvent) {
@@ -92,7 +100,9 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
 
   function focarPrimeiraTela() {
     // Depois da pintura: o painel ainda não existe no mesmo tique em que abriu.
-    requestAnimationFrame(() => painelRef.current?.querySelector<HTMLAnchorElement>("a")?.focus());
+    requestAnimationFrame(() =>
+      painelRef.current?.querySelector<HTMLAnchorElement>("a")?.focus(),
+    );
   }
 
   return (
@@ -105,7 +115,8 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
       onPointerLeave={(e) => e.pointerType === "mouse" && fecharDepois()}
       // Sair com o Tab do último item fecha; mover o foco de dentro para dentro, não.
       onBlur={(e) => {
-        if (!containerRef.current?.contains(e.relatedTarget as Node | null)) setAberto(false);
+        if (!containerRef.current?.contains(e.relatedTarget as Node | null))
+          setAberto(false);
       }}
     >
       <button
@@ -128,7 +139,9 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
           ativo
             ? "bg-[var(--primary-glow)] text-[var(--primary)]"
             : "text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
-          aberto && !ativo && "bg-[var(--surface-3)] text-[var(--text-primary)]",
+          aberto &&
+            !ativo &&
+            "bg-[var(--surface-3)] text-[var(--text-primary)]",
         )}
       >
         {/* O traço junto à borda marca o módulo da tela aberta mesmo com o painel fechado —
@@ -157,7 +170,9 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
 
             <ul className="flex flex-col p-1.5">
               {modulo.telas.map((tela) => {
-                const atual = telaAtiva(pathname, tela.href);
+                const atual = telaDoMenuAtiva(pathname, tela);
+                // A chave é o href: o `codigo` é a permissão, e telas diferentes podem dividir a
+                // mesma (o DRE e as telas do dashboard são todas da rotina 9815).
                 return (
                   // Pelo ENDEREÇO, não pelo código da rotina: duas telas podem dividir a mesma
                   // permissão do Winthor — o Simulador de Preço usa a 9815 do DRE (decisão D4,
@@ -171,25 +186,34 @@ function ItemDeModulo({ modulo }: { modulo: ModuloDoMenu }) {
                       onClick={() => setAberto(false)}
                       onKeyDown={(e) => {
                         // Seta para cima e para baixo andam entre as telas, como numa lista.
-                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        if (e.key !== "ArrowDown" && e.key !== "ArrowUp")
+                          return;
                         e.preventDefault();
                         const links = [
-                          ...(painelRef.current?.querySelectorAll<HTMLAnchorElement>("a") ?? []),
+                          ...(painelRef.current?.querySelectorAll<HTMLAnchorElement>(
+                            "a",
+                          ) ?? []),
                         ];
                         const i = links.indexOf(e.currentTarget);
-                        const proximo = links[i + (e.key === "ArrowDown" ? 1 : -1)];
+                        const proximo =
+                          links[i + (e.key === "ArrowDown" ? 1 : -1)];
                         if (proximo) proximo.focus();
                         else if (e.key === "ArrowUp") botaoRef.current?.focus();
                       }}
                       className={cn(
                         "group flex items-center gap-3 rounded-[var(--radius-md)] px-2.5 py-2 transition-colors duration-[var(--dur-instant)]",
                         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]",
-                        atual ? "bg-[var(--surface-2)]" : "hover:bg-[var(--surface-2)]",
+                        atual
+                          ? "bg-[var(--surface-2)]"
+                          : "hover:bg-[var(--surface-2)]",
                       )}
                     >
                       {/* O ícone da tela na frente do nome — o mesmo do cartão da tela inicial. */}
                       <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-md)] bg-[var(--primary-glow)] text-[var(--primary)]">
-                        <IconeDaTela icone={tela.icone} className="size-[18px]" />
+                        <IconeDaTela
+                          icone={tela.icone}
+                          className="size-[18px]"
+                        />
                       </span>
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-[length:var(--fs-base)] font-medium text-[var(--text-primary)]">

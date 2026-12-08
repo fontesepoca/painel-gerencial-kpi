@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { atalhosPeriodo, paraBr } from "@/lib/periodos";
+import { atalhosPeriodo, paraBr, type AtalhoPeriodo } from "@/lib/periodos";
 import {
   MAXIMO_DE_ANOS,
   MODOS,
@@ -48,16 +48,21 @@ const CAMPO =
  * o calendário comendo o resto. Oito pixels de cada lado são a diferença entre ler a data e
  * adivinhá-la.
  */
-const CAMPO_DATA =
+export const CAMPO_DATA =
   "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
   "bg-[var(--surface-2)] px-2 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
 
 /** Triângulo de "executar", preenchido com a cor do texto do botão — branco quando ativo,
  *  apagado quando desabilitado. */
-function PlayIcone() {
+export function PlayIcone() {
   return (
-    <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
+    <svg
+      aria-hidden
+      viewBox="0 0 12 12"
+      className="size-3.5 shrink-0"
+      fill="currentColor"
+    >
       <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
     </svg>
   );
@@ -219,7 +224,9 @@ function CampoPeriodo({
 
     if (usaSegundoIntervalo(modo)) {
       return onMudar(
-        base.comparacaoInicio ? base : { ...base, ...intervalosSugeridos(base) },
+        base.comparacaoInicio
+          ? base
+          : { ...base, ...intervalosSugeridos(base) },
       );
     }
 
@@ -227,7 +234,11 @@ function CampoPeriodo({
     // ida e volta rouba um ano de quem só foi espiar a comparação: o período que ele vê na
     // tela é o primeiro intervalo, que agora é o ANTERIOR. O movimento é o inverso exato do
     // de cima, e é o único que não deixa a pessoa num período que ela nunca digitou.
-    if (usaSegundoIntervalo(filtro.modo) && filtro.comparacaoInicio && filtro.comparacaoFim) {
+    if (
+      usaSegundoIntervalo(filtro.modo) &&
+      filtro.comparacaoInicio &&
+      filtro.comparacaoFim
+    ) {
       return onMudar({
         ...base,
         dataInicio: filtro.comparacaoInicio,
@@ -366,7 +377,7 @@ function CampoPeriodo({
  * deixaria os dois sem nome para o leitor de tela e, pior, devolveria o foco ao
  * primeiro input a cada clique no botão.
  */
-function Campo({
+export function Campo({
   rotulo,
   children,
 }: {
@@ -503,7 +514,7 @@ function IconeColunas() {
   );
 }
 
-function Segmentado({
+export function Segmentado({
   opcoes,
   valor,
   onMudar,
@@ -605,17 +616,24 @@ function ChipsDeAno({
  * A lista é calculada a cada abertura, não uma vez na montagem: uma tela deixada
  * aberta durante a virada da meia-noite ofereceria o "ontem" de ontem.
  */
-function AtalhosDePeriodo({
+export function AtalhosDePeriodo({
   onEscolher,
   rotulo = "Atalhos de período",
+  atalhos = atalhosPeriodo,
 }: {
-  onEscolher: (dataInicio: string, dataFim: string) => void;
+  /** O `id` diz QUAL atalho foi escolhido — o Dashboard trata "período anterior" como regra. */
+  onEscolher: (dataInicio: string, dataFim: string, id: string) => void;
   /**
    * Como o botão se anuncia. No comparativo existem DOIS, um por intervalo, e o mesmo
    * rótulo nos dois deixaria quem navega por leitor de tela sem saber qual é qual —
    * "Atalhos de período, botão" duas vezes seguidas não distingue nada.
    */
   rotulo?: string;
+  /**
+   * Os intervalos oferecidos, calculados a cada abertura. O padrão é o do DRE (mês atual até
+   * ontem, mês passado…); o Dashboard passa os dele, que só oferecem meses FECHADOS.
+   */
+  atalhos?: () => AtalhoPeriodo[];
 }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -661,13 +679,13 @@ function AtalhosDePeriodo({
           role="menu"
           className="absolute top-full right-0 z-20 mt-1 w-[min(20rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)]"
         >
-          {atalhosPeriodo().map((a) => (
+          {atalhos().map((a) => (
             <button
               key={a.id}
               type="button"
               role="menuitem"
               onClick={() => {
-                onEscolher(a.dataInicio, a.dataFim);
+                onEscolher(a.dataInicio, a.dataFim, a.id);
                 setAberto(false);
               }}
               className="flex w-full flex-col gap-0.5 rounded-[var(--radius-sm)] px-3 py-[var(--celula-y)] text-left hover:bg-[var(--surface-3)]"

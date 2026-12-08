@@ -31,10 +31,16 @@ export interface TelaDoMenu {
    */
   resumo: string;
   href: string;
+  /**
+   * Onde a tela conta como aberta, quando não é só o `href` e as subpáginas dele. O Dashboard
+   * DRE abre na Visão Executiva, mas é a mesma entrada em Centros, na tela de um centro e na
+   * Investigação.
+   */
+  area?: string;
 }
 
 export type IconeDeModulo = "gerencial";
-export type IconeDeTela = "dre" | "preco";
+export type IconeDeTela = "dre" | "preco" | "dashboard";
 
 export interface ModuloDoMenu {
   id: string;
@@ -58,6 +64,7 @@ export const MODULOS: readonly ModuloDoMenu[] = [
           "Demonstrativo de resultado por filial e período, em quatro dimensões de análise, com detalhamento por duplo clique e exportação.",
         href: "/dre-gerencial",
       },
+<<<<<<< HEAD
       {
         // Tela nova, sem rotina própria no Winthor: a permissão é a do DRE (decisão D4 da
         // spec docs/superpowers/specs/2026-11-18-simulador-de-preco-design.md).
@@ -70,6 +77,18 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         resumo:
           "Impostos, custo e preço futuro a partir do custo de compra, com edição por produto, simulação de produtos novos.",
         href: "/simulador-preco",
+=======
+      // UMA entrada para as três telas do dashboard (08/12/2026): elas são abas de uma mesma
+      // apuração, e duas entradas no menu ("Visão Executiva", "Centros de Custo") faziam parecer
+      // duas rotinas. As abas ficam dentro da tela.
+      {
+        codigo: ROTINA_DRE,
+        nome: "Dashboard DRE",
+        icone: "dashboard",
+        descricao: "KPIs, centros de custo e o que mudou",
+        href: "/dashboard-dre/executiva",
+        area: "/dashboard-dre",
+>>>>>>> feat/dashboard-dre
       },
     ],
   },
@@ -79,6 +98,11 @@ export const MODULOS: readonly ModuloDoMenu[] = [
 export function modulosVisiveis(rotinas: readonly string[] | undefined): ModuloDoMenu[] {
   return MODULOS.map((m) => ({ ...m, telas: m.telas.filter((t) => podeAbrir(rotinas, t.codigo)) }))
     .filter((m) => m.telas.length > 0);
+}
+
+/** A tela do menu está aberta: a área dela, se tiver, ou o `href` e as subpáginas. */
+export function telaDoMenuAtiva(pathname: string, tela: Pick<TelaDoMenu, "href" | "area">): boolean {
+  return telaAtiva(pathname, tela.area ?? tela.href);
 }
 
 /** A tela está aberta — ela mesma ou uma subpágina dela, como o detalhamento do DRE. */

@@ -33,6 +33,7 @@ geral estava enterrada na 9815 não é.
 | Rotina | Situação | Pasta |
 |---|---|---|
 | **9815 — GERENCIAL / DRE** | implementada; homologação em aberto | [rotinas/9815-dre-gerencial/](rotinas/9815-dre-gerencial/) |
+| **Dashboard DRE** | em implementação; sem conferência com dados reais | [rotinas/dashboard-dre/](rotinas/dashboard-dre/README.md) |
 
 A 9815 é o **molde**: ela foi a primeira e é onde os padrões apareceram. Uma rotina nova
 copia a estrutura de pastas dela, não o conteúdo.

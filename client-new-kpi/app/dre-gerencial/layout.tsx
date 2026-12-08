@@ -16,9 +16,9 @@ import { ROTINA_DRE, podeAbrir } from "@/lib/rotinas";
  * não enxerga a memória onde as sessões vivem — ele só consegue olhar se o cookie existe. Para
  * saber o que a pessoa pode abrir é preciso ler a sessão, e isso só acontece aqui.
  *
- * <b>O que isto NÃO faz.</b> Não protege a API: as rotas de `/api/dre-gerencial` continuam sem
- * `[Authorize]`, e quem montar a chamada à mão alcança os dados sem passar por aqui. Este é o
- * bloqueio da PÁGINA; o da API é a fase seguinte, registrada em `docs/plataforma/AUTENTICACAO.md`.
+ * <b>Este é o bloqueio da PÁGINA.</b> O da API existe desde 08/12/2026: `/api/dre-gerencial`
+ * exige a claim `rotina` = 9815 (política `Politicas.DreGerencial`) e responde 403 a quem montar
+ * a chamada à mão sem ela. Os dois leem a mesma permissão do login.
  */
 export default async function LayoutDoDre({
   children,

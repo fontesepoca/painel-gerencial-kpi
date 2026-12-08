@@ -17,6 +17,7 @@ literal** da tela antiga.
 | Rotina | Situação | Onde |
 |---|---|---|
 | **9815 — GERENCIAL / DRE** | implementada; homologação em aberto | [docs/rotinas/9815-dre-gerencial/](docs/rotinas/9815-dre-gerencial/README.md) |
+| **Dashboard DRE** | em implementação; sem conferência com dados reais | [docs/rotinas/dashboard-dre/](docs/rotinas/dashboard-dre/README.md) |
 
 A 9815 foi a piloto e virou o molde: uma rotina nova copia a estrutura dela, não o conteúdo.
 Para abrir a próxima, a skill é `new-rotina`, e o passo a passo está em
