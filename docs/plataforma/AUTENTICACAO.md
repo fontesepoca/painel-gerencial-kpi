@@ -19,7 +19,7 @@ Levantado nas dc29 a dc31, com o Gabriel executando as consultas. Nunca conectam
 
 | | |
 |---|---|
-| Usuário da API | `EDI`, com **58 privilégios, todos `SELECT`** (mais `EXECUTE` no `DECRYPT`) |
+| Usuário da API | `EDI`, com **58 privilégios, todos `SELECT`** (mais `EXECUTE` no `DECRYPT`). **Trocado pelo `EPCTI` em 08/12/2026** — ver [GRAVACAO_NO_BANCO.md](GRAVACAO_NO_BANCO.md) |
 | Tabelas de permissão | `PCCONTRO` (rotina), `PCCONTROI` (controle), `PCLIB` (filiais) |
 | Como elas chegam | sinônimo no `EDI` sobre a tabela em `EPOCA` — liberadas em 15/09/2026 |
 | Verificação de senha | `EPCTI.DECRYPT(SENHABD, USUARIOBD)`, idêntica à `EPOCA.DECRYPT` nas 5.583 senhas |

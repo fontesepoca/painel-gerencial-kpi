@@ -8,6 +8,11 @@ não é o dicionário completo das tabelas.
 
 > **Regra absoluta:** nada nesta lista é escrito, exceto `tab_log_exec_rotina`.
 > Migration nunca roda em tabela legada. Ver [AGENTS.md](../../AGENTS.md).
+>
+> **O que a API grava, em qualquer rotina, está na lista `GravacaoNoBanco` do
+> `api-new-kpi/appsettings.json`** (desde 08/12/2026), com as regras no
+> [GRAVACAO_NO_BANCO.md](GRAVACAO_NO_BANCO.md) e conferida pelo guarda `gv1`.
+> Este documento continua sendo o das tabelas que o DRE **lê**.
 
 ---
 
@@ -28,6 +33,12 @@ não é o dicionário completo das tabelas.
 > aplicação grava (`SELECT, INSERT, UPDATE`, sem `DELETE`). A tabela é nossa, com prefixo
 > próprio; nenhuma tabela do Winthor nem da 9815 ganhou escrita. Ver
 > [PREFERENCIAS.md](PREFERENCIAS.md).
+>
+> **O usuário deixou de ser somente-leitura em 08/12/2026.** A API passou do `EDI` (só
+> `SELECT`) para o `EPCTI`, que tem `INSERT`, `UPDATE`, `DELETE` e `ALTER` em ~1.157 tabelas
+> do `EPOCA` e é dono das tabelas da Época. A garantia de "não alterar nada" do parágrafo
+> acima agora é do código: a lista oficial e o guarda do
+> [GRAVACAO_NO_BANCO.md](GRAVACAO_NO_BANCO.md).
 
 Confirmado por varredura dos 16 arquivos de trace: **12 `INSERT INTO tab_log_exec_rotina`**,
 12 `COMMIT`, 4 `ROLLBACK` (os cenários que falharam), e **nenhum** `UPDATE`, `DELETE`,
