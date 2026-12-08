@@ -1,5 +1,6 @@
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
 
 namespace Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
 
@@ -92,7 +93,7 @@ public record DespesasFiltroDto(
     /// tudo pela participação do fornecedor na receita, menos o que for exclusivo dele. A
     /// mecânica inteira está no documento acima.</para>
     /// </summary>
-    IReadOnlyList<decimal>? Fornecedores = null);
+    IReadOnlyList<decimal>? Fornecedores = null) : IPedidoComFiliais;
 
 /// <summary>
 /// Linha de despesa agregada. A identidade é a tupla completa, não `Chave` sozinha —
@@ -380,7 +381,7 @@ public record DetalheFiltroDto(
     /// Nulo é o realizado inteiro, como sempre. Só em competência e só em lançamentos; ignorado
     /// com <see cref="Provisionado"/> ou <see cref="RealizadoEProvisionado"/>.
     /// </summary>
-    string? Parte = null);
+    string? Parte = null) : IPedidoComFiliais;
 
 /// <summary>Uma linha da tela "Receita por Cliente".</summary>
 public record DetalheClienteDto(
@@ -609,4 +610,4 @@ public record LoteFiltroDto(
     string Analise,
     IReadOnlyList<LoteColunaDto> Colunas,
     IReadOnlyList<LoteLinhaDto> Linhas,
-    IReadOnlyList<decimal>? Fornecedores = null);
+    IReadOnlyList<decimal>? Fornecedores = null) : IPedidoComFiliais;
