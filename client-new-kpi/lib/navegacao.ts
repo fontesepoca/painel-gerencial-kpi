@@ -64,7 +64,6 @@ export const MODULOS: readonly ModuloDoMenu[] = [
           "Demonstrativo de resultado por filial e período, em quatro dimensões de análise, com detalhamento por duplo clique e exportação.",
         href: "/dre-gerencial",
       },
-<<<<<<< HEAD
       {
         // Tela nova, sem rotina própria no Winthor: a permissão é a do DRE (decisão D4 da
         // spec docs/superpowers/specs/2026-11-18-simulador-de-preco-design.md).
@@ -77,7 +76,7 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         resumo:
           "Impostos, custo e preço futuro a partir do custo de compra, com edição por produto, simulação de produtos novos.",
         href: "/simulador-preco",
-=======
+      },
       // UMA entrada para as três telas do dashboard (08/12/2026): elas são abas de uma mesma
       // apuração, e duas entradas no menu ("Visão Executiva", "Centros de Custo") faziam parecer
       // duas rotinas. As abas ficam dentro da tela.
@@ -86,9 +85,10 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         nome: "Dashboard DRE",
         icone: "dashboard",
         descricao: "KPIs, centros de custo e o que mudou",
+        resumo:
+          "KPIs, margens e centros de custo comparados com o período base que você escolher — e, em cada centro, o que mudou até a conta e o lançamento.",
         href: "/dashboard-dre/executiva",
         area: "/dashboard-dre",
->>>>>>> feat/dashboard-dre
       },
     ],
   },

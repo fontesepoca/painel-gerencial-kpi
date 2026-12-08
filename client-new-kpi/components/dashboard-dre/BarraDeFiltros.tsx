@@ -17,8 +17,8 @@ import {
   Campo,
   PlayIcone,
   Segmentado,
-  SeletorFiliais,
 } from "@/components/dre-gerencial/FiltrosDre";
+import { SeletorFiliais } from "@/components/ui/SeletorFiliais";
 
 /**
  * Os filtros do dashboard, com as MESMAS peças da barra do DRE Gerencial — seletor de filiais,
