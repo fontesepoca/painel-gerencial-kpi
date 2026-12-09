@@ -162,10 +162,259 @@ depende da spec e das decisões do Gabriel. A proibição de escrita do
 |---|---|---|
 | `TAB_PRE_PEDIDO_CAB` | `SELECT, INSERT, UPDATE` (cancelar é `UPDATE` de `POSICAO`) | a decidir na spec |
 | `TAB_PRE_PEDIDO_ITEM` | `SELECT, INSERT, DELETE` (cada item é apagado e inserido de novo) | a decidir na spec |
-| `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução, depois da gravação | código a ler |
+| `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução, depois da gravação | lida (sp44): hoje não grava nada |
 | `PCPARCELASC` | leitura (a lista de planos) | já lida |
 | `PCFORNEC` | **`UPDATE CODPARCELA`** — escolher o prazo troca o padrão do fornecedor | **decisão do Gabriel: copiar ou não** |
 | `TAB_LOG_EXEC_ROTINA` | `INSERT` do log da apuração, numerado por `max+1` | fora do piloto, como no DRE |
+
+### Estrutura medida *(sp44, rodada como EPCTI em 08/12/2026)*
+
+| O que | Resultado | O que significa para a gravação |
+|---|---|---|
+| Chaves | `PK_TAB_PRE_PEDIDO_CAB (CODPREPEDIDO)`, `PK_TAB_PRE_PEDIDO_ITEM (CODPREPEDIDO, NROITEM)` | dois pré-pedidos com o mesmo número dão `ORA-00001`, não duplicam |
+| FKs | nenhuma | o banco não confere fornecedor, produto nem filial: a API confere |
+| Índices | só os das PKs | — |
+| Triggers | nenhum | o `INSERT` não dispara nada escondido |
+| Sequence | nenhuma | a 9815 numera por `max+1`; a API faz o mesmo e tenta de novo no `ORA-00001` |
+| `STP_VALIDA_CAB_PEDIDO_COMPRA` | conta itens com `QTPEDIDA > QT_SUGERIDA`; o `UPDATE POSICAO='A'` e o `COMMIT` estão comentados | hoje não muda nada no banco |
+| Dependências | `PRC_ATUALIZA_VENC_PED_COMPRA` usa o cabeçalho; a STP usa o item | ver abaixo |
+| `PRC_ATUALIZA_VENC_PED_COMPRA` | job `ATUALIZA_VENC_PED_COMPRA`, de 6 em 6 horas, ligado. Corrige vencimentos do `PCPEDIDO` e, nos pedidos dos últimos 30 dias com `OBS2` e `OBS3` vazias, copia `OBS1`→`OBS2` e `OBS2`→`OBS3` do pré-pedido | o pedido real da 220 guarda o pré-pedido em **`PCPEDIDO.CODEDITAL`**, e as duas primeiras observações nossas chegam ao pedido sozinhas. A procedure só **lê** o pré-pedido |
+
+**Colunas.** O cabeçalho tem fornecedor, plano (`CODPLPAG`, padrão 5), quem e quando lançou,
+exportou, cancelou e liberou, `POSICAO` (padrão `'L'`), `MOTIVOPOS` e `OBS1..OBS4`. O item tem
+produto, filial, `QTPEDIDA NUMBER(10,0)` (inteira), preços (`PRCOMPRA`, `PRNET`, `PRFINAL`),
+bonificação em dinheiro e em mercadoria (`BNFDIN`, `BNFMERC`, em valor e em %), frete, seguro,
+despesas, ST, IPI, pauta, IVA, alíquotas e `QT_SUGERIDA`. **Não há coluna** para quantidade
+bonificada em unidades, região, cenário, ICMS, PIS/COFINS nem CBS/IBS.
+
+**Uso real.** 44.599 cabeçalhos, mas só 28.867 têm itens. Os vazios (sp44, bloco 12) são
+15.734 em `L` (de 09/12/2019 a hoje) e 3 em `E`: **quase todo `L` é cabeçalho sem item** — só
+cerca de 250 `L` têm itens. A 9815 deixa cabeçalho órfão quando a gravação não termina; a API
+grava cabeçalho e itens numa transação só, e não deixa. Nos que têm itens: 15,5 itens em média
+e 556 no maior; 1,3 filial em média e 3 no máximo — **um pré-pedido junta filiais**.
+`POSICAO`: `E` 28.369, `L` 15.981, `C` 220, `D` 29 (`D` = editado e substituído,
+`C` = cancelado; `L` = liberado e `E` = exportado — confirmados pelo tracer da exportação). O último número
+lançado é de 08/12/2026, o dia da medição: **outras pessoas gravam ao mesmo tempo**, e a
+numeração tem de aguentar concorrência.
+
+### Exportação para o WinThor *(tracer em homologação, 08/12/2026, pré-pedido 44263)*
+
+**A 9815 grava enquanto o comprador digita.** O cabeçalho nasce na primeira quantidade
+digitada, e cada célula alterada faz `DELETE` + `INSERT` do item e `COMMIT`; zerar a
+quantidade só apaga. "Gravar pré-pedido" é apenas o `UPDATE` do prazo e das observações
+(`OBS4` = "9815 :: Pré-Pedido Nro. 44263") e a chamada da STP. Por isso há 15.734 cabeçalhos
+`L` vazios: são telas abandonadas.
+
+**Exportar = gravar uma sugestão de compra do WinThor**, que a 220 lê para gerar o pedido. Num
+clique, depois de conferir o controle 30 da `PCCONTROI` (permissão de exportar):
+
+| Ordem | Comando | Observação |
+|---|---|---|
+| 1 | `DELETE PCSUGESTAOCOMPRAC` dos pré-pedidos `L` sem item na `PCSUGESTAOCOMPRAI`, + `COMMIT` | limpeza **global**, não só do pré-pedido exportado |
+| 2 | `INSERT PCSUGESTAOCOMPRAC (numsugestao, codedital, codfornec, codfilial, codusuariosugestao, datasugestao)` — **uma por filial** | número = `max(numsugestao) + rownum`, sem trava; `CODEDITAL` = pré-pedido |
+| 3 | `INSERT PCSUGESTAOCOMPRAI (numsugestao, codprod, qtsugerida, pcompraliqsugerido)` | `qtsugerida` = `QTPEDIDA`, `pcompraliqsugerido` = `PRNET` |
+| 4 | `UPDATE TAB_PRE_PEDIDO_CAB SET codfuncexp, dtexp = SYSDATE, posicao = 'E'`, + `COMMIT` | |
+
+O que chega ao WinThor é só **fornecedor, filial, produto, quantidade, preço líquido (`PRNET`),
+funcionário e data**. O prazo **não** vai na sugestão — provavelmente por isso a 9815 troca o
+`PCFORNEC.CODPARCELA` (a sp45, bloco 7, confere). `OBS1` e `OBS2` chegam ao `PCPEDIDO` depois,
+pelo job `ATUALIZA_VENC_PED_COMPRA`, que liga os dois por `PCPEDIDO.CODEDITAL`. As outras
+colunas do item (bonificação, frete, ST, IPI, pauta…) servem à tela e à impressão da 9815.
+
+**Isto mexe em tabela legada.** `PCSUGESTAOCOMPRAC/I` são do WinThor: o [AGENTS.md](../../../AGENTS.md)
+proíbe escrever nelas, e exportar pela API exige uma exceção escrita pelo Gabriel. A estrutura
+das duas está na [sp45](validacao/sp45_sugestao_de_compra.sql).
+
+**Medido pela sp45** *(08/12/2026; os blocos 4, 5 e 7 saíram da **produção**, onde o 44263 é
+outro pré-pedido — do fornecedor 9626, de 26/10/2026)*:
+
+| O que | Resultado |
+|---|---|
+| Dono e acesso | tabelas do `EPOCA`, com sinônimo no `EPCTI`; o `EPCTI` tem `SELECT, INSERT, UPDATE, DELETE, ALTER` e outros nas duas |
+| Chaves | `PCSUGESTAOCOMPRAC_PK (NUMSUGESTAO)`; `PCSUGESTAOCOMPRAI_PK (NUMSUGESTAO, CODPROD, PCOMPRALIQSUGERIDO)` — o preço faz parte da chave |
+| Triggers | nenhum |
+| Quem mais grava | 27.446 sugestões vindas da 9815 e **14.497 sem pré-pedido** (outra rotina do WinThor), as duas com gravação em 08/12/2026: **a numeração `max+1` é dividida com o WinThor** |
+| Do pré-pedido ao pedido | o 44263 de produção virou a sugestão 42646 (filial 27, 2 itens) e o `PCPEDIDO` 275020, emitido no dia seguinte — a 220 gera o pedido depois, à mão |
+| Prazo | pré-pedido 101, fornecedor hoje 101, **pedido 91**: o prazo do pedido não veio do pré-pedido. Não fecha a hipótese do `PCFORNEC.CODPARCELA` (o comprador pode ter trocado na 220, ou o padrão do fornecedor mudou depois) |
+| Observações no pedido | `OBS2` e `OBS3` vazias no 275020 |
+
+**Colunas** *(sp45, bloco 1)*. `PCSUGESTAOCOMPRAC`: `NUMSUGESTAO NUMBER(10)`, `CODFORNEC`,
+`CODFILIAL VARCHAR2(2)`, `CODUSUARIOSUGESTAO`, `DATASUGESTAO`, `CODEDITAL NUMBER(9)` e mais
+`TIPODESCARGA`, `IMPORTACAO`, `TIPOEMBALAGEMPEDIDO`, `DTPREVENT`, que a 9815 deixa vazios.
+`PCSUGESTAOCOMPRAI`: `NUMSUGESTAO`, `CODPROD`, `QTSUGERIDA NUMBER(18,6)` — **aceita fração**,
+ao contrário do pré-pedido —, `PCOMPRALIQSUGERIDO NUMBER(18,6)` obrigatório, e as colunas que a
+220 preenche ao processar: `QTPEDIDO`, `NUMPED`, `STATUS`, `OBS`, `CODUSUARIOPROCESSAMENTO`,
+`DATAPROCESSAMENTO`, `CODUSUARIOCANCELAMENTO`.
+
+**O 44263 do tracer, na homologação** *(blocos 4, 5 e 7)*: virou a sugestão 42643 — fornecedor
+234, filial 7, usuário 5367, `DATASUGESTAO` = a data de **lançamento** do pré-pedido, não a da
+exportação — com um item: produto 66632, 50 unidades, `PCOMPRALIQSUGERIDO` 18,969839 (o `PRNET`
+arredondado a 6 casas). Ainda **sem `PCPEDIDO`**: a 220 não processou. Prazo: pré-pedido 156 e
+fornecedor 156.
+
+### Dúvidas em aberto *(atualizadas em 08/12/2026, depois do tracer da exportação)*
+
+Tiradas uma por vez, antes da spec.
+
+**Escopo (Gabriel, 08/12/2026):** a web vai até o "Exportar" — gravar a sugestão de compra. O
+que a 220 faz com ela é do WinThor e não é medido. O prazo segue a 9815 como ela é: `CODPLPAG`
+no pré-pedido e, se o Gabriel decidir copiar, o `PCFORNEC.CODPARCELA`.
+
+**Ambiente (Gabriel, 08/12/2026):** a gravação **não roda em produção**. Os testes gravam só na
+base de homologação; antes de mexer no código da gravação, o Gabriel troca as bases.
+
+**Homologação preparada (09/12/2026):** só tem a base Época (`OracleMinasRural` vazia no
+`Development.json`). A sp42 achou cinco nomes faltando; a [sp46](validacao/sp46_homologacao.sql)
+mostrou por quê, e o Gabriel corrigiu: `GRANT SELECT` em `PCTRIBUTACAO` e
+`PCTRIBUTACAO_FILTRO_NCM` (existiam, sem permissão — `ORA-01031`), os quatro sinônimos, e a
+`TAB_WEB_PREFERENCIA_TELA` recriada igual à produção pela [sp47](validacao/sp47_preferencias_na_homologacao.sql)
+(conferida com `JSON_MERGEPATCH` e `ROLLBACK`). Os objetos da pré-compra já estavam lá.
+
+1. ~~A web exporta, ou só grava o pré-pedido?~~ **Decidido (Gabriel, 08/12/2026): a web faz
+   exatamente o que a 9815 faz, e também exporta** — os quatro comandos da tabela acima, na
+   mesma ordem, inclusive a limpeza global do passo 1. Consequências: a exceção de escrita em
+   `PCSUGESTAOCOMPRAC/I` entra no AGENTS (mudança de estrutura → branch criada da `main`), e a
+   numeração `max+1` dividida com o WinThor precisa da nova tentativa no `ORA-00001`.
+2. ~~Um pré-pedido por fornecedor ou um por termo?~~ **Decidido (Gabriel, 08/12/2026,
+   corrigindo a resposta anterior):** os **termos não mudam** — fornecedor diferente ou filial
+   diferente, termo diferente (`chaveDoTermo` em `client-new-kpi/lib/carrinho.ts`). O
+   **pré-pedido fica como na 9815**: um por fornecedor, **juntando as filiais** — os termos do
+   mesmo fornecedor entram no mesmo pré-pedido, e a exportação separa uma sugestão por filial
+   (confirmado com um comprador). As travas foram aprovadas: chave por base desligada em
+   produção e a base mostrada no botão de gravar.
+   **Produto repetido (Gabriel, 08/12/2026):** região e cenário não vão ao pré-pedido, que
+   aceita uma linha por produto + filial. Se o carrinho tiver o mesmo produto na mesma filial
+   mais de uma vez (outra região, outro cenário ou outra ocorrência), a gravação **bloqueia** e
+   mostra os repetidos lado a lado; o comprador remove o que não quer e grava de novo.
+3. **Que preço vai em `PRNET`**, o único preço que chega ao WinThor — e o que vai nas outras
+   colunas do item. **Medido (08/12/2026):** o nosso custo de compra do 66632 na filial 7 é
+   22,3738 = o `PRCOMPRA` da 9815, **com ST**. O `PRNET` da 9815 é `PRCOMPRA − VLST`
+   (18,9698) — não é o nosso `custoNet`, que desconta créditos. Proposta:
+   `PRCOMPRA = custoCompra`, `PRNET = custoCompra − vlSt − vlIpi`. **sp45, bloco 8
+   (produção, pré-pedidos > 40000):** com IPI, 7.947 de 8.096 itens seguem
+   `PRCOMPRA − VLST − VLIPI` (98%) e nenhum segue só `− VLST`; sem IPI, 27.662 de 29.061 (95%).
+   **Nenhum item usou bonificação** nesse período. **Bloco 8c:** os ≈ 1.550 que não seguem a
+   fórmula têm `TIPOCALCST = 'G'` e `VLST = 0`, mas o `PRNET` é menor que o `PRCOMPRA` — e o
+   `PRNET` é redondo (3,70; 5,05; 4,33): o comprador digitou o preço sem ST e a 9815 calculou o
+   `PRCOMPRA` somando um ST que **não** guardou em `VLST`. O `PRFINAL` deles difere do
+   `PRCOMPRA` por centavos (frete FOB? não medido — o `PRFINAL` não vai ao WinThor).
+   **Bloco 8d:** só **10 itens** usaram bonificação na história, o último em 20/09/2023.
+   **Proposta:** `PRCOMPRA = custoCompra`, `VLST = vlSt`, `VLIPI = vlIpi`,
+   `PRNET = custoCompra − vlSt − vlIpi` — o mesmo `PRNET` da 9815 nos dois casos, com o ST
+   guardado de verdade. O significado de `TIPOCALCST` (`'N'` padrão, `'G'`) está a confirmar.
+   **Antes de gravar:** conferir que o nosso custo de compra tem o IPI dentro, como o
+   `PRCOMPRA` (comparar um item com IPI de pré-pedido recente com o simulador).
+   **Conferido — e a proposta MUDA (sp48, homologação, 09/12/2026).** O custo de compra do
+   simulador é o `PCEST.VLULTPCOMPRA`, **com ST e sem IPI** (a consulta soma o IPI por cima:
+   `VLIPI = VLULTPCOMPRA × PERIPI`). A 9815 faz igual:
+   | Produto | `VLULTPCOMPRA` | `VLST` | `VLIPI` | `PRCOMPRA` | `PRNET` |
+   |---|---|---|---|---|---|
+   | 35728 (só IPI) | 112,5 | 0 | 10,96875 | 123,46875 = 112,5 + IPI | 112,5 |
+   | 66632 (só ST) | 22,37384 | 3,404 | 0 | 22,37384 | 18,96984 = 22,37 − ST |
+   Os outros dois (43438 e 604) têm preço digitado pelo comprador e não servem de prova.
+   **Regra nova:** `PRCOMPRA = custoCompra + vlIpi`; `PRNET = custoCompra − vlSt` (o IPI
+   nunca esteve no custo, então não sai do `PRNET`). Continua valendo
+   `PRNET = PRCOMPRA − VLST − VLIPI`. Quantidade e preço na **unidade de venda** do produto
+   (`PCPRODUT.UNIDADE`: o mel é `UN`, a cera é `CX`), a mesma do `PCEST`.
+   **Conferido na tela (09/12/2026):** o IPI bate (35728 F7: 10,9688 nos dois). **O ST não:**
+   66632 F7 — simulador 3,5810, 9815 3,404. O do simulador é o `PCTABPR.VLST` (ST da tabela
+   de preço de **venda**); o da 9815 fecha com o ST de **entrada** calculado pelas colunas
+   do item: `22,37384 × (1 + 51,19%) × 18% − 22,37384 × 12% = 3,40400`. Logo o `VLST` e o
+   `PRNET` do pré-pedido **não podem** usar o `vlSt` do carrinho: a API calcula o ST de
+   entrada como a 9815 e grava `PERCIVA`, `PERCALIQINT`, `PERCALIQEXT`. A base exata está na
+   sp48, bloco 4.
+   **sp48 bloco 4 (produção, 13.942 itens com ST e `TIPOCALCST = 'N'`):**
+   - 12.429 (89%) fecham com `VLST = (PRNET + VLIPI) × (1 + IVA) × int − PRNET × ext` — a conta
+     clássica do ST, partindo do preço **sem ST** (o `PRNET`);
+   - 719 (5%) fecham com a base no custo **com ST** (como o 66632 do tracer, preço não editado:
+     `VLST = C × (1 + IVA) × int − C × ext`, `C = VLULTPCOMPRA`);
+   - ~800 não fecham em nenhuma.
+   Hipótese: a 9815 tem dois caminhos — preço digitado pelo comprador é tratado como **sem ST**
+   (caminho clássico), preço da última compra é usado como veio. **A decidir:** o que o custo
+   digitado no simulador significa.
+   **Comprador (09/12/2026):** na 9815, o preço digitado é **NET e sem ST**; "ele faz cálculo
+   com ST, só que [não] puxa certo, não parece; só na futura faz certo" (sentido a confirmar).
+   Confirma a hipótese dos 89%.
+   **sp48 bloco 4b:** a `PCTABTRIBENT` SP→MG do 66632 tem `PERCIVA`, `PERCALIQINT`,
+   `PERCALIQEXT` e `PERCST` **zerados** (`SITTRIBUT 60`), mas o item 44263 gravou 51,19 / 18 /
+   12. Origem em aberto — sp48 bloco 5 (UF do fornecedor do pré-pedido × fornecedor principal
+   do produto; outras UFs).
+4. ~~Onde guardar o que não tem coluna?~~ **Decidido (Gabriel, 08/12/2026, orientação do
+   gestor e de um comprador):** verba e bonificação **não são gravadas** — quem calcula e grava
+   é o WinThor, na 220, e um processo à parte arriscaria ramificações que não conhecemos. No
+   simulador elas são **só visualização**. No pré-pedido, `BNFDIN`, `BNFDIN_PERC`, `BNFMERC` e
+   `BNFMERC_PERC` ficam zerados (como em todos os pré-pedidos da 9815 desde 2023);
+   `QTPEDIDA` é só a quantidade **comprada**, sem a bonificada; o `PRNET` não desconta verba.
+   Região, cenário e impostos da Reforma também não são gravados.
+5. ~~Quantidade fracionada?~~ **Decidido (Gabriel, 08/12/2026):** o simulador só aceita
+   inteiros, e `QTPEDIDA NUMBER(10,0)` recebe direto. A API confere de novo (inteiro, maior
+   que zero) e recusa o resto, sem arredondar.
+6. **Prazo:** **Decidido (Gabriel, 09/12/2026): quadro ao gravar**, como a 9815 — um por
+   fornecedor (pré-pedido), com a base no topo, a lista de planos da `PCPARCELASC` (código vai
+   em `CODPLPAG`) já marcando o plano do cadastro do fornecedor, o prazo escrito no termo ao
+   lado (aviso se não bater, sem bloquear) e as três observações (`OBS1..OBS3`, até 100
+   caracteres cada). O termo não muda.
+   **`OBS4` (Gabriel, 09/12/2026):** identifica a web — "Simulador web :: Pré-Pedido Nro. N"
+   (a 9815 grava "9815 :: Pré-Pedido Nro. N"). Nada no banco lê a `OBS4`; a diferença de texto
+   vai ao `DIVERGENCIAS.md`.
+   **Permissão (Gabriel, 09/12/2026):** o controle 30 da 9815 é **"Permitir liberar pedido de
+   compra"**, e a web **valida**: a API confere a `PCCONTROI` (rotina 9815, controle 30,
+   `ACESSO = 'S'`) antes de gravar, e a tela mostra o botão bloqueado com o motivo. **A
+   confirmar na homologação:** a 9815 lê o controle 30 ao abrir a lista de pré-pedidos, antes
+   do "Exportar"; não se sabe se ele trava a exportação ou só a liberação de pré-pedidos em
+   `'A'` (posição que a STP gravaria, mas está comentada). **Testado (Gabriel, 09/12/2026,
+   homologação, pré-pedido 44265, usuário sem o controle 30):** a 9815 leu o controle 30 ao
+   abrir a lista e **exportou mesmo assim** — o controle não trava a exportação. Validar na web
+   seria mais rígido que a 9815. **Decidido (Gabriel, 09/12/2026, corrigindo a anterior):**
+   como na 9815, **gravar e exportar não exigem o controle 30**; ele vale **só para liberar**
+   pré-pedido em análise (`'A'`). Hoje não há nenhum em `'A'`, e liberar fica fora desta
+   etapa; quando entrar, exige o controle 30. O mesmo tracer mostrou de
+   novo o `UPDATE pcfornec SET CODPARCELA` ao escolher o prazo (que a web não fará) e
+   `TIPOCALCST = 'N'` no item comum.
+   ~~Troca o padrão do fornecedor?~~ **Decidido (Gabriel, 09/12/2026): não troca** — a web
+   **não** faz o `UPDATE PCFORNEC SET CODPARCELA`, e a `PCFORNEC` sai da lista de gravação
+   (diverge da 9815 de propósito; vai ao `DIVERGENCIAS.md`).
+7. ~~`STP_VALIDA_CAB_PEDIDO_COMPRA`: chamar ou não?~~ **Decidido (Gabriel, 09/12/2026):
+   chamar**, como a 9815, depois do cabeçalho e dos itens. Proposta para a spec: na mesma
+   transação, chamar a STP e reler a `POSICAO`; se continuar `'L'`, exportar; se um dia vier
+   `'A'` (o `UPDATE` hoje comentado), **não** exportar e avisar "em análise" — liberar exige o
+   controle 30.
+8. ~~Editar e cancelar entram já nesta etapa?~~ **Decidido (Gabriel, 09/12/2026): entram, e
+   replicam a 9815.**
+   - **Cancelar** (tracer de 08/12, pré-pedido 44600): `UPDATE tab_pre_pedido_cab SET
+     codfunccancela, dtcancela = SYSDATE, posicao = 'C', motivopos = <motivo>`. Mexe **só no
+     pré-pedido**: a sugestão e o pedido do WinThor o comprador cancela na 220, como hoje. A
+     web mostra o mesmo aviso, exportado ou não: "Pré pedido XXXX cancelado com sucesso.
+     LEMBRE-SE DE CANCELAR NO WINTHOR" (botão OK).
+   - **Editar** (tracer de 08/12, 44599 → 44600): `UPDATE ... SET posicao = 'D'` no antigo,
+     com `COMMIT`, **logo ao clicar**; a 9815 reabre a apuração com os itens, e o novo
+     pré-pedido nasce ao gravar. `D` = "Em digitação", provavelmente (Gabriel).
+     **Na web (Gabriel, 09/12/2026): o antigo só vira `'D'` quando o novo é gravado**, na
+     mesma transação; desistir da edição não mexe no antigo. Diverge da 9815 (que deixa `'D'`
+     sem substituto) → `DIVERGENCIAS.md`.
+     **Como volta ao simulador (Gabriel, 09/12/2026): reconsulta, como a 9815** — abre o
+     simulador filtrado pelo fornecedor e pelas filiais do pré-pedido, consulta com os preços
+     de **hoje** e preenche as quantidades gravadas, pondo os itens no carrinho. Cenário,
+     verba, bonificada e região voltam no padrão (não são gravados). Produto do pré-pedido que
+     não volta na consulta é listado num aviso, nunca descartado calado.
+   - Precisam de uma **lista de pré-pedidos** na web para escolher qual editar ou cancelar
+     (a 9815 tem uma, por período, filiais e posição). **Quem vê (Gabriel, 09/12/2026):
+     como a 9815** — qualquer pré-pedido com ao menos um item numa filial do usuário, de
+     qualquer comprador; as filiais vêm do JWT (`PCLIB` no login), nunca da requisição. Vale
+     para listar, editar e cancelar; cancelar atinge o pré-pedido inteiro.
+9. **Base e ambiente** do primeiro teste.
+10. ~~`QT_SUGERIDA`?~~ **Decidido (Gabriel, 09/12/2026): fica vazia (nula).** O simulador não
+    calcula sugestão de compra; calcular como a 9815 traria a apuração dela (estoque por
+    endereço, validade, movimentação, faturamento, pedidos em aberto, cotas, promoção, dias
+    úteis, `PCAUXPRO`) — projeto à parte. A STP compara com nulo e não marca nada. Diverge da
+    9815 → `DIVERGENCIAS.md`.
+
+**Todas as dúvidas fechadas em 09/12/2026.** Próximo: a spec da gravação, da exportação, da
+lista, do editar e do cancelar, com estas decisões.
+
+Já resolvido, sem pergunta: numeração por `max+1` com nova tentativa no `ORA-00001`;
+cabeçalho e itens numa transação só, gravados no fim e não a cada célula; sem o `DELETE`
+(o pré-pedido nasce novo).
 
 ---
 
