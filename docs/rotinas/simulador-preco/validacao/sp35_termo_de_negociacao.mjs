@@ -104,17 +104,20 @@ eq(
 const f3 = t.fiscal.find((f) => f.cod === "55044");
 eq([f3.pisCofins, f3.cbs, f3.ibs], ["1,65% / 7,60%", "0,900%", "0,100% + 0,000%"], "fiscal 55044");
 eq(t.ufDestino, "MG", "UF de destino da ST: a da filial");
+// Os dois STs (spec 2026-12-10): `st` é o de saída; o de entrada vem do item, e o item de antes dele mostra 0.
+eq([f1.st, f1.stEntrada], ["1,5976", "0,0000"], "fiscal 65118: ST saída e ST entrada (item de antes: 0)");
 
 // ── 4. Resumo (cláusula 5) ──
 const r = Object.fromEntries(t.resumo.map((x) => [x.indicador, x.valor]));
 eq(r["Valor Total Bruto dos Produtos"], "R$ 25.366,95", "bruto");
-eq(r["Total de ST Estimada no Pedido"], "R$ 3.663,05", "ST");
+eq(r["Total de ST de Saída Estimada no Pedido"], "R$ 3.663,05", "ST saída (o vlSt dos itens)");
+eq(r["Total de ST de Entrada Estimada no Pedido"], "R$ 0,00", "ST entrada: itens de antes somam 0");
 eq(r["Total Geral da NF-e (Produtos + ST + IPI)"], "R$ 29.030,00", "NF-e");
 eq(r["Total de Bonificação (em unidades / valor equivalente)"], "50 un / R$ 361,03", "bonificação");
 eq(r["Total de Verbas Comerciais Acordadas"], "R$ 107,54 (Desconto em boleto / NF de débito)", "verbas × (comprada + bonificada)");
 eq(r["Prazo de Pagamento"], "28/42/56 dias", "prazo das condições");
 eq(r["Tipo de Frete e Entrega"], "CIF – 5 dias úteis", "frete das condições");
-eq(t.resumo.length, 8, "8 indicadores");
+eq(t.resumo.length, 9, "9 indicadores (com o ST de entrada, 10/12/2026)");
 
 // ── 5. Local, data e foro ──
 eq(t.localData, "CONTAGEM/MG, 03 de dezembro de 2026.", "local e data por extenso");
@@ -127,7 +130,7 @@ eq(semPartes.fornecedor.razaoSocial, "[ ]", "fornecedor sem parte: [ ]");
 eq(semPartes.localData, "[ ], 03 de dezembro de 2026.", "sem cidade: [ ] no local");
 eq(semPartes.foro, "[ ]", "sem cidade: foro [ ]");
 eq(semPartes.validade, "03/12/2026 a 31/12/2026", "sem condições: validade padrão");
-eq([semPartes.fornecedor.representante, semPartes.resumo[6].valor], ["[ ]", "[ ]"], "representante e prazo em branco");
+eq([semPartes.fornecedor.representante, semPartes.resumo.find((x) => x.indicador === "Prazo de Pagamento")?.valor], ["[ ]", "[ ]"], "representante e prazo em branco");
 
 // ── 7. Regime Simples e dois fornecedores, cada um com o seu número ──
 const doisFornec = adicionarItens(carrinho, [

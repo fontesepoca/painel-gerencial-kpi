@@ -47,6 +47,10 @@ export interface ProdutoSimulado {
   vlIpi: number | null;
   percSt: number | null;
   vlSt: number | null;
+  /** IVA e alíquotas do ST da última entrada (PCEST da filial), para o ST de entrada. */
+  percIva: number | null;
+  percAliqInt: number | null;
+  percAliqExt: number | null;
   percIcmsEnt: number | null;
   percBaseRedEnt: number | null;
   percIcmCusto: number | null;
@@ -153,6 +157,11 @@ export type CampoPercentual =
 export interface AjusteDaLinha {
   /** O preço como foi digitado (texto: é o que volta ao campo). Ausente = preço do SQL. */
   preco?: string;
+  /**
+   * true = o `preco` é NET sem ST (spec 2026-12-10); ausente = custo com ST, como nas simulações
+   * salvas antes de 10/12/2026.
+   */
+  precoNet?: boolean;
   /** Os percentuais trocados no quadro. Ausente ou vazio = os do SQL. */
   percentuais?: Partial<Record<CampoPercentual, number>>;
   /**

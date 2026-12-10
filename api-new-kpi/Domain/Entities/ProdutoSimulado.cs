@@ -26,6 +26,11 @@ public class ProdutoSimulado
     public decimal? VlIpi { get; init; }
     public decimal? PercSt { get; init; }
     public decimal? VlSt { get; init; }
+    /// <summary>IVA e alíquotas interna/externa do ST da última entrada (PCEST da filial; gestor,
+    /// 10/12/2026). O front calcula com eles o ST de entrada (spec 2026-12-10).</summary>
+    public decimal? PercIva { get; init; }
+    public decimal? PercAliqInt { get; init; }
+    public decimal? PercAliqExt { get; init; }
     public decimal? PercIcmsEnt { get; init; }
     public decimal? PercBaseRedEnt { get; init; }
     public decimal? PercIcmCusto { get; init; }

@@ -53,7 +53,10 @@ export interface LinhaFiscal {
   ipi: string;
   icms: string;
   redBase: string;
+  /** O ST de SAÍDA (o `vlSt`), em R$/un. */
   st: string;
+  /** O ST de ENTRADA (spec 2026-12-10), em R$/un; 0 no item que entrou antes dele. */
+  stEntrada: string;
   pisCofins: string;
   cbs: string;
   ibs: string;
@@ -187,6 +190,7 @@ function linhaFiscal(i: ItemDoCarrinho): LinhaFiscal {
     icms: pct(i.percIcmsEnt),
     redBase: pct(i.percBaseRedEnt),
     st: num(i.vlSt, 4),
+    stEntrada: num(i.vlStEntrada ?? 0, 4),
     pisCofins: `${pct(i.perPis)} / ${pct(i.perCofins)}`,
     cbs: pct(i.efetivaCbs, 3),
     ibs: `${pct(i.efetivaIbsUf, 3)} + ${pct(i.efetivaIbsMun, 3)}`,
@@ -255,7 +259,9 @@ export function montarTermos(c: Carrinho, partes: PartesDoTermo | null, comprado
       ufDestino: uf || EM_BRANCO,
       resumo: [
         { indicador: "Valor Total Bruto dos Produtos", valor: reais(totais.totalBruto) },
-        { indicador: "Total de ST Estimada no Pedido", valor: reais(totais.totalSt) },
+        { indicador: "Total de ST de Saída Estimada no Pedido", valor: reais(totais.totalSt) },
+        // O ST de entrada (spec 2026-12-10): detalhado no termo; já está no custo, e não soma na NF-e.
+        { indicador: "Total de ST de Entrada Estimada no Pedido", valor: reais(totais.totalStEntrada) },
         { indicador: "Total Geral da NF-e (Produtos + ST + IPI)", valor: reais(totais.totalNfe) },
         {
           indicador: "Total de Bonificação (em unidades / valor equivalente)",

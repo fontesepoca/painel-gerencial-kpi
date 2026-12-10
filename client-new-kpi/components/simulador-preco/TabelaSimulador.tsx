@@ -20,6 +20,7 @@ import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
 import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/lib/linhaMarcada";
 import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
+import { compraDaLinha, textoDoNet } from "@/lib/stEntrada";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
 import { SeletorDeColunas } from "@/components/simulador-preco/SeletorDeColunas";
@@ -475,10 +476,28 @@ export function TabelaSimulador({
             <th
               className={cn(TH, "col-bloco text-center")}
               style={TH_FUNDO_COMPRA}
-              title="Sem edição, mostra o custo da última compra (VLULTPCOMPRA). Digite um valor para simular outro custo."
+              title="O custo que entra na conta do preço, com o ST de entrada. Sem edição, é o da última compra (VLULTPCOMPRA); com o NET digitado, é NET + ST entrada."
             >
               Custo de compra
-              <span className="block font-normal normal-case tracking-normal">últ. compra ou digitado</span>
+              <span className="block font-normal normal-case tracking-normal">com ST</span>
+            </th>
+            {/* O NET e o ST de entrada (spec 2026-12-10-simulador-custo-net-e-st-entrada; Gabriel, 10/12/2026):
+                o comprador digita o custo NET, sem ST, e o ST de entrada vem da conta da 9815 com o IVA e
+                as alíquotas da última entrada (PCEST). O ST da coluna Preço é o de SAÍDA. */}
+            <th
+              className={cn(TH, "col-interna text-center")}
+              style={TH_FUNDO_COMPRA}
+              title="Custo NET, sem ST. Sem edição: custo da última compra − ST entrada. Digite um valor para simular outro custo."
+            >
+              NET (sem ST)
+              <span className="block font-normal normal-case tracking-normal">calculado ou digitado</span>
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title="ST de entrada por unidade: (1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Não é o ST de saída da coluna Preço."
+            >
+              ST entrada
             </th>
             {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação. Sem quantidades: sem rateio da bonificação.">
@@ -709,7 +728,12 @@ const Linha = memo(function Linha({
   noCarrinho?: boolean;
 }) {
   const novo = modo === "novo";
-  const texto = ajuste?.preco ?? "";
+  // O campo é o NET: numa simulação salva antes, o NET equivalente (revisão final I1).
+  const texto = textoDoNet(p, ajuste);
+  // O custo com ST, o NET e o ST de entrada da linha (spec 2026-12-10): um lugar só decide.
+  // Sem useMemo: o React Compiler memoiza (a regra preserve-manual-memoization recusava o manual).
+  const compra = compraDaLinha(p, ajuste);
+  const netDoSql = compraDaLinha(p, undefined).net;
   const invalido = Number.isNaN(lerPreco(texto));
   const simulado = !novo && linhaSimulada(p, ajuste);
   const trocado = (campo: CampoPercentual) => ajuste?.percentuais?.[campo] !== undefined;
@@ -912,17 +936,52 @@ const Linha = memo(function Linha({
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes1)}</td>
       <td className={cn(TD_NUM, "col-interna text-[var(--text-primary)]")}>{quantidade(p.qtVendMes)}</td>
 
-      {/* ── Compra: o único campo editável da célula (D10) ── */}
+      {/* ── Compra: o custo com ST (só leitura desde 10/12/2026) e o ↺ da linha ── */}
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
+        <div className="flex items-center justify-end gap-1">
+          <span
+            className={cn(
+              "tabular py-1",
+              compra.netDigitado || (simulado && texto !== "") ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]",
+            )}
+          >
+            {formatarValor4(compra.custo)}
+          </span>
+          {/* Fora do Tab (Gabriel, 02/12/2026): desfaz a linha inteira, e não deve ser apertado por
+              engano no meio da digitação. Pelo mouse continua; o Esc no NET limpa o NET. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onRedefinir(chave)}
+            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
+            aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
+            className={cn(
+              FOCO,
+              // `nao-imprime`: o ↺/✕ é controle, não valor (impressão da grade, 07/12/2026).
+              "nao-imprime grid size-6 place-items-center text-[var(--text-muted)] hover:bg-[var(--surface-3)]",
+              novo ? "hover:text-[var(--negative)]" : "hover:text-[var(--text-primary)]",
+              !novo && !temAjuste && "invisible",
+            )}
+          >
+            {novo ? "✕" : "↺"}
+          </button>
+        </div>
+        {/* D13: sem última compra o SQL entra com zero, e não com o custo de reposição. */}
+        {!novo && !invalido && p.vlUltPCompra === 0 && !simulado && (
+          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
+        )}
+      </td>
+      {/* ── O NET sem ST: o campo editável do custo (D10; NET desde 10/12/2026) ── */}
+      <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-center gap-1">
           {novo ? (
-            <span className="tabular py-1">{formatarValor4(p.vlUltPCompra ?? 0)}</span>
+            <span className="tabular py-1">{formatarValor4(compra.net)}</span>
           ) : (
             <input
-              aria-label={`Custo de compra do produto ${p.codProd}`}
+              aria-label={`Custo NET (sem ST) do produto ${p.codProd}`}
               inputMode="decimal"
               value={texto}
-              placeholder={p.vlUltPCompra === null ? "" : formatarValor4(p.vlUltPCompra)}
+              placeholder={formatarValor4(netDoSql)}
               data-campo-preco
               data-campo="custoCompra"
               onChange={(e) => onPreco(chave, e.target.value)}
@@ -947,32 +1006,14 @@ const Linha = memo(function Linha({
               )}
             />
           )}
-          {/* Fora do Tab (Gabriel, 02/12/2026): desfaz a linha inteira, e não deve ser apertado por
-              engano no meio da digitação. Pelo mouse continua; o Esc no custo limpa o custo. */}
-          <button
-            type="button"
-            tabIndex={-1}
-            onClick={() => onRedefinir(chave)}
-            title={novo ? "Remover este produto novo" : "Voltar a linha ao SQL: preço, percentuais, ST e campos da Reforma"}
-            aria-label={novo ? `Remover o produto novo ${p.descricao}` : `Voltar o produto ${p.codProd} ao SQL`}
-            className={cn(
-              FOCO,
-              // `nao-imprime`: o ↺/✕ é controle, não valor (impressão da grade, 07/12/2026).
-              "nao-imprime grid size-6 place-items-center text-[var(--text-muted)] hover:bg-[var(--surface-3)]",
-              novo ? "hover:text-[var(--negative)]" : "hover:text-[var(--text-primary)]",
-              !novo && !temAjuste && "invisible",
-            )}
-          >
-            {novo ? "✕" : "↺"}
-          </button>
         </div>
         {invalido && (
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Custo inválido</div>
         )}
-        {/* D13: sem última compra o SQL entra com zero, e não com o custo de reposição. */}
-        {!novo && !invalido && p.vlUltPCompra === 0 && !simulado && (
-          <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
-        )}
+      </td>
+      {/* ── O ST de entrada, só leitura ── */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
+        {formatarValor4(compra.stEntrada)}
       </td>
       {/* Qtd. negociada, qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel,
           02/12/2026; a verba % e a base desde 03/12/2026). Produto novo: vazio. */}
@@ -1320,8 +1361,11 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {soma(t.qtVendMes2)}
       {soma(t.qtVendMes1)}
       {soma(t.qtVendMes)}
-      {/* Compra (7): custo vazio, negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
+      {/* Compra (9): custo, NET e ST entrada vazios (10/12/2026), negociada, bonificada; verba %, base,
+          verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}

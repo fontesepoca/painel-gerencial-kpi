@@ -12,6 +12,7 @@ import {
   somar,
   subtrair,
 } from "@/lib/decimalExato";
+import { compraDaLinha } from "@/lib/stEntrada";
 import type {
   AjusteDaLinha,
   CamposDaReforma,
@@ -241,10 +242,12 @@ export function percentuaisEfetivos(p: ProdutoSimulado, ajuste: AjusteDaLinha | 
   return { ...percentuaisDe(p), ...ajuste?.percentuais };
 }
 
-/** O preço que vale numa linha: o digitado, se for válido; senão, o do SQL. */
+/**
+ * O custo que vale na conta do preço de uma linha: o do SQL; o digitado antigo (custo com ST); ou,
+ * com o NET digitado, NET + ST de entrada (spec 2026-12-10). Quem decide é {@link compraDaLinha}.
+ */
 export function precoEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): number {
-  const digitado = lerPreco(ajuste?.preco ?? "");
-  return digitado === null || Number.isNaN(digitado) ? (p.vlUltPCompra ?? 0) : digitado;
+  return compraDaLinha(p, ajuste).custo;
 }
 
 /**
@@ -388,14 +391,17 @@ export function stEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined)
 }
 
 /**
- * A linha está simulada — o preço digitado difere do SQL, algum percentual foi trocado, o ST
+ * A linha está simulada — o preço (ou o NET) digitado difere do SQL, algum percentual foi trocado, o ST
  * digitado difere do ST do SQL, ou algum campo da Reforma saiu do padrão.
  */
 export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): boolean {
   if (!ajuste) return false;
   const percentuais = Object.keys(ajuste.percentuais ?? {}).length > 0;
-  const digitado = lerPreco(ajuste.preco ?? "");
-  const preco = digitado !== null && !Number.isNaN(digitado) && digitado !== p.vlUltPCompra;
+  const compra = compraDaLinha(p, ajuste);
+  // NET digitado: simula se difere do NET calculado do SQL; o digitado antigo, se difere do custo.
+  const preco = compra.netDigitado
+    ? compra.net !== compraDaLinha(p, undefined).net
+    : compra.custo !== (p.vlUltPCompra ?? 0);
   const st = ajuste.st !== undefined && ajuste.st !== (p.vlSt ?? 0);
   return percentuais || preco || st || !reformaPadrao(ajuste.reforma);
 }
@@ -438,6 +444,10 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     tipoImposto: null,
     percIpi: n.percentuais.percIpi,
     percSt: 0,
+    // Sem última entrada: sem ST de entrada.
+    percIva: null,
+    percAliqInt: null,
+    percAliqExt: null,
     percIcmsEnt: n.percentuais.percIcmsEnt,
     percBaseRedEnt: n.percentuais.percBaseRedEnt,
     perPisEnt: n.percentuais.perPis,

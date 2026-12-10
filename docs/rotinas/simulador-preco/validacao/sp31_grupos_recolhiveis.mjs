@@ -33,11 +33,12 @@ const nenhum = new Set();
 // e a base entrarem na Compra, 03/12/2026), no meio do grupo.
 eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["identificacao", "estoque", "vendas", "compra", "entrada", "custo", "saida", "preco", "reforma"],
   "os nove grupos, na ordem: todos menos o Produto");
-// O 🛒 da linha entrou no fim da Compra (03/12/2026): tudo depois dela andou 1 posição.
-eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 4], [11, 4], [15, 7], [22, 6], [28, 3], [31, 6], [37, 2], [39, 7]],
-  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–10, Vendas 11–14, Compra 15–21 (com verba %, base e o 🛒), Entrada 22–27, Custo 28–30, Saída 31–36, Preço 37–38, Reforma 39–45");
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", "ultima", "ultima", "primeira", "ultima", "ultima", "ultima", "ultima", 43],
-  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; a Reforma com o GROSS (43); os outros com a última");
+// O 🛒 da linha entrou no fim da Compra (03/12/2026): tudo depois dela andou 1 posição. O NET (sem ST)
+// e o ST entrada entraram depois do custo (10/12/2026, spec 2026-12-10): tudo depois andou mais 2.
+eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 4], [11, 4], [15, 9], [24, 6], [30, 3], [33, 6], [39, 2], [41, 7]],
+  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–10, Vendas 11–14, Compra 15–23 (com NET, ST entrada, verba %, base e o 🛒), Entrada 24–29, Custo 30–32, Saída 33–38, Preço 39–40, Reforma 41–47");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", "ultima", "ultima", "primeira", "ultima", "ultima", "ultima", "ultima", 45],
+  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; a Reforma com o GROSS (45); os outros com a última");
 // O "+/−" de todos, ao lado do botão de colunas (Gabriel, 03/12/2026): tudo aberto → encolhe todos;
 // qualquer um encolhido → abre todos.
 eq([...alternarTodos(new Set())].sort(), GRUPOS_RECOLHIVEIS.map((g) => g.id).sort(), "tudo aberto: encolhe os nove");

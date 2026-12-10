@@ -1,5 +1,6 @@
 import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar, subtrair, type Decimal } from "@/lib/decimalExato";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
+import type { CompraDaLinha } from "@/lib/stEntrada";
 import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
 import type { CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
 
@@ -81,6 +82,18 @@ export interface ItemDoCarrinho {
    * de antes não o têm.
    */
   verbaPassaDoCusto?: boolean;
+  /**
+   * O ST de ENTRADA e o que vem com ele (spec 2026-12-10-simulador-custo-net-e-st-entrada): o NET sem
+   * ST, o ST de entrada em R$ por unidade comprada, e o IVA e as alíquotas da última entrada (PCEST)
+   * de onde ele saiu. O `vlSt` acima é o de SAÍDA. Opcionais, como o `icmsUnit`: um item que entrou
+   * antes de 10/12/2026 não os tem, e soma 0 de ST de entrada. (`custoSemSt`, e não `custoNet`: esse
+   * nome já é o custo líquido da Reforma.)
+   */
+  custoSemSt?: number;
+  vlStEntrada?: number;
+  percIva?: number;
+  percAliqInt?: number;
+  percAliqExt?: number;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -120,8 +133,10 @@ export interface EntradaDoItem {
     ProdutoSimulado,
     | "codFilial" | "codProd" | "descricao" | "ncm" | "cst" | "cClassTrib" | "codFornec" | "fornecedor"
     | "simplesNacional" | "percIpi" | "percIcmsEnt" | "percBaseRedEnt" | "perPisEnt" | "perCofinsEnt"
-    | "percFreteFobEnt"
+    | "percFreteFobEnt" | "percIva" | "percAliqInt" | "percAliqExt"
   > & { numRegiao?: number | null };
+  /** O NET e o ST de entrada que a linha mostra (`compraDaLinha`, spec 2026-12-10). */
+  compra: Pick<CompraDaLinha, "net" | "stEntrada">;
   campos: CamposDaReforma | undefined;
   linha: Pick<LinhaCalculada, "vlUltPCompra" | "vlIpi" | "vlSt" | "vlPisEnt" | "vlCofinsEnt">;
   /**
@@ -181,6 +196,11 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     efetivaIbsUf: n0(r.efetivaIbsUf),
     efetivaIbsMun: n0(r.efetivaIbsMun),
     custoNet: n0(r.custoNet),
+    custoSemSt: n0(e.compra.net),
+    vlStEntrada: n0(e.compra.stEntrada),
+    percIva: n0(p.percIva),
+    percAliqInt: n0(p.percAliqInt),
+    percAliqExt: n0(p.percAliqExt),
     ...(r.verbaPassaDoCusto ? { verbaPassaDoCusto: true } : {}),
     creditoUnit: paraNumero(
       [r.creditoIcms, r.creditoPisCofins, r.creditoCbs, r.creditoIbs].reduce<Decimal>((s, v) => somar(s, de(n0(v))), ZERO),
@@ -356,7 +376,10 @@ export interface TotaisDoTermo {
   qtdComprada: number;
   qtdBonificada: number;
   totalBruto: number;
+  /** O ST de SAÍDA (o `vlSt` dos itens): é ele que entra no total da NF-e, como antes. */
   totalSt: number;
+  /** O ST de ENTRADA (spec 2026-12-10): mostrado e detalhado; não muda o total da NF-e. */
+  totalStEntrada: number;
   totalIpi: number;
   totalNfe: number;
   bonificacaoValor: number;
@@ -375,6 +398,7 @@ export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
   let bonificada = ZERO;
   let bruto = ZERO;
   let st = ZERO;
+  let stEntrada = ZERO;
   let ipi = ZERO;
   let bonificacao = ZERO;
   let verbas = ZERO;
@@ -387,6 +411,7 @@ export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
     bonificada = somar(bonificada, qb);
     bruto = somar(bruto, multiplicar(qc, de(n0(i.custoCompra))));
     st = somar(st, multiplicar(qc, de(n0(i.vlSt))));
+    stEntrada = somar(stEntrada, multiplicar(qc, de(n0(i.vlStEntrada))));
     ipi = somar(ipi, multiplicar(qc, de(n0(i.vlIpi))));
     bonificacao = somar(bonificacao, multiplicar(qb, de(n0(i.custoCompra))));
     verbas = somar(verbas, multiplicar(media, de(n0(i.verbaUnit))));
@@ -398,6 +423,7 @@ export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
     qtdBonificada: paraNumero(bonificada),
     totalBruto: paraNumero(bruto),
     totalSt: paraNumero(st),
+    totalStEntrada: paraNumero(stEntrada),
     totalIpi: paraNumero(ipi),
     totalNfe: paraNumero(somar(somar(bruto, st), ipi)),
     bonificacaoValor: paraNumero(bonificacao),
@@ -519,6 +545,8 @@ const CAMPOS_NUMERICOS = [
   "percIpi", "vlIpi", "percIcmsEnt", "percBaseRedEnt", "vlSt", "perPis", "perCofins", "efetivaCbs",
   "efetivaIbsUf", "efetivaIbsMun", "custoNet", "creditoUnit",
 ] as const;
+/** Numéricos que um item de antes pode não ter; quando há, têm de ser número. */
+const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
 /** A forma mínima de um item guardado: o que as telas leem sem conferir. */
@@ -528,6 +556,7 @@ function itemValido(x: unknown): x is ItemDoCarrinho {
   const cenario = i.cenario as { id?: unknown; rotulo?: unknown } | null | undefined;
   return (
     CAMPOS_NUMERICOS.every((k) => typeof i[k] === "number" && Number.isFinite(i[k])) &&
+    CAMPOS_NUMERICOS_OPCIONAIS.every((k) => i[k] === undefined || (typeof i[k] === "number" && Number.isFinite(i[k]))) &&
     CAMPOS_DE_TEXTO.every((k) => typeof i[k] === "string") &&
     typeof cenario === "object" && cenario !== null && typeof cenario.id === "string" && typeof cenario.rotulo === "string" &&
     (i.codFornec === null || typeof i.codFornec === "number") &&

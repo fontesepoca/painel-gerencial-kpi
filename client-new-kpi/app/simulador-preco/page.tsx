@@ -466,7 +466,11 @@ export default function SimuladorPrecoPage() {
   // Estáveis: as linhas são `memo`, e uma função nova a cada render as redesenharia todas.
   const mudarPreco = useCallback(
     (chave: string, texto: string) =>
-      ajustar(chave, (a) => ({ ...a, preco: texto === "" ? undefined : texto })),
+      // O campo da grade é o NET sem ST desde 10/12/2026 (spec 2026-12-10): `precoNet` marca isso.
+      // Vazio volta ao SQL e tira a marca junto.
+      ajustar(chave, (a) =>
+        texto === "" ? { ...a, preco: undefined, precoNet: undefined } : { ...a, preco: texto, precoNet: true },
+      ),
     [ajustar],
   );
   const redefinir = useCallback((chave: string) => ajustar(chave, () => undefined), [ajustar]);

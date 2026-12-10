@@ -126,3 +126,52 @@ SELECT TO_CHAR(tp.numregiao) AS numregiao,
   LEFT JOIN pctribut tr ON tr.codst = tp.codst
  WHERE tp.codprod = 66632
  ORDER BY tp.numregiao;
+
+
+-- ── 7. JÁ EXISTE UMA COLUNA DE ST DE ENTRADA? (10/12/2026) ──────────────────
+-- Gabriel: "o ST de entrada creio que já é uma coluna atual do banco". HOMOLOGAÇÃO. Só SELECT.
+
+-- 7a. Colunas com "ST" no nome nas tabelas que o simulador já lê.
+SELECT table_name, column_name, data_type
+  FROM all_tab_columns
+ WHERE owner = 'EPOCA'
+   AND table_name IN ('PCEST', 'PCPRODFILIAL', 'PCTABPR', 'PCPRODUT', 'PCTABTRIBENT')
+   AND (column_name LIKE '%ST%' AND column_name NOT LIKE '%CUST%' AND column_name NOT LIKE '%EST%'
+        OR column_name LIKE '%SUBST%' OR column_name LIKE '%ESTENT%')
+ ORDER BY table_name, column_name;
+
+-- 7b. A linha do PCEST do 66632 na filial 7 inteira, para achar o 3,404 (ou parecido).
+SELECT DBMS_LOB.SUBSTR(JSON_OBJECT(e.* RETURNING CLOB), 4000, 1)    AS parte1,
+       DBMS_LOB.SUBSTR(JSON_OBJECT(e.* RETURNING CLOB), 4000, 4001) AS parte2
+  FROM pcest e
+ WHERE e.codprod = 66632
+   AND e.codfilial = '7';
+
+
+-- ── 8. ST DA ÚLTIMA ENTRADA NO PCEST × FIGURA DA REGIÃO (10/12/2026) ────────
+-- O gestor validou: PCEST.IVAULTENT, ALIQICMS1ULTENT, ALIQICMS2ULTENT e VLSTULTENT (65120, F25),
+-- com %ST = (1 + IVA) × int − ext e ST = VLULTPCOMPRA × %ST (4,420719 × 27,68% = 1,223655).
+-- Compara com a figura de saída da região (PCTABPR.CODST → PCTRIBUT), que a 9815 gravou no 44263.
+-- HOMOLOGAÇÃO. Só SELECT.
+SELECT TO_CHAR(e.codprod) AS codprod, TO_CHAR(e.codfilial) AS filial,
+       TO_CHAR(NVL(e.vlultpcompra, 0))    AS vlultpcompra,
+       TO_CHAR(NVL(e.ivaultent, 0))       AS ivaultent,
+       TO_CHAR(NVL(e.aliqicms1ultent, 0)) AS aliqint_ultent,
+       TO_CHAR(NVL(e.aliqicms2ultent, 0)) AS aliqext_ultent,
+       TO_CHAR(NVL(e.vlstultent, 0))      AS vlstultent,
+       TO_CHAR(ROUND(NVL(e.vlultpcompra,0) * ((1 + NVL(e.ivaultent,0)/100) * NVL(e.aliqicms1ultent,0)/100
+                                             - NVL(e.aliqicms2ultent,0)/100), 6)) AS st_pela_formula,
+       NVL(TO_CHAR(e.dtultent, 'DD/MM/YYYY'), '-') AS dtultent
+  FROM pcest e
+ WHERE (e.codprod = 66632 AND e.codfilial = '7')
+    OR (e.codprod = 65120 AND e.codfilial = '25')
+    OR (e.codprod = 35728 AND e.codfilial = '7');
+
+-- 8b. Em quantos produtos o VLSTULTENT fecha com a fórmula sobre o VLULTPCOMPRA (dif. < 1 centavo)?
+SELECT COUNT(*) AS com_st,
+       SUM(CASE WHEN ABS(vlstultent - vlultpcompra * ((1 + NVL(ivaultent,0)/100) * NVL(aliqicms1ultent,0)/100
+                                                     - NVL(aliqicms2ultent,0)/100)) < 0.01
+                THEN 1 ELSE 0 END) AS fecha_sobre_vlultpcompra
+  FROM pcest
+ WHERE NVL(vlstultent, 0) > 0
+   AND NVL(vlultpcompra, 0) > 0;

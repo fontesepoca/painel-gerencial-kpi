@@ -1169,6 +1169,90 @@ Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026
 
   Sem login, só foi conferido que as regras de papel estão carregadas no CSS.
 
+## Custo NET sem ST e ST de entrada (10/12/2026)
+
+Etapa 1 da pré-compra. Spec `docs/superpowers/specs/2026-12-10-simulador-custo-net-e-st-entrada-design.md`,
+plano `docs/superpowers/plans/2026-12-10-simulador-custo-net-e-st-entrada.md`.
+
+**Decisões do gestor (10/12/2026, via Gabriel):**
+- as alíquotas do ST de entrada vêm do `PCEST` da filial, da última entrada: `IVAULTENT`,
+  `ALIQICMS1ULTENT` e `ALIQICMS2ULTENT`;
+- o `VLULTPCOMPRA` já tem o ST dentro: "a 9815 parte do custo já com ST, por isso ela retira".
+
+**A conta.** Ela fica num lugar só, `compraDaLinha` em `client-new-kpi/lib/stEntrada.ts`.
+
+| | ST de entrada | NET | Custo da conta do preço |
+|---|---|---|---|
+| Não digitado (`C` = `VLULTPCOMPRA`) | `C × (1 + IVA) × int − C × ext` | `C − ST` | `C`, como antes |
+| NET digitado (`N`) | `(N + IPI) × (1 + IVA) × int − N × ext` | `N` | `N + ST` |
+
+Prova, sp49: o 65120 da F25 dá ST 1,223655, igual ao do gestor, e NET 3,197064.
+
+**O que mudou:**
+- **API:** a consulta traz `PERCIVA`, `PERCALIQINT` e `PERCALIQEXT` do `PCEST E` que já estava no
+  FROM. No sp5 é a adaptação A13, e as três colunas entram também no `ROW_NUMBER` da `ConsultaPaginada`
+  (sp15).
+- **Grade, grupo Compra (9 colunas):**
+  - "Custo de compra" passa a ser só leitura e mostra o custo com ST;
+  - "NET (sem ST)" é o campo digitável;
+  - "ST entrada" é só leitura.
+  - Tudo depois da Compra andou 2 posições: `GRUPOS_DA_GRADE`, `GRUPOS_RECOLHIVEIS` e as faixas do
+    `globals.css` (sp31, sp32).
+  - Encolhido, o grupo fica com o custo, como a spec pede.
+- **Quadro do produto:**
+  - o campo do custo passa a ser "Custo NET (sem ST)";
+  - ao lado dele aparecem, só leitura, "ST entrada" e "Custo c/ ST";
+  - o ST editável passa a se chamar "ST saída".
+- **Carrinho e termo:**
+  - o item guarda `custoSemSt`, `vlStEntrada`, `percIva`, `percAliqInt` e `percAliqExt`, opcionais
+    como o `icmsUnit`, então o item de antes soma 0;
+  - os totais ganham `totalStEntrada`, e o `totalNfe` não muda;
+  - no carrinho: "ST entrada (no custo)" e "+ ST saída";
+  - no termo: as colunas "ST saída" e "ST entrada" por item, e os dois totais no resumo (sp34, sp35, sp49).
+
+**Rulings da execução (o que o plano não previa ou dizia diferente):**
+- *O campo digitável.* A coluna do custo era o próprio campo, e o plano pedia que ela mostrasse o
+  custo com ST **e** recebesse o NET. Segui o desenho da spec: o custo é só leitura, e o NET é o
+  campo. Encolhido, o grupo fica com o custo e o campo some, como a spec diz. Se o comprador digitar
+  com o grupo encolhido, trocar o `fica` da Compra para 16.
+- *O mesmo NET do SQL é a linha do SQL.* Com IPI, `N + ST(N)` não volta ao `C`, porque as duas
+  contas da 9815 não se desfazem uma na outra. Sem esse ajuste, abrir o quadro e confirmar sem mexer
+  mudaria o preço.
+- *Simulação salva antes,* com `preco` e sem `precoNet`: na grade, o digitado continua sendo o
+  custo com ST, com os mesmos preços. No quadro, o campo abre com o NET equivalente, e confirmar
+  grava o NET. Com IPI o custo muda um pouco, pela mesma razão do item anterior.
+- *`custoSemSt`, e não `custoNet`, no item:* `custoNet` já é o custo líquido da Reforma.
+- *Os campos novos do item são opcionais,* e o `lerCarrinho` não os inventa: um item antigo abre
+  igual e soma 0.
+- *O ST de entrada no carrinho não soma no total a pagar,* porque já está no custo e, portanto, no
+  bruto. O termo mudou de texto: "Total de ST de Saída/Entrada Estimada no Pedido".
+
+**Revisão final (revisor novo, 10/12/2026), corrigida com teste no sp49 (RED → GREEN):**
+- C1: o quadro quebrava enquanto o IPI estava sendo digitado ("6,", que vira NaN); agora vale o IPI
+  do SQL até o campo ficar válido.
+- C2: a linha "Total · N filiais" tinha 45 células, e não 47; ganhou as do NET e do ST entrada. O
+  sp49 agora conta as células dela contra o catálogo.
+- I1: numa simulação salva antes, o campo NET da grade mostrava o custo com ST. Agora mostra o NET
+  equivalente (`textoDoNet`), como o quadro.
+- I3: entrada no `DIVERGENCIAS.md`.
+
+**Ficaram para depois:**
+- (I2) com a Compra encolhida, o campo NET some. A spec diz "encolhido: só o custo", e a decisão é
+  do Gabriel.
+- (minor) um item antigo do carrinho mostra ST entrada 0,0000, e não "—".
+- (minor) o placeholder do NET tem 4 casas e o NET do SQL tem 6: redigitar o que aparece simula a linha.
+- (minor) `N + ST` não é arredondado quando o NET digitado tem mais de 6 casas.
+- (minor) um NET do SQL negativo (com `(1 + IVA) × int − ext > 1`) trava o Confirmar do quadro.
+- (minor) só com o IPI trocado e o mesmo NET do SQL, a linha fica no SQL; mudar o NET em 0,000001 faz
+  o custo pular.
+
+**Falta:**
+- a conferência no navegador, logado, depois de reiniciar a API: o 65120 F25 mostra custo
+  4,4207, NET 3,1971 e ST entrada 1,2237, nos dois temas;
+- a resposta da API para o 65120 F25: `percIva 58.72`, `percAliqInt 25`, `percAliqExt 12`;
+- ~~a entrada no `DIVERGENCIAS.md`~~: feita, divergência 1 de [DIVERGENCIAS.md](DIVERGENCIAS.md);
+- a conta do ST na API, na gravação (etapa 2).
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
@@ -1185,6 +1269,27 @@ Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026
       (como a sp7 fez para o EDI) e atualizar a AUTENTICACAO.md e o SCHEMA_BANCO.md da plataforma.
 - [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
+- [ ] **Custo digitado = NET sem ST e coluna de ST de entrada (Gabriel, 10/12/2026).** Hoje o custo
+      digitado substitui o `VLULTPCOMPRA` (com ST) e a grade só mostra o ST de saída
+      (`PCTABPR.VLST`). Passa a valer como na 9815: o digitado é NET sem ST, e a simulação ganha o
+      ST de entrada, calculado pela figura da região (`PCTRIBUT`: `IVA`, `ALIQICMS1`, `ALIQICMS2`).
+      Fórmulas e medição em [SCHEMA_BANCO.md](SCHEMA_BANCO.md) (dúvida 3, sp48). Entra na spec da
+      gravação do pré-pedido.
+      **Resolvido (gestor, 10/12/2026):** as alíquotas vêm do `PCEST` (`IVAULTENT`, `ALIQICMS1ULTENT`,
+      `ALIQICMS2ULTENT`), não da figura da região. O `VLSTULTENT` pronto não serve: só 26% fecha com a
+      fórmula (sp48, 8b). Implementado no front; falta conferir no navegador (seção "Custo NET sem ST e
+      ST de entrada").
+- [x] **ST de entrada e de saída no carrinho e no termo (Gabriel, 10/12/2026):** confirmado — os
+      **dois** ficam registrados e detalhados (por item e no total). Entrada (3,404 no 66632 F7, conta
+      da 9815) e saída (`PCTABPR.VLST`, 3,581) são números diferentes e ambos necessários.
+- [ ] **Avaliar tirar o "Salvar simulação" (Gabriel, 10/12/2026):** "com a opção de pré-pedido, a
+      opção de Salvar simulação não vai ser tão necessária, desde que apliquemos a opção Consultar
+      pré-pedido, conforme a rotina atual 9815 faz". Decidir depois das etapas 2 (lista) e 4
+      (editar = reabrir no simulador). Também tira dado do navegador (pendência do Dev). Até lá, a
+      etapa 1 mantém as simulações salvas com os mesmos números (marca `precoNet`).
+- [ ] **A conferir:** `totaisDoTermo` (`lib/carrinho.ts`) faz `totalNfe = bruto + ST + IPI` com o ST
+      de saída, e o `bruto` usa o custo de compra, que já tem o ST de entrada dentro
+      (`VLULTPCOMPRA`). Ver se o ST não está somado duas vezes no total da NF-e.
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).
 - [x] **Bonificação e verbas são digitadas na tela** (D7).

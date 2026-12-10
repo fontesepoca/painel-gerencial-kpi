@@ -27,6 +27,7 @@ import {
   trocarTotais,
   type ResumoDaFamilia,
 } from "@/lib/totaisDaNegociacao";
+import { compraDaLinha } from "@/lib/stEntrada";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -127,7 +128,8 @@ export function QuadroSimulacao(props: Props) {
   const [referencia] = useState<{ preco: number | null; percentuais: PercentuaisDaLinha; st: number }>(() => {
     if (props.modo === "existente") {
       return {
-        preco: props.produto.vlUltPCompra,
+        // O campo do custo é o NET sem ST desde 10/12/2026 (spec 2026-12-10): a referência é o NET do SQL.
+        preco: compraDaLinha(props.produto, undefined).net,
         percentuais: percentuaisDe(props.produto),
         st: props.produto.vlSt ?? 0,
       };
@@ -152,7 +154,7 @@ export function QuadroSimulacao(props: Props) {
     props.modo === "novo" ? filialInicialDoNovo(props.inicial?.codFilial, props.filiais ?? []) : "",
   );
   const [preco, setPreco] = useState(() => {
-    if (props.modo === "existente") return paraCampo(precoEfetivo(props.produto, props.ajuste));
+    if (props.modo === "existente") return paraCampo(compraDaLinha(props.produto, props.ajuste).net);
     return props.inicial ? paraCampo(props.inicial.preco) : "";
   });
   // O ST em R$ (SQL v2, decisão V2): do quadro anterior, do ajuste, ou do SQL.
@@ -228,7 +230,15 @@ export function QuadroSimulacao(props: Props) {
   const stLido = lerPreco(st);
   const stInvalido = Number.isNaN(stLido);
   const stUsado = stLido === null || stInvalido ? referencia.st : stLido;
-  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(precoUsado, lidos, stUsado) : null;
+  // O custo da conta: no produto do cadastro, o NET digitado + ST de entrada (com o IPI do quadro), ou
+  // o do SQL quando o NET é o do SQL ou está vazio — a mesma regra da grade (compraDaLinha). No produto
+  // novo, o digitado, sem ST de entrada.
+  const compra =
+    props.modo === "existente"
+      ? compraDaLinha(props.produto, { preco, precoNet: true, percentuais: { percIpi: lidos.percIpi } })
+      : null;
+  const custoUsado = compra?.custo ?? precoUsado;
+  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado) : null;
 
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);
@@ -300,7 +310,10 @@ export function QuadroSimulacao(props: Props) {
       ),
     );
     const ajuste: AjusteDaLinha = {};
-    if (precoUsado !== referencia.preco) ajuste.preco = preco;
+    if (precoUsado !== referencia.preco) {
+      ajuste.preco = preco;
+      ajuste.precoNet = true;
+    }
     if (Object.keys(trocados).length > 0) ajuste.percentuais = trocados;
     if (stUsado !== referencia.st) ajuste.st = stUsado;
     // Só os campos fora do padrão; todos no padrão = sem `reforma` (nunca se guarda uma
@@ -353,6 +366,8 @@ export function QuadroSimulacao(props: Props) {
       linha: r,
       // Os percentuais digitados no quadro: os mesmos do `r` (revisão final, I1).
       percentuais: lidos,
+      // O NET e o ST de entrada do quadro (spec 2026-12-10); `compra` só é nula no produto novo.
+      compra: compra ?? { net: custoUsado, stEntrada: 0 },
       reforma: reformaDoQuadro,
       campos: camposQueValem,
       cenario: carrinho.cenario,
@@ -378,8 +393,9 @@ export function QuadroSimulacao(props: Props) {
   // (Gabriel, 30/11/2026: quadro sem rolagem — no produto do cadastro eles vão em grupos.)
   const campoPreco = (className?: string) => (
     <Campo
-      rotulo="Custo (R$)"
-      rotuloCompleto="Custo de compra (R$)"
+      rotulo={p ? "NET s/ ST (R$)" : "Custo (R$)"}
+      rotuloCompleto={p ? "Custo NET (sem ST) (R$)" : "Custo de compra (R$)"}
+      info={p ? "O custo sem ST. O ST de entrada vem da última entrada (PCEST) e entra no custo da conta." : undefined}
       className={className}
       erro={precoInvalido ? "Custo inválido." : faltaPreco ? "Informe o custo." : undefined}
       alterado={p !== null && !precoInvalido && precoUsado !== referencia.preco}
@@ -398,10 +414,27 @@ export function QuadroSimulacao(props: Props) {
     </Campo>
   );
 
-  // O ST ao lado do preço: os dois em R$.
+  // O custo com ST e o ST de entrada, só leitura, ao lado do NET (spec 2026-12-10).
+  const camposDaEntrada = (className?: string) =>
+    compra === null ? null : (
+      <>
+        <Campo rotulo="ST entrada (R$)" className={className} info="(1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Não é o ST de saída.">
+          {(id) => (
+            <input id={id} readOnly tabIndex={-1} value={formatarValor4(compra.stEntrada)} className={cn(campo(false, false), "tabular text-right text-[var(--text-secondary)]")} />
+          )}
+        </Campo>
+        <Campo rotulo="Custo c/ ST (R$)" rotuloCompleto="Custo de compra com ST (R$)" className={className} info="NET + ST entrada: o custo que entra na conta do preço.">
+          {(id) => (
+            <input id={id} readOnly tabIndex={-1} value={formatarValor4(compra.custo)} className={cn(campo(false, false), "tabular text-right text-[var(--text-secondary)]")} />
+          )}
+        </Campo>
+      </>
+    );
+
+  // O ST ao lado do preço: os dois em R$. É o ST de SAÍDA (o VLST da tabela de preço).
   const campoSt = (className?: string) => (
     <Campo
-      rotulo="ST (R$)"
+      rotulo="ST saída (R$)"
       className={className}
       info="O VLST da tabela de preço. Não depende do custo de compra; entra só no preço final."
       erro={stInvalido ? "Valor inválido." : undefined}
@@ -731,6 +764,7 @@ export function QuadroSimulacao(props: Props) {
               <LinhaDeCampos nome="Entrada" cor="entrada">
                 <Grupo nome="Compra" cor="compra">
                   {campoPreco()}
+                  {camposDaEntrada()}
                 </Grupo>
                 <Grupo nome="Entrada" cor="entrada">
                   {camposPct.percIpi}

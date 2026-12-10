@@ -260,6 +260,13 @@ Tiradas uma por vez, antes da spec.
 que a 220 faz com ela é do WinThor e não é medido. O prazo segue a 9815 como ela é: `CODPLPAG`
 no pré-pedido e, se o Gabriel decidir copiar, o `PCFORNEC.CODPARCELA`.
 
+**Tabelas do WinThor com escrita (Gabriel, 10/12/2026):** só a `PCSUGESTAOCOMPRAC` e a
+`PCSUGESTAOCOMPRAI`, e só com os comandos que a 9815 usa nelas (o `DELETE` da limpeza e os dois
+`INSERT`). Toda outra `PC*` continua só leitura — inclusive a `PCFORNEC`, que a 9815 altera e
+nós não. Fora do WinThor: `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM` e a chamada da
+`STP_VALIDA_CAB_PEDIDO_COMPRA` (do EPCTI). A gravação segue na `feat/calculadora-preco-rtc`,
+sem esperar a `config/api-security`.
+
 **Ambiente (Gabriel, 08/12/2026):** a gravação **não roda em produção**. Os testes gravam só na
 base de homologação; antes de mexer no código da gravação, o Gabriel troca as bases.
 
@@ -339,6 +346,41 @@ mostrou por quê, e o Gabriel corrigiu: `GRANT SELECT` em `PCTRIBUTACAO` e
    `PERCALIQEXT` e `PERCST` **zerados** (`SITTRIBUT 60`), mas o item 44263 gravou 51,19 / 18 /
    12. Origem em aberto — sp48 bloco 5 (UF do fornecedor do pré-pedido × fornecedor principal
    do produto; outras UFs).
+   **Achado (sp48 blocos 5 e 6, homologação, 10/12/2026):** o fornecedor (234) e o produto
+   são de SP, a filial 7 é de MG — a ligação era a certa. O IVA vem da **figura de saída**:
+   `PCTABPR.CODST` → `PCTRIBUT`. Região 1 do 66632: `CODST 396`, `IVA 51,19`,
+   `ALIQICMS1 18` (= `PERCALIQINT`), `ALIQICMS2 12` (= `PERCALIQEXT`), `VLST` 3,581023 (o
+   que o simulador mostra). As regiões 13 e 14 têm outra figura (365, IVA 77,07); a maioria
+   não tem ST. O simulador já lê essa mesma figura; muda só a base da conta.
+   **Regra proposta para a gravação** (a mesma da 9815, inclusive no que parece defeito):
+   - custo **não editado** (`C = VLULTPCOMPRA`): `VLST = C × (1 + IVA) × int − C × ext`;
+     `PRCOMPRA = C + VLIPI`; `PRNET = C − VLST`;
+   - custo **digitado** (NET sem ST): `PRNET = digitado`;
+     `VLST = (PRNET + VLIPI) × (1 + IVA) × int − PRNET × ext`; `PRCOMPRA = PRNET + VLST + VLIPI`;
+   - grava `PERCIVA`, `PERCALIQINT`, `PERCALIQEXT` da figura da região do item.
+   **sp48 bloco 8 (homologação, 10/12/2026) — o `PCEST` tem o ST da última entrada**
+   (`IVAULTENT`, `ALIQICMS1ULTENT`, `ALIQICMS2ULTENT`, `VLSTULTENT`), validado pelo gestor com
+   `%ST = (1 + IVA) × int − ext` e `ST = VLULTPCOMPRA × %ST`. Mas as fontes **divergem**:
+   | Produto | `PCEST` (última entrada) | Figura da região (`PCTRIBUT`) | A 9815 gravou |
+   |---|---|---|---|
+   | 65120 F25 | IVA 58,72 · 25 · 12 → `VLSTULTENT` 1,223655 = a fórmula | — | — |
+   | 35728 F7 | IVA 65 · 18 · 12; fórmula 19,9125 ≠ `VLSTULTENT` 8,571791 | sem ST | ST 0 (44248) |
+   | 66632 F7 | tudo zero | 396: 51,19 · 18 · 12 | ST 3,404 (44263) |
+   8b: só **6.343 de 24.153** (26%) `VLSTULTENT` fecham com a fórmula sobre o `VLULTPCOMPRA`.
+   E o 65120 mostra o ST **por cima** do `VLULTPCOMPRA` — ou seja, ali o custo da última compra é
+   **sem ST**, ao contrário do que a 9815 faz no caminho não digitado (`PRNET = C − ST`).
+   **Em aberto (gestor):** (1) qual fonte do IVA e das alíquotas vale; (2) o `VLULTPCOMPRA` tem ou
+   não o ST dentro. A etapa 1 está pausada até isso.
+   **(1) Decidido (gestor, via Gabriel, 10/12/2026): as alíquotas vêm do `PCEST`** (`IVAULTENT`,
+   `ALIQICMS1ULTENT`, `ALIQICMS2ULTENT`). A figura de saída da região "realmente não é pra ter":
+   quando há ST na compra, não há na venda dentro do estado. **Diverge da 9815** (que gravou
+   51,19 / 18 / 12 da figura no 66632) — vai para o `DIVERGENCIAS.md`.
+   **(2) Decidido (gestor, 10/12/2026): o `VLULTPCOMPRA` já tem o ST dentro** — "a 9815 parte do
+   custo já com ST, por isso ela retira". Não editado: `ST = C × ((1 + IVA) × int − ext)` e
+   `NET = C − ST`, como a 9815 (só a fonte das alíquotas muda). Opção A mantida.
+   **Decidido (Gabriel, 10/12/2026):** o custo digitado no simulador passa a ser **NET sem
+   ST**, como na 9815. Motivo: a simulação vai ganhar a coluna de **ST de entrada** (hoje só
+   tem a de saída, `PCTABPR.VLST`). A mudança na conta da simulação entra na spec da gravação.
 4. ~~Onde guardar o que não tem coluna?~~ **Decidido (Gabriel, 08/12/2026, orientação do
    gestor e de um comprador):** verba e bonificação **não são gravadas** — quem calcula e grava
    é o WinThor, na 220, e um processo à parte arriscaria ramificações que não conhecemos. No

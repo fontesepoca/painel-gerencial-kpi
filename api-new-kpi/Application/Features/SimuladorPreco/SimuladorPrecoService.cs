@@ -435,6 +435,7 @@ public sealed class SimuladorPrecoService
         p.CodFilial, p.CodProd, p.Descricao, p.ClasseVenda,
         p.Ncm, p.CodigoTributacao, p.DescricaoTributacao, p.TipoImposto,
         p.VlUltPCompra, p.PercIpi, p.VlIpi, p.PercSt, p.VlSt,
+        p.PercIva, p.PercAliqInt, p.PercAliqExt,
         p.PercIcmsEnt, p.PercBaseRedEnt, p.PercIcmCusto, p.VlIcmsEnt,
         p.PerPisEnt, p.VlPisEnt, p.PerCofinsEnt, p.VlCofinsEnt,
         p.PercFreteFobEnt, p.VlFreteFobEnt,

@@ -29,15 +29,17 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 14 },
   // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições. Com 7 no
   // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
-  { id: "compra", titulo: "Compra", primeira: 15, ultima: 21 },
-  { id: "entrada", titulo: "Entrada", primeira: 22, ultima: 27 },
-  { id: "custo", titulo: "Custo", primeira: 28, ultima: 30 },
-  { id: "saida", titulo: "Saída", primeira: 31, ultima: 36 },
-  { id: "preco", titulo: "Preço", primeira: 37, ultima: 38 },
-  { id: "reforma", titulo: "Reforma", primeira: 39, ultima: 45 },
+  // Com 9 desde 10/12/2026 (o NET sem ST e o ST entrada depois do custo; spec 2026-12-10): tudo
+  // depois dela andou mais 2.
+  { id: "compra", titulo: "Compra", primeira: 15, ultima: 23 },
+  { id: "entrada", titulo: "Entrada", primeira: 24, ultima: 29 },
+  { id: "custo", titulo: "Custo", primeira: 30, ultima: 32 },
+  { id: "saida", titulo: "Saída", primeira: 33, ultima: 38 },
+  { id: "preco", titulo: "Preço", primeira: 39, ultima: 40 },
+  { id: "reforma", titulo: "Reforma", primeira: 41, ultima: 47 },
 ];
 
-/** As 44 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 46 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -56,6 +58,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["vendas", "vendasMes1", "Mês −1"],
     ["vendas", "vendasMes0", "Mês corrente"],
     ["compra", "custoCompra", "Custo de compra"],
+    // O NET digitável e o ST de entrada, só leitura (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada).
+    ["compra", "custoNet", "NET (sem ST)"],
+    ["compra", "stEntrada", "ST entrada"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).

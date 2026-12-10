@@ -369,7 +369,10 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
   return (
     <dl className="mt-3 ml-auto grid w-fit grid-cols-[auto_auto_auto] gap-x-6 gap-y-1">
       {parcela("Total bruto", totais.totalBruto)}
-      {parcela("+ ST", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
+      {/* Os dois STs (spec 2026-12-10). O de ENTRADA já está no custo de compra, logo no bruto: aparece
+          para ser conferido, sem somar de novo. O de SAÍDA soma, como antes. */}
+      {parcela("ST entrada (no custo)", totais.totalStEntrada, pct(totais.totalStEntrada, totais.totalBruto))}
+      {parcela("+ ST saída", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
       {parcela("+ IPI", totais.totalIpi, pct(totais.totalIpi, totais.totalBruto))}
       <div className={cn(LINHA, "mt-1 border-t-2 border-[var(--primary)] pt-1.5")}>
         <dt className="font-semibold">Total a pagar</dt>
@@ -427,7 +430,7 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
       {aberto && (
         <div id={idDoDetalhe} role="group" aria-label="Cada imposto do termo" className={cn(LINHA, "ml-1.5 border-l-2 border-[var(--border-strong)] pl-2.5 gap-y-1")}>
           {grupo("Somam ao preço")}
-          {imposto("ST", imp.st)}
+          {imposto("ST saída", imp.st)}
           {imposto("IPI", imp.ipi)}
           {grupo("Já estão no preço")}
           {imposto("ICMS", imp.icms)}
