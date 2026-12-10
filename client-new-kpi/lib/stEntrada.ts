@@ -44,6 +44,15 @@ function fatores(f: FiguraSt): { interno: Decimal; externo: Decimal } {
   return { interno, externo: porCento(nvl0(f.percAliqExt)) };
 }
 
+/**
+ * O % do ST de entrada: `(1 + IVA) × int − ext`, em %, 6 casas (65120 F25: 27,68%). O comprador vê o
+ * percentual mesmo quando o ST não vem destacado (Gabriel, 10/12/2026: "ele tem que saber de tudo").
+ */
+export function percentualStEntrada(f: FiguraSt): number {
+  const { interno, externo } = fatores(f);
+  return paraNumero(arredondar(multiplicar(subtrair(interno, externo), de(100)), CASAS_DO_CALCULO));
+}
+
 /** ST de entrada de um custo que já tem o ST dentro: `C × (1 + IVA) × int − C × ext`, 6 casas. */
 export function stEntradaDoCusto(custo: number, f: FiguraSt): number {
   const c = de(custo);

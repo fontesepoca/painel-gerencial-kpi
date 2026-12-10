@@ -20,7 +20,7 @@ import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
 import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/lib/linhaMarcada";
 import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
-import { compraDaLinha, textoDoNet } from "@/lib/stEntrada";
+import { compraDaLinha, percentualStEntrada, textoDoNet } from "@/lib/stEntrada";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
 import { SeletorDeColunas } from "@/components/simulador-preco/SeletorDeColunas";
@@ -1011,9 +1011,13 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--negative)]">Custo inválido</div>
         )}
       </td>
-      {/* ── O ST de entrada, só leitura ── */}
+      {/* ── O ST de entrada, só leitura, com o % embaixo (Gabriel, 10/12/2026: o comprador vê o
+          percentual mesmo quando o ST não vem destacado) ── */}
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
         {formatarValor4(compra.stEntrada)}
+        <span className="block text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+          {formatarPercentualLivre(percentualStEntrada(p))}%
+        </span>
       </td>
       {/* Qtd. negociada, qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel,
           02/12/2026; a verba % e a base desde 03/12/2026). Produto novo: vazio. */}

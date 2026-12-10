@@ -3,7 +3,7 @@
 import { filialInicialDoNovo } from "@/lib/filtroSimulador";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { formatarValor4 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import {
   CAMPOS_PERCENTUAIS,
@@ -27,7 +27,7 @@ import {
   trocarTotais,
   type ResumoDaFamilia,
 } from "@/lib/totaisDaNegociacao";
-import { compraDaLinha } from "@/lib/stEntrada";
+import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -381,6 +381,8 @@ export function QuadroSimulacao(props: Props) {
   };
 
   const p = props.modo === "existente" ? props.produto : null;
+  // O ST de entrada como linha da tabela do quadro (Gabriel, 10/12/2026).
+  const stEntradaDaTabela = p && compra ? { valor: compra.stEntrada, percentual: percentualStEntrada(p) } : undefined;
   const semPreco = r !== null && (r.indice <= 0 || r.prFuturo === null);
   // A variação é do PREÇO FINAL (V1): é ele que está em destaque.
   const variacao =
@@ -418,7 +420,7 @@ export function QuadroSimulacao(props: Props) {
   const camposDaEntrada = (className?: string) =>
     compra === null ? null : (
       <>
-        <Campo rotulo="ST entrada (R$)" className={className} info="(1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Não é o ST de saída.">
+        <Campo rotulo="ST entrada (R$)" className={className} nota={p ? `${formatarPercentualLivre(percentualStEntrada(p))}%` : undefined} notaDica="O % do ST de entrada: (1 + IVA) × alíquota interna − alíquota externa." info="(1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Não é o ST de saída.">
           {(id) => (
             <input id={id} readOnly tabIndex={-1} value={formatarValor4(compra.stEntrada)} className={cn(campo(false, false), "tabular text-right text-[var(--text-secondary)]")} />
           )}
@@ -989,12 +991,13 @@ export function QuadroSimulacao(props: Props) {
                   rotuloDoCenario={props.rotuloDoCenario}
                   natureza={props.natureza}
                   cabecalhoNoTitulo
+                  stEntrada={stEntradaDaTabela}
                 />
               ) : (
                 // A visão simplificada (Gabriel, 02/12/2026): a cascata à esquerda, com toda a largura que sobra (print de 02/12: "precisa ter maior visibilidade"), e o
                 // NET/GROSS ao lado; em tela estreita, um embaixo do outro.
                 <div className="grid min-w-0 gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                  <CascataDoPreco reforma={reformaDoQuadro} natureza={props.natureza} />
+                  <CascataDoPreco reforma={reformaDoQuadro} natureza={props.natureza} stEntrada={stEntradaDaTabela} />
                   {reformaDoQuadro?.caso === "calculado" && <FaixaNetGross reforma={reformaDoQuadro} vertical />}
                 </div>
               )}

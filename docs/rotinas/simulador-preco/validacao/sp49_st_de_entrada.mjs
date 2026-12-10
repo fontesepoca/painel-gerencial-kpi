@@ -12,7 +12,7 @@
  *     docs/rotinas/simulador-preco/validacao/sp49_st_de_entrada.mjs
  */
 import { readFileSync } from "node:fs";
-import { compraDaLinha, stEntradaDoCusto, stEntradaDoNet, textoDoNet } from "@/lib/stEntrada.ts";
+import { compraDaLinha, percentualStEntrada, stEntradaDoCusto, stEntradaDoNet, textoDoNet } from "@/lib/stEntrada.ts";
 import { COLUNAS_DA_GRADE } from "@/lib/colunasDaGrade.ts";
 import { linhaSimulada, precoEfetivo } from "@/lib/simuladorPreco.ts";
 import { lerCarrinho, totaisDoTermo } from "@/lib/carrinho.ts";
@@ -115,6 +115,11 @@ eq(textoDoNet(p65120, undefined), "", "sem digitado: vazio (o placeholder mostra
     [...bloco.matchAll(/\{vazias\((\d+)/g)].reduce((s, m) => s + Number(m[1]), 0);
   eq(celulas, COLUNAS_DA_GRADE.length + 1, "linha de total: uma célula por coluna da grade");
 }
+
+// ── O % do ST de entrada (Gabriel, 10/12/2026: "o comprador tem que saber de tudo") ──
+eq(percentualStEntrada(f), 27.68, "65120 F25: (1 + 58,72%) × 25% − 12% = 27,68%");
+eq(percentualStEntrada(semSt), 0, "sem ST no PCEST: 0%");
+eq(percentualStEntrada({ percIva: 51.19, percAliqInt: 18, percAliqExt: 12 }), 15.2142, "IVA 51,19 · 18 · 12 = 15,2142%");
 
 console.log(`${conferencias - falhas}/${conferencias} conferências${falhas ? ` — ${falhas} FALHA(S)` : " OK"}`);
 if (falhas) process.exit(1);

@@ -118,7 +118,13 @@ export function contaDaTaxa(l: Pick<LinhaDaCascata, "base" | "taxas" | "valor">)
     : `${texto} = ${reais(valor)}`;
 }
 
-export function cascataDoPreco(reforma: Calculada): Cascata {
+/** O ST de entrada do item (spec 2026-12-10): R$/un e o %. Ausente no produto novo. */
+export interface StEntradaDaCascata {
+  valor: number;
+  percentual: number;
+}
+
+export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascata): Cascata {
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
   const n = (x: number | null | undefined) => x ?? 0;
   const fator = c.fatorIcmsSt;
@@ -172,6 +178,23 @@ export function cascataDoPreco(reforma: Calculada): Cascata {
     taxas: [],
     valor: custoCompra,
   });
+
+  // O ST de entrada, só informativo (Gabriel, 10/12/2026: "ele tem que saber de tudo"): já está
+  // DENTRO do custo de compra, por isso não soma de novo e a cascata fecha igual.
+  if (stEntrada) {
+    custo({
+      id: "stEntrada",
+      sinal: "",
+      rotulo: "ST entrada",
+      nota: `${pct(stEntrada.percentual)} · já no custo de compra`,
+      descricao:
+        "O ST pago na compra, que já está dentro do custo de compra: (1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Mostrado mesmo quando a nota não o destaca; não soma de novo.",
+      base: null,
+      taxas: [],
+      valor: stEntrada.valor,
+      conta: `${pct(stEntrada.percentual)} do NET = ${reais(stEntrada.valor)} (já no custo de compra)`,
+    });
+  }
 
   // Sempre, mesmo zerada (Gabriel, 02/12/2026): o comprador vê que a bonificação existe.
   custo({

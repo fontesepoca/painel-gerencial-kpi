@@ -127,6 +127,21 @@ function confereQueFecha(r, nome) {
   eq(porId(c).credIcms.taxas.map((t) => t.tipo), ["aliquota"], "sem bonificação: o crédito de ICMS só tem a alíquota");
 }
 
+// ── 1a. O ST de entrada como linha (Gabriel, 10/12/2026: "ele tem que saber de tudo") ──
+{
+  const st = { valor: 1.223655, percentual: 27.68 };
+  const c = cascataDoPreco(reforma(), st);
+  eq(c.linhas.map((l) => l.id).slice(0, 2), ["custoCompra", "stEntrada"], "o ST entrada logo depois do custo de compra");
+  const l = porId(c).stEntrada;
+  eq([l.etapa, l.sinal, l.valor, l.base, l.taxas.length], ["custo", "", 1.223655, null, 0], "informativa: já está no custo, não soma de novo");
+  eq(l.nota, "27,68% · já no custo de compra", "o % embaixo do rótulo");
+  eq(typeof l.conta, "string", "a conta no hover");
+  // A linha não muda o fechamento: o resto da cascata é o mesmo, e ela fecha igual.
+  eq(c.linhas.filter((x) => x.id !== "stEntrada").map((x) => [x.id, x.valor]), cascataDoPreco(reforma()).linhas.map((x) => [x.id, x.valor]),
+    "sem a linha do ST, a mesma cascata");
+  eq(cascataDoPreco(reforma()).linhas.some((x) => x.id === "stEntrada"), false, "sem o ST informado (produto novo): sem a linha");
+}
+
 // ── 1b. O exemplo do Gabriel (07/12/2026): 450 negociadas, 100 bonificadas, sem crédito na bonificação ──
 {
   const r = reforma({ pc: { ...PC, percIcmsEnt: 25, margem: 17 }, cenario: "2026", reducao: 60,

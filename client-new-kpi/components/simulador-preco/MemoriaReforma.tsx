@@ -7,6 +7,7 @@ import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/si
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
+import type { StEntradaDaCascata } from "@/lib/cascataDoPreco";
 import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
 
 /**
@@ -22,8 +23,11 @@ export function MemoriaReforma({
   rotuloDoCenario,
   natureza,
   cabecalhoNoTitulo = false,
+  stEntrada,
 }: {
   reforma: ReformaDaLinha | null;
+  /** O ST de entrada, como linha informativa logo abaixo do custo de compra (spec 2026-12-10). */
+  stEntrada?: StEntradaDaCascata;
   rotuloDoCenario: string;
   natureza: NaturezaDoCenario;
   /**
@@ -44,7 +48,7 @@ export function MemoriaReforma({
           <SeloDoCenario natureza={natureza} compacto />
         </div>
       )}
-      <Corpo reforma={reforma} natureza={natureza} />
+      <Corpo reforma={reforma} natureza={natureza} stEntrada={stEntrada} />
     </section>
   );
 }
@@ -92,7 +96,15 @@ export function AvisoDaReforma({ reforma }: { reforma: ReformaDaLinha | null }):
   }
 }
 
-function Corpo({ reforma, natureza }: { reforma: ReformaDaLinha | null; natureza: NaturezaDoCenario }) {
+function Corpo({
+  reforma,
+  natureza,
+  stEntrada,
+}: {
+  reforma: ReformaDaLinha | null;
+  natureza: NaturezaDoCenario;
+  stEntrada?: StEntradaDaCascata;
+}) {
   if (reforma === null || reforma.caso !== "calculado") return <AvisoDaReforma reforma={reforma} />;
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
@@ -134,6 +146,10 @@ function Corpo({ reforma, natureza }: { reforma: ReformaDaLinha | null; natureza
         // Gabriel, 01/12/2026: sem rolagem lateral — rótulos curtos, de uma linha; a explicação
         // inteira vai na dica (`title`) da linha. Todos os valores continuam à vista.
         { rotulo: "Custo de compra", valor: linha.vlUltPCompra },
+        // O ST de entrada (Gabriel, 10/12/2026): já está dentro do custo; só informativo.
+        ...(stEntrada
+          ? [{ rotulo: "ST entrada (no custo)", dica: "ST de entrada, já dentro do custo de compra: (1 + IVA) × int − ext, do PCEST. Não soma de novo.", aliquota: pctTexto(stEntrada.percentual), valor: stEntrada.valor, apagado: true, semPeso: true }]
+          : []),
         { rotulo: "Rateio bonificação (M)", dica: "Rateio da bonificação (M)", aliquota: pctTexto(r.rateio * 100), apagado: true, semPeso: true },
         { rotulo: "= Preço médio (N)", valor: r.precoMedio, forte: true },
         { rotulo: "+ IPI", aliquota: pctTexto(n(pc.percIpi)), valor: (r.precoMedio * n(pc.percIpi)) / 100 },

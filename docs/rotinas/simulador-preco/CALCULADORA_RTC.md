@@ -1246,7 +1246,32 @@ Prova, sp49: o 65120 da F25 dá ST 1,223655, igual ao do gestor, e NET 3,197064.
 - (minor) só com o IPI trocado e o mesmo NET do SQL, a linha fica no SQL; mudar o NET em 0,000001 faz
   o custo pular.
 
-**Falta:**
+**Conferido pelo Gabriel no navegador (homologação, 10/12/2026, depois do merge da main):** 65120 F25
+com custo com ST 4,4207, NET 3,1971 e ST entrada 1,2237. No carrinho, com 12 un., "ST entrada (no
+custo)" R$ 14,68 (12 × 1,223655), 27,7% do bruto, e "+ ST saída" R$ 0,00. O total a pagar ficou
+igual ao bruto.
+- A conferir: a carga "Impostos na nota" não conta o ST de entrada, porque ele está "no custo". Se ele
+  deve somar aos impostos na nota, é a mesma conversa do possível ST em dobro no `totalNfe`.
+
+**Decisões do Gabriel depois da conferência (10/12/2026):**
+- com a Compra encolhida, fica o custo, como está, "ao menos por enquanto";
+- a carga "Impostos na nota" continua sem o ST de entrada, como está;
+- "quando o ST não é destacado, é importante o comprador visualizar o percentual dele assim mesmo,
+  ele tem que saber de tudo". Por isso o **% do ST de entrada** (`percentualStEntrada`,
+  `(1 + IVA) × int − ext`; 27,68% no 65120 F25) aparece:
+  - na grade, embaixo do valor da coluna ST entrada;
+  - no quadro, na nota do campo ST entrada;
+  - no termo, na coluna ST entrada: "1,2237 (27,68%)".
+  - na tabela do quadro do produto (pedido do Gabriel, 10/12/2026), como LINHA logo abaixo do
+    "Custo de compra": na cascata, "ST entrada · 27,68% · já no custo de compra"; no modo auditoria,
+    "ST entrada (no custo)" no grupo Entrada. É só informativa: já está dentro do custo, não soma
+    de novo, e a cascata fecha igual.
+  - Testes: sp49 (37/37), sp35 e sp29 (462, com o bloco 1a). Falta a conferência na tela.
+  - No carrinho, o % do ST entrada passou a ter duas casas (Gabriel, 10/12/2026): 27,68%, e não
+    27,7%. Os outros % do carrinho continuam com uma casa (regra de 04/12/2026). Como o % é sobre o
+    total bruto, só bate com a alíquota quando não há IPI.
+
+**Falta (o resto):**
 - a conferência no navegador, logado, depois de reiniciar a API: o 65120 F25 mostra custo
   4,4207, NET 3,1971 e ST entrada 1,2237, nos dois temas;
 - a resposta da API para o 65120 F25: `percIva 58.72`, `percAliqInt 25`, `percAliqExt 12`;

@@ -44,10 +44,13 @@ const TD_NUM = cn(TD, "tabular text-right");
 
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 const reais = (v: number) => `R$ ${formatarValor(v)}`;
-/** O % ao lado dos totais (04/12/2026): uma casa, "7,5%". Sem base, vazio. */
-const pct = (parte: number, base: number) => {
+/**
+ * O % ao lado dos totais (04/12/2026): uma casa, "7,5%". Sem base, vazio. O ST de entrada usa duas
+ * (Gabriel, 10/12/2026), para bater com a alíquota da grade e do quadro: 27,68%, não 27,7%.
+ */
+const pct = (parte: number, base: number, casas: 1 | 2 = 1) => {
   const p = percentualDe(parte, base);
-  return p === null ? "" : `${formatarPercentual(p, 1)}%`;
+  return p === null ? "" : `${formatarPercentual(p, casas)}%`;
 };
 
 export function Carrinho({
@@ -371,7 +374,7 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
       {parcela("Total bruto", totais.totalBruto)}
       {/* Os dois STs (spec 2026-12-10). O de ENTRADA já está no custo de compra, logo no bruto: aparece
           para ser conferido, sem somar de novo. O de SAÍDA soma, como antes. */}
-      {parcela("ST entrada (no custo)", totais.totalStEntrada, pct(totais.totalStEntrada, totais.totalBruto))}
+      {parcela("ST entrada (no custo)", totais.totalStEntrada, pct(totais.totalStEntrada, totais.totalBruto, 2))}
       {parcela("+ ST saída", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
       {parcela("+ IPI", totais.totalIpi, pct(totais.totalIpi, totais.totalBruto))}
       <div className={cn(LINHA, "mt-1 border-t-2 border-[var(--primary)] pt-1.5")}>

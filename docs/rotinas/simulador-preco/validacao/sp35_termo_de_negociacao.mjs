@@ -105,7 +105,7 @@ const f3 = t.fiscal.find((f) => f.cod === "55044");
 eq([f3.pisCofins, f3.cbs, f3.ibs], ["1,65% / 7,60%", "0,900%", "0,100% + 0,000%"], "fiscal 55044");
 eq(t.ufDestino, "MG", "UF de destino da ST: a da filial");
 // Os dois STs (spec 2026-12-10): `st` é o de saída; o de entrada vem do item, e o item de antes dele mostra 0.
-eq([f1.st, f1.stEntrada], ["1,5976", "0,0000"], "fiscal 65118: ST saída e ST entrada (item de antes: 0)");
+eq([f1.st, f1.stEntrada], ["1,5976", "0,0000 (0,00%)"], "fiscal 65118: ST saída e ST entrada com o % (item de antes: 0)");
 
 // ── 4. Resumo (cláusula 5) ──
 const r = Object.fromEntries(t.resumo.map((x) => [x.indicador, x.valor]));

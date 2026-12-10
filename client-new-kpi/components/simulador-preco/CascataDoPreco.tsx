@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { cn } from "@/lib/cn";
-import { cascataDoPreco, type EtapaDaCascata, type LinhaDaCascata, type TaxaDaConta, type TipoDaTaxa } from "@/lib/cascataDoPreco";
+import { cascataDoPreco, type StEntradaDaCascata, type EtapaDaCascata, type LinhaDaCascata, type TaxaDaConta, type TipoDaTaxa } from "@/lib/cascataDoPreco";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { AvisoDaReforma, COR_DA_CATEGORIA, NumeroQueCabe, pctTabela, valorTabela } from "@/components/simulador-preco/MemoriaReforma";
@@ -26,14 +26,17 @@ import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 export function CascataDoPreco({
   reforma,
   natureza,
+  stEntrada,
 }: {
   reforma: ReformaDaLinha | null;
   natureza: NaturezaDoCenario;
+  /** O ST de entrada, como linha informativa logo abaixo do custo de compra (spec 2026-12-10). */
+  stEntrada?: StEntradaDaCascata;
 }) {
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set());
   if (reforma === null || reforma.caso !== "calculado") return <AvisoDaReforma reforma={reforma} />;
 
-  const { linhas, precoVenda, motivoSemPreco } = cascataDoPreco(reforma);
+  const { linhas, precoVenda, motivoSemPreco } = cascataDoPreco(reforma, stEntrada);
   const peso = (v: number | null) =>
     precoVenda === null || precoVenda === 0 || v === null ? "" : `${pctTabela((v / precoVenda) * 100, 2)}%`;
   const pesoDica = (v: number | null) =>
