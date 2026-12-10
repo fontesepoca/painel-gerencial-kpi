@@ -1202,14 +1202,16 @@ const COLUNAS: ReadonlyArray<{
  */
 function colunasDeLancamento(participacao: number | null, situacao: SituacaoDoDetalhe = "realizado") {
   const base = colunasComRateio(participacao);
-  if (situacao === "realizado") return base;
 
   // Logo depois do dinheiro (V. Pago, ou No DRE com fornecedor): é por elas que se cobra
   // — quanto está em aberto, desde quando. "Lançado por" é o Func.Lanc que já existe.
   const i = base.findIndex((c) => c.rotulo === "No DRE") + 1 || base.findIndex((c) => c.rotulo === "V. Pago") + 1;
   // No Total (R + P) a Situação vem antes: é ela que diz se a linha foi paga ou está aberta.
-  const extras = situacao === "ambos" ? [COLUNA_SITUACAO, ...COLUNAS_DO_ABERTO] : COLUNAS_DO_ABERTO;
-  return [...base.slice(0, i), ...extras, ...base.slice(i)];
+  const antes = situacao === "ambos" ? [COLUNA_SITUACAO] : [];
+  // O vencimento aparece em TODOS os detalhamentos (02/12/2026, pedido do Gabriel); os dias
+  // em atraso só onde há título em aberto.
+  const depois = situacao === "realizado" ? [] : [COLUNA_DIAS_EM_ATRASO];
+  return [...base.slice(0, i), ...antes, COLUNA_VENCIMENTO, ...depois, ...base.slice(i)];
 }
 
 /**
@@ -1235,26 +1237,26 @@ const COLUNA_SITUACAO: (typeof COLUNAS)[number] = {
   ler: (l) => (l.emAberto ? "Provisionado" : "Realizado"),
 };
 
-/** As duas colunas que a tela dos títulos em aberto acrescenta (14/10/2026). */
-const COLUNAS_DO_ABERTO: typeof COLUNAS = [
-  {
-    rotulo: "Dt. Vencto.",
-    numerica: true,
-    ler: (l) => data(l.dtVenc ?? null),
-    bruto: (l) => l.dtVenc ?? null,
+/** O vencimento, em todos os detalhamentos — pagos, em aberto e Total (R + P) (02/12/2026). */
+const COLUNA_VENCIMENTO: (typeof COLUNAS)[number] = {
+  rotulo: "Dt. Vencto.",
+  numerica: true,
+  ler: (l) => data(l.dtVenc ?? null),
+  bruto: (l) => l.dtVenc ?? null,
+};
+
+/** A coluna que a tela dos títulos em aberto acrescenta (14/10/2026). */
+const COLUNA_DIAS_EM_ATRASO: (typeof COLUNAS)[number] = {
+  rotulo: "Dias em atraso",
+  numerica: true,
+  // Atraso só existe em título aberto: na lista do Total (R + P) o pago leva traço.
+  ler: (l) => {
+    if (l.emAberto === false) return "—";
+    const d = diasDeAtraso(l.dtVenc);
+    return d !== null && d > 0 ? d : "—";
   },
-  {
-    rotulo: "Dias em atraso",
-    numerica: true,
-    // Atraso só existe em título aberto: na lista do Total (R + P) o pago leva traço.
-    ler: (l) => {
-      if (l.emAberto === false) return "—";
-      const d = diasDeAtraso(l.dtVenc);
-      return d !== null && d > 0 ? d : "—";
-    },
-    bruto: (l) => (l.emAberto === false ? null : diasDeAtraso(l.dtVenc)),
-  },
-];
+  bruto: (l) => (l.emAberto === false ? null : diasDeAtraso(l.dtVenc)),
+};
 
 /** As colunas com a do RATEIO, quando há fornecedor filtrado. */
 function colunasComRateio(participacao: number | null) {

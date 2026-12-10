@@ -626,7 +626,8 @@ public sealed class DreGerencialService
         // consultas de despesa tem de chegar ao montador, ou os dois lados discordam.
         var apuracao = MontadorDre.Montar(
             estrutura, colunas, filtro, cronometro.ElapsedMilliseconds,
-            _baseAtual.Base.Regras.ContasSubidasParaOperacional);
+            _baseAtual.Base.Regras.ContasSubidasParaOperacional,
+            _baseAtual.Base.Regras.CentrosDepoisDoOperacional);
 
         // O MESMO DRE SEM AS BAIXAS ESTORNADAS E AS DA ROTINA 737 (30/10/2026, pedido do
         // Gabriel): a tela mostra este por padrão e troca para o de cima ao desmarcar o
@@ -635,7 +636,8 @@ public sealed class DreGerencialService
         // na tela. Não custa ida ao banco. Ver a divergência 21 em DIVERGENCIAS.md.
         var semEstornos = MontadorDre.Montar(
             estrutura, colunas.Select(c => c.SemBaixasOcultaveis()).ToList(), filtro,
-            cronometro.ElapsedMilliseconds, _baseAtual.Base.Regras.ContasSubidasParaOperacional);
+            cronometro.ElapsedMilliseconds, _baseAtual.Base.Regras.ContasSubidasParaOperacional,
+            _baseAtual.Base.Regras.CentrosDepoisDoOperacional);
 
         return Result<ApuracaoDto>.Ok(apuracao with { LinhasSemEstornos = semEstornos.Linhas });
     }

@@ -3,7 +3,7 @@
  *
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-dre-gerencial/validacao/dc14_excel_do_detalhamento.mjs
  *
- * As quatro telas têm colunas diferentes, e a de lançamentos tem 27. Um teste que só olha
+ * As quatro telas têm colunas diferentes, e a de lançamentos tem 28. Um teste que só olha
  * "gerou o arquivo" passaria com a matriz errada; aqui cada tela é conferida pelos rótulos
  * e pelo tipo das células.
  *
@@ -178,15 +178,17 @@ const lancamentos = monta(
   "DESPESAS FINANCEIRAS",
 );
 
-eq(lancamentos.matriz[0].length, 27, "25 colunas da 9815 mais centro de custo e conta");
+eq(lancamentos.matriz[0].length, 28, "25 colunas da 9815 mais centro de custo, conta e o vencimento (02/12/2026)");
 // Na tela os dois são linhas de grupo; em planilha viram coluna, para tabela dinâmica.
 eq(lancamentos.matriz[1][0].v, "ADMINISTRATIVO", "centro de custo repetido na linha");
 eq(lancamentos.matriz[1][1].v, "JUROS RECEBIDOS", "conta repetida na linha");
-eq(lancamentos.matriz[1][5].v, "05/09/2026", "data em dd/mm/aaaa");
-eq(lancamentos.matriz[1][6].v, null, "data nula fica vazia");
+eq(lancamentos.matriz[0][5].v, "Dt. Vencto.", "o vencimento sai também nos pagos, logo depois do valor");
+eq(lancamentos.matriz[1][5].v, null, "vencimento nulo fica vazio");
+eq(lancamentos.matriz[1][6].v, "05/09/2026", "data em dd/mm/aaaa");
+eq(lancamentos.matriz[1][7].v, null, "data nula fica vazia");
 eq(lancamentos.matriz[1][4].v, -1250.4, "V. Pago negativo é número negativo");
 eq(lancamentos.matriz[0][4].v, "(DESPESAS FINANCEIRAS) V. Pago", "a coluna do total se anuncia");
-eq(lancamentos.larguras.length, 27, "uma largura por coluna");
+eq(lancamentos.larguras.length, 28, "uma largura por coluna");
 
 // ── O checkbox "Ocultar baixas estornadas e da rotina 737" chega ao arquivo ─────────────
 // O arquivo conta o que a tela conta: com o checkbox marcado (o padrão) a baixa estornada
@@ -230,8 +232,8 @@ eq(aberto.matriz[0][5].v, "Dt. Vencto.", "em aberto: Dt. Vencto. logo depois do 
 // continua sendo a coluna que fecha com a célula — com o nome da linha na frente.
 eq(aberto.matriz[0][4].v, "(ADMINISTRATIVO) V. a Pagar", "em aberto: V. a Pagar, anunciada como a coluna do total");
 eq(aberto.matriz[1][5].v, "20/07/2026", "o vencimento em dd/mm/aaaa");
-eq(aberto.matriz[0].length, 28, "uma coluna a mais que os 27 de sempre");
-eq(aberto.larguras.length, 28, "e uma largura a mais");
+eq(aberto.matriz[0].length, 28, "as mesmas 28 colunas dos pagos: o vencimento é de todos os detalhamentos");
+eq(aberto.larguras.length, 28, "e 28 larguras");
 
 // Título cuja BAIXA foi estornada volta a estar em aberto: na lista do Provisionado ele é
 // justamente quem se cobra, e o filtro de baixas estornadas não pode escondê-lo — nem com

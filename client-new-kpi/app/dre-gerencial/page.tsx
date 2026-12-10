@@ -275,7 +275,10 @@ export default function DreGerencialPage() {
             ·{" "}
           </>
         )}
-        {descreverPeriodo(dados)} ·{" "}
+        {/* MARCA-TEXTO (30/11/2026): no papel, o período, a hora e as filiais saem em
+          negrito sobre amarelo — é o que define o recorte de uma folha que circula. Na
+          tela nada muda. Ver `.marca-texto` em globals.css. */}
+        <span className="marca-texto">{descreverPeriodo(dados)}</span> ·{" "}
         {dados.regime === "caixa" ? "Caixa" : "Competência"} ·{" "}
         {/* O separador vai DENTRO do span: escondido, ele leva o ` · ` junto e a
           linha não fica com dois pontos seguidos. */}
@@ -298,7 +301,9 @@ export default function DreGerencialPage() {
           apurado em {formatarDuracao(dados.duracaoMs)}
         </span>
         {apuradoEm !== null && (
-          <span className="so-no-papel">apurado em {apuradoEm}</span>
+          <span className="so-no-papel">
+            <span className="marca-texto">apurado em {apuradoEm}</span>
+          </span>
         )}
       </p>
 
@@ -313,7 +318,9 @@ export default function DreGerencialPage() {
         Fica no DOM sempre, escondida por CSS, porque `Ctrl+P` não espera
         re-render — a mesma razão do par de `%AH` em `Variacao`. */}
       <p className="filiais-descritas mt-0.5 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-        {detalheDasFiliais}
+        {/* O "Base: …" fica de fora do marca-texto: o destaque é das filiais. */}
+        {baseApurada !== null && <>Base: {baseApurada} · </>}
+        <span className="marca-texto">{filiaisApuradas.detalhe}</span>
       </p>
 
       {/* DE QUEM É ESTE DRE.

@@ -1885,6 +1885,29 @@ tr:has(.valor-clicavel:focus-visible) .tem-detalhe .valor-clicavel {
   }
 }
 
+/* ── MARCA-TEXTO NO PAPEL (30/11/2026, pedido do Gabriel) ─────────────────────
+   O período, a hora da apuração e as filiais saem em negrito sobre um amarelo suave, como
+   marca-texto: são o que diz DE QUE é a folha, e no papel ela circula sem a tela ao lado.
+   Só no `@media print` — na tela o cabeçalho continua discreto, e o papel é sempre claro,
+   então não há versão de tema escuro a fazer.
+
+   `print-color-adjust: exact` é obrigatório: sem ele o navegador descarta fundos na
+   impressão, e sobra só o negrito. `box-decoration-break: clone` mantém o fundo e o
+   respiro nas duas pontas quando a lista de filiais quebra de linha. */
+@media print {
+  .marca-texto {
+    font-weight: 700;
+    color: #1f1a00;
+    background-color: #fff3a8;
+    padding: 0 0.2em;
+    border-radius: 2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 /* ── A IMPRESSÃO EM FAIXAS (23/10/2026) ──────────────────────────────────────
    Com mais de três meses o papel sai em faixas de três meses, uma tabela por faixa, e o
    Total numa faixa própria no fim — ver `TabelaEFaixas` em app/dre-gerencial/page.tsx. Cada
