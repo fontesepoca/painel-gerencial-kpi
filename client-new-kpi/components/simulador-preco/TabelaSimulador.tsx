@@ -14,6 +14,7 @@ import {
   precoEfetivo,
   stEfetivo,
   valoresDaSaida,
+  linhaCalculada,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
@@ -742,7 +743,7 @@ const Linha = memo(function Linha({
   // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo"); nas colunas de
   // hoje, só quando a linha está simulada — sem edição, elas mostram o SQL, como veio (A3).
   const conta = useMemo(
-    () => (novo ? null : calcular(precoEfetivo(p, ajuste), percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste))),
+    () => (novo ? null : linhaCalculada(p, ajuste)),
     [novo, p, ajuste],
   );
   const r = simulado ? conta : null;

@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { compraDaLinha, percentualStEntrada, stEntradaDoCusto, stEntradaDoNet, textoDoNet } from "@/lib/stEntrada.ts";
 import { COLUNAS_DA_GRADE } from "@/lib/colunasDaGrade.ts";
-import { linhaSimulada, precoEfetivo } from "@/lib/simuladorPreco.ts";
+import { calcular, linhaCalculada, linhaSimulada, precoEfetivo } from "@/lib/simuladorPreco.ts";
 import { lerCarrinho, totaisDoTermo } from "@/lib/carrinho.ts";
 
 let conferencias = 0;
@@ -120,6 +120,18 @@ eq(textoDoNet(p65120, undefined), "", "sem digitado: vazio (o placeholder mostra
 eq(percentualStEntrada(f), 27.68, "65120 F25: (1 + 58,72%) × 25% − 12% = 27,68%");
 eq(percentualStEntrada(semSt), 0, "sem ST no PCEST: 0%");
 eq(percentualStEntrada({ percIva: 51.19, percAliqInt: 18, percAliqExt: 12 }), 15.2142, "IVA 51,19 · 18 · 12 = 15,2142%");
+
+// ── D19 (spec 2026-12-11): o IPI do NET digitado é sobre o NET ──
+// 64951 F7, pré-pedido 44608 (sp50 bloco 6): NET 18 digitado, IPI 5% → VLIPI 0,9 (sobre o NET, não NET + ST).
+{
+  const PC_SEM_NADA = { percIpi: 0, percIcmsEnt: 0, percBaseRedEnt: 0, perPis: 0, perCofins: 0, percFreteFob: 0 };
+  eq(calcular(18 + 2.9835, { ...PC_SEM_NADA, percIpi: 5 }, 0, 18).vlIpi, 0.9, "D19: IPI do NET digitado = NET × 5%");
+  eq(calcular(10, { ...PC_SEM_NADA, percIpi: 5 }, 0).vlIpi, 0.5, "sem baseIpi: sobre o preço, como antes");
+  const p = { ...p65120, percIpi: 5 };
+  eq(linhaCalculada(p, { preco: "3", precoNet: true }).vlIpi, 0.15, "linha com NET 3 digitado: IPI sobre o NET");
+  eq(linhaCalculada(p, undefined).vlIpi, 0.221036, "linha não editada: IPI sobre o custo com ST (4,420719 × 5%), como a 9815");
+  eq(linhaCalculada(p, { preco: "3,197064", precoNet: true }).vlIpi, 0.221036, "o mesmo NET do SQL: caminho do SQL");
+}
 
 console.log(`${conferencias - falhas}/${conferencias} conferências${falhas ? ` — ${falhas} FALHA(S)` : " OK"}`);
 if (falhas) process.exit(1);

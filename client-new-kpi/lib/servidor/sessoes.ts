@@ -76,6 +76,12 @@ export interface UsuarioDaSessao {
    * ela mesma emitiu.
    */
   readonly base: { readonly id: string; readonly rotulo: string };
+
+  /**
+   * Se a base da sessão grava o pré-pedido (spec 2026-12-11, D17). Só liga o botão: quem decide
+   * é a API, que recusa com 403 numa base desligada. Opcional: sessão de antes de 11/12/2026.
+   */
+  readonly gravaPrePedido?: boolean;
 }
 
 /** O que pode ser entregue ao navegador: tudo menos o token. */

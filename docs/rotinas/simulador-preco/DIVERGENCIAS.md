@@ -5,7 +5,7 @@ Toda diferença numérica entre o que o simulador mostra ou grava e o que a roti
 na pré-compra tem de estar aqui, com três coisas: a medida, o motivo e a decisão registrada. O que
 não estiver aqui é defeito, não escolha.
 
-**Última revisão:** 10/12/2026.
+**Última revisão:** 11/12/2026.
 
 ---
 
@@ -13,7 +13,13 @@ não estiver aqui é defeito, não escolha.
 
 | # | Divergência | O que muda | Tamanho | Situação |
 |---|---|---|---|---|
-| [1](#1-o-iva-e-as-alíquotas-do-st-de-entrada-vêm-do-pcest--10122026) | IVA e alíquotas do ST de entrada | o ST de entrada e o NET de cada item | 66632 F7: 3,404001 na 9815, 0 aqui | **a pedido do gestor** em 10/12/2026 |
+| [1](#1-o-iva-e-as-alíquotas-do-st-de-entrada-vêm-do-pcest--10122026) | IVA e alíquotas do ST de entrada | o ST de entrada e o NET de cada item, na tela e no pré-pedido gravado | 66632 F7: 3,404001 na 9815, 0 aqui; 66633 F7: 1,084772 na 9815, 0 aqui | **a pedido do gestor** em 10/12/2026; vale para a gravação (Gabriel, 11/12/2026) |
+| [2](#2-o-pré-pedido-é-gravado-de-uma-vez--11122026) | Quando o pré-pedido é gravado | nada no WinThor | 15.734 cabeçalhos sem item na 9815 | decisão do Gabriel, 11/12/2026 |
+| [3](#3-nroitem-de-1-a-n--11122026) | Numeração dos itens (`NROITEM`) | nada no WinThor | — | decisão do Gabriel, 11/12/2026 |
+| [4](#4-texto-da-obs4--09122026) | Texto da `OBS4` | nada: ninguém lê a `OBS4` | — | Gabriel, 09/12/2026 (D6) |
+| [5](#5-não-troca-o-plano-padrão-do-fornecedor--09122026) | `PCFORNEC.CODPARCELA` | o plano padrão do fornecedor não muda | — | Gabriel, 09/12/2026 (D8) |
+| [6](#6-qt_sugerida-nula--09122026) | `QT_SUGERIDA` | a STP não marca nada pela sugestão | −326 no 44263; −16 no 44229 | Gabriel, 09/12/2026 (D10) |
+| [7](#7-st-sempre-calculado-sem-guia-e-sem-pauta--11122026) | `TIPOCALCST`, ST por guia e pauta | nada: o `PRNET` não muda | 2.765 itens da 9815 com guia ou pauta | proposta aprovada na spec, 11/12/2026 (D16) |
 
 ---
 
@@ -22,6 +28,16 @@ não estiver aqui é defeito, não escolha.
 **A 9815:** tira o IVA e as alíquotas interna e externa (`PERCIVA`, `PERCALIQINT`, `PERCALIQEXT` do
 item) da figura de **saída** da região: `PCTABPR.CODST → PCTRIBUT` (`IVA`, `ALIQICMS1`, `ALIQICMS2`).
 No pré-pedido 44263, o 66632 da F7 foi gravado com 51,19 / 18 / 12 e ST 3,404001.
+
+Ou seja, a 9815 usa a **fórmula do ST de entrada** com os **percentuais da figura de saída**. Os dois
+STs que o gestor definiu são outros (Gabriel, 11/12/2026):
+
+| ST | De onde vem | Conta | Onde aparece |
+|---|---|---|---|
+| **De entrada** | `PCEST`: `IVAULTENT`, `ALIQICMS1ULTENT`, `ALIQICMS2ULTENT` | `custo × ((1 + IVA) × int − ext)`, a fórmula do gestor | simulador (coluna ST entrada), carrinho, termo e **pré-pedido gravado** (`VLST`) |
+| **De saída** | `PCTABPR.VLST`, valor pronto | nenhuma | simulador (coluna ST saída), carrinho e termo. **Não** vai para o pré-pedido |
+
+O número da 9815 não bate com nenhum dos dois: no 66632 F7, entrada 0, saída 3,581023, 9815 3,404001.
 
 **O simulador:** tira os mesmos três percentuais da **última entrada** do produto na filial:
 `PCEST.IVAULTENT`, `ALIQICMS1ULTENT` e `ALIQICMS2ULTENT`. A fórmula é a mesma da 9815:
@@ -39,12 +55,97 @@ dentro do estado não tem.
 | 65120 F25 | 58,72 · 25 · 12 | 1,223655 (= o do gestor) | — | — |
 | 66632 F7 | 0 · 0 · 0 | 0 | 51,19 · 18 · 12 | 3,404001 (pré-pedido 44263) |
 | 35728 F7 | 65 · 18 · 12 | conta sobre o custo | sem ST | 0 (pré-pedido 44248) |
+| 66633 F7 | 0 · 0 · 0 | 0 (pré-pedido web 44266) | 51,19 · 18 · 12 | 1,084772 (pré-pedidos 44229 e 44101) |
 
 **Efeito:** muda o ST de entrada e o NET de cada item. O custo com ST de um produto não editado não
 muda: é o `VLULTPCOMPRA`, como antes, e por isso o preço de venda dele não muda. Num produto com o NET
 digitado, o custo da conta é `NET + ST entrada`, e por isso depende desta fonte.
 
+**Na gravação do pré-pedido (Gabriel, 11/12/2026: "faça conforme o gestor informou"):** a regra vale
+também para o `TAB_PRE_PEDIDO_ITEM`. A coluna `VLST` é o ST da compra, então é o ST de entrada:
+
+| Coluna do item | A web grava | A 9815 grava |
+|---|---|---|
+| `PERCIVA`, `PERCALIQINT`, `PERCALIQEXT` | os do `PCEST` | os da figura de saída (`PCTRIBUT`) |
+| `VLST` | ST de entrada pelo `PCEST`, 4 casas | ST pela figura de saída |
+| `PRNET` | não digitado: `VLULTPCOMPRA − ST`; digitado: o NET | a mesma conta, com o ST dela |
+| `PRCOMPRA` (= `PRFINAL`) | não digitado: `VLULTPCOMPRA + IPI` (**igual** à 9815); digitado: `NET + ST + IPI` (**difere**) | a mesma conta, com o ST dela |
+
+Caso real (sp53, homologação, 11/12/2026), 66633 F7:
+
+| | Web, 44266 (custo não digitado) | 9815, 44229 (NET 7,13 digitado) |
+|---|---|---|
+| IVA · int · ext | 0 · 0 · 0 | 51,19 · 18 · 12 |
+| `VLST` | 0 | 1,0848 (7,13 × 1,5119 × 0,18 − 7,13 × 0,12) |
+| `PRNET` | 7,125056 | 7,13 |
+| `PRCOMPRA` | 7,125056 | 8,214772 |
+
+O `PRNET`, que a exportação (etapa 3) manda à 220, fica quase igual; o `VLST` e o `PRCOMPRA`, não.
+
 **Não usamos o `VLSTULTENT` pronto:** só 6.343 de 24.153 produtos (26%) fecham com a fórmula sobre
 o `VLULTPCOMPRA` (sp48, 8b).
 
-**Testes:** sp49 (a conta e a linha) e sp5 (adaptação A13 da consulta).
+**Testes:** sp49 (a conta e a linha), sp5 (adaptação A13 da consulta), sp51 e sp52 (a conta da
+gravação, igual na tela e na API) e sp53 (o pré-pedido gravado).
+
+---
+
+## 2. O pré-pedido é gravado de uma vez — 11/12/2026
+
+**A 9815:** grava o cabeçalho e cada célula à medida que o comprador digita. Sobram cabeçalhos sem
+item: 15.734 na posição `'L'` (SCHEMA_BANCO, pré-compra).
+
+**O simulador:** grava o cabeçalho e todos os itens do fornecedor numa transação só, no fim, depois
+de refazer a conta (D12). Se algo falha, não fica nada gravado.
+
+**Efeito no WinThor:** nenhum. Só não há cabeçalho órfão.
+
+---
+
+## 3. NROITEM de 1 a n — 11/12/2026
+
+**A 9815:** o `NROITEM` sobe a cada alteração do item. O 66632 do 44263 é o item 2.
+
+**O simulador:** numera os itens de 1 a n, na ordem do carrinho.
+
+**Efeito no WinThor:** nenhum.
+
+---
+
+## 4. Texto da OBS4 — 09/12/2026
+
+**A 9815:** `9815 :: Pré-Pedido Nro. N`. **O simulador:** `Simulador web :: Pré-Pedido Nro. N` (D6).
+
+**Efeito no WinThor:** nenhum: nada lê a `OBS4`. Serve para saber de onde o pré-pedido veio.
+
+---
+
+## 5. Não troca o plano padrão do fornecedor — 09/12/2026
+
+**A 9815:** ao gravar, faz `UPDATE PCFORNEC SET CODPARCELA` com o plano escolhido.
+
+**O simulador:** grava o plano só no pré-pedido (`CODPLPAG`); o quadro já vem com o plano do
+fornecedor marcado (D5, D8). Não altera tabela `PC*`.
+
+**Efeito no WinThor:** o plano padrão do fornecedor continua o mesmo.
+
+---
+
+## 6. QT_SUGERIDA nula — 09/12/2026
+
+**A 9815:** calcula a quantidade sugerida (−326 no 66632 do 44263; −16 no 66633 do 44229).
+
+**O simulador:** grava `QT_SUGERIDA` nula (D10). A sugestão não faz parte do simulador.
+
+**Efeito no WinThor:** a STP não marca nada por causa da sugestão.
+
+---
+
+## 7. ST sempre calculado, sem guia e sem pauta — 11/12/2026
+
+**A 9815:** usa `TIPOCALCST 'G'` (ST por guia), `VLST_FORANF` e pauta em 2.765 itens.
+
+**O simulador:** sempre `TIPOCALCST 'N'`, `VLST_FORANF` e `VLPAUTA` 0, `PRFINAL = PRCOMPRA`
+(D16, sp50).
+
+**Efeito no WinThor:** nenhum: o `PRNET` não muda.

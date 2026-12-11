@@ -22,6 +22,10 @@ public sealed class SimuladorPrecoModule : IModuleInstaller
         services.AddScoped<ISimuladorPrecoRepository, SimuladorPrecoRepository>();
         services.AddScoped<SimuladorPrecoService>();
 
+        // O pré-pedido da pré-compra (spec 2026-12-11-simulador-gravar-pre-pedido).
+        services.AddScoped<IPrePedidoRepository, PrePedidoRepository>();
+        services.AddScoped<PrePedidoService>();
+
         // Alíquotas da Reforma Tributária (spec 2026-11-27-simulador-calculadora-rtc). O cache
         // não tem limite de tamanho: o serviço grava sem Size, com prazo de 6 horas.
         services.AddMemoryCache();

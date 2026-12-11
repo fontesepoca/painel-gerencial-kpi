@@ -30,6 +30,8 @@ interface UsuarioDaApi {
   filiais: string[];
   rotinas: string[];
   base: { id: string; rotulo: string };
+  /** Se esta base grava o pré-pedido (spec 2026-12-11, D17). Ausente numa API anterior. */
+  gravaPrePedido?: boolean;
 }
 
 interface RespostaDaApi {
@@ -61,6 +63,8 @@ function paraSessao(token: string, usuario: UsuarioDaApi): SessaoDeBase {
       filiais: usuario.filiais,
       rotinas: usuario.rotinas ?? [],
       base: usuario.base,
+      // Ausente = desligado: o botão de gravar fica bloqueado, e a API recusa de todo jeito.
+      gravaPrePedido: usuario.gravaPrePedido === true,
     },
   };
 }

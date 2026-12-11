@@ -94,6 +94,12 @@ export interface ItemDoCarrinho {
   percIva?: number;
   percAliqInt?: number;
   percAliqExt?: number;
+  /**
+   * O NET foi digitado (spec 2026-12-11): vem de `compraDaLinha(...).netDigitado`, e não do
+   * `precoNet` do ajuste — o NET igual ao do SQL é o caminho do SQL. A gravação manda o NET à API só
+   * quando é verdadeiro. Opcional: item de antes de 11/12/2026 lê como falso (D18).
+   */
+  netDigitado?: boolean;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -136,7 +142,7 @@ export interface EntradaDoItem {
     | "percFreteFobEnt" | "percIva" | "percAliqInt" | "percAliqExt"
   > & { numRegiao?: number | null };
   /** O NET e o ST de entrada que a linha mostra (`compraDaLinha`, spec 2026-12-10). */
-  compra: Pick<CompraDaLinha, "net" | "stEntrada">;
+  compra: Pick<CompraDaLinha, "net" | "stEntrada"> & Partial<Pick<CompraDaLinha, "netDigitado">>;
   campos: CamposDaReforma | undefined;
   linha: Pick<LinhaCalculada, "vlUltPCompra" | "vlIpi" | "vlSt" | "vlPisEnt" | "vlCofinsEnt">;
   /**
@@ -198,6 +204,7 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     custoNet: n0(r.custoNet),
     custoSemSt: n0(e.compra.net),
     vlStEntrada: n0(e.compra.stEntrada),
+    netDigitado: e.compra.netDigitado ?? false,
     percIva: n0(p.percIva),
     percAliqInt: n0(p.percAliqInt),
     percAliqExt: n0(p.percAliqExt),
@@ -559,6 +566,7 @@ function itemValido(x: unknown): x is ItemDoCarrinho {
     CAMPOS_NUMERICOS_OPCIONAIS.every((k) => i[k] === undefined || (typeof i[k] === "number" && Number.isFinite(i[k]))) &&
     CAMPOS_DE_TEXTO.every((k) => typeof i[k] === "string") &&
     typeof cenario === "object" && cenario !== null && typeof cenario.id === "string" && typeof cenario.rotulo === "string" &&
+    (i.netDigitado === undefined || typeof i.netDigitado === "boolean") &&
     (i.codFornec === null || typeof i.codFornec === "number") &&
     (i.numRegiao === null || typeof i.numRegiao === "number")
   );

@@ -24,15 +24,18 @@ public sealed class SimuladorPrecoController : ControllerBase
     private readonly SimuladorPrecoService _servico;
     private readonly AliquotasRtcService _servicoRtc;
     private readonly IBaseAtual _baseAtual;
+    private readonly PrePedidoService _prePedido;
 
     public SimuladorPrecoController(
         SimuladorPrecoService servico,
         AliquotasRtcService servicoRtc,
-        IBaseAtual baseAtual)
+        IBaseAtual baseAtual,
+        PrePedidoService prePedido)
     {
         _servico = servico;
         _servicoRtc = servicoRtc;
         _baseAtual = baseAtual;
+        _prePedido = prePedido;
     }
 
     /// <summary>
@@ -159,6 +162,96 @@ public sealed class SimuladorPrecoController : ControllerBase
         }
 
         return Ok(ApiResponse<PartesDoTermoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Os planos de pagamento para o quadro de gravação do pré-pedido, com o plano padrão do
+    /// fornecedor marcado (spec 2026-12-11, D5). Só leitura: vale em qualquer base.
+    /// </summary>
+    [HttpGet("planos-de-pagamento")]
+    public async Task<IActionResult> PlanosDePagamento(
+        [FromQuery] int fornecedor,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _prePedido.PlanosDePagamentoAsync(fornecedor, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro == ResultErrorType.NaoEncontrado
+                ? NotFound(ApiResponse<object>.Falha(resultado.Erro!))
+                : BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PlanosDePagamentoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Confere e grava o pré-pedido de UM fornecedor (spec 2026-12-11, 7.2). Grava só nas
+    /// <c>TAB_PRE_PEDIDO_*</c>, numa transação, e só com <c>GravaPrePedido</c> ligado na base.
+    /// <para>200 com <c>tipo</c>: <c>gravado</c>, <c>mudou</c> ou <c>repetido</c> — só o primeiro
+    /// gravou (os <c>dados</c> de um não-2xx não chegam à tela). 400 formato ou cadastro; 403 base
+    /// desligada ou filial fora do token; 409 banco ocupado, nada gravado.</para>
+    /// </summary>
+    [HttpPost("pre-pedidos")]
+    public async Task<IActionResult> GravarPrePedido(
+        [FromBody] GravarPrePedidoRequest pedido,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado, nunca do corpo.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        // O carrinho é por base (a chave do localStorage leva a base). Se a sessão trocou de base em
+        // outra aba, o carrinho desta tela é de outra base: recusa antes de qualquer leitura.
+        if (!string.Equals(pedido.Base, _baseAtual.Base.Id, StringComparison.Ordinal))
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha(
+                    $"A sessão está na base {_baseAtual.Base.Rotulo}, e este carrinho é de outra. Recarregue a página."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).ToHashSet();
+
+        var resultado = await _prePedido.GravarAsync(
+            pedido,
+            matricula,
+            filiais,
+            _baseAtual.Base.GravaPrePedido,
+            cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro switch
+            {
+                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.Conflito => Conflict(ApiResponse<object>.Falha(resultado.Erro!)),
+                _ => BadRequest(ApiResponse<object>.Falha(resultado.Erro!)),
+            };
+        }
+
+        return Ok(ApiResponse<RespostaDaGravacaoDto>.Ok(resultado.Valor!));
     }
 
     private bool PodeAbrir() =>

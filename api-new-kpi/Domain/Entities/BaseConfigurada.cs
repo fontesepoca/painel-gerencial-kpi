@@ -10,13 +10,15 @@ public sealed class BaseConfigurada
         string rotulo,
         string connectionString,
         RegrasDaBase regras,
-        bool preferenciasNoBanco = false)
+        bool preferenciasNoBanco = false,
+        bool gravaPrePedido = false)
     {
         Id = id;
         Rotulo = rotulo;
         ConnectionString = connectionString;
         Regras = regras;
         PreferenciasNoBanco = preferenciasNoBanco;
+        GravaPrePedido = gravaPrePedido;
     }
 
     /// <summary>O identificador estável (<c>Epoca</c>, <c>MinasRural</c>) — vai no token.</summary>
@@ -37,6 +39,12 @@ public sealed class BaseConfigurada
     /// docs/plataforma/PREFERENCIAS.md.
     /// </summary>
     public bool PreferenciasNoBanco { get; }
+
+    /// <summary>
+    /// Se esta base aceita gravar o pré-pedido (spec 2026-12-11, D17). Desligada, a API recusa com
+    /// 403 antes de abrir conexão, e o botão da tela fica bloqueado.
+    /// </summary>
+    public bool GravaPrePedido { get; }
 
     /// <summary>
     /// Só o id. O <c>ToString</c> padrão de um objeto sem este método é o nome do tipo, mas o

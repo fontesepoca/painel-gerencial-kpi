@@ -54,7 +54,7 @@ public sealed partial class RegistroDeBases
             }
 
             lista.Add(new BaseConfigurada(
-                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco));
+                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco, opcao.GravaPrePedido));
         }
 
         Disponiveis = lista;
@@ -63,6 +63,12 @@ public sealed partial class RegistroDeBases
         logger.LogInformation(
             "Bases disponíveis: {Bases}",
             lista.Count == 0 ? "nenhuma" : string.Join(", ", lista.Select(b => b.Id)));
+
+        // Qual base grava o pré-pedido (spec 2026-12-11, D17): a chave é por ambiente, e é aqui que se
+        // vê, ao subir, se o appsettings local a ligou. Só ids.
+        logger.LogInformation(
+            "Gravação do pré-pedido ligada em: {Bases}",
+            lista.Any(b => b.GravaPrePedido) ? string.Join(", ", lista.Where(b => b.GravaPrePedido).Select(b => b.Id)) : "nenhuma");
     }
 
     /// <summary>As bases configuradas E com string de conexão, na ordem do arquivo.</summary>

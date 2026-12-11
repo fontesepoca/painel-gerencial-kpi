@@ -111,7 +111,12 @@ export function percentuaisDe(p: ProdutoSimulado): PercentuaisDaLinha {
  * @param st o `VLST` em R$ — o da tabela de preço (`NVL(TP.VLST, 0)`) ou o digitado no quadro.
  *   Ele NÃO depende do preço de compra, e na v2 só entra no preço final.
  */
-export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): LinhaCalculada {
+/**
+ * `baseIpi` (D19, spec 2026-12-11): a base do IPI quando ela não é o preço. No NET digitado, o IPI é
+ * sobre o NET, sem o ST (sp50 bloco 6: 12 de 12 itens da 9815 a 5,0000% do PRNET). Sem ele, o IPI é
+ * sobre o preço, como sempre (o custo da última compra, com ST: sp48, sp50 7b).
+ */
+export function calcular(preco: number, pc: PercentuaisDaLinha, st: number, baseIpi?: number): LinhaCalculada {
   const P = de(preco);
   const ST = de(st);
 
@@ -125,7 +130,7 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
 
   // As parcelas CRUAS. As colunas de valor arredondam cada uma; o custo e a base da CBS usam as
   // cruas, como o SQL v2, que repete as expressões dentro de um ROUND só.
-  const ipiCru = porCento(multiplicar(P, percIpi));
+  const ipiCru = porCento(multiplicar(baseIpi === undefined ? P : de(baseIpi), percIpi));
   const icmsCru = porCento(multiplicar(P, percIcmCusto));
   const baseSemIcms = subtrair(P, icmsCru);
   const pisCru = porCento(multiplicar(baseSemIcms, absoluto(nvl0(pc.perPis))));
@@ -386,6 +391,15 @@ export function combinacoesRtc(
  * O ST que vale numa linha: o digitado no quadro, se houver; senão, o `VLST` do SQL (zero quando
  * nulo, como o `NVL` da v2). Simulação salva antes da v2 não tem `st`, e cai no do SQL.
  */
+/**
+ * A linha calculada com as edições: a mesma chamada para a grade e o carrinho. No NET digitado, o IPI
+ * é sobre o NET (D19).
+ */
+export function linhaCalculada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): LinhaCalculada {
+  const compra = compraDaLinha(p, ajuste);
+  return calcular(compra.custo, percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste), compra.netDigitado ? compra.net : undefined);
+}
+
 export function stEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): number {
   return ajuste?.st ?? p.vlSt ?? 0;
 }

@@ -19,6 +19,8 @@ export interface UsuarioLogado {
   rotinas: string[];
   /** A base da sessão. Vai em toda chave de cache e de armazenamento que depende da pessoa. */
   base: { id: string; rotulo: string };
+  /** Se a base da sessão grava o pré-pedido (spec 2026-12-11, D17). Ausente = não grava. */
+  gravaPrePedido?: boolean;
   /**
    * As outras bases para as quais dá para trocar sem novo login (26/10/2026). Opcional: um
    * servidor anterior a isso não manda o campo, e aí não há troca.

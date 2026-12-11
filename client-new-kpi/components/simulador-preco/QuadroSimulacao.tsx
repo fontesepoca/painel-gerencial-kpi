@@ -238,7 +238,7 @@ export function QuadroSimulacao(props: Props) {
       ? compraDaLinha(props.produto, { preco, precoNet: true, percentuais: { percIpi: lidos.percIpi } })
       : null;
   const custoUsado = compra?.custo ?? precoUsado;
-  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado) : null;
+  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado, compra?.netDigitado ? compra.net : undefined) : null;
 
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);

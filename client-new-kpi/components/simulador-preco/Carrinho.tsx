@@ -21,6 +21,8 @@ import {
 import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
+import { fornecedoresDoCarrinho, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
 
 /**
  * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
@@ -58,16 +60,23 @@ export function Carrinho({
   onMudar,
   onFechar,
   onEmitir,
+  sessao,
 }: {
   carrinho: DadosDoCarrinho;
   onMudar: (mudanca: (atual: DadosDoCarrinho) => DadosDoCarrinho) => void;
   onFechar: () => void;
   onEmitir: () => void;
+  /** A base da sessão e se ela grava o pré-pedido (spec 2026-12-11, D17). Nulo enquanto a sessão carrega. */
+  sessao: { base: { id: string; rotulo: string }; gravaPrePedido: boolean } | null;
 }) {
   // A data das condições padrão (validade até o fim do mês): a da abertura da tela.
   const [agora] = useState(() => new Date());
   const termos = agruparEmTermos(carrinho, agora);
   const resumo = resumoDoCarrinho(carrinho);
+  // O pré-pedido é por FORNECEDOR, juntando os termos dele (D1): um botão por fornecedor.
+  const fornecedores = fornecedoresDoCarrinho(carrinho);
+  const [gravando, setGravando] = useState<FornecedorDoCarrinho | null>(null);
+  const [gravado, setGravado] = useState<string | null>(null);
 
   // Esc fecha — menos com um diálogo ou menu aberto por cima (a mesma guarda da Tela cheia).
   useEffect(() => {
@@ -104,7 +113,7 @@ export function Carrinho({
             - Cabeçalho: o título à esquerda e o "Voltar à simulação" à direita, na mesma linha, a mais
               alta do painel (a saída no canto de sempre); embaixo, o resumo e os controles de exibição.
             - Rodapé: o que fecha a compra fica sempre à vista, por maior que seja a lista — o "Total a
-              pagar" (com impostos) e o "Emitir pedido" à direita, onde termina a leitura; o "Esvaziar",
+              pagar" (com impostos) e o "Emitir termo" à direita, onde termina a leitura; o "Esvaziar",
               que apaga, longe dele, à esquerda. */}
         <header className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
           <div className="flex items-center justify-between gap-3">
@@ -112,7 +121,7 @@ export function Carrinho({
               <span aria-hidden>🛒</span> Carrinho da pré-compra
             </h2>
             {/* Ênfase (Gabriel, 03/12/2026): contorno azul de 2px, fundo azulado e texto azul — chama a
-                atenção sem disputar com o "Emitir pedido", que é o único azul cheio. */}
+                atenção sem disputar com o "Emitir termo", que é o único azul cheio. */}
             <button
               type="button"
               onClick={onFechar}
@@ -139,6 +148,14 @@ export function Carrinho({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {gravado && (
+            <p role="status" className="mb-4 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-3 py-2">
+              <span className="flex-1">{gravado}</span>
+              <button type="button" onClick={() => setGravado(null)} className={cn(FOCO, "text-[var(--text-secondary)] hover:text-[var(--text-primary)]")} title="Fechar o aviso">
+                ✕
+              </button>
+            </p>
+          )}
           {termos.length === 0 ? (
             <div className="mx-auto mt-16 max-w-xl rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
               <p className="text-[var(--text-primary)]">O carrinho está vazio.</p>
@@ -148,6 +165,16 @@ export function Carrinho({
             </div>
           ) : (
             <div className="flex flex-col gap-4">
+              {sessao && fornecedores.length > 0 && (
+                <FaixaDePrePedidos
+                  fornecedores={fornecedores}
+                  sessao={sessao}
+                  onGravar={(f) => {
+                    setGravado(null);
+                    setGravando(f);
+                  }}
+                />
+              )}
               {termos.map((t) => (
                 <BlocoDoTermo
                   key={t.chave}
@@ -213,12 +240,79 @@ export function Carrinho({
               <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
                 <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
               </svg>
-              Emitir pedido
+              Emitir termo
             </button>
           </div>
         </footer>
       </div>
+      {gravando && sessao && (
+        <QuadroPrePedido
+          fornecedor={gravando}
+          base={sessao.base}
+          onFechar={() => setGravando(null)}
+          onGravado={(numero, posicao) => {
+            const codFornec = gravando.codFornec;
+            // D14: os itens do fornecedor gravado saem do carrinho, com as condições dos termos dele.
+            onMudar((c) => semOFornecedor(c, codFornec));
+            setGravando(null);
+            setGravado(
+              posicao === "A"
+                ? `Pré-pedido ${numero} gravado em análise; liberar exige o controle 30.`
+                : `Pré-pedido ${numero} gravado na ${sessao.base.rotulo}.`,
+            );
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * Um botão "Gravar pré-pedido · <base>" por fornecedor (spec 2026-12-11, seção 6). Bloqueado, com o
+ * motivo na dica, quando a base não grava (D17) ou o fornecedor tem item que não pode ir (D2).
+ */
+function FaixaDePrePedidos({
+  fornecedores,
+  sessao,
+  onGravar,
+}: {
+  fornecedores: FornecedorDoCarrinho[];
+  sessao: { base: { id: string; rotulo: string }; gravaPrePedido: boolean };
+  onGravar: (f: FornecedorDoCarrinho) => void;
+}) {
+  return (
+    <section aria-label="Pré-pedidos" className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
+      <h3 className="mb-2 font-semibold">Pré-pedidos</h3>
+      <ul className="flex flex-col gap-2">
+        {fornecedores.map((f) => {
+          const motivo = !sessao.gravaPrePedido
+            ? `A gravação do pré-pedido está desligada na ${sessao.base.rotulo}.`
+            : motivoDeBloqueio(f.itens);
+          const filiais = new Set(f.itens.map((i) => i.codFilial)).size;
+          return (
+            <li key={f.codFornec} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1">
+                {f.codFornec} · {f.fornecedor}
+                <span className="tabular text-[var(--text-secondary)]">
+                  {" "}
+                  — {f.itens.length === 1 ? "1 item" : `${f.itens.length} itens`}
+                  {filiais > 1 ? ` em ${filiais} filiais` : ""}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onGravar(f)}
+                disabled={motivo !== null}
+                title={motivo ?? "Confere com o banco de hoje e grava um pré-pedido com todos os itens deste fornecedor"}
+                className={BOTAO}
+              >
+                {rotuloDoBotao(sessao.base)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

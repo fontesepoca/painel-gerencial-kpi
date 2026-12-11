@@ -5,6 +5,7 @@ import {
   percentuaisEfetivos,
   precoEfetivo,
   stEfetivo,
+  linhaCalculada,
   type LinhaCalculada,
   type PercentuaisDaLinha,
 } from "@/lib/simuladorPreco";
@@ -58,7 +59,7 @@ export function pedidoDaLinha(e: {
 }): PedidoDaLinha | null {
   const { produto: p, ajuste } = e;
   const percentuais = percentuaisEfetivos(p, ajuste);
-  const linha = calcular(precoEfetivo(p, ajuste), percentuais, stEfetivo(p, ajuste));
+  const linha = linhaCalculada(p, ajuste);
   const reforma = reformaDaLinha({ produto: p, linha, percentuais, st: stEfetivo(p, ajuste), campos: e.campos }, e.contexto);
   if (motivoParaNaoEntrar(e.campos, reforma) !== null) return null;
   return { chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos };

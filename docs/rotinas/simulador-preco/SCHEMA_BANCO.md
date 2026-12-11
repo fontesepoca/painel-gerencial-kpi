@@ -23,7 +23,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 | **Leitura** | 29 tabelas — todas as listadas abaixo, exceto as da próxima linha |
 | **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (a simulação salva e o menu Exibição) |
 | **Execução** | `EPCTI.DECRYPT` — confere a senha no login |
-| **Escrita, na pré-compra** *(ainda não implementada)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM` e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
+| **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026, ligado só na homologação pela chave `GravaPrePedido`)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM` e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
 
 **Como a API escreve o nome das tabelas:** sem o dono na frente (`FROM PCEST`, e não
 `FROM EPOCA.PCEST`). O Oracle acha a tabela, nesta ordem:
@@ -150,21 +150,49 @@ Tudo leitura.
 | `PCPARCELASC` | leitura | o plano de pagamento (à vista) |
 | `PCPARCELASI` | leitura | as parcelas do plano |
 
+### Planos do quadro do pré-pedido — `GET /api/simulador-preco/planos-de-pagamento?fornecedor=N`
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `PCPARCELASC` | leitura | a lista de planos. Só tira os excluídos (`DTEXCLUSAO` preenchida); nenhum outro filtro, como a 9815 (sp52, bloco 3) |
+| `PCFORNEC` | leitura | o `CODPARCELA` do fornecedor, que vem marcado "(do fornecedor)". Fornecedor que não existe: 404 |
+
+### Gravar o pré-pedido — `POST /api/simulador-preco/pre-pedidos` *(11/12/2026)*
+
+Só com a chave `GravaPrePedido` da base ligada (desligada no `appsettings.json` versionado). Uma
+chamada por fornecedor, numa transação só, com um `Commit` no fim.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `PCPARCELASC` | leitura | o plano escolhido existe e não foi excluído |
+| `PCEST` + `PCPRODUT` | leitura | refaz a conta de cada item (custo, NET, ST de entrada pelo `PCEST`, IPI) e confere que o produto é do fornecedor (sp52) |
+| `TAB_PRE_PEDIDO_CAB` | `SELECT` (`MAX + 1`, a `POSICAO`) e `INSERT` | o número e o cabeçalho; até 3 tentativas no `ORA-00001` |
+| `TAB_PRE_PEDIDO_ITEM` | `INSERT` | os itens, `NROITEM` de 1 a n |
+| `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução | depois dos itens, como a 9815 (D9). Hoje só conta; não grava nada |
+
+Nenhum `PC*` é alterado. Usuário: `EPCTI`, dono das três (sp55). Conferência do gravado: sp53
+(primeiro pré-pedido da web: 44266, homologação, 11/12/2026). As diferenças para a 9815 estão no
+[DIVERGENCIAS.md](DIVERGENCIAS.md), 1 a 7.
+
 ---
 
 ## Pré-compra — o que vai entrar *(levantado do tracer da 9815, 08/12/2026)*
 
-**Nada disto está implementado.** É o que a rotina 9815 grava ao "Gravar pré-pedido", e
+**Atualização, 11/12/2026:** a gravação (etapa 2) está implementada — ver "Gravar o pré-pedido"
+acima. Exportar (etapa 3), editar e cancelar (etapa 4) ainda não. O texto abaixo é o levantamento
+original.
+
+É o que a rotina 9815 grava ao "Gravar pré-pedido", e
 depende da spec e das decisões do Gabriel. A proibição de escrita do
 [AGENTS.md](../../../AGENTS.md) continua valendo até a exceção ser escrita lá.
 
 | Objeto | Acesso que a 9815 usa | Situação |
 |---|---|---|
-| `TAB_PRE_PEDIDO_CAB` | `SELECT, INSERT, UPDATE` (cancelar é `UPDATE` de `POSICAO`) | a decidir na spec |
-| `TAB_PRE_PEDIDO_ITEM` | `SELECT, INSERT, DELETE` (cada item é apagado e inserido de novo) | a decidir na spec |
-| `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução, depois da gravação | lida (sp44): hoje não grava nada |
+| `TAB_PRE_PEDIDO_CAB` | `SELECT, INSERT, UPDATE` (cancelar é `UPDATE` de `POSICAO`) | etapa 2: `SELECT` e `INSERT`; o `UPDATE` fica para as etapas 3 e 4 |
+| `TAB_PRE_PEDIDO_ITEM` | `SELECT, INSERT, DELETE` (cada item é apagado e inserido de novo) | etapa 2: só `INSERT`, uma vez |
+| `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução, depois da gravação | chamada na gravação (D9); hoje não grava nada |
 | `PCPARCELASC` | leitura (a lista de planos) | já lida |
-| `PCFORNEC` | **`UPDATE CODPARCELA`** — escolher o prazo troca o padrão do fornecedor | **decisão do Gabriel: copiar ou não** |
+| `PCFORNEC` | **`UPDATE CODPARCELA`** — escolher o prazo troca o padrão do fornecedor | **não copiado** (Gabriel, 09/12/2026, D8; DIVERGENCIAS 5) |
 | `TAB_LOG_EXEC_ROTINA` | `INSERT` do log da apuração, numerado por `max+1` | fora do piloto, como no DRE |
 
 ### Estrutura medida *(sp44, rodada como EPCTI em 08/12/2026)*

@@ -128,6 +128,7 @@ public sealed class AutenticacaoController : ControllerBase
             User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
             filiais,
             rotinas,
-            BaseDto.De(baseDaSessao))));
+            BaseDto.De(baseDaSessao),
+            baseDaSessao.GravaPrePedido)));
     }
 }

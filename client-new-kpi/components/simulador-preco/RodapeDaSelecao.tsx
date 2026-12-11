@@ -101,7 +101,7 @@ export function RodapeDaSelecao({
         <button
           type="button"
           onClick={onVerCarrinho}
-          title="Abre o carrinho: as condições de cada termo e o Emitir pedido"
+          title="Abre o carrinho: as condições de cada termo e o Emitir termo"
           className={cn(
             FOCO,
             "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border px-3 font-medium whitespace-nowrap",

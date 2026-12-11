@@ -1096,6 +1096,7 @@ export default function SimuladorPrecoPage() {
           onFechar={fecharCarrinho}
           // O termo é uma rota própria (spec 5.4), numa aba nova: lê o mesmo carrinho do navegador.
           onEmitir={() => window.open("/simulador-preco/termo", "_blank", "noopener")}
+          sessao={usuario ? { base: usuario.base, gravaPrePedido: usuario.gravaPrePedido === true } : null}
         />
       )}
       {aviso && (

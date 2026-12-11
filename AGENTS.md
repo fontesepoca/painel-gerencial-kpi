@@ -9,6 +9,14 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
   trabalhe com o resultado que ele colar de volta.
 - **Alterar tabela legada do Winthor** (`PC*`). Nada de `INSERT`, `UPDATE`, `DELETE`, DDL ou
   migration. Migration só em tabela nova com prefixo próprio.
+
+  **Exceções aprovadas pelo Gabriel** — só estas, só com os comandos descritos, nunca DDL:
+  - **Pré-pedido da pré-compra (simulador, etapa 2, 11/12/2026):** `INSERT` em
+    `TAB_PRE_PEDIDO_CAB` e `TAB_PRE_PEDIDO_ITEM` (tabelas do EPCTI que a 9815 usa) e a chamada da
+    `STP_VALIDA_CAB_PEDIDO_COMPRA`, numa transação, só nas bases com `GravaPrePedido` ligado.
+    Tudo em `PrePedidoQueries.cs`; o guarda `sp54_guarda_do_pre_pedido.mjs` confere a lista.
+  - **Exportação da pré-compra (simulador, etapa 3, aprovada em 10/12/2026):**
+    `PCSUGESTAOCOMPRAC` e `PCSUGESTAOCOMPRAI`, só com os comandos da 9815. Ainda não implementada.
 - **Commitar credencial.** `appsettings.json` vai com valores vazios; segredo mora em
   `appsettings.{Ambiente}.json` (ignorado) ou variável de ambiente.
 - **Logar** senha, token, string de conexão ou dado sensível — inclusive dentro de mensagem

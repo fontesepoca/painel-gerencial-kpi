@@ -14,4 +14,11 @@ public sealed class OpcaoDeBase
     /// existe. Ausente vale <c>false</c>. Ver docs/plataforma/PREFERENCIAS.md.
     /// </summary>
     public bool PreferenciasNoBanco { get; set; }
+
+    /// <summary>
+    /// Liga a gravação do pré-pedido da pré-compra (spec 2026-12-11, D17). Ausente vale
+    /// <c>false</c>, e é <c>false</c> no <c>appsettings.json</c> versionado (produção): só o arquivo
+    /// local da homologação liga. O guarda sp54 confere.
+    /// </summary>
+    public bool GravaPrePedido { get; set; }
 }

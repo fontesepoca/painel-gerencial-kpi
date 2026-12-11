@@ -1278,6 +1278,39 @@ igual ao bruto.
 - ~~a entrada no `DIVERGENCIAS.md`~~: feita, divergência 1 de [DIVERGENCIAS.md](DIVERGENCIAS.md);
 - a conta do ST na API, na gravação (etapa 2).
 
+## Gravar o pré-pedido (etapa 2, 11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-11-simulador-gravar-pre-pedido.md`.
+
+**Correção D19, o IPI do NET digitado (Task 1).** Com o NET digitado, o IPI da linha passa a ser
+calculado sobre o NET, e não mais sobre NET + ST. A 9815 faz assim: na sp50, bloco 6, os 12 itens
+deram 5,0000% sobre o `PRNET`. Sem NET digitado, nada muda: o IPI continua sobre o custo com ST,
+como a 9815 (sp48; sp50 7b).
+- **O que muda na tela:** o IPI e o preço de venda do item com NET digitado **e** IPI.
+- **Onde:** `calcular(…, baseIpi)` e `linhaCalculada(p, ajuste)` em `simuladorPreco.ts`, usadas
+  pela grade, pelo carrinho e pelo quadro.
+- **Teste:** sp49, 42/42.
+- **Pendente:** a conta da Reforma (`precoReforma.ts`, `precoMedio × (1 + IPI + frete)`) ainda
+  põe o IPI sobre o custo com ST no NET digitado.
+
+**O botão "Emitir pedido" passou a se chamar "Emitir termo"** (Gabriel, 11/12/2026). Ele só monta
+o termo com o que está no carrinho e não grava nada; o nome antigo se confundia com o "Gravar
+pré-pedido". O quadro do pré-pedido avisa que, depois de gravar, os itens e os termos do
+fornecedor saem do carrinho (D14): quem precisa do termo emite antes.
+
+**Conferência do gravado e documentação (Task 8).** O primeiro pré-pedido da web é o **44266**
+(homologação, 11/12/2026), conferido pela sp53: cabeçalho, `OBS4`, item, `TIPOCALCST 'N'`,
+`QT_SUGERIDA` nula e a conta batem com a spec. O mesmo produto (66633 F7) na 9815 (44229, 44101)
+tem ST 1,084772, e a web 0.
+- **Os dois STs (gestor, via Gabriel, 11/12/2026):** **entrada** = a fórmula do gestor com o `PCEST`
+  (`IVAULTENT`, `ALIQICMS1ULTENT`, `ALIQICMS2ULTENT`); **saída** = `PCTABPR.VLST`, pronto. A 9815
+  usa a fórmula de entrada com os percentuais da figura de saída (`PCTABPR.CODST → PCTRIBUT`), um
+  terceiro número. **Na gravação vale o ST de entrada** ("faça conforme o gestor informou"): o
+  `VLST` e os percentuais do item vêm do `PCEST`. O `PCTABPR.VLST` não vai para o pré-pedido.
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 1 (com a gravação e o 66633) e 2 a 7 (da spec,
+  seção 9); [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os dois endpoints novos e a situação da pré-compra.
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
@@ -1305,8 +1338,10 @@ igual ao bruto.
       fórmula (sp48, 8b). Implementado no front; falta conferir no navegador (seção "Custo NET sem ST e
       ST de entrada").
 - [x] **ST de entrada e de saída no carrinho e no termo (Gabriel, 10/12/2026):** confirmado — os
-      **dois** ficam registrados e detalhados (por item e no total). Entrada (3,404 no 66632 F7, conta
-      da 9815) e saída (`PCTABPR.VLST`, 3,581) são números diferentes e ambos necessários.
+      **dois** ficam registrados e detalhados (por item e no total). Entrada (fórmula do gestor com o
+      `PCEST`: 0 no 66632 F7, onde a 9815 dá 3,404 pela figura de saída) e saída (`PCTABPR.VLST`,
+      3,581) são números diferentes e ambos necessários. Corrigido em 11/12/2026: o 3,404 é o da
+      9815, não o nosso (DIVERGENCIAS 1).
 - [ ] **Avaliar tirar o "Salvar simulação" (Gabriel, 10/12/2026):** "com a opção de pré-pedido, a
       opção de Salvar simulação não vai ser tão necessária, desde que apliquemos a opção Consultar
       pré-pedido, conforme a rotina atual 9815 faz". Decidir depois das etapas 2 (lista) e 4

@@ -1,0 +1,17 @@
+{
+  "_sobre": "Casos da conta do item do pré-pedido (spec 2026-12-11, 7.2 e D19). Os mesmos casos conferem o front (sp51, lib/stEntrada.ts + calcular) e a conta em SQL da API (sp52, bloco 4). Valores com 6 casas; vlst4 = o ST como vai à coluna VLST (14,4).",
+  "casos": [
+    { "nome": "65120 F25 não digitado (prova do gestor)",
+      "entrada": { "vlUltPCompra": 4.420719, "iva": 58.72, "int": 25, "ext": 12, "percIpi": 0, "netDigitado": null },
+      "saida": { "custo": 4.420719, "net": 3.197064, "stEntrada": 1.223655, "vlIpi": 0, "vlst4": 1.2237 } },
+    { "nome": "66632 F7 não digitado, PCEST sem ST",
+      "entrada": { "vlUltPCompra": 22.37384, "iva": 0, "int": 0, "ext": 0, "percIpi": 0, "netDigitado": null },
+      "saida": { "custo": 22.37384, "net": 22.37384, "stEntrada": 0, "vlIpi": 0, "vlst4": 0 } },
+    { "nome": "NET 18 digitado com IPI 5% (D19), alíquotas do 65120",
+      "entrada": { "vlUltPCompra": 4.420719, "iva": 58.72, "int": 25, "ext": 12, "percIpi": 5, "netDigitado": 18 },
+      "saida": { "custo": 23.33952, "net": 18, "stEntrada": 5.33952, "vlIpi": 0.9, "vlst4": 5.3395 } },
+    { "nome": "não digitado com IPI 5%: IPI sobre o custo com ST",
+      "entrada": { "vlUltPCompra": 4.420719, "iva": 58.72, "int": 25, "ext": 12, "percIpi": 5, "netDigitado": null },
+      "saida": { "custo": 4.420719, "net": 3.197064, "stEntrada": 1.223655, "vlIpi": 0.221036, "vlst4": 1.2237 } }
+  ]
+}
