@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
 import { cn } from "@/lib/cn";
 import {
@@ -22,7 +23,7 @@ import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
-import { fornecedoresDoCarrinho, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
+import { fornecedoresDoCarrinho, linkDaLista, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
 
 /**
  * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
@@ -76,7 +77,8 @@ export function Carrinho({
   // O pré-pedido é por FORNECEDOR, juntando os termos dele (D1): um botão por fornecedor.
   const fornecedores = fornecedoresDoCarrinho(carrinho);
   const [gravando, setGravando] = useState<FornecedorDoCarrinho | null>(null);
-  const [gravado, setGravado] = useState<string | null>(null);
+  // O texto do aviso e o link para o pré-pedido na lista (etapa 3: "Ver na lista de pré-pedidos").
+  const [gravado, setGravado] = useState<{ texto: string; link: string } | null>(null);
 
   // Esc fecha — menos com um diálogo ou menu aberto por cima (a mesma guarda da Tela cheia).
   useEffect(() => {
@@ -150,7 +152,12 @@ export function Carrinho({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           {gravado && (
             <p role="status" className="mb-4 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-3 py-2">
-              <span className="flex-1">{gravado}</span>
+              <span className="flex-1">
+                {gravado.texto}{" "}
+                <Link href={gravado.link} className="font-semibold underline underline-offset-4">
+                  Ver na lista de pré-pedidos
+                </Link>
+              </span>
               <button type="button" onClick={() => setGravado(null)} className={cn(FOCO, "text-[var(--text-secondary)] hover:text-[var(--text-primary)]")} title="Fechar o aviso">
                 ✕
               </button>
@@ -255,11 +262,13 @@ export function Carrinho({
             // D14: os itens do fornecedor gravado saem do carrinho, com as condições dos termos dele.
             onMudar((c) => semOFornecedor(c, codFornec));
             setGravando(null);
-            setGravado(
-              posicao === "A"
-                ? `Pré-pedido ${numero} gravado em análise; liberar exige o controle 30.`
-                : `Pré-pedido ${numero} gravado na ${sessao.base.rotulo}.`,
-            );
+            setGravado({
+              texto:
+                posicao === "A"
+                  ? `Pré-pedido ${numero} gravado em análise; liberar exige o controle 30.`
+                  : `Pré-pedido ${numero} gravado na ${sessao.base.rotulo}.`,
+              link: linkDaLista(numero, new Date()),
+            });
           }}
         />
       )}

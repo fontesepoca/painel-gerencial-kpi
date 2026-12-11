@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { FolhaDaImpressao } from "@/components/dre-gerencial/impressao";
 import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
 import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
+import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   FiltrosSimulador,
@@ -756,7 +757,18 @@ export default function SimuladorPrecoPage() {
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell
       trilha={["Época Analytics", "Simulador de Preço"]}
-      controles={<InterruptorDoModo modo={modo} onMudar={trocarModo} />}
+      controles={
+        <span className="flex items-center gap-4">
+          {/* A lista de pré-pedidos e a exportação (etapa 3, spec 2026-12-11-simulador-exportar, 6). */}
+          <Link
+            href="/simulador-preco/pre-pedidos"
+            className="whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+          >
+            Pré-pedidos
+          </Link>
+          <InterruptorDoModo modo={modo} onMudar={trocarModo} />
+        </span>
+      }
     >
       {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e

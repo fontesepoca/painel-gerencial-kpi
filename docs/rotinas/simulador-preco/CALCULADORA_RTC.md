@@ -1291,8 +1291,12 @@ como a 9815 (sp48; sp50 7b).
 - **Onde:** `calcular(…, baseIpi)` e `linhaCalculada(p, ajuste)` em `simuladorPreco.ts`, usadas
   pela grade, pelo carrinho e pelo quadro.
 - **Teste:** sp49, 42/42.
-- **Pendente:** a conta da Reforma (`precoReforma.ts`, `precoMedio × (1 + IPI + frete)`) ainda
-  põe o IPI sobre o custo com ST no NET digitado.
+- **Na Reforma também (11/12/2026):** a base de entrada (V) passou de `N × (1 + IPI% + frete%)` para
+  `N × (1 + frete%) + IPI`, em que o IPI é `N × IPI%` (igual a antes) ou, com o NET digitado, o NET × IPI%,
+  rateado como o preço médio. Exemplo (sp21): NET 8, custo com ST 10, IPI 5% → V = 9,2, e não 9,3. A
+  memória de cálculo e a cascata mostram o mesmo IPI (`ResultadoReforma.ipi`); com o NET digitado, a
+  linha do IPI diz "5% do NET digitado" em vez da conta base × taxa, porque o NET não é linha da cascata.
+  Testes: sp21 (163) e sp29 (595).
 
 **O botão "Emitir pedido" passou a se chamar "Emitir termo"** (Gabriel, 11/12/2026). Ele só monta
 o termo com o que está no carrinho e não grava nada; o nome antigo se confundia com o "Gravar
@@ -1310,6 +1314,30 @@ tem ST 1,084772, e a web 0.
   `VLST` e os percentuais do item vêm do `PCEST`. O `PCTABPR.VLST` não vai para o pré-pedido.
 - **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 1 (com a gravação e o 66633) e 2 a 7 (da spec,
   seção 9); [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os dois endpoints novos e a situação da pré-compra.
+- **Revisão final do código (11/12/2026):** banco ocupado (3ª `ORA-00001` ou tempo limite) responde 409
+  "Nada foi gravado; tente de novo", em vez de "Erro interno" ou "Reduza o período"; sem resposta da API, o
+  quadro diz que não dá para saber se gravou e manda conferir na 9815; trava síncrona contra o clique
+  duplo; o Rollback que falha não esconde mais o erro original (sp51, sp54).
+
+## Lista de pré-pedidos e exportar para o WinThor (etapa 3, 11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-11-simulador-exportar-pre-pedido.md`.
+
+- **Página nova `/simulador-preco/pre-pedidos`** (link "Pré-pedidos" no topo do simulador e "Ver na
+  lista de pré-pedidos" no aviso de gravado do carrinho). Filtros de período e número na URL (D14,
+  D18); a lista é a consulta da 9815, 50 por página; os itens do selecionado com as colunas da grade
+  que o pré-pedido grava (D19): Custo de compra, NET (sem ST), ST entrada com o %, Qtd. negociada,
+  IPI e o total, com subtotal por filial.
+- **Exportar para o WinThor:** só o Liberado, com a chave `ExportaPrePedido` ligada na base e uma
+  confirmação. Grava a `PCSUGESTAOCOMPRAC/I` com os `INSERT` da 9815 e marca `'E'`, numa transação,
+  sem `DELETE`. Já tem sugestão: não exporta e avisa (D17). Produto sem cadastro ou item repetido na
+  mesma filial e preço: 400 com o motivo, nada exportado. Banco ocupado: 409, tente de novo.
+- **Conferido na tela (homologação, 11/12/2026):** a lista de 01 a 11/12, os itens do 44266, os dois
+  temas e o número fora do período (que agora não abre itens de um pré-pedido fora da lista).
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 8 a 11; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os
+  três endpoints. Testes: sp56 (SQL, rodada), sp57 (24), sp58 (119), sp59 (SQL, depois da exportação de
+  teste).
 
 ## Em aberto
 

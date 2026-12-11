@@ -88,13 +88,25 @@ export function QuadroPrePedido({
   const enviando = gravar.isPending;
   const podeGravar = !enviando && bloqueio === null && planoAtual !== null;
 
+  // Trava síncrona contra o clique duplo: o isPending chega ao botão um ciclo depois, e dois cliques
+  // nesse intervalo gravariam dois pré-pedidos (revisão final, 11/12/2026). Só solta se não gravou.
+  const enviado = useRef(false);
   const enviar = () => {
+    if (enviado.current) return;
     if (!podeGravar || planoAtual === null) return;
+    enviado.current = true;
     gravar.mutate(pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, planoAtual, obs), {
       onSuccess: (r) => {
-        if (r.tipo === "gravado") onGravado(r.codPrePedido, r.posicao);
-        else if (r.tipo === "mudou") setTela({ tipo: "mudou", diferencas: r.diferencas });
+        if (r.tipo === "gravado") {
+          onGravado(r.codPrePedido, r.posicao);
+          return;
+        }
+        enviado.current = false;
+        if (r.tipo === "mudou") setTela({ tipo: "mudou", diferencas: r.diferencas });
         else setTela({ tipo: "repetido", grupos: repetidos(fornecedor.itens) });
+      },
+      onError: () => {
+        enviado.current = false;
       },
     });
   };

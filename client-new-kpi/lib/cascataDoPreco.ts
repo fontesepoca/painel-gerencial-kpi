@@ -253,11 +253,23 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
       sinal: "+",
       rotulo: "IPI",
       descricao: "O IPI da nota de compra: não gera crédito, então entra no custo.",
-      base: r.precoMedio,
-      baseRotulo: rotuloDoMedio,
-      baseDica: dicaDoMedio,
-      taxas: [{ op: "×", valor: percIpi, unidade: "%", tipo: "aliquota", dica: "A alíquota de IPI do produto (campo IPI % do quadro)." }],
-      valor: (r.precoMedio * percIpi) / 100,
+      // Com o NET digitado, o IPI é sobre o NET (D19), rateado como o preço médio. O NET não é uma
+      // linha da cascata, e a base tem de ser um valor de cima (07/12/2026): a conta vai na nota,
+      // como na linha do ST de entrada.
+      ...(linha.baseIpi === undefined
+        ? {
+            base: r.precoMedio,
+            baseRotulo: rotuloDoMedio,
+            baseDica: dicaDoMedio,
+            taxas: [{ op: "×", valor: percIpi, unidade: "%", tipo: "aliquota", dica: "A alíquota de IPI do produto (campo IPI % do quadro)." }],
+          }
+        : {
+            base: null,
+            taxas: [],
+            // A nota vira a conta do hover no laço do fim ("R$ 0,4000: 5% do NET digitado").
+            nota: `${pct(percIpi)} do NET digitado${temBonificacao ? ", rateado" : ""}, como na 9815`,
+          }),
+      valor: r.ipi,
     });
   }
   const percFrete = n(pc.percFreteFob);

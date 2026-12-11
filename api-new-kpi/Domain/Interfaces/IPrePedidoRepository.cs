@@ -38,4 +38,30 @@ public interface IPrePedidoRepository
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Uma página da lista da 9815 (etapa 3, spec 7.1): pré-pedidos com item numa das filiais, lançados
+    /// entre as datas, e com o número, se informado (D18). Devolve as linhas e o total de linhas.
+    /// </summary>
+    Task<(IReadOnlyList<LinhaDaListaPrePedido> Linhas, int Total)> ListaAsync(
+        DateOnly de,
+        DateOnly ate,
+        long? numero,
+        IReadOnlyList<string> filiais,
+        int pagina,
+        int tamanho,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Os itens de todas as filiais, por filial e item (spec 7.2).</summary>
+    Task<IReadOnlyList<ItemDaListaPrePedido>> ItensAsync(long numero, CancellationToken cancellationToken = default);
+
+    /// <summary>Se o pré-pedido tem item numa das filiais (D4).</summary>
+    Task<bool> VisivelAsync(long numero, IReadOnlyList<string> filiais, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Exporta o pré-pedido para a <c>PCSUGESTAOCOMPRAC/I</c> numa transação (etapa 3, spec 7.3) e o marca
+    /// <c>'E'</c>. Devolve <c>null</c> quando o banco está ocupado (a 3ª <c>ORA-00001</c> seguida ou o tempo
+    /// limite): nada foi exportado e dá para tentar de novo.
+    /// </summary>
+    Task<ResultadoDaExportacao?> ExportarAsync(long numero, int matricula, CancellationToken cancellationToken = default);
 }

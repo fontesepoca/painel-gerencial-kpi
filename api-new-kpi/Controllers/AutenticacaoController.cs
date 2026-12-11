@@ -129,6 +129,7 @@ public sealed class AutenticacaoController : ControllerBase
             filiais,
             rotinas,
             BaseDto.De(baseDaSessao),
-            baseDaSessao.GravaPrePedido)));
+            baseDaSessao.GravaPrePedido,
+            baseDaSessao.ExportaPrePedido)));
     }
 }

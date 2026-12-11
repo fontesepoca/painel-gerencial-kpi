@@ -152,7 +152,7 @@ function Corpo({
           : []),
         { rotulo: "Rateio bonificação (M)", dica: "Rateio da bonificação (M)", aliquota: pctTexto(r.rateio * 100), apagado: true, semPeso: true },
         { rotulo: "= Preço médio (N)", valor: r.precoMedio, forte: true },
-        { rotulo: "+ IPI", aliquota: pctTexto(n(pc.percIpi)), valor: (r.precoMedio * n(pc.percIpi)) / 100 },
+        { rotulo: "+ IPI", aliquota: pctTexto(n(pc.percIpi)), valor: r.ipi },
         { rotulo: "+ Frete FOB", aliquota: pctTexto(n(pc.percFreteFob)), valor: (r.precoMedio * n(pc.percFreteFob)) / 100 },
         {
           rotulo: "Fator crédito bonificação",

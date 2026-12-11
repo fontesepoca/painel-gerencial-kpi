@@ -46,14 +46,14 @@ const aliquotaDe = (p, reducao = 0) => ({
   fundamento: null, erro: null, ...(p.cst !== "000" ? { cst: p.cst } : {}),
 });
 /** O ReformaDaLinha calculado, pela mesma porta da tela (`reformaDaLinha`). */
-function reforma({ pc = PC, preco = 10, st = 0, campos = {}, cenario = "2027", prod = produto(), reducao = 0 } = {}) {
+function reforma({ pc = PC, preco = 10, st = 0, campos = {}, cenario = "2027", prod = produto(), reducao = 0, netDigitado } = {}) {
   const p = prod;
   const ctx = {
     cenario, mudancas: {}, creditoSimples: 0,
     porChave: new Map([[chaveRtcDoProduto(p), aliquotaDe(p, reducao)]]),
     carregando: false, disponivel: true,
   };
-  const r = reformaDaLinha({ produto: p, linha: calcular(preco, pc, st), percentuais: pc, st, campos }, ctx);
+  const r = reformaDaLinha({ produto: p, linha: calcular(preco, pc, st, netDigitado), percentuais: pc, st, campos }, ctx);
   if (r.caso !== "calculado") throw new Error(`não calculou: ${r.caso}`);
   return r;
 }
@@ -214,6 +214,20 @@ function confereQueFecha(r, nome) {
   eq(escalaParaCaber("(119,83)%", 7), 7 / 9, "2 caracteres a mais: encolhe na proporção");
   eq(escalaParaCaber("(1.234.567,8901)%", 7), 0.65, "muito maior: para no mínimo legível (65%)");
   eq(escalaParaCaber("", 7), 1, "vazio: normal");
+}
+
+// ── D19 na Reforma (11/12/2026): com o NET digitado, a linha do IPI é NET × IPI% e a cascata fecha ──
+{
+  const pcIpi = { ...PC, percIpi: 5 };
+  const r = reforma({ pc: pcIpi, preco: 10, netDigitado: 8 });
+  const c = cascataDoPreco(r);
+  perto(v(c, 'ipi'), 0.4, 'D19: a linha do IPI vale NET 8 × 5%, não custo 10 × 5%');
+  eq(porId(c).ipi?.base === null && /NET digitado/.test(porId(c).ipi?.conta ?? ''), true, 'D19: o NET não é linha da cascata, então a conta do IPI vai por extenso');
+  confereAConta(c, 'D19 NET digitado');
+  confereQueFecha(r, 'D19 NET digitado');
+  const rb = reforma({ pc: pcIpi, preco: 10, netDigitado: 8, campos: { qtdComprada: 100, qtdBonificada: 20 } });
+  confereAConta(cascataDoPreco(rb), 'D19 NET digitado com bonificada');
+  confereQueFecha(rb, 'D19 NET digitado com bonificada');
 }
 
 console.log(falhas === 0

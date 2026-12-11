@@ -82,6 +82,8 @@ export interface UsuarioDaSessao {
    * é a API, que recusa com 403 numa base desligada. Opcional: sessão de antes de 11/12/2026.
    */
   readonly gravaPrePedido?: boolean;
+  /** Se a base da sessão exporta o pré-pedido (D11 da etapa 3). Só liga o botão; a API decide. */
+  readonly exportaPrePedido?: boolean;
 }
 
 /** O que pode ser entregue ao navegador: tudo menos o token. */

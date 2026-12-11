@@ -21,6 +21,8 @@ export interface UsuarioLogado {
   base: { id: string; rotulo: string };
   /** Se a base da sessão grava o pré-pedido (spec 2026-12-11, D17). Ausente = não grava. */
   gravaPrePedido?: boolean;
+  /** Se a base da sessão exporta o pré-pedido para o WinThor (D11 da etapa 3). Ausente = não exporta. */
+  exportaPrePedido?: boolean;
   /**
    * As outras bases para as quais dá para trocar sem novo login (26/10/2026). Opcional: um
    * servidor anterior a isso não manda o campo, e aí não há troca.

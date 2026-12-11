@@ -50,3 +50,80 @@ export interface PlanosDePagamento {
   /** O `PCFORNEC.CODPARCELA` do fornecedor: o plano que o quadro já marca (D5). */
   codParcelaDoFornecedor: number | null;
 }
+
+// ── Etapa 3: a lista de pré-pedidos e a exportação (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md) ──
+
+/** Quem e quando: lançou, exportou, cancelou ou liberou. `data` em ISO (`2026-12-11T10:32:00`). */
+export interface FuncionarioEData {
+  matricula: number | null;
+  nome: string | null;
+  data: string;
+}
+
+/**
+ * Uma linha da lista: as colunas da consulta da 9815, na ordem dela (spec 6, D10). Espelha
+ * `LinhaDaListaDto`. A posição vem crua (L, E, C, D, A); o nome é de `nomeDaPosicao` (D9).
+ */
+export interface LinhaDaLista {
+  codPrePedido: number;
+  posicao: string;
+  motivo: string | null;
+  codComprador: number;
+  comprador: string;
+  codFornec: number;
+  fornecedor: string;
+  codPlPag: number;
+  /** A descrição do plano + " dias", como a 9815. */
+  prazo: string;
+  /** Σ QTPEDIDA × PRFINAL de todos os itens, de todas as filiais (D15). */
+  total: number;
+  lancado: FuncionarioEData;
+  exportado: FuncionarioEData | null;
+  cancelado: FuncionarioEData | null;
+  liberado: FuncionarioEData | null;
+  obs: string[];
+}
+
+/** A página da lista, como o `PagedResult` da API. */
+export interface PaginaDaLista {
+  itens: LinhaDaLista[];
+  pagina: number;
+  tamanhoPagina: number;
+  totalItens: number;
+  totalPaginas: number;
+}
+
+/** Um item do pré-pedido, com as colunas da grade que o pré-pedido grava (D19). */
+export interface ItemDaLista {
+  codFilial: string;
+  codProd: number;
+  /** Nula quando o produto não está na PCPRODUT. */
+  descricao: string | null;
+  prCompra: number;
+  prNet: number;
+  vlSt: number;
+  percIva: number;
+  percAliqInt: number;
+  percAliqExt: number;
+  qtPedida: number;
+  vlIpi: number;
+  prFinal: number;
+}
+
+export interface Sugestao {
+  codFilial: string;
+  numSugestao: number;
+}
+
+export type RespostaDaExportacao =
+  | { tipo: "exportado"; sugestoes: Sugestao[] }
+  | { tipo: "naoLiberado"; posicao: string }
+  | { tipo: "jaTemSugestao"; sugestoes: Sugestao[] };
+
+/** Os filtros da página, todos na URL (D14). Datas `AAAA-MM-DD`. */
+export interface FiltrosDaLista {
+  de: string;
+  ate: string;
+  numero: number | null;
+  pagina: number;
+}

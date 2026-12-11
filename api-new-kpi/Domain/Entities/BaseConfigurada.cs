@@ -11,7 +11,8 @@ public sealed class BaseConfigurada
         string connectionString,
         RegrasDaBase regras,
         bool preferenciasNoBanco = false,
-        bool gravaPrePedido = false)
+        bool gravaPrePedido = false,
+        bool exportaPrePedido = false)
     {
         Id = id;
         Rotulo = rotulo;
@@ -19,6 +20,7 @@ public sealed class BaseConfigurada
         Regras = regras;
         PreferenciasNoBanco = preferenciasNoBanco;
         GravaPrePedido = gravaPrePedido;
+        ExportaPrePedido = exportaPrePedido;
     }
 
     /// <summary>O identificador estável (<c>Epoca</c>, <c>MinasRural</c>) — vai no token.</summary>
@@ -45,6 +47,12 @@ public sealed class BaseConfigurada
     /// 403 antes de abrir conexão, e o botão da tela fica bloqueado.
     /// </summary>
     public bool GravaPrePedido { get; }
+
+    /// <summary>
+    /// Se esta base aceita exportar o pré-pedido para a <c>PCSUGESTAOCOMPRAC/I</c> (spec
+    /// 2026-12-11-simulador-exportar, D11). Desligada, a API recusa com 403 e o botão fica bloqueado.
+    /// </summary>
+    public bool ExportaPrePedido { get; }
 
     /// <summary>
     /// Só o id. O <c>ToString</c> padrão de um objeto sem este método é o nome do tipo, mas o

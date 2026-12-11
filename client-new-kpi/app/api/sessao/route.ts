@@ -32,6 +32,8 @@ interface UsuarioDaApi {
   base: { id: string; rotulo: string };
   /** Se esta base grava o pré-pedido (spec 2026-12-11, D17). Ausente numa API anterior. */
   gravaPrePedido?: boolean;
+  /** Se esta base exporta o pré-pedido para o WinThor (spec 2026-12-11-simulador-exportar, D11). */
+  exportaPrePedido?: boolean;
 }
 
 interface RespostaDaApi {
@@ -65,6 +67,7 @@ function paraSessao(token: string, usuario: UsuarioDaApi): SessaoDeBase {
       base: usuario.base,
       // Ausente = desligado: o botão de gravar fica bloqueado, e a API recusa de todo jeito.
       gravaPrePedido: usuario.gravaPrePedido === true,
+      exportaPrePedido: usuario.exportaPrePedido === true,
     },
   };
 }

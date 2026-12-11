@@ -198,6 +198,144 @@ public sealed class PrePedidoService
     /// <summary>Como o <c>ROUND</c> do Oracle (metade para longe do zero), não o arredondamento bancário do .NET.</summary>
     private static decimal Arredondar(decimal valor, int casas) => Math.Round(valor, casas, MidpointRounding.AwayFromZero);
 
+    /// <summary>A lista mostra 50 pré-pedidos por página (spec 6).</summary>
+    public const int TamanhoDaPagina = 50;
+
+    /// <summary>
+    /// Uma página da lista da 9815 (etapa 3, spec 7.1), só das filiais do JWT. O número filtra junto com
+    /// o período (D18).
+    /// </summary>
+    public async Task<Result<PagedResult<LinhaDaListaDto>>> ListaAsync(
+        DateOnly? de,
+        DateOnly? ate,
+        long? numero,
+        int pagina,
+        IReadOnlyList<string> filiaisDoToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (de is null || ate is null)
+        {
+            return Result<PagedResult<LinhaDaListaDto>>.Invalido("Informe o período de emissão.");
+        }
+
+        if (de > ate)
+        {
+            return Result<PagedResult<LinhaDaListaDto>>.Invalido("A data inicial é depois da final.");
+        }
+
+        if (pagina < 1)
+        {
+            return Result<PagedResult<LinhaDaListaDto>>.Invalido("Página inválida.");
+        }
+
+        if (numero is <= 0)
+        {
+            return Result<PagedResult<LinhaDaListaDto>>.Invalido("Número de pré-pedido inválido.");
+        }
+
+        var (linhas, total) = await _repositorio.ListaAsync(
+            de.Value, ate.Value, numero, filiaisDoToken, pagina, TamanhoDaPagina, cancellationToken);
+
+        return Result<PagedResult<LinhaDaListaDto>>.Ok(new PagedResult<LinhaDaListaDto>
+        {
+            Itens = linhas.Select(ParaDto).ToList(),
+            Pagina = pagina,
+            TamanhoPagina = TamanhoDaPagina,
+            TotalItens = total,
+        });
+    }
+
+    /// <summary>Os itens do pré-pedido, se ele tiver item numa filial do JWT; senão 404, sem dizer que existe.</summary>
+    public async Task<Result<IReadOnlyList<ItemDaListaDto>>> ItensAsync(
+        long numero,
+        IReadOnlyList<string> filiaisDoToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (numero <= 0 || !await _repositorio.VisivelAsync(numero, filiaisDoToken, cancellationToken))
+        {
+            return Result<IReadOnlyList<ItemDaListaDto>>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var itens = await _repositorio.ItensAsync(numero, cancellationToken);
+
+        return Result<IReadOnlyList<ItemDaListaDto>>.Ok(itens
+            .Select(i => new ItemDaListaDto(
+                i.CodFilial.Trim(), i.CodProd, i.Descricao?.Trim(),
+                i.PrCompra, i.PrNet, i.VlSt, i.PercIva, i.PercAliqInt, i.PercAliqExt,
+                i.QtPedida, i.VlIpi, i.PrFinal))
+            .ToList());
+    }
+
+    /// <summary>
+    /// Exporta o pré-pedido para o WinThor (etapa 3, spec 7.3). Conferências antes da transação, nesta
+    /// ordem: a chave da base (403), o pré-pedido visível nas filiais do JWT (404); depois o repositório.
+    /// </summary>
+    /// <param name="baseExporta">A chave <c>ExportaPrePedido</c> da base da sessão (D11), da configuração do servidor.</param>
+    public async Task<Result<RespostaDaExportacaoDto>> ExportarAsync(
+        long numero,
+        int matricula,
+        IReadOnlyList<string> filiaisDoToken,
+        bool baseExporta,
+        CancellationToken cancellationToken = default)
+    {
+        if (!baseExporta)
+        {
+            return Result<RespostaDaExportacaoDto>.Proibido("A exportação do pré-pedido está desligada nesta base.");
+        }
+
+        if (numero <= 0 || !await _repositorio.VisivelAsync(numero, filiaisDoToken, cancellationToken))
+        {
+            return Result<RespostaDaExportacaoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var r = await _repositorio.ExportarAsync(numero, matricula, cancellationToken);
+        if (r is null)
+        {
+            return Result<RespostaDaExportacaoDto>.Conflito(
+                "O banco estava ocupado com outra exportação. Nada foi exportado; tente de novo.");
+        }
+
+        return r.Tipo switch
+        {
+            ResultadoDaExportacao.Exportado or ResultadoDaExportacao.JaTemSugestao =>
+                Result<RespostaDaExportacaoDto>.Ok(new RespostaDaExportacaoDto(
+                    r.Tipo,
+                    Sugestoes: (r.Sugestoes ?? []).Select(s => new SugestaoDto(s.CodFilial.Trim(), s.NumSugestao)).ToList())),
+            ResultadoDaExportacao.NaoLiberado =>
+                Result<RespostaDaExportacaoDto>.Ok(new RespostaDaExportacaoDto(r.Tipo, Posicao: r.Posicao)),
+            ResultadoDaExportacao.SemCadastro =>
+                Result<RespostaDaExportacaoDto>.Invalido(
+                    $"Produto sem cadastro na PCPRODUT: {string.Join(", ", r.ProdutosSemCadastro ?? [])}. Nada foi exportado."),
+            ResultadoDaExportacao.ItemRepetido =>
+                Result<RespostaDaExportacaoDto>.Invalido(
+                    "O pré-pedido tem o mesmo produto, com o mesmo preço, duas vezes na mesma filial; o WinThor não aceita. Nada foi exportado."),
+            _ => Result<RespostaDaExportacaoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado."),
+        };
+    }
+
+    private static LinhaDaListaDto ParaDto(LinhaDaListaPrePedido l) => new(
+        l.CodPrePedido,
+        l.Posicao.Trim(),
+        string.IsNullOrWhiteSpace(l.MotivoPos) ? null : l.MotivoPos.Trim(),
+        l.CodComprador,
+        l.Comprador?.Trim() ?? string.Empty,
+        l.CodFornec,
+        l.Fornecedor?.Trim() ?? string.Empty,
+        l.CodPlPag,
+        l.DescPrazo?.Trim() ?? string.Empty,
+        l.Total ?? 0m,
+        new FuncionarioEDataDto(l.CodFuncLanc, l.FuncLanc?.Trim(), l.DtLanc),
+        Evento(l.CodFuncExp, l.FuncExp, l.DtExp),
+        Evento(l.CodFuncCancela, l.FuncCan, l.DtCancela),
+        Evento(l.CodFuncLibera, l.FuncLibera, l.DtLibera),
+        new[] { l.Obs1, l.Obs2, l.Obs3, l.Obs4 }
+            .Where(o => !string.IsNullOrWhiteSpace(o))
+            .Select(o => o!.Trim())
+            .ToList());
+
+    private static FuncionarioEDataDto? Evento(int? matricula, string? nome, DateTime? data) =>
+        data is null ? null : new FuncionarioEDataDto(matricula, nome?.Trim(), data.Value);
+
     /// <summary>Os planos de pagamento e o plano padrão do fornecedor (D5).</summary>
     public async Task<Result<PlanosDePagamentoDto>> PlanosDePagamentoAsync(
         int codFornec,

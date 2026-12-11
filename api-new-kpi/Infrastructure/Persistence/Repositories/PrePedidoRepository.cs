@@ -19,6 +19,12 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
     /// <summary>ORA-00001: chave primária duplicada — outra pessoa pegou o mesmo número.</summary>
     private const int ChaveDuplicada = 1;
 
+    /// <summary>ORA-01013: o ODP.NET avisa o <c>commandTimeout</c> também assim (FalhaTransitoria.cs).</summary>
+    private const int TempoEsgotado = 1013;
+
+    /// <summary>ORA-00060: deadlock — a 9815 exportando o mesmo pré-pedido ao mesmo tempo (revisão final, 11/12/2026).</summary>
+    private const int Deadlock = 60;
+
     /// <summary>Quantas vezes numerar de novo depois de um ORA-00001 (spec 7.2).</summary>
     private const int MaxTentativas = 3;
 
@@ -165,7 +171,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             }
             catch (OracleException erro) when (erro.Number == ChaveDuplicada)
             {
-                transacao.Rollback();
+                Desfazer(transacao);
                 if (tentativa < MaxTentativas)
                 {
                     _logger.LogWarning(
@@ -186,7 +192,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                 // O tempo limite do comando, e não o cliente desistindo: em geral, a espera por outra
                 // gravação que segura o mesmo número. O aviso genérico de tempo ("reduza o período")
                 // não serve nesta tela; o serviço diz que nada foi gravado.
-                transacao.Rollback();
+                Desfazer(transacao);
                 _logger.LogWarning(
                     "Pré-pedido {Numero} do fornecedor {Fornecedor} (matrícula {Matricula}) não gravado: tempo limite de {Segundos} s.",
                     numero, cabecalho.CodFornec, cabecalho.CodFuncLanc, TempoLimiteSegundos);
@@ -194,7 +200,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             }
             catch (Exception erro)
             {
-                transacao.Rollback();
+                Desfazer(transacao);
                 // Número, fornecedor, matrícula e o erro do Oracle; nunca a string de conexão.
                 _logger.LogError(
                     erro,
@@ -202,6 +208,259 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                     numero, cabecalho.CodFornec, cabecalho.CodFuncLanc);
                 throw;
             }
+        }
+    }
+
+    public async Task<(IReadOnlyList<LinhaDaListaPrePedido> Linhas, int Total)> ListaAsync(
+        DateOnly de,
+        DateOnly ate,
+        long? numero,
+        IReadOnlyList<string> filiais,
+        int pagina,
+        int tamanho,
+        CancellationToken cancellationToken = default)
+    {
+        if (filiais.Count == 0)
+        {
+            return ([], 0);
+        }
+
+        var lista = string.Format(PrePedidoQueries.Lista, PlaceholdersDeFiliais(filiais));
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var total = await conexao.ExecuteScalarAsync<int>(new CommandDefinition(
+            string.Format(PrePedidoQueries.ContarLista, lista),
+            ParametrosDaLista(de, ate, numero, filiais),
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        // A ORDEM DOS Add É A DOS BINDS: os da lista, depois os dois limites da página.
+        var parametros = ParametrosDaLista(de, ate, numero, filiais);
+        parametros.Add("pLimiteSuperior", pagina * tamanho);
+        parametros.Add("pLimiteInferior", (pagina - 1) * tamanho);
+
+        var linhas = await conexao.QueryAsync<LinhaDaListaPrePedido>(new CommandDefinition(
+            string.Format(PrePedidoQueries.PaginaDaLista, lista),
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        return (linhas.ToList(), total);
+    }
+
+    public async Task<IReadOnlyList<ItemDaListaPrePedido>> ItensAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+
+        var itens = await conexao.QueryAsync<ItemDaListaPrePedido>(new CommandDefinition(
+            PrePedidoQueries.Itens,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        return itens.ToList();
+    }
+
+    public async Task<bool> VisivelAsync(long numero, IReadOnlyList<string> filiais, CancellationToken cancellationToken = default)
+    {
+        if (filiais.Count == 0)
+        {
+            return false;
+        }
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        // :pNum vem antes das filiais no SQL.
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+        for (var i = 0; i < filiais.Count; i++)
+        {
+            parametros.Add($"filial{i}", filiais[i]);
+        }
+
+        return await conexao.ExecuteScalarAsync<int>(new CommandDefinition(
+            string.Format(PrePedidoQueries.VisivelNasFiliais, PlaceholdersDeFiliais(filiais)),
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken)) > 0;
+    }
+
+    public async Task<ResultadoDaExportacao?> ExportarAsync(long numero, int matricula, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        var num = new DynamicParameters();
+        num.Add("pNum", numero);
+
+        for (var tentativa = 1; ; tentativa++)
+        {
+            // Onde estava quando veio o ORA-00001: só o das sugestões (número pego por outro) é "tente de
+            // novo"; o dos itens é o mesmo produto, preço e filial duas vezes, e repetir não muda nada.
+            var inserindoItens = false;
+            using var transacao = conexao.BeginTransaction();
+            try
+            {
+                // 1. Trava o cabeçalho (D12).
+                var posicao = (await conexao.QueryAsync<string>(Comando(PrePedidoQueries.TravarCabecalho, num, transacao, cancellationToken)))
+                    .Select(p => p.Trim())
+                    .ToList();
+                if (posicao.Count == 0)
+                {
+                    Desfazer(transacao);
+                    return new ResultadoDaExportacao(ResultadoDaExportacao.NaoEncontrado);
+                }
+
+                // 2. Só o Liberado exporta (D7).
+                if (posicao[0] != "L")
+                {
+                    Desfazer(transacao);
+                    return new ResultadoDaExportacao(ResultadoDaExportacao.NaoLiberado, Posicao: posicao[0]);
+                }
+
+                // 2b. Já existe sugestão (D17): uma exportação da 9815 que parou no meio ou correu junto.
+                var existentes = (await conexao.QueryAsync<SugestaoDeCompra>(Comando(PrePedidoQueries.SugestoesDoPrePedido, num, transacao, cancellationToken))).ToList();
+                if (existentes.Count > 0)
+                {
+                    Desfazer(transacao);
+                    _logger.LogWarning(
+                        "Pré-pedido {Numero} não exportado (matrícula {Matricula}): já tem as sugestões {Sugestoes}.",
+                        numero, matricula, string.Join(", ", existentes.Select(s => s.NumSugestao)));
+                    return new ResultadoDaExportacao(ResultadoDaExportacao.JaTemSugestao, Sugestoes: existentes);
+                }
+
+                var filiais = await conexao.ExecuteScalarAsync<int>(Comando(PrePedidoQueries.FiliaisDoPrePedido, num, transacao, cancellationToken));
+                var itens = await conexao.ExecuteScalarAsync<int>(Comando(PrePedidoQueries.ItensDoPrePedido, num, transacao, cancellationToken));
+
+                // 3. Uma sugestão por filial.
+                if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirSugestoes, num, transacao, cancellationToken)) != filiais)
+                {
+                    throw new InvalidOperationException($"As sugestões do pré-pedido {numero} não saíram uma por filial ({filiais}).");
+                }
+
+                // 4. Os itens das sugestões; menos linhas = a junção com a PCPRODUT tirou algum produto.
+                inserindoItens = true;
+                if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirItensDasSugestoes, num, transacao, cancellationToken)) != itens)
+                {
+                    var semCadastro = (await conexao.QueryAsync<int>(Comando(PrePedidoQueries.ProdutosSemCadastro, num, transacao, cancellationToken))).ToList();
+                    Desfazer(transacao);
+                    if (semCadastro.Count == 0)
+                    {
+                        throw new InvalidOperationException($"Os itens das sugestões do pré-pedido {numero} não saíram um por item ({itens}).");
+                    }
+
+                    return new ResultadoDaExportacao(ResultadoDaExportacao.SemCadastro, ProdutosSemCadastro: semCadastro);
+                }
+
+                inserindoItens = false;
+
+                // 5. Exportado, por quem e quando.
+                var marcar = new DynamicParameters();
+                marcar.Add("pFunc", matricula);
+                marcar.Add("pNum", numero);
+                if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.MarcarExportado, marcar, transacao, cancellationToken)) != 1)
+                {
+                    throw new InvalidOperationException($"O cabeçalho do pré-pedido {numero} não foi marcado como exportado.");
+                }
+
+                // 6. As sugestões criadas, e o COMMIT.
+                var criadas = (await conexao.QueryAsync<SugestaoDeCompra>(Comando(PrePedidoQueries.SugestoesDoPrePedido, num, transacao, cancellationToken))).ToList();
+                transacao.Commit();
+
+                _logger.LogInformation(
+                    "Pré-pedido {Numero} exportado (matrícula {Matricula}): sugestões {Sugestoes}.",
+                    numero, matricula, string.Join(", ", criadas.Select(s => s.NumSugestao)));
+                return new ResultadoDaExportacao(ResultadoDaExportacao.Exportado, Sugestoes: criadas);
+            }
+            catch (OracleException erro) when (erro.Number == ChaveDuplicada && inserindoItens)
+            {
+                Desfazer(transacao);
+                _logger.LogWarning("Pré-pedido {Numero} não exportado (matrícula {Matricula}): item repetido na mesma filial e preço.", numero, matricula);
+                return new ResultadoDaExportacao(ResultadoDaExportacao.ItemRepetido);
+            }
+            catch (OracleException erro) when (erro.Number == ChaveDuplicada)
+            {
+                Desfazer(transacao);
+                if (tentativa < MaxTentativas)
+                {
+                    _logger.LogWarning(
+                        "Número de sugestão já usado ao exportar o pré-pedido {Numero} (matrícula {Matricula}); tentativa {Tentativa}, de novo.",
+                        numero, matricula, tentativa);
+                    continue;
+                }
+
+                _logger.LogWarning(
+                    "Pré-pedido {Numero} não exportado (matrícula {Matricula}): número de sugestão em uso nas {Tentativas} tentativas.",
+                    numero, matricula, MaxTentativas);
+                return null;
+            }
+            catch (OracleException erro) when ((erro.Number == TempoEsgotado || erro.Number == Deadlock) && !cancellationToken.IsCancellationRequested)
+            {
+                // O tempo limite na forma ORA-01013, ou o deadlock com a 9815 (ela insere a sugestão e
+                // espera o nosso FOR UPDATE; nós esperamos a PK dela). Nada ficou exportado: é "ocupado".
+                Desfazer(transacao);
+                _logger.LogWarning(
+                    "Pré-pedido {Numero} não exportado (matrícula {Matricula}): ORA-{Codigo:D5}, banco ocupado.",
+                    numero, matricula, erro.Number);
+                return null;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // O tempo limite do comando — em geral, a espera pelo FOR UPDATE de outra exportação.
+                Desfazer(transacao);
+                _logger.LogWarning(
+                    "Pré-pedido {Numero} não exportado (matrícula {Matricula}): tempo limite de {Segundos} s.",
+                    numero, matricula, TempoLimiteSegundos);
+                return null;
+            }
+            catch (Exception erro)
+            {
+                Desfazer(transacao);
+                // Número, matrícula e o erro do Oracle; nunca a string de conexão.
+                _logger.LogError(erro, "Falha ao exportar o pré-pedido {Numero} (matrícula {Matricula}). Nada foi exportado.", numero, matricula);
+                throw;
+            }
+        }
+    }
+
+    /// <summary><c>:filial0, :filial1…</c> — um bind por filial; nunca o valor no texto do SQL.</summary>
+    private static string PlaceholdersDeFiliais(IReadOnlyList<string> filiais) =>
+        string.Join(", ", filiais.Select((_, i) => $":filial{i}"));
+
+    /// <summary>
+    /// Os binds da <see cref="PrePedidoQueries.Lista"/>, NA ORDEM do SQL: as filiais (no IN), as duas
+    /// datas e o número duas vezes.
+    /// </summary>
+    private static DynamicParameters ParametrosDaLista(DateOnly de, DateOnly ate, long? numero, IReadOnlyList<string> filiais)
+    {
+        var parametros = new DynamicParameters();
+        for (var i = 0; i < filiais.Count; i++)
+        {
+            parametros.Add($"filial{i}", filiais[i]);
+        }
+
+        parametros.Add("pDe", de.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        parametros.Add("pAte", ate.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        parametros.Add("pNumero1", numero, DbType.Int64);
+        parametros.Add("pNumero2", numero, DbType.Int64);
+        return parametros;
+    }
+
+    /// <summary>
+    /// Desfaz a transação sem deixar a falha do próprio Rollback (conexão caída, Commit que falhou)
+    /// esconder o erro original nem pular o log de quem chamou. Numa sessão morta o Oracle desfaz
+    /// sozinho: nada fica gravado de qualquer jeito.
+    /// </summary>
+    private void Desfazer(IDbTransaction transacao)
+    {
+        try
+        {
+            transacao.Rollback();
+        }
+        catch (Exception erro)
+        {
+            _logger.LogWarning(erro, "O Rollback do pré-pedido falhou; o Oracle desfaz a sessão sozinho.");
         }
     }
 

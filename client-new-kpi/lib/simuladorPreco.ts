@@ -83,6 +83,11 @@ export interface LinhaCalculada {
   prFuturo: number | null;
   /** `PRECOFINAL` (v2): o preço futuro mais o ST, num `ROUND` só. Nulo junto com o preço futuro. */
   prFinal: number | null;
+  /**
+   * A base do IPI quando não é o preço: o NET digitado (D19). Ausente no caso comum, em que o IPI é
+   * sobre o `vlUltPCompra`. A conta da Reforma (`calcularReforma`) usa a mesma base.
+   */
+  baseIpi?: number;
 }
 
 /** O `NVL(x, 0)` do SQL, já convertido para decimal. */
@@ -192,6 +197,7 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number, base
     indice: paraNumero(indice),
     prFuturo,
     prFinal,
+    ...(baseIpi === undefined ? {} : { baseIpi }),
   };
 }
 

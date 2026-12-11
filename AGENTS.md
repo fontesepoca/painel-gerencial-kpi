@@ -15,8 +15,11 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
     `TAB_PRE_PEDIDO_CAB` e `TAB_PRE_PEDIDO_ITEM` (tabelas do EPCTI que a 9815 usa) e a chamada da
     `STP_VALIDA_CAB_PEDIDO_COMPRA`, numa transação, só nas bases com `GravaPrePedido` ligado.
     Tudo em `PrePedidoQueries.cs`; o guarda `sp54_guarda_do_pre_pedido.mjs` confere a lista.
-  - **Exportação da pré-compra (simulador, etapa 3, aprovada em 10/12/2026):**
-    `PCSUGESTAOCOMPRAC` e `PCSUGESTAOCOMPRAI`, só com os comandos da 9815. Ainda não implementada.
+  - **Exportação da pré-compra (simulador, etapa 3, aprovada em 10/12/2026; spec de 11/12/2026):**
+    `INSERT` em `PCSUGESTAOCOMPRAC` e `PCSUGESTAOCOMPRAI` (os `INSERT … SELECT` da 9815) e `UPDATE`
+    de `POSICAO`, `CODFUNCEXP` e `DTEXP` no `TAB_PRE_PEDIDO_CAB`, numa transação, só nas bases com
+    `ExportaPrePedido` ligado. **Sem `DELETE`** (a limpeza da 9815 não é copiada). Tudo em
+    `PrePedidoQueries.cs`; o guarda `sp58_guarda_da_exportacao.mjs` confere a lista.
 - **Commitar credencial.** `appsettings.json` vai com valores vazios; segredo mora em
   `appsettings.{Ambiente}.json` (ignorado) ou variável de ambiente.
 - **Logar** senha, token, string de conexão ou dado sensível — inclusive dentro de mensagem

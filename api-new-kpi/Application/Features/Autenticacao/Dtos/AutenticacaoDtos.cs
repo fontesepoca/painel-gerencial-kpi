@@ -61,4 +61,5 @@ public sealed record UsuarioDto(
     IReadOnlyList<string> Filiais,
     IReadOnlyList<string> Rotinas,
     BaseDto Base,
-    bool GravaPrePedido = false);
+    bool GravaPrePedido = false,
+    bool ExportaPrePedido = false);

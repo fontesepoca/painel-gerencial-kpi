@@ -254,6 +254,114 @@ public sealed class SimuladorPrecoController : ControllerBase
         return Ok(ApiResponse<RespostaDaGravacaoDto>.Ok(resultado.Valor!));
     }
 
+    /// <summary>
+    /// A lista de pré-pedidos da 9815 (etapa 3, spec 7.1): das filiais do JWT, lançados no período e,
+    /// se informado, com o número (D18). 50 por página. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos")]
+    public async Task<IActionResult> ListarPrePedidos(
+        [FromQuery] DateOnly? de,
+        [FromQuery] DateOnly? ate,
+        [FromQuery] long? numero,
+        CancellationToken cancellationToken,
+        [FromQuery] int pagina = 1)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // As filiais vêm do token assinado, nunca da requisição.
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ListaAsync(de, ate, numero, pagina, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PagedResult<LinhaDaListaDto>>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Os itens de um pré-pedido (spec 7.2), de todas as filiais dele, se ele tiver item numa filial do
+    /// JWT; senão 404. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos/{numero:long}/itens")]
+    public async Task<IActionResult> ItensDoPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ItensAsync(numero, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return NotFound(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<IReadOnlyList<ItemDaListaDto>>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Exporta UM pré-pedido Liberado para a <c>PCSUGESTAOCOMPRAC/I</c> (etapa 3, spec 7.3), numa transação,
+    /// e só com <c>ExportaPrePedido</c> ligado na base. Sem corpo.
+    /// <para>200 com <c>tipo</c>: <c>exportado</c>, <c>naoLiberado</c> ou <c>jaTemSugestao</c> — só o primeiro
+    /// exportou. 400 produto sem cadastro ou item repetido; 403 base desligada ou rotina; 404 fora das
+    /// filiais; 409 banco ocupado, nada exportado.</para>
+    /// </summary>
+    [HttpPost("pre-pedidos/{numero:long}/exportar")]
+    public async Task<IActionResult> ExportarPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado; a chave, da configuração do servidor.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ExportarAsync(
+            numero,
+            matricula,
+            filiais,
+            _baseAtual.Base.ExportaPrePedido,
+            cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro switch
+            {
+                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.NaoEncontrado => NotFound(ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.Conflito => Conflict(ApiResponse<object>.Falha(resultado.Erro!)),
+                _ => BadRequest(ApiResponse<object>.Falha(resultado.Erro!)),
+            };
+        }
+
+        return Ok(ApiResponse<RespostaDaExportacaoDto>.Ok(resultado.Valor!));
+    }
+
     private bool PodeAbrir() =>
         User.FindAll(GeradorDeToken.ClaimRotina)
             .Any(c => c.Value == RotinasDoWinthor.DreGerencial);

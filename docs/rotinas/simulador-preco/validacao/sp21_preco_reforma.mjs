@@ -400,6 +400,23 @@ function entrada(troca = {}) {
   eq(comParte.precoNovo === calcularReforma(entrada()).precoNovo, false, "totais: a parte muda o preço novo");
 }
 
+// ── D19 na Reforma (11/12/2026): com o NET digitado, o IPI da base de entrada (V) é sobre o NET ──
+//   NET 8 digitado, custo com ST 10, IPI 5%, ICMS de entrada 12% (R = 1,2).
+//   Não digitado: V = 10 × 1,05 − 1,2 = 9,3. Digitado: V = 10 + 8 × 5% − 1,2 = 9,2 (o IPI da linha, 0,4).
+{
+  const pcIpi = { ...percentuais, percIpi: 5 };
+  const base = entrada({ percentuais: pcIpi });
+  eq(calcularReforma(base).baseEntrada, 9.3, 'D19 Reforma: sem NET digitado, o IPI continua sobre o custo (V = 9,3)');
+  const digitado = { ...base, linha: calcular(10, pcIpi, 0, 8) };
+  eq(digitado.linha.vlIpi, 0.4, 'D19 Reforma: a linha já tem o IPI sobre o NET');
+  eq(calcularReforma(digitado).baseEntrada, 9.2, 'D19 Reforma: com NET digitado, V = custo + NET × IPI − R = 9,2');
+  // Com bonificada, o IPI é rateado como o preço: comprada ÷ (comprada + bonificada).
+  const campos = { qtdComprada: 100, qtdBonificada: 20 };
+  const vSem = calcularReforma({ ...base, campos }).baseEntrada;
+  const vCom = calcularReforma({ ...digitado, campos }).baseEntrada;
+  eq(Math.abs(vSem - vCom - 2 * 0.05 * 100 / 120) < 1e-6, true, 'D19 Reforma: com bonificada, a diferença é o ST × IPI rateado');
+}
+
 console.log(falhas === 0
   ? `✓ sp21 passou (${conferencias} conferências).`
   : `sp21: ${falhas} de ${conferencias} conferências FALHARAM.`);

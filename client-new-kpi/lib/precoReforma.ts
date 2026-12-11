@@ -93,6 +93,10 @@ export interface ResultadoReforma {
   creditoPisCofins: number;
   /** (V) */
   baseEntrada: number;
+  /** A base do IPI dentro da (V): o preço médio, ou o NET digitado rateado do mesmo jeito (D19). */
+  baseIpi: number;
+  /** O IPI em R$ dentro da (V): {@link baseIpi} × IPI%. */
+  ipi: number;
   /** % efetivo da CBS: nominal do cenário × (1 − redução). */
   efetivaCbs: number | null;
   /** % efetivo do IBS: UF + Mun, cada um com a sua redução. */
@@ -266,9 +270,18 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     fatorBonificacao,
   );
 
-  // (V) Base RTC de entrada: N × (1 + IPI% + frete%) − R − PIS/COFINS.
-  const acrescimos = pct(mais(deNumero(pc.percIpi), deNumero(pc.percFreteFob)));
-  const baseEntrada = menos(menos(vezes(precoMedio, mais(UM, acrescimos)), creditoIcms), creditoPisCofins);
+  // (V) Base RTC de entrada: N × (1 + frete%) + IPI − R − PIS/COFINS. O IPI é o da planilha,
+  // N × IPI%, quando a base dele é o preço; com o NET digitado (D19, 11/12/2026) é o NET × IPI%,
+  // rateado como o preço: comprada ÷ (comprada + bonificada).
+  const baseDoIpi =
+    linha.baseIpi === undefined
+      ? precoMedio
+      : comQuantidade
+        ? dividido(vezes(deNumero(linha.baseIpi), comprada), quantidade)
+        : deNumero(linha.baseIpi);
+  const ipiMedio = vezes(baseDoIpi, pct(deNumero(pc.percIpi)));
+  const comFrete = vezes(precoMedio, mais(UM, pct(deNumero(pc.percFreteFob))));
+  const baseEntrada = menos(menos(mais(comFrete, ipiMedio), creditoIcms), creditoPisCofins);
 
   // (AI) Índice: 1 − margem − ICMS saída × fator − (PIS + COFINS) × ativo. Sem a CBS: ela vai por fora.
   const tributosSaida = mais(
@@ -299,6 +312,8 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     creditoIcms: exibir(creditoIcms),
     creditoPisCofins: exibir(creditoPisCofins),
     baseEntrada: exibir(baseEntrada),
+    baseIpi: exibir(baseDoIpi),
+    ipi: exibir(ipiMedio),
     indice: exibir(indice),
   };
 

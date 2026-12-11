@@ -41,8 +41,11 @@ ok(trecho(sp52) !== null, "a sp52 tem os marcadores");
 ok(trecho(cs) !== null && trecho(cs) === trecho(sp52), "a conta da API é o mesmo texto da sp52 (bloco 4)");
 
 // ── 2. Só as tabelas permitidas, sem DDL ──
-// O SQL da API está nas raw strings """ … """ do arquivo.
-const sqls = [...cs.matchAll(/"""([\s\S]*?)"""/g)].map((m) => m[1].replace(/--[^\n]*/g, ""));
+// O SQL da API está nas raw strings """ … """ do arquivo. Só o da etapa 2 (antes do marcador "Etapa 3"):
+// a lista e a exportação da etapa 3 leem e escrevem outras tabelas, e quem as guarda é o sp58.
+const csEtapa2 = cs.split("// ── Etapa 3")[0];
+ok(csEtapa2.length < cs.length, "o PrePedidoQueries.cs separa a etapa 3 com o marcador (o sp58 guarda o resto)");
+const sqls = [...csEtapa2.matchAll(/"""([\s\S]*?)"""/g)].map((m) => m[1].replace(/--[^\n]*/g, ""));
 ok(sqls.length > 0, "há SQL no PrePedidoQueries.cs");
 const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM"]);
 for (const sql of sqls) {
@@ -76,7 +79,7 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
   ok(gravar !== "", "PrePedidoRepository.GravarAsync existe");
   ok(/BeginTransaction\(/.test(gravar), "GravarAsync abre transação");
   ok((gravar.match(/\.Commit\(/g) ?? []).length === 1, "um só Commit", String((gravar.match(/\.Commit\(/g) ?? []).length));
-  ok(/catch[\s\S]*?\.Rollback\(/.test(gravar), "Rollback no catch");
+  ok(/catch[\s\S]*?Desfazer\(transacao/.test(gravar), "Rollback no catch");
   ok(/OracleException[\s\S]{0,80}Number == ChaveDuplicada/.test(gravar) && /ChaveDuplicada = 1;/.test(repo), "trata o ORA-00001");
   ok(/MaxTentativas = 3;/.test(repo) && /tentativa < MaxTentativas/.test(gravar), "no máximo 3 tentativas");
   const inserts = [...gravar.matchAll(/PrePedidoQueries\.Inserir(Cabecalho|Item)/g)].length;
@@ -100,11 +103,16 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
   // Revisão final (11/12/2026): "ocupado" não é erro interno. A 3ª ORA-00001 e o tempo limite do comando
   // desfazem tudo e devolvem null; o serviço responde 409 dizendo que nada foi gravado e que pode tentar de novo.
   ok(/Task<\(long CodPrePedido, string Posicao\)\?> GravarAsync/.test(repo), "GravarAsync devolve null quando o banco está ocupado");
-  ok(/Number == ChaveDuplicada\)[\s\S]*?Rollback[\s\S]*?return null;/.test(gravar), "a última ORA-00001 desfaz e devolve null, sem lançar");
-  ok(/OperationCanceledException[\s\S]{0,200}!cancellationToken\.IsCancellationRequested[\s\S]*?Rollback[\s\S]*?return null;/.test(gravar), "o tempo limite do comando (não o cancelamento do cliente) desfaz e devolve null");
+  ok(/Number == ChaveDuplicada\)[\s\S]*?Desfazer\(transacao[\s\S]*?return null;/.test(gravar), "a última ORA-00001 desfaz e devolve null, sem lançar");
+  ok(/OperationCanceledException[\s\S]{0,200}!cancellationToken\.IsCancellationRequested[\s\S]*?Desfazer\(transacao[\s\S]*?return null;/.test(gravar), "o tempo limite do comando (não o cancelamento do cliente) desfaz e devolve null");
   ok(/is null\)[\s\S]{0,400}Result<RespostaDaGravacaoDto>\.Conflito\([\s\S]{0,200}Nada foi gravado[\s\S]{0,100}tente de novo/i.test(serv), "o serviço transforma o ocupado em Conflito: nada gravado, tente de novo");
   const ctrl = ler("api-new-kpi/Controllers/SimuladorPrecoController.cs");
   const post = ctrl.slice(ctrl.indexOf('HttpPost("pre-pedidos")'));
+  // Revisão final (minors, 11/12): um Rollback que lança (conexão caída) não pode esconder o erro original.
+  ok(!/transacao\.Rollback\(/.test(gravar), "GravarAsync não chama Rollback direto: passa por Desfazer");
+  ok(/void Desfazer\([\s\S]{0,200}try[\s\S]{0,120}\.Rollback\(\)[\s\S]{0,80}catch/.test(repo), "Desfazer engole a falha do Rollback (e registra)");
+  const quadro = ler("client-new-kpi/components/simulador-preco/QuadroPrePedido.tsx");
+  ok(/useRef\(false\)/.test(quadro) && /if \(enviado\.current\) return;[\s\S]{0,200}enviado\.current = true;/.test(quadro), "duplo clique: a trava é síncrona (useRef), não só o isPending");
   ok(/ResultErrorType\.Conflito[\s\S]{0,160}(Status409Conflict|Conflict\()/.test(post), "o POST responde 409 ao Conflito");
 }
 

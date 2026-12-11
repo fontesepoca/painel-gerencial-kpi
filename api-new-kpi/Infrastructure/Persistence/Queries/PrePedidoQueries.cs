@@ -157,4 +157,196 @@ public static class PrePedidoQueries
           FROM TAB_PRE_PEDIDO_CAB C
          WHERE C.CODPREPEDIDO = :pNum
         """;
+
+    // ── Etapa 3: a lista de pré-pedidos (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md) ──
+
+    /// <summary>
+    /// A lista da 9815 (tracer de 11/12/2026, spec 7.1 e apêndice), com os literais trocados por binds:
+    /// <c>{0}</c> recebe os placeholders das filiais do JWT (<c>:filial0, :filial1…</c>, por
+    /// <c>string.Format</c>); depois <c>:pDe, :pAte</c> (datas, contra <c>TRUNC(DTLANC)</c>) e o número,
+    /// duas vezes, por ser bind posicional (<c>:pNumero1, :pNumero2</c>; nulo = sem filtro, D18).
+    /// Comprador e plano por junção interna, como a 9815 (D10). O total soma todas as filiais (D15).
+    /// O guarda sp58 compara o trecho entre os marcadores com o tracer.
+    /// </summary>
+    public const string Lista = """
+        -- lista:inicio
+         SELECT cab.codprepedido, cab.posicao, forn.codcomprador, com.nome as comprador, cab.codfornec, forn.fornecedor,
+                cab.codplpag, pl.descricao || ' dias' as descPrazo, cab.codfunclanc, flanc.nome as FuncLanc, cab.dtlanc,
+                cab.codfuncexp, fexp.nome as FuncExp, cab.dtexp, cab.codfunccancela, fcan.nome as FuncCan, cab.dtcancela,
+                cab.codfunclibera , fLIB.nome as FuncLibera,  cab.dtlibera, cab.OBS1, cab.OBS2, cab.OBS3, cab.OBS4,
+                cab.motivopos, (select sum(qtpedida*prfinal) from TAB_PRE_PEDIDO_ITEM item where item.codprepedido =  cab.codprepedido) as Total
+           FROM tab_pre_pedido_cab cab, pcfornec forn, pcempr com, pcparcelasc pl, pcempr flanc,  pcempr fexp,  pcempr fcan,  pcempr fLIB
+          WHERE cab.codfornec      = forn.codfornec
+            AND forn.codcomprador  = com.matricula
+            AND cab.codplpag       = pl.codparcela
+            AND cab.codfunclanc    = flanc.matricula (+)
+            AND cab.codfuncexp     = fexp.matricula (+)
+            AND cab.codfunccancela = fcan.matricula (+)
+            AND cab.codfunclibera  = flib.matricula (+)
+            AND cab.codprepedido in (select codprepedido from TAB_PRE_PEDIDO_ITEM where codfilial in ({0}) )
+            AND TRUNC(cab.dtlanc) >= :pDe
+            AND TRUNC(cab.dtlanc) <= :pAte
+            AND (:pNumero1 IS NULL OR cab.codprepedido = :pNumero2)
+         ORDER BY cab.codprepedido desc
+        -- lista:fim
+        """;
+
+    /// <summary>
+    /// Quantas linhas a <see cref="Lista"/> tem, para o total de páginas. <c>{0}</c> recebe a lista já
+    /// formatada; os binds são os dela, na mesma ordem.
+    /// </summary>
+    public const string ContarLista = """
+        SELECT COUNT(*)
+          FROM (
+        {0}
+               )
+        """;
+
+    /// <summary>
+    /// Uma página da <see cref="Lista"/>, por <c>ROWNUM</c> em duas camadas
+    /// (docs/plataforma/CONVENCOES_ORACLE.md, seção 3). <c>{0}</c> recebe a lista já formatada; depois
+    /// dos binds dela, <c>:pLimiteSuperior, :pLimiteInferior</c>.
+    /// </summary>
+    public const string PaginaDaLista = """
+        SELECT *
+          FROM (SELECT interna.*, ROWNUM AS RN
+                  FROM (
+        {0}
+                       ) interna
+                 WHERE ROWNUM <= :pLimiteSuperior)
+         WHERE RN > :pLimiteInferior
+        """;
+
+    /// <summary>
+    /// Os itens de um pré-pedido, todas as filiais (D15), com as colunas da grade que o pré-pedido grava
+    /// (D19). <c>PCPRODUT</c> por junção externa: um produto sem cadastro ainda aparece, sem descrição.
+    /// Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string Itens = """
+        SELECT it.codfilial  AS CodFilial,
+               it.codprod    AS CodProd,
+               pr.descricao  AS Descricao,
+               it.prcompra   AS PrCompra,
+               it.prnet      AS PrNet,
+               it.vlst       AS VlSt,
+               it.perciva    AS PercIva,
+               it.percaliqint AS PercAliqInt,
+               it.percaliqext AS PercAliqExt,
+               it.qtpedida   AS QtPedida,
+               it.vlipi      AS VlIpi,
+               it.prfinal    AS PrFinal
+          FROM TAB_PRE_PEDIDO_ITEM it
+          LEFT JOIN PCPRODUT pr ON pr.codprod = it.codprod
+         WHERE it.codprepedido = :pNum
+         ORDER BY TO_NUMBER(it.codfilial), it.nroitem
+        """;
+
+    /// <summary>
+    /// Se o pré-pedido tem item numa das filiais do JWT (D4): quem não vê nenhuma filial dele recebe 404.
+    /// Binds: <c>:pNum</c>, depois <c>{0}</c> com os placeholders das filiais.
+    /// </summary>
+    public const string VisivelNasFiliais = """
+        SELECT COUNT(*)
+          FROM TAB_PRE_PEDIDO_ITEM it
+         WHERE it.codprepedido = :pNum
+           AND it.codfilial IN ({0})
+        """;
+
+    // ── Etapa 3: a exportação para o WinThor (spec 7.3). Escreve SÓ em PCSUGESTAOCOMPRAC, PCSUGESTAOCOMPRAI
+    // e no POSICAO/CODFUNCEXP/DTEXP do TAB_PRE_PEDIDO_CAB, numa transação; sem DELETE (D5). O guarda sp58 confere. ──
+
+    /// <summary>
+    /// Trava o cabeçalho até o <c>COMMIT</c> (D12): uma segunda exportação do mesmo pré-pedido espera e
+    /// depois lê <c>'E'</c>. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string TravarCabecalho = """
+        SELECT C.POSICAO
+          FROM TAB_PRE_PEDIDO_CAB C
+         WHERE C.CODPREPEDIDO = :pNum
+           FOR UPDATE
+        """;
+
+    /// <summary>
+    /// As sugestões do pré-pedido (<c>CODEDITAL</c> = número). Antes de inserir: se há alguma, não exporta
+    /// (D17). Depois: as que a exportação criou. Sem índice em <c>CODEDITAL</c> (sp56). Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string SugestoesDoPrePedido = """
+        SELECT S.NUMSUGESTAO AS NumSugestao,
+               S.CODFILIAL   AS CodFilial
+          FROM PCSUGESTAOCOMPRAC S
+         WHERE S.CODEDITAL = :pNum
+         ORDER BY TO_NUMBER(S.CODFILIAL), S.NUMSUGESTAO
+        """;
+
+    /// <summary>Quantas filiais o pré-pedido tem: o INSERT das sugestões tem de criar uma por filial. Bind: <c>:pNum</c>.</summary>
+    public const string FiliaisDoPrePedido = """
+        SELECT COUNT(DISTINCT IT.CODFILIAL)
+          FROM TAB_PRE_PEDIDO_ITEM IT
+         WHERE IT.CODPREPEDIDO = :pNum
+        """;
+
+    /// <summary>Quantos itens o pré-pedido tem: o INSERT dos itens tem de criar um por item. Bind: <c>:pNum</c>.</summary>
+    public const string ItensDoPrePedido = """
+        SELECT COUNT(*)
+          FROM TAB_PRE_PEDIDO_ITEM IT
+         WHERE IT.CODPREPEDIDO = :pNum
+        """;
+
+    /// <summary>
+    /// Os produtos do pré-pedido que não estão na <c>PCPRODUT</c>: a junção do INSERT dos itens os tiraria
+    /// em silêncio, e a exportação desfaz e diz quais são. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string ProdutosSemCadastro = """
+        SELECT DISTINCT IT.CODPROD
+          FROM TAB_PRE_PEDIDO_ITEM IT
+         WHERE IT.CODPREPEDIDO = :pNum
+           AND NOT EXISTS (SELECT 1 FROM PCPRODUT PR WHERE PR.CODPROD = IT.CODPROD)
+         ORDER BY IT.CODPROD
+        """;
+
+    /// <summary>
+    /// Uma sugestão por filial, o INSERT da 9815 (tracer de 08/12/2026) com bind no lugar do número:
+    /// <c>NUMSUGESTAO = max + ROWNUM</c> por <c>TO_NUMBER(CODFILIAL)</c>, quem lançou e a data do lançamento.
+    /// Dois ao mesmo tempo pegam o mesmo número; o segundo bate no <c>ORA-00001</c> e tenta de novo (D13).
+    /// Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string InserirSugestoes = """
+        -- sugestoes:inicio
+         INSERT INTO PCSUGESTAOCOMPRAC
+           (numsugestao, codedital, codfornec, codfilial, codusuariosugestao, datasugestao)
+         select (select nvl((select max(numsugestao) from PCSUGESTAOCOMPRAC),0) from dual)+rownum as numsugestao,
+               codprepedido, codfornec, codfilial, codfunclanc, dtlanc
+           from (
+             SELECT distinct cab.codprepedido, cab.codfornec, it.codfilial, cab.codfunclanc, cab.dtlanc
+               FROM tab_pre_pedido_cab cab, tab_pre_pedido_item it
+              WHERE cab.codprepedido = it.codprepedido
+                AND cab.codprepedido = :pNum
+             ORDER BY cab.codprepedido, to_number(it.codfilial)
+           )
+        -- sugestoes:fim
+        """;
+
+    /// <summary>
+    /// Os itens das sugestões, o INSERT da 9815: <c>QTSUGERIDA = QTPEDIDA</c>, <c>PCOMPRALIQSUGERIDO = PRNET</c>,
+    /// o número buscado por <c>CODEDITAL</c> + <c>CODFILIAL</c> (por isso a conferência D17 antes). A junção com
+    /// <c>PCPRODUT</c> tira o produto sem cadastro: o repositório confere a contagem. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string InserirItensDasSugestoes = """
+        -- itensdasugestao:inicio
+         INSERT INTO PCSUGESTAOCOMPRAI ( numsugestao, codprod, qtsugerida, pcompraliqsugerido)
+         SELECT (select numsugestao from PCSUGESTAOCOMPRAC where codedital = it.codprepedido and codfilial =  it.codfilial) as numsugestao,
+                it.codprod, it.qtpedida, it.prnet
+           FROM tab_pre_pedido_item it, pcprodut pr
+          WHERE it.codprod = pr.codprod
+             AND it.codprepedido = :pNum
+          ORDER BY it.codprepedido, to_number(it.codfilial)
+        -- itensdasugestao:fim
+        """;
+
+    /// <summary>O pré-pedido vira Exportado, com quem exportou e quando. Binds: <c>:pFunc, :pNum</c>.</summary>
+    public const string MarcarExportado = """
+        UPDATE TAB_PRE_PEDIDO_CAB
+           SET CODFUNCEXP = :pFunc, DTEXP = SYSDATE, POSICAO = 'E'
+         WHERE CODPREPEDIDO = :pNum
+        """;
 }

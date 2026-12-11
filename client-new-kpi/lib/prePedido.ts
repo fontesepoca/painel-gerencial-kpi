@@ -1,5 +1,7 @@
 import { chaveDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
-import type { PedidoDeGravacao, PlanoDePagamento } from "@/types/pre-pedido";
+import type {
+  FiltrosDaLista, ItemDaLista, PedidoDeGravacao, PlanoDePagamento, RespostaDaExportacao, Sugestao,
+} from "@/types/pre-pedido";
 
 /**
  * O pré-pedido montado do carrinho (spec docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md).
@@ -123,9 +125,115 @@ export function rotuloDoBotao(base: { rotulo: string }): string {
  * resposta se perdido, e por isso não se afirma "não gravou" — tentar de novo sem conferir faria
  * dois pré-pedidos (revisão final, 11/12/2026).
  */
-export function mensagemDeFalha(status: number, mensagem: string): string {
+export function mensagemDeFalha(
+  status: number,
+  mensagem: string,
+  acao: "gravacao" | "exportacao" = "gravacao",
+): string {
+  if (acao === "exportacao") {
+    // A exportação (etapa 3, spec 6): a lista mostra a posição real, recarregada do banco.
+    return status === 0
+      ? "A API não respondeu, e não dá para saber se exportou. Consulte a lista de novo antes de tentar: ela mostra a posição real."
+      : `Não exportou: ${mensagem}`;
+  }
   if (status === 0) {
     return "A API não respondeu, e não dá para saber se gravou. Confira os pré-pedidos do fornecedor na 9815 antes de tentar de novo.";
   }
   return `Não gravou: ${mensagem} O carrinho continua como estava.`;
+}
+
+// ── Etapa 3: a lista de pré-pedidos e a exportação ──
+
+const POSICOES: Record<string, string> = {
+  L: "Liberado",
+  E: "Exportado",
+  C: "Cancelado",
+  D: "Em digitação",
+  A: "Em análise",
+};
+
+/** O nome da posição como a 9815 mostra (D9). Letra desconhecida volta ela mesma. */
+export function nomeDaPosicao(posicao: string): string {
+  return POSICOES[posicao] ?? posicao;
+}
+
+/** Por que o botão Exportar está desligado; nulo quando pode exportar (D7, D11). */
+export function motivoSemExportar(linha: { posicao: string }, chaveLigada: boolean): string | null {
+  if (!chaveLigada) return "A exportação está desligada nesta base.";
+  if (linha.posicao !== "L") {
+    return `Só pré-pedido liberado é exportado; este está ${nomeDaPosicao(linha.posicao).toLowerCase()}.`;
+  }
+  return null;
+}
+
+function dataIso(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function dataValida(texto: string | null): string | null {
+  if (!texto || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) return null;
+  const [a, m, d] = texto.split("-").map(Number) as [number, number, number];
+  const data = new Date(a, m - 1, d);
+  return data.getFullYear() === a && data.getMonth() === m - 1 && data.getDate() === d ? texto : null;
+}
+
+function inteiroPositivo(texto: string | null): number | null {
+  if (!texto || !/^\d+$/.test(texto)) return null;
+  const n = Number(texto);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/** Lê os filtros da URL (D14). Sem data: do dia 1 do mês até hoje. Valor inválido cai no padrão. */
+export function filtrosDaUrl(params: URLSearchParams, hoje: Date): FiltrosDaLista {
+  return {
+    de: dataValida(params.get("de")) ?? dataIso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)),
+    ate: dataValida(params.get("ate")) ?? dataIso(hoje),
+    numero: inteiroPositivo(params.get("numero")),
+    pagina: inteiroPositivo(params.get("pagina")) ?? 1,
+  };
+}
+
+/** A query string dos filtros; número nulo e página 1 ficam de fora. */
+export function urlDosFiltros(f: FiltrosDaLista): string {
+  const p = new URLSearchParams({ de: f.de, ate: f.ate });
+  if (f.numero !== null) p.set("numero", String(f.numero));
+  if (f.pagina > 1) p.set("pagina", String(f.pagina));
+  return p.toString();
+}
+
+/** O % do ST de entrada pelos percentuais gravados no item: (1 + IVA) × interna − externa, 6 casas. */
+export function percentualDoSt(iva: number, int: number, ext: number): number {
+  return Math.round(((1 + iva / 100) * int - ext) * 1e6) / 1e6;
+}
+
+/** O total de cada filial (Σ qtd × preço final, 2 casas), em ordem numérica de filial (D19). */
+export function totaisPorFilial(itens: ItemDaLista[]): { codFilial: string; total: number }[] {
+  const somas = new Map<string, number>();
+  for (const i of itens) somas.set(i.codFilial, (somas.get(i.codFilial) ?? 0) + i.qtPedida * i.prFinal);
+  return [...somas]
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([codFilial, total]) => ({ codFilial, total: Math.round(total * 100) / 100 }));
+}
+
+/** O link "Ver na lista de pré-pedidos" do carrinho: o número e o período do dia da gravação (D18). */
+export function linkDaLista(numero: number, hoje: Date): string {
+  const dia = dataIso(hoje);
+  return `/simulador-preco/pre-pedidos?${urlDosFiltros({ de: dia, ate: dia, numero, pagina: 1 })}`;
+}
+
+function listaDeSugestoes(s: Sugestao[]): string {
+  return s.map((x) => `${x.numSugestao} (filial ${x.codFilial})`).join(", ");
+}
+
+/** O texto da faixa depois de exportar (spec 6 e D17). */
+export function mensagemDaExportacao(r: RespostaDaExportacao, numero: number): string {
+  switch (r.tipo) {
+    case "exportado":
+      return `Pré-pedido ${numero} exportado: sugestões ${listaDeSugestoes(r.sugestoes)}.`;
+    case "jaTemSugestao":
+      return `Já existe sugestão no WinThor para o pré-pedido ${numero} (${listaDeSugestoes(r.sugestoes)}), e ele continua liberado. Nada foi exportado. Confira na 220 antes de exportar de novo.`;
+    case "naoLiberado":
+      return `O pré-pedido ${numero} não está mais liberado (está ${nomeDaPosicao(r.posicao)}). Nada foi exportado.`;
+  }
 }

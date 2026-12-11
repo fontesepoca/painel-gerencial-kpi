@@ -127,7 +127,8 @@ public sealed class AutenticacaoService
             filiais,
             rotinas,
             BaseDto.De(baseAlvo),
-            baseAlvo.GravaPrePedido);
+            baseAlvo.GravaPrePedido,
+            baseAlvo.ExportaPrePedido);
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
 
@@ -247,7 +248,8 @@ public sealed class AutenticacaoService
             filiais,
             rotinas,
             BaseDto.De(baseAlvo),
-            baseAlvo.GravaPrePedido);
+            baseAlvo.GravaPrePedido,
+            baseAlvo.ExportaPrePedido);
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
         return new SessaoDeBase(token, expiraEm, usuario);

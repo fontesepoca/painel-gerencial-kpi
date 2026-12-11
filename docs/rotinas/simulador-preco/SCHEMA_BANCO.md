@@ -174,6 +174,42 @@ Nenhum `PC*` é alterado. Usuário: `EPCTI`, dono das três (sp55). Conferência
 (primeiro pré-pedido da web: 44266, homologação, 11/12/2026). As diferenças para a 9815 estão no
 [DIVERGENCIAS.md](DIVERGENCIAS.md), 1 a 7.
 
+### Lista de pré-pedidos — `GET /api/simulador-preco/pre-pedidos?de&ate&numero&pagina` *(11/12/2026)*
+
+Só leitura. A consulta do tracer da 9815 (11/12/2026), com binds no lugar dos literais e paginação
+por `ROWNUM` (50 por página); as filiais são as do token.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` + `TAB_PRE_PEDIDO_ITEM` | leitura | os pré-pedidos com item numa filial do token, lançados no período; o total soma todas as filiais (D15) |
+| `PCFORNEC` + `PCEMPR` | leitura | fornecedor e comprador (junção interna, como a 9815, D10); quem lançou, exportou, cancelou e liberou (externa) |
+| `PCPARCELASC` | leitura | o prazo do plano (`descrição || ' dias'`) |
+
+### Itens do pré-pedido — `GET /api/simulador-preco/pre-pedidos/{n}/itens` *(11/12/2026)*
+
+Só leitura. 404 se o pré-pedido não tiver item numa filial do token.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_ITEM` | leitura | as colunas da grade que o pré-pedido grava (D19), de todas as filiais |
+| `PCPRODUT` | leitura | a descrição (junção externa: produto sem cadastro aparece sem descrição) |
+
+### Exportar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/exportar` *(11/12/2026)*
+
+Só com a chave `ExportaPrePedido` da base ligada (desligada no `appsettings.json` versionado). Numa
+transação só, com um `Commit` no fim; qualquer falha desfaz tudo.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` | `SELECT … FOR UPDATE` e `UPDATE` de `POSICAO`, `CODFUNCEXP`, `DTEXP` | trava, confere `'L'` e marca `'E'` com quem exportou |
+| `PCSUGESTAOCOMPRAC` | `SELECT` (por `CODEDITAL`, sem índice — sp56) e `INSERT` | confere que não há sugestão (D17); uma sugestão por filial, o `INSERT … SELECT` da 9815 |
+| `PCSUGESTAOCOMPRAI` | `INSERT` | os itens, o `INSERT … SELECT` da 9815 (`QTSUGERIDA = QTPEDIDA`, `PCOMPRALIQSUGERIDO = PRNET`) |
+| `TAB_PRE_PEDIDO_ITEM` + `PCPRODUT` | leitura | conta filiais e itens para conferir os `INSERT`; acha o produto sem cadastro |
+
+Nenhum `DELETE` (divergência 8). Chaves medidas pela sp56 (homologação, 11/12/2026): PK da C em
+`NUMSUGESTAO`; PK da I em `(NUMSUGESTAO, CODPROD, PCOMPRALIQSUGERIDO)`. Conferência do exportado:
+sp59. As diferenças para a 9815 estão no [DIVERGENCIAS.md](DIVERGENCIAS.md), 8 a 11.
+
 ---
 
 ## Pré-compra — o que vai entrar *(levantado do tracer da 9815, 08/12/2026)*

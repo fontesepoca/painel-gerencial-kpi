@@ -20,6 +20,10 @@ não estiver aqui é defeito, não escolha.
 | [5](#5-não-troca-o-plano-padrão-do-fornecedor--09122026) | `PCFORNEC.CODPARCELA` | o plano padrão do fornecedor não muda | — | Gabriel, 09/12/2026 (D8) |
 | [6](#6-qt_sugerida-nula--09122026) | `QT_SUGERIDA` | a STP não marca nada pela sugestão | −326 no 44263; −16 no 44229 | Gabriel, 09/12/2026 (D10) |
 | [7](#7-st-sempre-calculado-sem-guia-e-sem-pauta--11122026) | `TIPOCALCST`, ST por guia e pauta | nada: o `PRNET` não muda | 2.765 itens da 9815 com guia ou pauta | proposta aprovada na spec, 11/12/2026 (D16) |
+| [8](#8-a-exportação-não-apaga-as-sugestões-órfãs--11122026) | Limpeza das sugestões órfãs antes de exportar | as órfãs da 9815 ficam | — | spec da etapa 3, 11/12/2026 (D5) |
+| [9](#9-a-exportação-trava-o-pré-pedido--11122026) | Trava e posição conferida na exportação | nada; impede a exportação dupla | — | spec da etapa 3, 11/12/2026 (D12) |
+| [10](#10-número-da-sugestão-com-nova-tentativa--11122026) | `ORA-00001` no número da sugestão | nada | — | spec da etapa 3, 11/12/2026 (D13) |
+| [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
 
 ---
 
@@ -149,3 +153,52 @@ fornecedor marcado (D5, D8). Não altera tabela `PC*`.
 (D16, sp50).
 
 **Efeito no WinThor:** nenhum: o `PRNET` não muda.
+
+---
+
+## 8. A exportação não apaga as sugestões órfãs — 11/12/2026
+
+**A 9815:** antes de exportar, apaga da `PCSUGESTAOCOMPRAC` as sugestões sem item de **todos** os
+pré-pedidos `'L'` (tracer de 08/12/2026), e dá `COMMIT` nisso antes de exportar.
+
+**O simulador:** não apaga nada (D5). Escreve só as sugestões do pré-pedido exportado.
+
+**Efeito no WinThor:** as órfãs que a 9815 deixar ficam até a 9815 exportar de novo. A web não
+cria órfã: as sugestões e os itens entram na mesma transação.
+
+---
+
+## 9. A exportação trava o pré-pedido — 11/12/2026
+
+**A 9815:** não trava o cabeçalho nem confere a posição dentro da transação.
+
+**O simulador:** `SELECT … FOR UPDATE` no cabeçalho e só exporta o `'L'` (D7, D12). Uma segunda
+exportação do mesmo pré-pedido espera a primeira e depois lê `'E'`.
+
+**Efeito no WinThor:** nenhum, além de impedir duas sugestões para o mesmo pré-pedido.
+
+---
+
+## 10. Número da sugestão com nova tentativa — 11/12/2026
+
+**A 9815:** `NUMSUGESTAO = MAX + ROWNUM`, sem nova tentativa.
+
+**O simulador:** o mesmo número, com até 3 tentativas no `ORA-00001` (D13). Na 3ª, 409 "Nada foi
+exportado; tente de novo".
+
+**Efeito no WinThor:** nenhum.
+
+---
+
+## 11. Liberado com sugestão não é exportado — 11/12/2026
+
+**A 9815:** um pré-pedido `'L'` com sugestão antiga (uma exportação que parou no meio) tem a órfã
+apagada pela limpeza (8) e é exportado de novo. Se a sugestão antiga tiver itens, a limpeza não a
+apaga, e o `INSERT` dos itens acha dois números para a mesma filial e falha. A sp56 (bloco 2) achou
+pelo menos 20 pré-pedidos com várias sugestões na mesma filial, como o 44264 (4 na filial 7).
+
+**O simulador:** não exporta e avisa com os números das sugestões que já existem (D17): "Confira na
+220 antes de exportar de novo".
+
+**Efeito no WinThor:** nenhum: a web não cria a segunda sugestão. Hoje não há nenhum Liberado com
+sugestão (sp56, bloco 3).

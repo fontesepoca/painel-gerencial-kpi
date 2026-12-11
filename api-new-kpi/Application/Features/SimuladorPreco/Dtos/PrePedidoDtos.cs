@@ -52,3 +52,59 @@ public sealed record RespostaDaGravacaoDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Posicao = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<DiferencaDoItemDto>? Diferencas = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ProdutoFilialDto>? Repetidos = null);
+
+// ── Etapa 3: a lista e os itens (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md) ──
+
+/// <summary>Quem e quando: lançou, exportou, cancelou ou liberou.</summary>
+public sealed record FuncionarioEDataDto(int? Matricula, string? Nome, DateTime Data);
+
+/// <summary>
+/// Uma linha da lista (spec 6): as colunas da 9815, na ordem dela. A posição vai crua (<c>L</c>,
+/// <c>E</c>…); o nome é do front (D9). <c>Total</c> soma todas as filiais (D15).
+/// </summary>
+public sealed record LinhaDaListaDto(
+    long CodPrePedido,
+    string Posicao,
+    string? Motivo,
+    int CodComprador,
+    string Comprador,
+    int CodFornec,
+    string Fornecedor,
+    int CodPlPag,
+    string Prazo,
+    decimal Total,
+    FuncionarioEDataDto Lancado,
+    FuncionarioEDataDto? Exportado,
+    FuncionarioEDataDto? Cancelado,
+    FuncionarioEDataDto? Liberado,
+    IReadOnlyList<string> Obs);
+
+/// <summary>Um item, com as colunas da grade que o pré-pedido grava (D19).</summary>
+public sealed record ItemDaListaDto(
+    string CodFilial,
+    int CodProd,
+    string? Descricao,
+    decimal PrCompra,
+    decimal PrNet,
+    decimal VlSt,
+    decimal PercIva,
+    decimal PercAliqInt,
+    decimal PercAliqExt,
+    decimal QtPedida,
+    decimal VlIpi,
+    decimal PrFinal);
+
+// ── Etapa 3: a exportação (spec 7.3) ──
+
+/// <summary>Uma sugestão criada (ou já existente) no WinThor.</summary>
+public sealed record SugestaoDto(string CodFilial, long NumSugestao);
+
+/// <summary>
+/// O resultado da exportação, pelo <c>Tipo</c>: <c>exportado</c> (com as sugestões), <c>naoLiberado</c>
+/// (com a posição) ou <c>jaTemSugestao</c> (com as que já existiam, D17). Os três com 200, como a
+/// gravação; só <c>exportado</c> gravou.
+/// </summary>
+public sealed record RespostaDaExportacaoDto(
+    string Tipo,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Posicao = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SugestaoDto>? Sugestoes = null);

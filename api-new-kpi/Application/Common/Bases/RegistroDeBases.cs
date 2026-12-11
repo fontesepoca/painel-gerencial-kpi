@@ -54,7 +54,8 @@ public sealed partial class RegistroDeBases
             }
 
             lista.Add(new BaseConfigurada(
-                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco, opcao.GravaPrePedido));
+                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco, opcao.GravaPrePedido,
+                opcao.ExportaPrePedido));
         }
 
         Disponiveis = lista;
@@ -69,6 +70,9 @@ public sealed partial class RegistroDeBases
         logger.LogInformation(
             "Gravação do pré-pedido ligada em: {Bases}",
             lista.Any(b => b.GravaPrePedido) ? string.Join(", ", lista.Where(b => b.GravaPrePedido).Select(b => b.Id)) : "nenhuma");
+        logger.LogInformation(
+            "Exportação do pré-pedido ligada em: {Bases}",
+            lista.Any(b => b.ExportaPrePedido) ? string.Join(", ", lista.Where(b => b.ExportaPrePedido).Select(b => b.Id)) : "nenhuma");
     }
 
     /// <summary>As bases configuradas E com string de conexão, na ordem do arquivo.</summary>
