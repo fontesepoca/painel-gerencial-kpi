@@ -1368,8 +1368,10 @@ Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-de
   44269 vira 'D'), cancelar o Liberado 44270 e o Exportado 44264 — as colunas do cancelamento iguais às
   da 9815 (44265), a exportação intacta. Na tela: o aviso de sair, o Desistir, o simulador voltando vazio
   e em Compra, os botões da lista com os motivos, o tema claro da lista. **Em aberto:** o F5 no meio da
-  alteração (o painel do app não mostra o aviso do navegador; conferir num navegador comum), a faixa da
-  alteração no tema claro. Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
+  alteração (o painel do app não mostra o aviso do navegador; conferir num navegador comum). Conferidos na
+  tela em 14/12/2026, sem gravar (o Liberado 44262 da 9815 aberto em alteração e largado sem Salvar): o
+  aviso de sair com uma qtd. digitada só na grade aparece; desfeita a qtd., sai sem aviso; a faixa da
+  alteração no tema claro, legível. Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
   69 (0,43%) ficariam impedidos de alterar, e o SQL dos impedimentos confere no 44266.
 
 ## Alíquotas de CBS e IBS na grade, e só em Parâmetros (14/12/2026)
