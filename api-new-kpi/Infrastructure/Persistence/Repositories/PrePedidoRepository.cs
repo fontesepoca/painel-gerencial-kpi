@@ -110,7 +110,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
         return contas;
     }
 
-    public async Task<(long CodPrePedido, string Posicao)?> GravarAsync(
+    public async Task<ResultadoDaGravacao?> GravarAsync(
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
         CancellationToken cancellationToken = default)
@@ -123,6 +123,21 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             using var transacao = conexao.BeginTransaction();
             try
             {
+                // Etapa 4: o pré-pedido que esta gravação substitui é travado ANTES de numerar o novo;
+                // um cancelamento ou uma exportação dele ao mesmo tempo espera, e quem chega depois lê a posição nova.
+                if (cabecalho.Substitui is long travar)
+                {
+                    var antigo = new DynamicParameters();
+                    antigo.Add("pNum", travar);
+                    var posicaoAntiga = (await conexao.ExecuteScalarAsync<string>(
+                        Comando(PrePedidoQueries.TravarCabecalho, antigo, transacao, cancellationToken)))?.Trim() ?? string.Empty;
+                    if (posicaoAntiga != "L")
+                    {
+                        Desfazer(transacao);
+                        return new ResultadoDaGravacao(ResultadoDaGravacao.SubstituidoMudou, 0, string.Empty, posicaoAntiga);
+                    }
+                }
+
                 numero = await conexao.ExecuteScalarAsync<long>(Comando(PrePedidoQueries.ProximoNumero, null, transacao, cancellationToken));
 
                 var cab = new DynamicParameters();
@@ -166,8 +181,19 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                 await conexao.ExecuteAsync(Comando(PrePedidoQueries.ChamarStp, num, transacao, cancellationToken));
                 var posicao = await conexao.ExecuteScalarAsync<string>(Comando(PrePedidoQueries.PosicaoDoCabecalho, num, transacao, cancellationToken));
 
+                // Etapa 4 (D9): o antigo só vira 'D' com o novo gravado, depois da STP, antes do único Commit.
+                if (cabecalho.Substitui is long substituido)
+                {
+                    var antigo = new DynamicParameters();
+                    antigo.Add("pNum", substituido);
+                    if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.SubstituirPrePedido, antigo, transacao, cancellationToken)) != 1)
+                    {
+                        throw new InvalidOperationException($"O pré-pedido {substituido} não virou 'D'.");
+                    }
+                }
+
                 transacao.Commit();
-                return (numero, posicao ?? string.Empty);
+                return new ResultadoDaGravacao(ResultadoDaGravacao.Gravado, numero, posicao ?? string.Empty);
             }
             catch (OracleException erro) when (erro.Number == ChaveDuplicada)
             {
@@ -185,6 +211,16 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                 _logger.LogWarning(
                     "Pré-pedido do fornecedor {Fornecedor} (matrícula {Matricula}) não gravado: número em uso nas {Tentativas} tentativas.",
                     cabecalho.CodFornec, cabecalho.CodFuncLanc, MaxTentativas);
+                return null;
+            }
+            catch (OracleException erro) when ((erro.Number == TempoEsgotado || erro.Number == Deadlock) && !cancellationToken.IsCancellationRequested)
+            {
+                // Etapa 4: a gravação com `substitui` espera a trava do antigo (uma exportação ou um
+                // cancelamento dele). O ODP.NET avisa o tempo limite como ORA-01013: "ocupado", nada gravado.
+                Desfazer(transacao);
+                _logger.LogWarning(
+                    "Pré-pedido do fornecedor {Fornecedor} (matrícula {Matricula}) não gravado: ORA-{Codigo:D5}, banco ocupado.",
+                    cabecalho.CodFornec, cabecalho.CodFuncLanc, erro.Number);
                 return null;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -445,6 +481,108 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
         parametros.Add("pNumero1", numero, DbType.Int64);
         parametros.Add("pNumero2", numero, DbType.Int64);
         return parametros;
+    }
+
+    // ── Etapa 4: alterar e cancelar (spec 2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md) ──
+
+    public async Task<CabecalhoDoPrePedido?> CabecalhoAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+
+        return await conexao.QuerySingleOrDefaultAsync<CabecalhoDoPrePedido>(new CommandDefinition(
+            PrePedidoQueries.Cabecalho,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task<ImpedimentosDoPrePedido> ImpedimentosAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        // O número aparece duas vezes no SQL: dois binds, na ordem (posicionais).
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum1", numero);
+        parametros.Add("pNum2", numero);
+
+        return await conexao.QuerySingleAsync<ImpedimentosDoPrePedido>(new CommandDefinition(
+            PrePedidoQueries.ImpedimentosDosItens,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task<ResultadoDoCancelamento?> CancelarAsync(long numero, int matricula, string motivo, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        using var transacao = conexao.BeginTransaction();
+        try
+        {
+            var num = new DynamicParameters();
+            num.Add("pNum", numero);
+
+            // FOR UPDATE: uma exportação, um cancelamento ou uma alteração do mesmo pré-pedido esperam aqui.
+            var posicao = (await conexao.ExecuteScalarAsync<string>(Comando(PrePedidoQueries.TravarCabecalho, num, transacao, cancellationToken)))?.Trim() ?? string.Empty;
+            if (posicao != "L" && posicao != "E")
+            {
+                Desfazer(transacao);
+                return new ResultadoDoCancelamento(ResultadoDoCancelamento.MudouDePosicao, posicao);
+            }
+
+            var p = new DynamicParameters();
+            p.Add("pFunc", matricula);
+            p.Add("pMotivo", motivo, DbType.String);
+            p.Add("pNum", numero);
+            if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.CancelarPrePedido, p, transacao, cancellationToken)) != 1)
+            {
+                throw new InvalidOperationException($"O cancelamento do pré-pedido {numero} não mudou uma linha.");
+            }
+
+            transacao.Commit();
+            return new ResultadoDoCancelamento(ResultadoDoCancelamento.Cancelado, "C");
+        }
+        catch (OracleException erro) when ((erro.Number == TempoEsgotado || erro.Number == Deadlock) && !cancellationToken.IsCancellationRequested)
+        {
+            Desfazer(transacao);
+            _logger.LogWarning(
+                "Pré-pedido {Numero} não cancelado (matrícula {Matricula}): ORA-{Codigo:D5}, banco ocupado.",
+                numero, matricula, erro.Number);
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            Desfazer(transacao);
+            _logger.LogWarning(
+                "Pré-pedido {Numero} não cancelado (matrícula {Matricula}): tempo limite de {Segundos} s.",
+                numero, matricula, TempoLimiteSegundos);
+            return null;
+        }
+        catch (Exception erro)
+        {
+            Desfazer(transacao);
+            // Número, matrícula e o erro do Oracle; nunca a string de conexão nem o motivo digitado.
+            _logger.LogError(erro, "Falha ao cancelar o pré-pedido {Numero} (matrícula {Matricula}). Nada foi gravado.", numero, matricula);
+            throw;
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> FiliaisDosItensAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+
+        var filiais = await conexao.QueryAsync<string>(new CommandDefinition(
+            PrePedidoQueries.FiliaisDosItens,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        return filiais.ToList();
     }
 
     /// <summary>

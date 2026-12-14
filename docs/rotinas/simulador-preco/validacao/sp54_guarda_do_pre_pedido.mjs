@@ -4,7 +4,8 @@
  *   1. a conta da API (PrePedidoQueries.ContaDoItem) é o MESMO texto do bloco 4 da sp52, que o Gabriel roda
  *      contra os casos de casos_da_conta_pre_pedido.json;
  *   2. o SQL do pré-pedido só ESCREVE em TAB_PRE_PEDIDO_CAB e TAB_PRE_PEDIDO_ITEM (nenhuma PC*), e sem DDL.
- *   3. a chave GravaPrePedido é false no appsettings.json versionado (produção) e chega à sessão.
+ *   3. sem chave por base: a gravação está sempre ligada (decisão do Gabriel, 14/12/2026). O banco em que grava
+ *      é o da string de conexão do ambiente.
  * A Task 6 do plano acrescenta a forma da transação.
  *
  *   node docs/rotinas/simulador-preco/validacao/sp54_guarda_do_pre_pedido.mjs
@@ -59,14 +60,17 @@ for (const sql of sqls) {
 ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_]*/gi, "")),
   "PC* só aparece depois de FROM/JOIN (leitura)");
 
-// ── 3. A chave por base (D17): desligada no appsettings.json versionado, que é o da produção ──
+// ── 3. Sem chave por base (14/12/2026, revoga a D17): a gravação está sempre ligada ──
 {
   const config = JSON.parse(ler("api-new-kpi/appsettings.json"));
   const bases = Object.entries(config.Bases ?? {});
   ok(bases.length >= 2, "o appsettings.json tem as bases");
-  for (const [id, b] of bases) ok(b.GravaPrePedido === false, `Bases:${id}:GravaPrePedido é false no arquivo versionado`, String(b.GravaPrePedido));
-  ok(/public bool GravaPrePedido \{ get; set; \}/.test(ler("api-new-kpi/Application/Common/Bases/OpcaoDeBase.cs")), "OpcaoDeBase.GravaPrePedido");
-  ok(/bool GravaPrePedido/.test(ler("api-new-kpi/Application/Features/Autenticacao/Dtos/AutenticacaoDtos.cs")), "a sessão (UsuarioDto) leva GravaPrePedido");
+  for (const [id, b] of bases) ok(b.GravaPrePedido === undefined, `Bases:${id} sem GravaPrePedido`, String(b.GravaPrePedido));
+  ok(!/GravaPrePedido/.test(ler("api-new-kpi/Application/Common/Bases/OpcaoDeBase.cs")), "OpcaoDeBase sem a chave");
+  ok(!/GravaPrePedido/.test(ler("api-new-kpi/Domain/Entities/BaseConfigurada.cs")), "BaseConfigurada sem a chave");
+  ok(!/GravaPrePedido/.test(ler("api-new-kpi/Application/Features/Autenticacao/Dtos/AutenticacaoDtos.cs")), "a sessão (UsuarioDto) sem a chave");
+  ok(!/baseGrava/.test(ler("api-new-kpi/Application/Features/SimuladorPreco/PrePedidoService.cs")), "o serviço não confere chave");
+  ok(!/gravaPrePedido/.test(ler("client-new-kpi/app/api/sessao/route.ts")), "o BFF sem a chave");
 }
 
 // ── 4. A gravação (Task 6): a forma da transação, no repositório ──
@@ -75,7 +79,7 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
   const SERV = "api-new-kpi/Application/Features/SimuladorPreco/PrePedidoService.cs";
   const repo = existsSync(new URL(REPO, raiz)) ? ler(REPO) : "";
   const serv = existsSync(new URL(SERV, raiz)) ? ler(SERV) : "";
-  const gravar = repo.match(/public async Task<\(long CodPrePedido, string Posicao\)\??> GravarAsync[\s\S]*?\n    }\n/)?.[0] ?? "";
+  const gravar = repo.match(/public async Task<ResultadoDaGravacao\?> GravarAsync[\s\S]*?\n    }\n/)?.[0] ?? "";
   ok(gravar !== "", "PrePedidoRepository.GravarAsync existe");
   ok(/BeginTransaction\(/.test(gravar), "GravarAsync abre transação");
   ok((gravar.match(/\.Commit\(/g) ?? []).length === 1, "um só Commit", String((gravar.match(/\.Commit\(/g) ?? []).length));
@@ -88,8 +92,9 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
   ok(/PrePedidoQueries\.ChamarStp/.test(gravar) && /PrePedidoQueries\.PosicaoDoCabecalho/.test(gravar), "chama a STP e relê a POSICAO");
   ok(/ConnectionString/.test(repo) === false, "o repositório não toca a string de conexão");
 
-  // A ordem das conferências do serviço (spec 7.2): chave → formato → filial → repetidos → cadastro → conta → grava.
-  const ordem = ["// 1. chave", "// 2. formato", "// 3. filial", "// 4. repetidos", "// 5. cadastro", "// 6. conta", "_repositorio.GravarAsync("];
+  // A ordem das conferências do serviço (spec 7.2): formato → filial → repetidos → cadastro → conta → grava.
+  // O passo 1 (a chave da base) saiu em 14/12/2026: a gravação está sempre ligada.
+  const ordem = ["// 2. formato", "// 3. filial", "// 4. repetidos", "// 5. cadastro", "// 6. conta", "_repositorio.GravarAsync("];
   const pos = ordem.map((m) => serv.indexOf(m));
   ok(pos.every((p) => p >= 0) && pos.every((p, i) => i === 0 || p > pos[i - 1]), "as conferências na ordem da spec, antes de gravar", JSON.stringify(pos));
   ok(/"Simulador web :: Pré-Pedido Nro\. "/.test(cs) || /Simulador web :: Pré-Pedido Nro\. \{/.test(serv + repo), "OBS4 = Simulador web :: Pré-Pedido Nro. N");
@@ -102,7 +107,7 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
 
   // Revisão final (11/12/2026): "ocupado" não é erro interno. A 3ª ORA-00001 e o tempo limite do comando
   // desfazem tudo e devolvem null; o serviço responde 409 dizendo que nada foi gravado e que pode tentar de novo.
-  ok(/Task<\(long CodPrePedido, string Posicao\)\?> GravarAsync/.test(repo), "GravarAsync devolve null quando o banco está ocupado");
+  ok(/Task<ResultadoDaGravacao\?> GravarAsync/.test(repo), "GravarAsync devolve null quando o banco está ocupado");
   ok(/Number == ChaveDuplicada\)[\s\S]*?Desfazer\(transacao[\s\S]*?return null;/.test(gravar), "a última ORA-00001 desfaz e devolve null, sem lançar");
   ok(/OperationCanceledException[\s\S]{0,200}!cancellationToken\.IsCancellationRequested[\s\S]*?Desfazer\(transacao[\s\S]*?return null;/.test(gravar), "o tempo limite do comando (não o cancelamento do cliente) desfaz e devolve null");
   ok(/is null\)[\s\S]{0,400}Result<RespostaDaGravacaoDto>\.Conflito\([\s\S]{0,200}Nada foi gravado[\s\S]{0,100}tente de novo/i.test(serv), "o serviço transforma o ocupado em Conflito: nada gravado, tente de novo");

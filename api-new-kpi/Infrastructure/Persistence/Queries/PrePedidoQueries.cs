@@ -349,4 +349,87 @@ public static class PrePedidoQueries
            SET CODFUNCEXP = :pFunc, DTEXP = SYSDATE, POSICAO = 'E'
          WHERE CODPREPEDIDO = :pNum
         """;
+
+    // ── Etapa 4: alterar e cancelar (spec docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md).
+    // Leitura e dois UPDATE no TAB_PRE_PEDIDO_CAB, sem DELETE. O guarda sp62 confere. ──
+
+    /// <summary>O cabeçalho do pré-pedido, sem filtro de período (spec 7.1). Bind: <c>:pNum</c>.</summary>
+    public const string Cabecalho = """
+        SELECT C.CODPREPEDIDO AS CodPrePedido,
+               C.POSICAO      AS Posicao,
+               C.CODFORNEC    AS CodFornec,
+               F.FORNECEDOR   AS Fornecedor,
+               C.CODPLPAG     AS CodPlPag,
+               C.OBS1         AS Obs1,
+               C.OBS2         AS Obs2,
+               C.OBS3         AS Obs3
+          FROM TAB_PRE_PEDIDO_CAB C
+          LEFT JOIN PCFORNEC F ON F.CODFORNEC = C.CODFORNEC
+         WHERE C.CODPREPEDIDO = :pNum
+        """;
+
+    /// <summary>
+    /// O que impede alterar pelos itens (D18): quantos itens têm algum valor que a web não grava (nulo
+    /// conta como zero, e `TIPOCALCST` nulo como 'N' — Review Focus 3) e os produtos repetidos na mesma
+    /// filial, como "codprod/codfilial" separados por vírgula. Binds: <c>:pNum1</c>, <c>:pNum2</c>.
+    /// </summary>
+    public const string ImpedimentosDosItens = """
+        SELECT E.COMEXTRAS AS ComExtras,
+               R.REPETIDOS AS Repetidos
+          FROM (SELECT COUNT(*) AS COMEXTRAS
+                  FROM TAB_PRE_PEDIDO_ITEM I
+                 WHERE I.CODPREPEDIDO = :pNum1
+                   AND (
+               NVL(I.BNFDIN, 0) <> 0
+                 OR NVL(I.BNFDIN_PERC, 0) <> 0
+                 OR NVL(I.BNFMERC, 0) <> 0
+                 OR NVL(I.BNFMERC_PERC, 0) <> 0
+                 OR NVL(I.VLFRETE, 0) <> 0
+                 OR NVL(I.VLSEGURO, 0) <> 0
+                 OR NVL(I.VLDESPFIN, 0) <> 0
+                 OR NVL(I.VLOUTRASDESP, 0) <> 0
+                 OR NVL(I.VLFRETE_NF, 0) <> 0
+                 OR NVL(I.VLSEGURO_NF, 0) <> 0
+                 OR NVL(I.VLDESPFIN_NF, 0) <> 0
+                 OR NVL(I.VLOUTRASDESP_NF, 0) <> 0
+                 OR NVL(I.VLST_FORANF, 0) <> 0
+                 OR NVL(I.VLPAUTA, 0) <> 0
+                     OR NVL(I.TIPOCALCST, 'N') <> 'N')) E,
+               (SELECT LISTAGG(X.CODPROD || '/' || TRIM(X.CODFILIAL), ',')
+                         WITHIN GROUP (ORDER BY TO_NUMBER(X.CODFILIAL), X.CODPROD) AS REPETIDOS
+                  FROM (SELECT I.CODPROD, I.CODFILIAL
+                          FROM TAB_PRE_PEDIDO_ITEM I
+                         WHERE I.CODPREPEDIDO = :pNum2
+                         GROUP BY I.CODPROD, I.CODFILIAL
+                        HAVING COUNT(*) > 1) X) R
+        """;
+
+    /// <summary>
+    /// Cancela o pré-pedido (D2, tracer de 08/12): quem, quando, a posição 'C' e o motivo. Só Liberado ou
+    /// Exportado (D3); o `WHERE` repete a conferência que o `FOR UPDATE` já fez. Binds: <c>:pFunc, :pMotivo, :pNum</c>.
+    /// </summary>
+    public const string CancelarPrePedido = """
+        UPDATE TAB_PRE_PEDIDO_CAB
+           SET CODFUNCCANCELA = :pFunc, DTCANCELA = SYSDATE, POSICAO = 'C', MOTIVOPOS = :pMotivo
+         WHERE CODPREPEDIDO = :pNum
+           AND POSICAO IN ('L', 'E')
+        """;
+
+    /// <summary>
+    /// O pré-pedido alterado vira 'D' (tracer de 08/12, 44599 → 44600), na transação que grava o novo e
+    /// só depois da STP (D9). Só o Liberado (D6). Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string SubstituirPrePedido = """
+        UPDATE TAB_PRE_PEDIDO_CAB
+           SET POSICAO = 'D'
+         WHERE CODPREPEDIDO = :pNum
+           AND POSICAO = 'L'
+        """;
+
+    /// <summary>As filiais dos itens do pré-pedido (D17). Bind: <c>:pNum</c>.</summary>
+    public const string FiliaisDosItens = """
+        SELECT DISTINCT TRIM(I.CODFILIAL) AS CodFilial
+          FROM TAB_PRE_PEDIDO_ITEM I
+         WHERE I.CODPREPEDIDO = :pNum
+        """;
 }

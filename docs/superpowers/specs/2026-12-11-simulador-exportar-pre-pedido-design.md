@@ -2,7 +2,7 @@
 
 **Situação:** implementada em 11/12/2026 (plano `docs/superpowers/plans/2026-12-11-simulador-exportar-pre-pedido.md`)
 e conferida em 14/12/2026: o 44266 virou a sugestão 42651, igual à regra da 9815 (sp59), e o pedido foi
-importado no WinThor. Em aberto: qual rotina cancela o exportado, 220 ou 275 (SCHEMA_BANCO, dúvida 11).
+importado no WinThor. Quem cancela o exportado é a 275 (Gabriel, 14/12/2026; SCHEMA_BANCO, dúvida 11).
 **Etapa 3 de 4** (1. custo NET e ST de entrada · 2. gravar · **3. lista e exportar** · 4. alterar,
 cancelar e imprimir). A etapa 2 está em
 [2026-12-11-simulador-gravar-pre-pedido-design.md](2026-12-11-simulador-gravar-pre-pedido-design.md).
@@ -72,7 +72,7 @@ lista da 9815 no mesmo período. As exceções estão na seção 9.
 | D8 | Exportar **não** exige o controle 30 | Gabriel, 09/12 (testado na 9815) |
 | D9 | Posições: `L` Liberado, `E` Exportado, `C` Cancelado, `D` Em digitação (visto na 9815, 44207), `A` Em análise (não existe hoje) | Gabriel, 11/12 |
 | D10 | A consulta da lista é a da 9815 (tracer de 11/12), **com** as junções sem `(+)` no comprador e no plano: pré-pedido de fornecedor sem comprador ou de plano inexistente não aparece, como lá | regra da casa (mesmos números) |
-| D11 | Chave por base **`ExportaPrePedido`**, separada da `GravaPrePedido`: desligada no `appsettings.json` versionado; ligada só no arquivo local da homologação | proposta minha, 11/12 |
+| D11 | Chave por base **`ExportaPrePedido`**, separada da `GravaPrePedido`: desligada no `appsettings.json` versionado; ligada só no arquivo local da homologação — **revogada em 14/12/2026** (Gabriel): sem chave, gravar, exportar, alterar e cancelar estão sempre ligados; o banco é o da string de conexão do ambiente | proposta minha, 11/12 |
 | D12 | Uma transação: trava o cabeçalho (`SELECT … FOR UPDATE`), confere `'L'`, insere sugestões e itens, atualiza o cabeçalho, um `COMMIT` | proposta minha, 11/12 (aprovada com a abordagem A) |
 | D13 | `NUMSUGESTAO = MAX + 1` (dividido com o WinThor, como na 9815), até **3 tentativas** no `ORA-00001`, como a gravação | proposta minha, 11/12 |
 | D14 | Filtros e página da lista vão na **URL** (não no navegador): período, número e página | pendência do Dev (não guardar dados no navegador) |
@@ -136,7 +136,7 @@ Período de emissão [01/12/2026] a [11/12/2026]   Nº pré-pedido [      ]   (C
   a chave da base ligada. Desligado, mostra o motivo no `title` ("só pré-pedido liberado é
   exportado", "a exportação está desligada nesta base"). Clicar abre uma confirmação curta:
   "Exportar o pré-pedido N (fornecedor X, k filiais) para o WinThor? Depois de exportado, só a
-  220 cancela o pedido." [Exportar] [Voltar].
+  275 cancela o pedido." *(era 220; corrigido pelo Gabriel em 14/12/2026)* [Exportar] [Voltar].
 - **Depois de exportar:** a linha vira Exportado (a lista é recarregada), e uma faixa diz
   "Pré-pedido N exportado: sugestões 42650 (filial 7), 42651 (filial 27)."
 - **Falhas:** as mesmas mensagens da gravação — 409 "banco ocupado, nada foi exportado, tente de

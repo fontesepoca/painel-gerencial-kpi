@@ -60,6 +60,4 @@ public sealed record UsuarioDto(
     string NomeGuerra,
     IReadOnlyList<string> Filiais,
     IReadOnlyList<string> Rotinas,
-    BaseDto Base,
-    bool GravaPrePedido = false,
-    bool ExportaPrePedido = false);
+    BaseDto Base);

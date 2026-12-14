@@ -4,18 +4,25 @@ import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
+import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
+import { AvisoDeCancelado, CancelarPrePedido } from "@/components/simulador-preco/CancelarPrePedido";
 import { ConfirmarExportacao } from "@/components/simulador-preco/ConfirmarExportacao";
 import { ItensDoPrePedido } from "@/components/simulador-preco/ItensDoPrePedido";
 import { ListaDePrePedidos } from "@/components/simulador-preco/ListaDePrePedidos";
+import { useCancelarPrePedido } from "@/hooks/useCancelarPrePedido";
 import { useExportarPrePedido } from "@/hooks/useExportarPrePedido";
 import { useItensDoPrePedido } from "@/hooks/useItensDoPrePedido";
+import { usePrePedido } from "@/hooks/usePrePedido";
 import { usePrePedidos } from "@/hooks/usePrePedidos";
 import { useSessao } from "@/hooks/useSessao";
 import { cn } from "@/lib/cn";
 import {
+  avisoDeCancelado,
   filtrosDaUrl,
   mensagemDaExportacao,
   mensagemDeFalha,
+  motivoSemAlterar,
+  motivoSemCancelar,
   motivoSemExportar,
   totaisPorFilial,
   urlDosFiltros,
@@ -55,7 +62,6 @@ function PrePedidos() {
 
   const { data: usuario } = useSessao();
   const baseId = usuario?.base.id ?? null;
-  const chaveLigada = usuario?.exportaPrePedido === true;
 
   const lista = usePrePedidos(baseId, filtros);
   const [selecionado, setSelecionado] = useState<number | null>(filtros.numero);
@@ -63,11 +69,18 @@ function PrePedidos() {
   // um quadro de itens de um pré-pedido que a lista diz não existir (conferido na tela, 11/12/2026).
   const linha = lista.data?.itens.find((l) => l.codPrePedido === selecionado) ?? null;
   const itens = useItensDoPrePedido(baseId, linha?.codPrePedido ?? null);
+  // Os impedimentos de alterar (D17, D18) só a API sabe: busca só para o Liberado selecionado.
+  const completo = usePrePedido(baseId, linha?.posicao === "L" ? linha.codPrePedido : null);
 
   const exportar = useExportarPrePedido();
   const enviado = useRef(false);
   const [confirmando, setConfirmando] = useState(false);
   const [faixa, setFaixa] = useState<Faixa | null>(null);
+
+  const cancelar = useCancelarPrePedido();
+  const cancelado = useRef(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   // O rascunho dos campos: só vai à URL no Consultar.
   const [rascunho, setRascunho] = useState({ de: filtros.de, ate: filtros.ate, numero: filtros.numero?.toString() ?? "" });
@@ -82,7 +95,7 @@ function PrePedidos() {
     irPara({ de: rascunho.de, ate: rascunho.ate, numero, pagina: 1 });
   };
 
-  const motivo = linha ? motivoSemExportar(linha, chaveLigada) : null;
+  const motivo = linha ? motivoSemExportar(linha) : null;
   const semItens = !itens.data || itens.data.length === 0;
   const desligado = !linha || motivo !== null || semItens || exportar.isPending;
 
@@ -105,15 +118,51 @@ function PrePedidos() {
     });
   };
 
+  // Alterar (spec 6.1): só o Liberado sem impedimento; enquanto os impedimentos chegam, fica desligado.
+  const motivoDeAlterar = !linha
+    ? null
+    : linha.posicao === "L" && !completo.data
+      ? completo.isError
+        ? completo.error.message
+        : "Conferindo o pré-pedido…"
+      : motivoSemAlterar(linha, completo.data?.impedimentosDeAlterar ?? []);
+  const motivoDeCancelar = linha ? motivoSemCancelar(linha) : null;
+
+  const confirmarCancelamento = (motivoDigitado: string) => {
+    if (!linha || cancelado.current) return;
+    cancelado.current = true;
+    const numero = linha.codPrePedido;
+    cancelar.mutate(
+      { numero, motivo: motivoDigitado },
+      {
+        onSuccess: () => {
+          setCancelando(false);
+          setAviso(avisoDeCancelado(numero));
+        },
+        onError: (erro) => {
+          setCancelando(false);
+          const status = erro instanceof ApiError ? erro.status : 0;
+          setFaixa({ tipo: "erro", texto: mensagemDeFalha(status, erro.message, "cancelamento") });
+        },
+        onSettled: () => {
+          cancelado.current = false;
+        },
+      },
+    );
+  };
+
   const pagina = lista.data;
 
   return (
     <AppShell
       trilha={["Época Analytics", "Simulador de Preço", "Pré-pedidos"]}
       controles={
-        <Link href="/simulador-preco" className="text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline">
-          ← Voltar ao simulador
-        </Link>
+        <span className="flex items-center gap-2">
+          <LinkDeNavegacao href="/simulador-preco" sentido="voltar">
+            Voltar ao simulador
+          </LinkDeNavegacao>
+          <DivisorDoCabecalho />
+        </span>
       }
     >
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
@@ -231,7 +280,31 @@ function PrePedidos() {
               <span className="text-[var(--text-secondary)]">
                 {linha.codFornec} {linha.fornecedor}
               </span>
-              <span className="ml-auto" title={motivo ?? undefined}>
+              <span className="ml-auto" title={motivoDeAlterar ?? undefined}>
+                {motivoDeAlterar === null ? (
+                  <Link
+                    href={`/simulador-preco?alterar=${linha.codPrePedido}`}
+                    className={cn(BOTAO, "border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--surface-2)]")}
+                  >
+                    Alterar
+                  </Link>
+                ) : (
+                  <button type="button" disabled className={cn(BOTAO, "border border-[var(--border-strong)] text-[var(--text-primary)]")}>
+                    Alterar
+                  </button>
+                )}
+              </span>
+              <span title={motivoDeCancelar ?? undefined}>
+                <button
+                  type="button"
+                  disabled={!linha || motivoDeCancelar !== null || cancelar.isPending}
+                  onClick={() => setCancelando(true)}
+                  className={cn(BOTAO, "bg-[var(--negative)] text-white hover:brightness-110")}
+                >
+                  Cancelar pré-pedido
+                </button>
+              </span>
+              <span title={motivo ?? undefined}>
                 <button
                   type="button"
                   disabled={desligado}
@@ -268,6 +341,18 @@ function PrePedidos() {
           onVoltar={() => setConfirmando(false)}
         />
       )}
+      {cancelando && linha && (
+        <CancelarPrePedido
+          numero={linha.codPrePedido}
+          fornecedor={`${linha.codFornec} ${linha.fornecedor}`}
+          filiais={itens.data ? totaisPorFilial(itens.data).length : 1}
+          exportado={linha.posicao === "E"}
+          enviando={cancelar.isPending}
+          onCancelar={confirmarCancelamento}
+          onVoltar={() => setCancelando(false)}
+        />
+      )}
+      {aviso && <AvisoDeCancelado texto={aviso} onOk={() => setAviso(null)} />}
     </AppShell>
   );
 }

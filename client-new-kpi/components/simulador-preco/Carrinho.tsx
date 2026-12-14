@@ -62,13 +62,26 @@ export function Carrinho({
   onFechar,
   onEmitir,
   sessao,
+  alteracao,
 }: {
   carrinho: DadosDoCarrinho;
   onMudar: (mudanca: (atual: DadosDoCarrinho) => DadosDoCarrinho) => void;
   onFechar: () => void;
   onEmitir: () => void;
   /** A base da sessão e se ela grava o pré-pedido (spec 2026-12-11, D17). Nulo enquanto a sessão carrega. */
-  sessao: { base: { id: string; rotulo: string }; gravaPrePedido: boolean } | null;
+  sessao: { base: { id: string; rotulo: string } } | null;
+  /**
+   * O carrinho da ALTERAÇÃO do pré-pedido `numero` (etapa 4, spec 2026-12-14, 6.2): um fornecedor só,
+   * o botão diz "Gravar alteração do N", e o quadro de gravar vem com o plano e as observações dele.
+   */
+  alteracao?: {
+    numero: number;
+    codFornec: number;
+    codPlPag: number;
+    obs: string[];
+    onGravada: (r: { codPrePedido: number; posicao: string }) => void;
+    onQuadroMexido: () => void;
+  };
 }) {
   // A data das condições padrão (validade até o fim do mês): a da abertura da tela.
   const [agora] = useState(() => new Date());
@@ -176,6 +189,7 @@ export function Carrinho({
                 <FaixaDePrePedidos
                   fornecedores={fornecedores}
                   sessao={sessao}
+                  alteracao={alteracao}
                   onGravar={(f) => {
                     setGravado(null);
                     setGravando(f);
@@ -235,8 +249,15 @@ export function Carrinho({
             <button
               type="button"
               onClick={onEmitir}
-              disabled={resumo.itens === 0}
-              title={resumo.itens === 0 ? "O carrinho está vazio" : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"}
+              // Na alteração, o termo (outra aba) leria o carrinho normal do navegador, não este.
+              disabled={resumo.itens === 0 || alteracao !== undefined}
+              title={
+                alteracao
+                  ? "Na alteração, o termo não sai daqui: grave a alteração e emita o termo pelo carrinho normal"
+                  : resumo.itens === 0
+                    ? "O carrinho está vazio"
+                    : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"
+              }
               className={cn(
                 FOCO,
                 "inline-flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
@@ -257,7 +278,16 @@ export function Carrinho({
           fornecedor={gravando}
           base={sessao.base}
           onFechar={() => setGravando(null)}
+          alteracao={
+            alteracao && { numero: alteracao.numero, codPlPag: alteracao.codPlPag, obs: alteracao.obs, onMexido: alteracao.onQuadroMexido }
+          }
           onGravado={(numero, posicao) => {
+            if (alteracao) {
+              // O carrinho da alteração é descartado por quem o abriu; o carrinho normal não muda.
+              setGravando(null);
+              alteracao.onGravada({ codPrePedido: numero, posicao });
+              return;
+            }
             const codFornec = gravando.codFornec;
             // D14: os itens do fornecedor gravado saem do carrinho, com as condições dos termos dele.
             onMudar((c) => semOFornecedor(c, codFornec));
@@ -284,9 +314,11 @@ function FaixaDePrePedidos({
   fornecedores,
   sessao,
   onGravar,
+  alteracao,
 }: {
   fornecedores: FornecedorDoCarrinho[];
-  sessao: { base: { id: string; rotulo: string }; gravaPrePedido: boolean };
+  sessao: { base: { id: string; rotulo: string } };
+  alteracao?: { numero: number; codFornec: number };
   onGravar: (f: FornecedorDoCarrinho) => void;
 }) {
   return (
@@ -294,9 +326,10 @@ function FaixaDePrePedidos({
       <h3 className="mb-2 font-semibold">Pré-pedidos</h3>
       <ul className="flex flex-col gap-2">
         {fornecedores.map((f) => {
-          const motivo = !sessao.gravaPrePedido
-            ? `A gravação do pré-pedido está desligada na ${sessao.base.rotulo}.`
-            : motivoDeBloqueio(f.itens);
+          const motivo =
+            alteracao && f.codFornec !== alteracao.codFornec
+              ? `A alteração do ${alteracao.numero} só grava o fornecedor ${alteracao.codFornec}: tire os itens deste.`
+              : motivoDeBloqueio(f.itens);
           const filiais = new Set(f.itens.map((i) => i.codFilial)).size;
           return (
             <li key={f.codFornec} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -315,7 +348,7 @@ function FaixaDePrePedidos({
                 title={motivo ?? "Confere com o banco de hoje e grava um pré-pedido com todos os itens deste fornecedor"}
                 className={BOTAO}
               >
-                {rotuloDoBotao(sessao.base)}
+                {alteracao && f.codFornec === alteracao.codFornec ? `Gravar alteração do ${alteracao.numero}` : rotuloDoBotao(sessao.base)}
               </button>
             </li>
           );

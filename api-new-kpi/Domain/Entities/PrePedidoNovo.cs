@@ -7,7 +7,18 @@ public sealed record CabecalhoPrePedidoNovo(
     int CodFuncLanc,
     string? Obs1,
     string? Obs2,
-    string? Obs3);
+    string? Obs3,
+    long? Substitui = null);
+
+/// <summary>
+/// O resultado da gravação (etapa 4): <c>gravado</c> (commitado) ou <c>substituidoMudou</c> (o pré-pedido
+/// a substituir não era mais Liberado quando a trava chegou; nada foi gravado).
+/// </summary>
+public sealed record ResultadoDaGravacao(string Tipo, long CodPrePedido, string Posicao, string? PosicaoDoSubstituido = null)
+{
+    public const string Gravado = "gravado";
+    public const string SubstituidoMudou = "substituidoMudou";
+}
 
 /// <summary>Um item a gravar na <c>TAB_PRE_PEDIDO_ITEM</c>, já com os valores das colunas.</summary>
 public sealed record ItemPrePedidoNovo(

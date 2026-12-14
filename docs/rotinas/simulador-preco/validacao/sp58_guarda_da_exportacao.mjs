@@ -1,7 +1,7 @@
 /**
  * sp58: o guarda da lista e da exportação do pré-pedido (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md).
  * Lê o código-fonte — sem banco e sem rede — e confere:
- *   1. a chave ExportaPrePedido: false no appsettings.json versionado (produção), e chega à sessão;
+ *   1. sem chave ExportaPrePedido: a exportação está sempre ligada (decisão do Gabriel, 14/12/2026);
  *   2. a lista (Task 4): o SQL é o do tracer da 9815, só leitura, filiais do JWT;
  *   3. a exportação (Task 5): só escreve em PCSUGESTAOCOMPRAC/I e no TAB_PRE_PEDIDO_CAB, sem DELETE, na
  *      ordem e com as conferências da spec 7.3.
@@ -23,23 +23,24 @@ function ok(condicao, descricao, detalhe = "") {
   }
 }
 
-// ── 1. A chave por base (D11) ──
+// ── 1. Sem chave por base (14/12/2026, revoga a D11): a exportação está sempre ligada ──
 {
   const config = JSON.parse(ler("api-new-kpi/appsettings.json"));
   const bases = Object.entries(config.Bases ?? {});
   ok(bases.length >= 2, "o appsettings.json tem as bases");
   for (const [id, b] of bases) {
-    ok(b.ExportaPrePedido === false, `Bases:${id}:ExportaPrePedido é false no arquivo versionado`, String(b.ExportaPrePedido));
-    ok(b.Regras?.ExportaPrePedido === undefined, `Bases:${id}: a chave fica no nível da base, fora de Regras`);
+    ok(b.ExportaPrePedido === undefined && b.Regras?.ExportaPrePedido === undefined, `Bases:${id} sem ExportaPrePedido`, String(b.ExportaPrePedido));
   }
-  ok(/public bool ExportaPrePedido \{ get; set; \}/.test(ler("api-new-kpi/Application/Common/Bases/OpcaoDeBase.cs")), "OpcaoDeBase.ExportaPrePedido");
-  ok(/public bool ExportaPrePedido \{ get; \}/.test(ler("api-new-kpi/Domain/Entities/BaseConfigurada.cs")), "BaseConfigurada.ExportaPrePedido");
-  ok(/opcao\.ExportaPrePedido/.test(ler("api-new-kpi/Application/Common/Bases/RegistroDeBases.cs")), "RegistroDeBases passa a chave");
-  ok(/bool ExportaPrePedido = false/.test(ler("api-new-kpi/Application/Features/Autenticacao/Dtos/AutenticacaoDtos.cs")), "a sessão (UsuarioDto) leva ExportaPrePedido");
-  ok((ler("api-new-kpi/Application/Features/Autenticacao/AutenticacaoService.cs").match(/baseAlvo\.ExportaPrePedido/g) ?? []).length === 2, "o login e a troca de base preenchem a chave");
-  ok(/baseDaSessao\.ExportaPrePedido/.test(ler("api-new-kpi/Controllers/AutenticacaoController.cs")), "o /me preenche a chave");
-  ok(/exportaPrePedido: usuario\.exportaPrePedido === true/.test(ler("client-new-kpi/app/api/sessao/route.ts")), "o BFF: ausente = desligado");
-  ok(/exportaPrePedido\?: boolean/.test(ler("client-new-kpi/hooks/useSessao.ts")), "useSessao tem a chave");
+  for (const f of [
+    "api-new-kpi/Application/Common/Bases/OpcaoDeBase.cs",
+    "api-new-kpi/Domain/Entities/BaseConfigurada.cs",
+    "api-new-kpi/Application/Common/Bases/RegistroDeBases.cs",
+    "api-new-kpi/Application/Features/Autenticacao/Dtos/AutenticacaoDtos.cs",
+    "api-new-kpi/Application/Features/Autenticacao/AutenticacaoService.cs",
+    "api-new-kpi/Controllers/AutenticacaoController.cs",
+    "client-new-kpi/app/api/sessao/route.ts",
+    "client-new-kpi/hooks/useSessao.ts",
+  ]) ok(!/ExportaPrePedido/i.test(ler(f)), `${f} sem a chave`);
 }
 
 // ── Ferramentas para os blocos 2 e 3 ──
@@ -134,7 +135,8 @@ function metodo(nome) {
     ok(!/\bDELETE\b/i.test(sql), `${nome}: sem DELETE (a limpeza da 9815 não é copiada, D5)`);
     ok(!/\b(CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE)\b/i.test(sql), `${nome}: sem DDL`);
   }
-  const etapa3 = queries.split("// ── Etapa 3").slice(1).join("\n");
+  // Só a seção da etapa 3: a etapa 4 (alterar e cancelar) tem os UPDATE dela, guardados pela sp62.
+  const etapa3 = queries.split("// ── Etapa 3").slice(1).join("\n").split("// ── Etapa 4")[0];
   const updates = [...etapa3.matchAll(/\bUPDATE\s+TAB_PRE_PEDIDO_CAB\s+SET([\s\S]*?)\bWHERE\b/gi)];
   ok(updates.length === 1, "a etapa 3 tem um só UPDATE do cabeçalho (MarcarExportado)", String(updates.length));
   for (const u of updates) {
@@ -201,15 +203,22 @@ function metodo(nome) {
   const exp = (serv.match(/public async Task<Result<RespostaDaExportacaoDto>> ExportarAsync\(([\s\S]*?)\n    }\n/) ?? [])[1] ?? "";
   ok(exp !== "", "o serviço tem ExportarAsync");
   const p = (s) => exp.indexOf(s);
-  ok(p("baseExporta") > 0 && p("baseExporta") < p("VisivelAsync") && p("VisivelAsync") < p("_repositorio.ExportarAsync("), "ordem: chave, visível, exportar");
+  ok(p("baseExporta") === -1 && p("VisivelAsync") > 0 && p("VisivelAsync") < p("_repositorio.ExportarAsync("), "ordem: visível, exportar (sem chave)");
   ok(/Conflito\([\s\S]*Nada foi exportado; tente de novo/.test(exp), "ocupado: Conflito 'Nada foi exportado; tente de novo'");
   const acao = metodo("ExportarPrePedido");
   ok(acao !== "", "o controller tem ExportarPrePedido");
-  ok(/_baseAtual\.Base\.ExportaPrePedido/.test(acao), "a chave vem da configuração do servidor (_baseAtual), nunca do JWT ou do corpo");
+  ok(!/ExportaPrePedido/.test(acao), "sem chave por base");
   ok(!/\[FromBody\]/.test(acao), "sem corpo");
   ok(/GeradorDeToken\.ClaimFilial/.test(acao) && /GeradorDeToken\.ClaimMatricula/.test(acao), "filiais e matrícula do JWT");
   ok(/PodeAbrir\(\)/.test(acao), "confere a rotina");
   ok(/Conflict\(/.test(acao) && /NotFound\(/.test(acao) && /Status403Forbidden/.test(acao), "409, 404 e 403");
+}
+
+// ── A rotina que cancela o exportado (Gabriel, 14/12/2026): a 275, não a 220 ─────────────
+{
+  const confirmacao = ler("client-new-kpi/components/simulador-preco/ConfirmarExportacao.tsx");
+  ok(/só a 275 cancela o pedido/.test(confirmacao), "a confirmação manda cancelar na 275");
+  ok(!/só a 220 cancela/.test(confirmacao), "a confirmação não fala mais em cancelar na 220");
 }
 
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);

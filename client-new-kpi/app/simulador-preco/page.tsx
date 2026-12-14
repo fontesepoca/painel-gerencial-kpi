@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { flushSync } from "react-dom";
 import { FolhaDaImpressao } from "@/components/dre-gerencial/impressao";
 import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
 import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
+import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
 import {
   FiltrosSimulador,
   type EstadoDosFiltros,
@@ -14,6 +16,10 @@ import {
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { Carrinho } from "@/components/simulador-preco/Carrinho";
 import { useCarrinho } from "@/hooks/useCarrinho";
+import { useAlteracaoDoPrePedido } from "@/hooks/useAlteracaoDoPrePedido";
+import { FaixaDaAlteracao, FaixaSemAlteracao } from "@/components/simulador-preco/FaixaDaAlteracao";
+import { QuadroSairDaAlteracao } from "@/components/simulador-preco/QuadroSairDaAlteracao";
+import { linkDaLista, mensagemDaAlteracao } from "@/lib/prePedido";
 import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
 import { RodapeDaImpressao, RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
@@ -43,7 +49,7 @@ import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
-import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
+import { chaveDaConsulta, useSimulacaoGuardada, type SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
 import { CENARIOS } from "@/lib/cenariosReforma";
@@ -147,7 +153,21 @@ const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
 /** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
 const SEM_REGIOES: readonly RegiaoDaFilial[] = [];
 
+/** Na alteração do pré-pedido (D15), a simulação salva não é carregada nem gravada. */
+const SEM_SIMULACAO: SimulacaoGuardada = { consultas: {}, novos: [] };
+const NAO_GRAVA = () => {};
+const MOTIVO_SEM_SALVAR = "Na alteração, nada é salvo no navegador: grave a alteração ou desista";
+
 export default function SimuladorPrecoPage() {
+  // useSearchParams (o `?alterar=` da etapa 4) pede um Suspense em volta.
+  return (
+    <Suspense fallback={null}>
+      <Simulador />
+    </Suspense>
+  );
+}
+
+function Simulador() {
   const [filtros, setFiltros] = useState<EstadoDosFiltros>({
     filiais: [],
     fornecedores: [],
@@ -202,19 +222,42 @@ export default function SimuladorPrecoPage() {
   const { data: usuario } = useSessao();
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
   const filiais = useFiliaisDoSimulador();
-  const { simulacao, alterar } = useSimulacaoGuardada(usuario?.base.id ?? null, usuario?.matricula ?? null);
+
+  // ── O MODO ALTERAÇÃO do pré-pedido (etapa 4, spec 2026-12-14-simulador-alterar-cancelar, 6.2) ──
+  // `?alterar=N`: carrinho, edições da grade e simulação só em memória (D10, D15); o carrinho normal
+  // e a simulação salva continuam no navegador, intocados.
+  const router = useRouter();
+  const params = useSearchParams();
+  const textoAlterar = params.get("alterar");
+  const numeroAlteracao = textoAlterar !== null && /^\d{1,12}$/.test(textoAlterar) ? Number(textoAlterar) : null;
+  const alteracao = useAlteracaoDoPrePedido(numeroAlteracao);
+  /** Carregando ou pronto: nada do navegador entra nem sai. */
+  const modoAlteracao = alteracao.estado === "carregando" || alteracao.estado === "pronto";
+  const emAlteracao = alteracao.estado === "pronto";
+  const [saindo, setSaindo] = useState<{ tipo: "sair" | "desistir"; destino: string } | null>(null);
+  /** O aviso depois de gravar a alteração: fica até a pessoa fechar. */
+  const [avisoDaAlteracao, setAvisoDaAlteracao] = useState<{ texto: string; link: string } | null>(null);
+
+  const guardada = useSimulacaoGuardada(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  const simulacao = modoAlteracao ? SEM_SIMULACAO : guardada.simulacao;
+  const alterar = modoAlteracao ? NAO_GRAVA : guardada.alterar;
   // O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo): no navegador, por base e matrícula.
-  const { carrinho, pronto: carrinhoPronto, mudar: mudarCarrinho } = useCarrinho(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  // Na alteração, o carrinho dela, em memória.
+  const carrinhoNormal = useCarrinho(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  const carrinho = modoAlteracao ? alteracao.carrinho : carrinhoNormal.carrinho;
+  const carrinhoPronto = modoAlteracao ? emAlteracao : carrinhoNormal.pronto;
+  const mudarCarrinho = modoAlteracao ? alteracao.mudarCarrinho : carrinhoNormal.mudar;
   /** O aviso curto depois de adicionar ao carrinho; some sozinho. `quando` reinicia o tempo num aviso igual. */
   const [aviso, setAviso] = useState<{ texto: string; quando: number } | null>(null);
   /**
-   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em Simulação.
+   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em COMPRA (Gabriel,
+   * 14/12/2026; antes começava em Simulação). O modo continua não lembrado.
    * UMA EDIÇÃO SÓ (Gabriel, 04/12/2026: "sincronize as edições da simulação com o modo compra"): os
    * dois modos mostram e mudam as MESMAS edições — o salvo e o rascunho —, e o Salvar grava nos dois.
    * Antes a Compra abria limpa, com edições só dela, e trazia a simulação pelo "Importar simulação".
    * O que o modo muda: na Compra, o carrinho e sem produtos novos; na Simulação, os produtos novos.
    */
-  const [modo, setModo] = useState<ModoDoSimulador>("simulacao");
+  const [modo, setModo] = useState<ModoDoSimulador>("compra");
   const emCompra = modo === "compra";
   /**
    * A SELEÇÃO DA GRADE PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): as linhas
@@ -408,6 +451,78 @@ export default function SimuladorPrecoPage() {
   const [novosRascunho, setNovosRascunho] = useState<ProdutoNovo[] | null>(null);
   const novosNaTela = novosRascunho ?? simulacao.novos;
 
+  // A alteração entra e sai da tela DURANTE o render (o padrão do React para "derivar de uma mudança",
+  // como a página da busca): num efeito, a grade chegaria a consultar com os filtros de antes.
+  const [alteracaoAplicada, setAlteracaoAplicada] = useState<number | null>(null);
+  if (alteracaoAplicada !== null && (alteracaoAplicada !== numeroAlteracao || !modoAlteracao)) {
+    // Saiu (gravou, desistiu, outro endereço), trocou de número ou deixou de estar no modo: o que era
+    // da alteração some, e nada dela vira edição da simulação normal.
+    setAlteracaoAplicada(null);
+    alteracao.sair();
+    setFiltros({ filiais: [], fornecedores: [], numRegiao: null });
+    setAplicado(null);
+    setRascunhos({});
+    setRascunhoTotais({});
+    setNovosRascunho(null);
+    setModo("compra");
+    setForaDeLinha(false);
+    setQuadro(null);
+    setSelecao(SELECAO_VAZIA);
+    setConfirmandoSelecao(false);
+    setVendoCarrinho(false);
+  } else if (emAlteracao && alteracao.prePedido && alteracao.ajustesIniciais && alteracaoAplicada !== numeroAlteracao) {
+    const p = alteracao.prePedido;
+    const doPre = [...new Set(p.itens.map((i) => i.codFilial.trim()))].sort((a, b) => Number(a) - Number(b));
+    const filiaisDoPre = doPre.map((f) => (filiais.data ?? []).find((x) => x.codFilial.trim() === f)?.codFilial ?? f);
+    setAlteracaoAplicada(numeroAlteracao);
+    setFiltros({
+      filiais: filiaisDoPre,
+      fornecedores: [{ codFornec: p.codFornec, fornecedor: p.fornecedor, cgc: null, codFornecPrinc: null }],
+      numRegiao: null,
+    });
+    setAplicado({ filiais: doPre, fornecedores: [p.codFornec], numRegiao: null });
+    // D15: as qtd. gravadas entram na grade como qtd. negociada; nada da simulação salva.
+    setRascunhos(alteracao.ajustesIniciais);
+    setRascunhoTotais({});
+    setNovosRascunho(null);
+    setModo("compra");
+    setClasses(CLASSES);
+    setForaDeLinha(true);
+    setBusca("");
+    setSoSimulados(null);
+    setPagina(1);
+    setQuadro(null);
+    setSelecao(SELECAO_VAZIA);
+    setConfirmandoSelecao(false);
+  }
+
+  // D12: com alteração não gravada, fechar a aba ou F5 pede o aviso do navegador, e um link interno
+  // abre o nosso quadro. Na fase de CAPTURA: o clique é visto antes de o React o entregar ao link.
+  useEffect(() => {
+    if (!alteracao.mudou) return;
+    const avisar = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    const conferirLink = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.("a[href]");
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+      const destino = new URL(link.href, window.location.href);
+      if (destino.origin !== window.location.origin) return;
+      if (destino.pathname === window.location.pathname && destino.search === window.location.search) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setSaindo({ tipo: "sair", destino: destino.pathname + destino.search + destino.hash });
+    };
+    window.addEventListener("beforeunload", avisar);
+    document.addEventListener("click", conferirLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", avisar);
+      document.removeEventListener("click", conferirLink, true);
+    };
+  }, [alteracao.mudou]);
+
   const pendencias = useMemo(
     () =>
       contarPendencias(simulacao.consultas, rascunhos) +
@@ -435,8 +550,9 @@ export default function SimuladorPrecoPage() {
   );
 
   // Com alteração não salva, recarregar ou fechar a aba pergunta antes (o texto é do navegador).
+  // Na alteração do pré-pedido, quem pergunta é o efeito dela (D12): nada aqui é salvo.
   useEffect(() => {
-    if (pendencias === 0) return;
+    if (pendencias === 0 || modoAlteracao) return;
     const avisar = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -462,7 +578,7 @@ export default function SimuladorPrecoPage() {
       window.removeEventListener("beforeunload", avisar);
       document.removeEventListener("click", conferirLink, true);
     };
-  }, [pendencias]);
+  }, [pendencias, modoAlteracao]);
 
   // Estáveis: as linhas são `memo`, e uma função nova a cada render as redesenharia todas.
   const mudarPreco = useCallback(
@@ -595,7 +711,7 @@ export default function SimuladorPrecoPage() {
   const temEdicoes =
     Object.keys(simulacao.consultas).length > 0 || Object.keys(totaisSalvos ?? {}).length > 0 || pendencias > 0;
   const temNovos = simulacao.novos.length > 0 || novosNaTela.length > 0;
-  const temAlgoParaLimpar = temEdicoes || temNovos;
+  const temAlgoParaLimpar = !modoAlteracao && (temEdicoes || temNovos);
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
   // As células da Compra bloqueadas pelos totais da negociação, linha a linha (02/12/2026).
   const travasDaCompra = useMemo(() => {
@@ -760,13 +876,12 @@ export default function SimuladorPrecoPage() {
       controles={
         <span className="flex items-center gap-4">
           {/* A lista de pré-pedidos e a exportação (etapa 3, spec 2026-12-11-simulador-exportar, 6). */}
-          <Link
-            href="/simulador-preco/pre-pedidos"
-            className="whitespace-nowrap text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
-          >
-            Pré-pedidos
-          </Link>
-          <InterruptorDoModo modo={modo} onMudar={trocarModo} />
+          <LinkDeNavegacao href="/simulador-preco/pre-pedidos" sentido="ir">
+            Consultar pré-pedidos
+          </LinkDeNavegacao>
+          {/* Na alteração, só o modo Compra (spec 6.2). */}
+          {!modoAlteracao && <InterruptorDoModo modo={modo} onMudar={trocarModo} />}
+          <DivisorDoCabecalho />
         </span>
       }
     >
@@ -774,6 +889,32 @@ export default function SimuladorPrecoPage() {
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e
           aproveita a janela inteira, em qualquer monitor. */}
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
+        {avisoDaAlteracao && (
+          <p role="status" className="nao-imprime flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-3 py-2">
+            <span className="flex-1">
+              {avisoDaAlteracao.texto}{" "}
+              <Link href={avisoDaAlteracao.link} className="underline underline-offset-4">
+                Ver na lista de pré-pedidos
+              </Link>
+            </span>
+            <button type="button" onClick={() => setAvisoDaAlteracao(null)} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]" title="Fechar o aviso">
+              ✕
+            </button>
+          </p>
+        )}
+        {numeroAlteracao !== null && alteracao.estado === "impedido" && (
+          <FaixaSemAlteracao numero={numeroAlteracao} motivo={alteracao.motivo ?? "o pré-pedido não foi encontrado nas suas filiais."} />
+        )}
+        {numeroAlteracao !== null && alteracao.estado === "carregando" && (
+          <Aviso>Carregando o pré-pedido {numeroAlteracao} e os produtos dele…</Aviso>
+        )}
+        {emAlteracao && alteracao.prePedido && (
+          <FaixaDaAlteracao
+            prePedido={alteracao.prePedido}
+            naoVoltaram={alteracao.naoVoltaram}
+            onDesistir={() => setSaindo({ tipo: "desistir", destino: "/simulador-preco" })}
+          />
+        )}
         {/* `nao-imprime` (07/12/2026): os filtros vão ao papel resumidos no cabeçalho da folha. */}
         <section className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
           <FiltrosSimulador
@@ -791,6 +932,9 @@ export default function SimuladorPrecoPage() {
             onEscolherCenario={cenarios.escolher}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
+            fornecedorTravado={
+              emAlteracao && alteracao.prePedido ? `${alteracao.prePedido.codFornec} ${alteracao.prePedido.fornecedor}` : undefined
+            }
           />
         </section>
 
@@ -804,7 +948,7 @@ export default function SimuladorPrecoPage() {
         {/* A TELA INICIAL DO DRE (Gabriel, 03/12/2026: "exatamente com a estilização da mensagem do
             DRE"): a mesma caixa tracejada e centralizada da `Inicial` de app/dre-gerencial/page.tsx —
             a instrução em cima, na fonte da tela, e o "o que acontece depois" embaixo, menor. */}
-        {aplicado === null && (
+        {aplicado === null && !modoAlteracao && (
           <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-16 text-center">
             <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
               Escolha a filial e clique em Consultar.
@@ -926,6 +1070,7 @@ export default function SimuladorPrecoPage() {
                   onLimpar={() => setLimpando(true)}
                   pendencias={pendencias}
                   onSalvar={salvar}
+                  motivoSemSalvar={modoAlteracao ? MOTIVO_SEM_SALVAR : undefined}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
                   // IMPRIMIR E PDF (spec 2026-12-07-simulador-impressao-da-grade-design): o menu da DRE, sem
@@ -1108,7 +1253,41 @@ export default function SimuladorPrecoPage() {
           onFechar={fecharCarrinho}
           // O termo é uma rota própria (spec 5.4), numa aba nova: lê o mesmo carrinho do navegador.
           onEmitir={() => window.open("/simulador-preco/termo", "_blank", "noopener")}
-          sessao={usuario ? { base: usuario.base, gravaPrePedido: usuario.gravaPrePedido === true } : null}
+          sessao={usuario ? { base: usuario.base } : null}
+          alteracao={
+            emAlteracao && alteracao.prePedido && numeroAlteracao !== null
+              ? {
+                  numero: numeroAlteracao,
+                  codFornec: alteracao.prePedido.codFornec,
+                  codPlPag: alteracao.prePedido.codPlPag,
+                  obs: alteracao.prePedido.obs,
+                  onQuadroMexido: alteracao.marcarQuadroMexido,
+                  onGravada: (r) => {
+                    // O antigo virou 'D' junto com o novo (D9). O carrinho da alteração some; o normal não muda.
+                    setAvisoDaAlteracao({
+                      texto: mensagemDaAlteracao({ tipo: "gravado", ...r }, numeroAlteracao),
+                      link: linkDaLista(r.codPrePedido, new Date()),
+                    });
+                    alteracao.sair();
+                    router.replace("/simulador-preco");
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
+      {saindo && numeroAlteracao !== null && (
+        <QuadroSairDaAlteracao
+          numero={numeroAlteracao}
+          tipo={saindo.tipo}
+          onContinuar={() => setSaindo(null)}
+          onSair={() => {
+            const destino = saindo.destino;
+            setSaindo(null);
+            alteracao.sair();
+            if (saindo.tipo === "desistir") router.replace(destino);
+            else router.push(destino);
+          }}
         />
       )}
       {aviso && (

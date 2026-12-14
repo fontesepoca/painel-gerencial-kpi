@@ -81,6 +81,7 @@ export function FiltrosSimulador({
   onEscolherCenario,
   onParametros,
   onNovoProduto,
+  fornecedorTravado,
 }: {
   filtros: EstadoDosFiltros;
   onMudar: (f: EstadoDosFiltros) => void;
@@ -101,6 +102,8 @@ export function FiltrosSimulador({
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
   /** Ausente no modo Compra (spec 2026-12-03-simulador-modo-compra-design): produto novo não entra no termo. */
   onNovoProduto?: () => void;
+  /** Etapa 4 (spec 2026-12-14, 6.2): na alteração, o fornecedor do pré-pedido, só para ler. */
+  fornecedorTravado?: string;
 }) {
   const motivo = motivoParaNaoConsultar(filtros);
   const pode = motivo === null && !consultando;
@@ -180,13 +183,22 @@ export function FiltrosSimulador({
         className="w-full sm:w-[17rem]"
         dica="Obrigatório: digite o código e tecle Enter para incluir um fornecedor (pode incluir vários)"
       >
-        {() => (
+        {() =>
+          fornecedorTravado ? (
+            <span
+              title="Na alteração, só o fornecedor do pré-pedido"
+              className="flex h-[var(--altura-controle)] items-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-2)] px-2 text-[var(--text-secondary)]"
+            >
+              {fornecedorTravado}
+            </span>
+          ) : (
           <SelecaoDeFornecedores
             tela="simulador"
             selecionados={filtros.fornecedores}
             onMudar={(lista) => onMudar({ ...filtros, fornecedores: lista })}
           />
-        )}
+          )
+        }
       </Campo>
 
       {/* O cenário da Reforma (D10), com a cara do "Tipo de análise" do DRE. O selo CURTO vai no

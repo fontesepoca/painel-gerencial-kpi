@@ -27,9 +27,8 @@ eq(["L", "E", "C", "D", "A", "X"].map(nomeDaPosicao),
   ["Liberado", "Exportado", "Cancelado", "Em digitação", "Em análise", "X"], "nomes das posições");
 
 // ── 2. Quando dá para exportar (D7, D11) ──
-eq(motivoSemExportar({ posicao: "L" }, true), null, "Liberado com a chave ligada: exporta");
-eq(/liberado/i.test(motivoSemExportar({ posicao: "E" }, true) ?? ""), true, "Exportado: só liberado exporta");
-eq(/desligada/i.test(motivoSemExportar({ posicao: "L" }, false) ?? ""), true, "chave desligada: diz que está desligada");
+eq(motivoSemExportar({ posicao: "L" }), null, "Liberado: exporta");
+eq(/liberado/i.test(motivoSemExportar({ posicao: "E" }) ?? ""), true, "Exportado: só liberado exporta");
 
 // ── 3. Filtros na URL (D14, D18) ──
 const hoje = new Date(2026, 11, 11);

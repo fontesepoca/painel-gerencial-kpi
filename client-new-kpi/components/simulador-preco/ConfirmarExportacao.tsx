@@ -53,7 +53,7 @@ export function ConfirmarExportacao({
           Exportar o pré-pedido <span className="tabular font-semibold">{numero}</span> ({fornecedor},{" "}
           {filiais === 1 ? "1 filial" : `${filiais} filiais`}) para o WinThor?
         </p>
-        <p className="mt-2 text-[var(--text-secondary)]">Depois de exportado, só a 220 cancela o pedido.</p>
+        <p className="mt-2 text-[var(--text-secondary)]">Depois de exportado, só a 275 cancela o pedido.</p>
       </div>
       <footer className="flex justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
         <button

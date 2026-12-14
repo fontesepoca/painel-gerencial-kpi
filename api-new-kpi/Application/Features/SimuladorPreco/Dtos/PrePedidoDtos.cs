@@ -32,7 +32,8 @@ public sealed record GravarPrePedidoRequest(
     int CodPlPag,
     IReadOnlyList<string?>? Obs,
     IReadOnlyList<ItemDoPrePedidoDto>? Itens,
-    string? Base = null);
+    string? Base = null,
+    long? Substitui = null);
 
 /// <summary>Um campo que mudou entre o carrinho e o banco de hoje.</summary>
 public sealed record DiferencaDoItemDto(int CodProd, string CodFilial, string Campo, decimal Carrinho, decimal Hoje);
@@ -51,7 +52,8 @@ public sealed record RespostaDaGravacaoDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? CodPrePedido = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Posicao = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<DiferencaDoItemDto>? Diferencas = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ProdutoFilialDto>? Repetidos = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ProdutoFilialDto>? Repetidos = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? Substituido = null);
 
 // ── Etapa 3: a lista e os itens (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md) ──
 
@@ -62,6 +64,26 @@ public sealed record FuncionarioEDataDto(int? Matricula, string? Nome, DateTime 
 /// Uma linha da lista (spec 6): as colunas da 9815, na ordem dela. A posição vai crua (<c>L</c>,
 /// <c>E</c>…); o nome é do front (D9). <c>Total</c> soma todas as filiais (D15).
 /// </summary>
+/// <summary>
+/// Um pré-pedido pelo número (etapa 4, spec 7.1): cabeçalho, itens e o que impede alterar (D6, D17,
+/// D18; vazio = pode alterar). <c>Obs</c> são OBS1..OBS3, vazias como "".
+/// </summary>
+public sealed record PrePedidoCompletoDto(
+    long CodPrePedido,
+    string Posicao,
+    int CodFornec,
+    string Fornecedor,
+    int CodPlPag,
+    IReadOnlyList<string> Obs,
+    IReadOnlyList<ItemDaListaDto> Itens,
+    IReadOnlyList<string> ImpedimentosDeAlterar);
+
+/// <summary>O corpo do <c>POST pre-pedidos/{numero}/cancelar</c> (etapa 4, spec 7.2).</summary>
+public sealed record CancelarPrePedidoRequest(string? Motivo);
+
+/// <summary>A resposta do cancelamento: o número e a posição nova ('C').</summary>
+public sealed record RespostaDoCancelamentoDto(long CodPrePedido, string Posicao);
+
 public sealed record LinhaDaListaDto(
     long CodPrePedido,
     string Posicao,

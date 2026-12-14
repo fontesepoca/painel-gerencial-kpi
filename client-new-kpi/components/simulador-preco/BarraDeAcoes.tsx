@@ -85,6 +85,8 @@ export interface PropsDasAcoes {
   onLimpar: () => void;
   pendencias: number;
   onSalvar: () => void;
+  /** Etapa 4: o motivo de o Salvar estar desligado (modo alteração, D15). Ausente = pela pendência. */
+  motivoSemSalvar?: string;
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
   expandida: boolean;
   onAlternarTelaCheia: () => void;
@@ -212,8 +214,10 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
         <button
           type="button"
           onClick={p.onSalvar}
-          disabled={p.pendencias === 0}
-          title={p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador"}
+          disabled={p.pendencias === 0 || p.motivoSemSalvar !== undefined}
+          title={
+            p.motivoSemSalvar ?? (p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador")
+          }
           className={cn(
             // Cheio (a única ação que grava), mas na FORMA dos botões do DRE: mesmo canto, altura e texto.
             BOTAO_FORMA,

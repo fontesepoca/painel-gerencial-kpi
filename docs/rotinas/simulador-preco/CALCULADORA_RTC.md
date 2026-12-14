@@ -1329,8 +1329,7 @@ Spec `docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md`
   D18); a lista é a consulta da 9815, 50 por página; os itens do selecionado com as colunas da grade
   que o pré-pedido grava (D19): Custo de compra, NET (sem ST), ST entrada com o %, Qtd. negociada,
   IPI e o total, com subtotal por filial.
-- **Exportar para o WinThor:** só o Liberado, com a chave `ExportaPrePedido` ligada na base e uma
-  confirmação. Grava a `PCSUGESTAOCOMPRAC/I` com os `INSERT` da 9815 e marca `'E'`, numa transação,
+- **Exportar para o WinThor:** só o Liberado, com uma confirmação (sem chave por base desde 14/12/2026). Grava a `PCSUGESTAOCOMPRAC/I` com os `INSERT` da 9815 e marca `'E'`, numa transação,
   sem `DELETE`. Já tem sugestão: não exporta e avisa (D17). Produto sem cadastro ou item repetido na
   mesma filial e preço: 400 com o motivo, nada exportado. Banco ocupado: 409, tente de novo.
 - **Conferido na tela (homologação, 11/12/2026):** a lista de 01 a 11/12, os itens do 44266, os dois
@@ -1338,11 +1337,35 @@ Spec `docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md`
 - **Exportação de teste (homologação, 14/12/2026):** o 44266 virou a sugestão 42651 (filial 7, 66633,
   100 un, 7,125056), com quem lançou e a data do lançamento, como a 9815; o cabeçalho foi a `E` com o
   Gabriel e a hora. A lista da web bate com a consulta da 9815 (sp59). O pedido foi importado no WinThor.
-- **A conferir:** se quem cancela o exportado é a 220, como dizem os textos, ou a 275 (SCHEMA_BANCO,
-  dúvida 11).
+- **Quem cancela o exportado é a 275** (Gabriel, 14/12/2026; SCHEMA_BANCO, dúvida 11): a confirmação da
+  exportação dizia 220 e foi corrigida, com guarda no sp58. O "Confira na 220" do aviso de sugestão já
+  existente continua, porque ali é conferir a sugestão, não cancelar.
 - **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 8 a 11; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os
   três endpoints. Testes: sp56 (SQL, rodada), sp57 (24), sp58 (119), sp59 (SQL, depois da exportação de
   teste).
+
+## Alterar e cancelar o pré-pedido (etapa 4, 14/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-14-simulador-alterar-cancelar-pre-pedido.md`.
+
+- **Cancelar pré-pedido** (vermelho, na página de pré-pedidos): Liberado ou Exportado, com motivo
+  obrigatório de até 200 caracteres. Depois, o aviso da 9815: "Pré pedido N cancelado com sucesso.
+  LEMBRE-SE DE CANCELAR NO WINTHOR". No exportado, o quadro lembra que o pedido se cancela na 275.
+- **Alterar** (só o Liberado): abre o simulador em `?alterar=N`, no modo Compra, com o fornecedor
+  travado, as filiais do pré-pedido e as quantidades gravadas na grade e num carrinho próprio, só em
+  memória. A simulação salva não é carregada e o "Salvar simulação" fica desligado; o carrinho normal
+  não muda. O botão do carrinho diz "Gravar alteração do N", e o quadro vem com o plano e as
+  observações do pré-pedido. Gravar põe o novo e troca o antigo para `'D'` na mesma transação.
+- **Sair sem gravar:** [Desistir] vermelho com confirmação; um link interno com alteração não gravada
+  abre "Continuar editando" (azul) / "Sair mesmo assim" (vermelho); fechar a aba ou F5 mostra o aviso do
+  navegador. Produto do pré-pedido que não voltou na consulta aparece numa faixa, com o motivo.
+- **Não altera** o exportado ("edite na 220"), nem pré-pedido com item em filial fora do acesso, com
+  bonificação, frete ou despesas da 9815, ou com produto repetido: o botão fica desligado com o motivo.
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 12 a 15; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os três
+  endpoints. Testes: sp60 (SQL, antes), sp61 (46), sp62 (98), sp63 (SQL, depois do teste em homologação).
+- **Em aberto:** a conferência na tela e o teste em homologação (cancelar um Liberado e um Exportado,
+  alterar mudando uma quantidade, desistir, sair por um link, F5, os dois temas) com a sp63.
 
 ## Em aberto
 

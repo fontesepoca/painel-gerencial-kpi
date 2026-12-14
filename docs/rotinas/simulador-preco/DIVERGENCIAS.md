@@ -202,3 +202,53 @@ pelo menos 20 pré-pedidos com várias sugestões na mesma filial, como o 44264 
 
 **Efeito no WinThor:** nenhum: a web não cria a segunda sugestão. Hoje não há nenhum Liberado com
 sugestão (sp56, bloco 3).
+
+---
+
+## 12. A alteração só troca o antigo com o novo gravado — 14/12/2026
+
+**A 9815:** clicar em editar já grava `'D'` no pré-pedido antigo. Quem desiste no meio deixa o antigo
+`'D'` sem substituto.
+
+**O simulador:** o antigo só vira `'D'` na mesma transação que grava o novo, depois da STP e antes
+do único `COMMIT` (spec 2026-12-14, D9). Desistir não muda nada no banco. Um cancelamento ou uma
+exportação do antigo ao mesmo tempo espera o `FOR UPDATE`, e quem chega depois recebe 409.
+
+**Efeito no WinThor:** nenhum: não fica pré-pedido "em edição" para sempre.
+
+---
+
+## 13. Cancelar exige motivo — 14/12/2026
+
+**A 9815:** dos 219 pré-pedidos cancelados na homologação, 10 não têm `MOTIVOPOS` (sp60, bloco 2).
+
+**O simulador:** o motivo é obrigatório, texto livre de 1 a 200 caracteres, o tamanho da coluna (D5).
+
+**Efeito no WinThor:** nenhum. O cancelamento mexe só no pré-pedido; o pedido já exportado se cancela
+na 275.
+
+---
+
+## 14. A alteração reconsulta os preços de hoje — 14/12/2026
+
+**A 9815:** a edição reabre a apuração da própria rotina.
+
+**O simulador:** a alteração abre o simulador com os produtos do pré-pedido e as quantidades
+gravadas, consultando os preços de hoje. NET digitado, verba, cenário e região voltam no padrão (D7),
+porque o pré-pedido não grava esses dados. Produto que não volta na consulta ou não pode entrar no
+carrinho aparece numa faixa, com o motivo (D8).
+
+**Efeito no WinThor:** o novo pré-pedido sai com o custo de hoje, como uma gravação nova.
+
+---
+
+## 15. A web não altera todo pré-pedido — 14/12/2026
+
+**A 9815:** edita qualquer pré-pedido liberado (a medir).
+
+**O simulador:** não altera pré-pedido com item numa filial que o usuário não acessa ou sem região
+vinculada (D17), com bonificação, frete ou despesas gravados pela 9815, `TIPOCALCST` diferente de
+`'N'`, ou produto repetido na mesma filial (D18). O botão fica desligado com o motivo; o caminho é
+cancelar e gravar de novo. Cancelar continua valendo (D13).
+
+**Efeito no WinThor:** nenhum: o novo nasceria sem esses itens ou valores.

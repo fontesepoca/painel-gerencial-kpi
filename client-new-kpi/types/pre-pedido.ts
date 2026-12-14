@@ -25,6 +25,8 @@ export interface PedidoDeGravacao {
   /** OBS1..OBS3, até 100 caracteres cada; vazia vira nula na API. */
   obs: string[];
   itens: ItemDoPrePedido[];
+  /** Etapa 4: o pré-pedido Liberado que esta gravação substitui (vira 'D' na mesma transação). */
+  substitui?: number | null;
 }
 
 export interface DiferencaDoItem {
@@ -36,7 +38,7 @@ export interface DiferencaDoItem {
 }
 
 export type RespostaDaGravacao =
-  | { tipo: "gravado"; codPrePedido: number; posicao: string }
+  | { tipo: "gravado"; codPrePedido: number; posicao: string; /** Etapa 4: o substituído. */ substituido?: number }
   | { tipo: "mudou"; diferencas: DiferencaDoItem[] }
   | { tipo: "repetido"; repetidos: { codProd: number; codFilial: string }[] };
 
@@ -126,4 +128,24 @@ export interface FiltrosDaLista {
   ate: string;
   numero: number | null;
   pagina: number;
+}
+
+/** Um pré-pedido pelo número (etapa 4, spec 7.1): cabeçalho, itens e por que não dá para alterar. */
+export interface PrePedidoCompleto {
+  codPrePedido: number;
+  posicao: string;
+  codFornec: number;
+  fornecedor: string;
+  codPlPag: number;
+  /** OBS1..OBS3. */
+  obs: string[];
+  itens: ItemDaLista[];
+  /** D6, D17, D18, calculados pela API; vazio = pode alterar. */
+  impedimentosDeAlterar: string[];
+}
+
+/** A resposta do cancelamento (etapa 4, spec 7.2). */
+export interface RespostaDoCancelamento {
+  codPrePedido: number;
+  posicao: "C";
 }

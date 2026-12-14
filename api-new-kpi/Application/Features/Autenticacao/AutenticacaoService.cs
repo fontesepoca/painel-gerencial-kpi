@@ -126,9 +126,7 @@ public sealed class AutenticacaoService
             credenciais.NomeGuerra.Trim(),
             filiais,
             rotinas,
-            BaseDto.De(baseAlvo),
-            baseAlvo.GravaPrePedido,
-            baseAlvo.ExportaPrePedido);
+            BaseDto.De(baseAlvo));
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
 
@@ -247,9 +245,7 @@ public sealed class AutenticacaoService
             credenciais.NomeGuerra.Trim(),
             filiais,
             rotinas,
-            BaseDto.De(baseAlvo),
-            baseAlvo.GravaPrePedido,
-            baseAlvo.ExportaPrePedido);
+            BaseDto.De(baseAlvo));
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
         return new SessaoDeBase(token, expiraEm, usuario);

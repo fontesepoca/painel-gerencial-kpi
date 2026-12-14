@@ -75,7 +75,7 @@ com os mesmos itens. As exceções são as divergências da seção 9.
 | D16 | Item sempre `TIPOCALCST = 'N'`; sem ST por guia e sem pauta; `PRFINAL = PRCOMPRA` (sp50) | proposta minha, 11/12 |
 | D18 | Simulações salvas e itens do carrinho de antes de 10/12 **não têm tratamento próprio**: eram testes do painel web. Se um deles chegar à gravação, a conferência D12 o recusa como "mudou" | Gabriel, 11/12 |
 | D19 | **IPI:** no NET digitado, `N × ipi` (sp50 bloco 6: 12 de 12 itens da 9815 dão 5,0000% sobre o `PRNET`); no não digitado, `C × ipi`, como o simulador já faz (sp48: 35728; sp50 7b: 64234 a 3,25%). **O simulador corrige** o NET digitado, que hoje calcula `(N + ST) × ipi` | sp50; aprovada pelo Gabriel, 11/12 |
-| D17 | Chave por base `GravaPrePedido`: **desligada** no `appsettings.json` versionado (produção); ligada só no arquivo local da homologação. O botão mostra a base | aprovado em 08/12 |
+| D17 | Chave por base `GravaPrePedido`: **desligada** no `appsettings.json` versionado (produção); ligada só no arquivo local da homologação. O botão mostra a base — **revogada em 14/12/2026** (Gabriel): sem chave, gravar, exportar, alterar e cancelar estão sempre ligados; o banco é o da string de conexão do ambiente | aprovado em 08/12 |
 
 ## 5. Abordagens consideradas (D15)
 

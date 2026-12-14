@@ -23,7 +23,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 | **Leitura** | 29 tabelas — todas as listadas abaixo, exceto as da próxima linha |
 | **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (a simulação salva e o menu Exibição) |
 | **Execução** | `EPCTI.DECRYPT` — confere a senha no login |
-| **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026, ligado só na homologação pela chave `GravaPrePedido`)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM` e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
+| **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026; sem chave por base desde 14/12/2026: grava no banco da string de conexão)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM` e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
 
 **Como a API escreve o nome das tabelas:** sem o dono na frente (`FROM PCEST`, e não
 `FROM EPOCA.PCEST`). O Oracle acha a tabela, nesta ordem:
@@ -159,7 +159,7 @@ Tudo leitura.
 
 ### Gravar o pré-pedido — `POST /api/simulador-preco/pre-pedidos` *(11/12/2026)*
 
-Só com a chave `GravaPrePedido` da base ligada (desligada no `appsettings.json` versionado). Uma
+Sem chave por base (14/12/2026): grava no banco da string de conexão do ambiente. Uma
 chamada por fornecedor, numa transação só, com um `Commit` no fim.
 
 | Objeto | Acesso | Para quê |
@@ -196,7 +196,7 @@ Só leitura. 404 se o pré-pedido não tiver item numa filial do token.
 
 ### Exportar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/exportar` *(11/12/2026)*
 
-Só com a chave `ExportaPrePedido` da base ligada (desligada no `appsettings.json` versionado). Numa
+Sem chave por base (14/12/2026). Numa
 transação só, com um `Commit` no fim; qualquer falha desfaz tudo.
 
 | Objeto | Acesso | Para quê |
@@ -209,6 +209,43 @@ transação só, com um `Commit` no fim; qualquer falha desfaz tudo.
 Nenhum `DELETE` (divergência 8). Chaves medidas pela sp56 (homologação, 11/12/2026): PK da C em
 `NUMSUGESTAO`; PK da I em `(NUMSUGESTAO, CODPROD, PCOMPRALIQSUGERIDO)`. Conferência do exportado:
 sp59. As diferenças para a 9815 estão no [DIVERGENCIAS.md](DIVERGENCIAS.md), 8 a 11.
+
+### Um pré-pedido — `GET /api/simulador-preco/pre-pedidos/{n}` *(etapa 4, 14/12/2026)*
+
+Só leitura. 404 se o pré-pedido não tiver item numa filial do token. Devolve o cabeçalho, os itens e
+os impedimentos de alterar (D6, D17, D18), que desligam o botão "Alterar" e abrem o modo alteração.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` + `PCFORNEC` | leitura | posição, fornecedor (junção externa), plano e `OBS1..OBS3` |
+| `TAB_PRE_PEDIDO_ITEM` | leitura | os itens; as filiais deles; extras da 9815 (`NVL(…, 0) <> 0` em 14 colunas ou `NVL(TIPOCALCST, 'N') <> 'N'`) e produto repetido na filial (`GROUP BY … HAVING COUNT(*) > 1`) |
+| `TAB_REG_PR_FILIAL` | leitura | a filial do item tem região vinculada ao comprador (a mesma consulta do simulador) |
+
+### Cancelar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/cancelar` *(etapa 4, 14/12/2026)*
+
+Sem chave por base (14/12/2026). Corpo `{ motivo }`, de 1 a 200 caracteres depois de
+aparado (`MOTIVOPOS VARCHAR2(200)`, sp60). Numa transação só, com um `Commit` no fim.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` | `SELECT … FOR UPDATE` e `UPDATE` de `CODFUNCCANCELA`, `DTCANCELA`, `POSICAO = 'C'`, `MOTIVOPOS` | trava, confere `'L'` ou `'E'` (D3) e cancela; o `UPDATE` confere 1 linha |
+
+Mexe só no pré-pedido: a sugestão e o pedido do WinThor ficam como estão, e quem cancela o pedido
+exportado é a 275. 409 quando a posição mudou ou o banco estava ocupado (`ORA-01013`, `ORA-00060`,
+tempo limite) — nada cancelado. Conferência: sp63, bloco 1. Divergência 13.
+
+### Gravar a alteração — `POST /api/simulador-preco/pre-pedidos` com `substitui` *(etapa 4, 14/12/2026)*
+
+O mesmo `POST` da gravação, com `substitui: N`. Antes de ir ao banco, o serviço confere que o N é
+visível (404), do mesmo fornecedor (400) e sem impedimento (400). Na transação da gravação:
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` (o antigo) | `SELECT … FOR UPDATE` antes de numerar o novo | trava o antigo e confere `'L'`; senão 409 "não está mais liberado", nada gravado |
+| `TAB_PRE_PEDIDO_CAB` + `TAB_PRE_PEDIDO_ITEM` (o novo) | os mesmos `INSERT` e a mesma STP da gravação | o novo pré-pedido |
+| `TAB_PRE_PEDIDO_CAB` (o antigo) | `UPDATE … SET POSICAO = 'D' WHERE … AND POSICAO = 'L'` depois da STP, antes do `Commit` | o antigo vira `'D'` com o novo (D9); confere 1 linha, senão desfaz tudo |
+
+Nenhum `DELETE`, nenhum `PC*` (guarda sp62). Conferência: sp63, bloco 2. Divergências 12, 14 e 15.
 
 ---
 
@@ -489,12 +526,14 @@ mostrou por quê, e o Gabriel corrigiu: `GRANT SELECT` em `PCTRIBUTACAO` e
    replicam a 9815.**
    - **Cancelar** (tracer de 08/12, pré-pedido 44600): `UPDATE tab_pre_pedido_cab SET
      codfunccancela, dtcancela = SYSDATE, posicao = 'C', motivopos = <motivo>`. Mexe **só no
-     pré-pedido**: a sugestão e o pedido do WinThor o comprador cancela na 220, como hoje. A
+     pré-pedido**: a sugestão e o pedido do WinThor o comprador cancela na **275** (Gabriel, 14/12/2026), como hoje. A
      web mostra o mesmo aviso, exportado ou não: "Pré pedido XXXX cancelado com sucesso.
      LEMBRE-SE DE CANCELAR NO WINTHOR" (botão OK).
    - **Editar** (tracer de 08/12, 44599 → 44600): `UPDATE ... SET posicao = 'D'` no antigo,
      com `COMMIT`, **logo ao clicar**; a 9815 reabre a apuração com os itens, e o novo
      pré-pedido nasce ao gravar. `D` = "Em digitação", provavelmente (Gabriel).
+     **Exportado não se altera (Gabriel, 14/12/2026):** depois de integrado, só a 220 edita o
+     pedido no WinThor. A web só altera pré-pedido Liberado (`'L'`).
      **Na web (Gabriel, 09/12/2026): o antigo só vira `'D'` quando o novo é gravado**, na
      mesma transação; desistir da edição não mexe no antigo. Diverge da 9815 (que deixa `'D'`
      sem substituto) → `DIVERGENCIAS.md`.
@@ -518,8 +557,10 @@ mostrou por quê, e o Gabriel corrigiu: `GRANT SELECT` em `PCTRIBUTACAO` e
 **Todas as dúvidas fechadas em 09/12/2026.** Próximo: a spec da gravação, da exportação, da
 lista, do editar e do cancelar, com estas decisões.
 
-11. **Qual rotina do WinThor cancela o pedido depois de exportado: a 220 ou a 275?** *(aberta pelo
-    Gabriel em 14/12/2026, a validar)* Os textos da exportação dizem **220**: a confirmação
+11. ~~Qual rotina do WinThor cancela o pedido depois de exportado: a 220 ou a 275?~~ **Decidido
+    (Gabriel, 14/12/2026): a 275.** Trocado na confirmação da exportação (guarda no sp58). O "Confira na
+    220" do aviso de sugestão já existente fica: ali o comprador **confere a sugestão**, que é a 220 que
+    lê — não cancela. Texto original da dúvida, aberta em 14/12/2026: Os textos da exportação dizem **220**: a confirmação
     ("Depois de exportado, só a 220 cancela o pedido", `ConfirmarExportacao.tsx`), o aviso de sugestão
     já existente ("Confira na 220 antes de exportar de novo", `mensagemDaExportacao` em
     `lib/prePedido.ts`, com o teste no sp57) e a divergência 11. O Gabriel acha que quem cancela é a

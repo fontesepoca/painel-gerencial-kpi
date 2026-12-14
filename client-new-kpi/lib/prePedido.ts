@@ -1,6 +1,6 @@
 import { chaveDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
 import type {
-  FiltrosDaLista, ItemDaLista, PedidoDeGravacao, PlanoDePagamento, RespostaDaExportacao, Sugestao,
+  FiltrosDaLista, ItemDaLista, PedidoDeGravacao, PlanoDePagamento, RespostaDaExportacao, RespostaDaGravacao, Sugestao,
 } from "@/types/pre-pedido";
 
 /**
@@ -128,8 +128,14 @@ export function rotuloDoBotao(base: { rotulo: string }): string {
 export function mensagemDeFalha(
   status: number,
   mensagem: string,
-  acao: "gravacao" | "exportacao" = "gravacao",
+  acao: "gravacao" | "exportacao" | "cancelamento" = "gravacao",
 ): string {
+  if (acao === "cancelamento") {
+    // O cancelamento (etapa 4, spec 6.1): como a exportação, a lista mostra a posição real.
+    return status === 0
+      ? "A API não respondeu, e não dá para saber se cancelou. Consulte a lista de novo antes de tentar: ela mostra a posição real."
+      : `Não cancelou: ${mensagem}`;
+  }
   if (acao === "exportacao") {
     // A exportação (etapa 3, spec 6): a lista mostra a posição real, recarregada do banco.
     return status === 0
@@ -157,13 +163,56 @@ export function nomeDaPosicao(posicao: string): string {
   return POSICOES[posicao] ?? posicao;
 }
 
-/** Por que o botão Exportar está desligado; nulo quando pode exportar (D7, D11). */
-export function motivoSemExportar(linha: { posicao: string }, chaveLigada: boolean): string | null {
-  if (!chaveLigada) return "A exportação está desligada nesta base.";
+/** Por que o botão Exportar está desligado; nulo quando pode exportar (D7). Sem chave por base desde 14/12/2026. */
+export function motivoSemExportar(linha: { posicao: string }): string | null {
   if (linha.posicao !== "L") {
     return `Só pré-pedido liberado é exportado; este está ${nomeDaPosicao(linha.posicao).toLowerCase()}.`;
   }
   return null;
+}
+
+// ── Etapa 4: alterar e cancelar (spec docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md) ──
+
+/**
+ * Por que o botão Alterar está desligado; nulo quando pode alterar. Só o Liberado (D6); exportado é
+ * editado na 220. `impedimentos` vêm da API (D17, D18): basta o primeiro.
+ */
+export function motivoSemAlterar(linha: { posicao: string }, impedimentos: string[]): string | null {
+  if (linha.posicao === "E") return "Exportado: edite na 220";
+  if (linha.posicao !== "L") {
+    return `Só pré-pedido liberado é alterado; este está ${nomeDaPosicao(linha.posicao).toLowerCase()}.`;
+  }
+  return impedimentos[0] ?? null;
+}
+
+/** Por que o botão Cancelar está desligado; nulo quando pode cancelar: Liberado ou Exportado (D3). */
+export function motivoSemCancelar(linha: { posicao: string }): string | null {
+  if (linha.posicao !== "L" && linha.posicao !== "E") {
+    return `Só pré-pedido liberado ou exportado é cancelado; este está ${nomeDaPosicao(linha.posicao).toLowerCase()}.`;
+  }
+  return null;
+}
+
+/** O tamanho do `MOTIVOPOS` (sp60: VARCHAR2(200)). */
+export const TAMANHO_DO_MOTIVO = 200;
+
+/** O motivo do cancelamento (D5): texto livre, aparado, obrigatório, até 200 caracteres. */
+export function motivoDoCancelamento(texto: string): { valor: string; erro: string | null } {
+  const valor = texto.trim();
+  if (valor === "") return { valor, erro: "Escreva o motivo do cancelamento." };
+  if (valor.length > TAMANHO_DO_MOTIVO) return { valor, erro: `O motivo tem até ${TAMANHO_DO_MOTIVO} caracteres.` };
+  return { valor, erro: null };
+}
+
+/** O aviso da 9815 depois de cancelar (D4), exportado ou não. */
+export function avisoDeCancelado(numero: number): string {
+  return `Pré pedido ${numero} cancelado com sucesso. LEMBRE-SE DE CANCELAR NO WINTHOR`;
+}
+
+/** A mensagem depois de gravar a alteração (spec 6.2). */
+export function mensagemDaAlteracao(r: Extract<RespostaDaGravacao, { tipo: "gravado" }>, antigo: number): string {
+  const como = r.posicao === "A" ? " em análise (liberar exige o controle 30)" : "";
+  return `Pré-pedido ${r.codPrePedido} gravado${como}; o ${antigo} foi substituído.`;
 }
 
 function dataIso(d: Date): string {

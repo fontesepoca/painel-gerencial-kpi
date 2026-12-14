@@ -13,12 +13,20 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
   **Exceções aprovadas pelo Gabriel** — só estas, só com os comandos descritos, nunca DDL:
   - **Pré-pedido da pré-compra (simulador, etapa 2, 11/12/2026):** `INSERT` em
     `TAB_PRE_PEDIDO_CAB` e `TAB_PRE_PEDIDO_ITEM` (tabelas do EPCTI que a 9815 usa) e a chamada da
-    `STP_VALIDA_CAB_PEDIDO_COMPRA`, numa transação, só nas bases com `GravaPrePedido` ligado.
+    `STP_VALIDA_CAB_PEDIDO_COMPRA`, numa transação.
     Tudo em `PrePedidoQueries.cs`; o guarda `sp54_guarda_do_pre_pedido.mjs` confere a lista.
+    **Etapa 4 (alterar e cancelar, 14/12/2026):** mais dois `UPDATE` no `TAB_PRE_PEDIDO_CAB`,
+    cada um numa transação com `FOR UPDATE` antes: o do cancelar
+    (`CODFUNCCANCELA`, `DTCANCELA`, `POSICAO = 'C'`, `MOTIVOPOS`, com `POSICAO IN ('L','E')`) e o da
+    alteração (só `POSICAO = 'D'`, com `POSICAO = 'L'`, na transação que grava o novo pré-pedido). O
+    guarda `sp62_guarda_de_alterar_e_cancelar.mjs` confere.
+  - **Sem chave por base (14/12/2026, decisão do Gabriel):** gravar, exportar, alterar e cancelar estão
+    sempre ligados. Não existe mais `GravaPrePedido` nem `ExportaPrePedido`. **O que separa homologação
+    de produção é só a string de conexão do ambiente** (`appsettings.{Ambiente}.json` ou a variável de
+    ambiente do Docker): confira para onde ela aponta antes de rodar qualquer escrita.
   - **Exportação da pré-compra (simulador, etapa 3, aprovada em 10/12/2026; spec de 11/12/2026):**
     `INSERT` em `PCSUGESTAOCOMPRAC` e `PCSUGESTAOCOMPRAI` (os `INSERT … SELECT` da 9815) e `UPDATE`
-    de `POSICAO`, `CODFUNCEXP` e `DTEXP` no `TAB_PRE_PEDIDO_CAB`, numa transação, só nas bases com
-    `ExportaPrePedido` ligado. **Sem `DELETE`** (a limpeza da 9815 não é copiada). Tudo em
+    de `POSICAO`, `CODFUNCEXP` e `DTEXP` no `TAB_PRE_PEDIDO_CAB`, numa transação. **Sem `DELETE`** (a limpeza da 9815 não é copiada). Tudo em
     `PrePedidoQueries.cs`; o guarda `sp58_guarda_da_exportacao.mjs` confere a lista.
 - **Commitar credencial.** `appsettings.json` vai com valores vazios; segredo mora em
   `appsettings.{Ambiente}.json` (ignorado) ou variável de ambiente.

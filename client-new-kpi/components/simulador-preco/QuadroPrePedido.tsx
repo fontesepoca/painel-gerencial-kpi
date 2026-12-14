@@ -58,25 +58,38 @@ export function QuadroPrePedido({
   base,
   onGravado,
   onFechar,
+  alteracao,
 }: {
   fornecedor: FornecedorDoCarrinho;
   base: { id: string; rotulo: string };
   /** Gravou: quem chama tira o fornecedor do carrinho (D14) e mostra o número. */
   onGravado: (codPrePedido: number, posicao: string) => void;
   onFechar: () => void;
+  /**
+   * Etapa 4 (spec 2026-12-14, 6.2): a gravação da ALTERAÇÃO do pré-pedido `numero`. O quadro já vem
+   * com o plano e as observações dele, e o pedido leva `substitui`. `onMexido`: a pessoa mudou o
+   * plano ou uma observação (D12).
+   */
+  alteracao?: { numero: number; codPlPag: number; obs: string[]; onMexido: () => void };
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
+  // A alteração é presa quando o quadro abre (revisão final, Important 1): uma mudança na página com o
+  // quadro aberto não pode mandar a gravação sem o `substitui` e deixar o antigo 'L'.
+  const [alteracaoFixa] = useState(alteracao);
   const planos = usePlanosDePagamento(base.id, fornecedor.codFornec);
   const gravar = useGravarPrePedido();
 
   // O plano começa no do cadastro do fornecedor (D5), assim que a lista chega; a escolha da pessoa vale depois.
   const [escolhido, setEscolhido] = useState<number | null>(null);
   const padrao = planos.data?.codParcelaDoFornecedor ?? null;
-  const planoAtual = escolhido ?? (planos.data?.planos.some((p) => p.codigo === padrao) ? padrao : null);
+  // Na alteração, o plano do pré-pedido (se ainda está na lista); senão, o do cadastro.
+  const doPrePedido =
+    alteracaoFixa && planos.data?.planos.some((p) => p.codigo === alteracaoFixa.codPlPag) ? alteracaoFixa.codPlPag : null;
+  const planoAtual = escolhido ?? doPrePedido ?? (planos.data?.planos.some((p) => p.codigo === padrao) ? padrao : null);
   const plano = planos.data?.planos.find((p) => p.codigo === planoAtual);
 
-  const [obs, setObs] = useState(["", "", ""]);
+  const [obs, setObs] = useState(() => [0, 1, 2].map((i) => alteracaoFixa?.obs[i] ?? ""));
   const [tela, setTela] = useState<Tela>({ tipo: "formulario" });
 
   useEffect(() => {
@@ -95,7 +108,8 @@ export function QuadroPrePedido({
     if (enviado.current) return;
     if (!podeGravar || planoAtual === null) return;
     enviado.current = true;
-    gravar.mutate(pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, planoAtual, obs), {
+    const pedido = pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, planoAtual, obs);
+    gravar.mutate(alteracaoFixa ? { ...pedido, substitui: alteracaoFixa.numero } : pedido, {
       onSuccess: (r) => {
         if (r.tipo === "gravado") {
           onGravado(r.codPrePedido, r.posicao);
@@ -126,7 +140,7 @@ export function QuadroPrePedido({
     >
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-[var(--border)] px-5 py-4">
         <h2 id={idTitulo} className="text-[length:var(--fs-base)] font-semibold">
-          Gravar pré-pedido
+          {alteracaoFixa ? `Gravar alteração do ${alteracaoFixa.numero}` : "Gravar pré-pedido"}
         </h2>
         <span className="ml-auto text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">Base: {base.rotulo}</span>
         <p className="w-full text-[var(--text-secondary)]">
@@ -158,7 +172,10 @@ export function QuadroPrePedido({
                 id={`${idTitulo}-plano`}
                 value={planoAtual ?? ""}
                 disabled={planos.isPending || planos.isError || enviando}
-                onChange={(e) => setEscolhido(e.target.value === "" ? null : Number(e.target.value))}
+                onChange={(e) => {
+                  setEscolhido(e.target.value === "" ? null : Number(e.target.value));
+                  alteracaoFixa?.onMexido();
+                }}
                 className={cn(CAMPO, "w-auto min-w-56")}
               >
                 <option value="">{planos.isPending ? "Carregando…" : "Escolha o plano"}</option>
@@ -195,7 +212,10 @@ export function QuadroPrePedido({
                 value={o}
                 maxLength={TAMANHO_OBS}
                 disabled={enviando}
-                onChange={(e) => setObs((atual) => atual.map((x, j) => (j === i ? e.target.value : x)))}
+                onChange={(e) => {
+                  setObs((atual) => atual.map((x, j) => (j === i ? e.target.value : x)));
+                  alteracaoFixa?.onMexido();
+                }}
                 className={CAMPO}
               />
               <span className="tabular w-14 text-right text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
@@ -290,7 +310,7 @@ export function QuadroPrePedido({
             title={bloqueio ?? (planoAtual === null ? "Escolha o plano de pagamento" : undefined)}
             className={BOTAO_PRIMARIO}
           >
-            {enviando ? "Gravando…" : rotuloDoBotao(base)}
+            {enviando ? "Gravando…" : alteracaoFixa ? `Gravar alteração do ${alteracaoFixa.numero}` : rotuloDoBotao(base)}
           </button>
         )}
       </footer>
