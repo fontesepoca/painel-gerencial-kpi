@@ -86,6 +86,7 @@ import {
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
+import { gradeDaAlteracaoMudou } from "@/lib/alteracaoDoPrePedido";
 import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { camposEfetivosDaConsulta, trocarTotais } from "@/lib/totaisDaNegociacao";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
@@ -496,10 +497,19 @@ function Simulador() {
     setConfirmandoSelecao(false);
   }
 
+  // D12: "não gravada" é o carrinho da alteração OU a grade diferente da carregada (Gabriel, 14/12/2026:
+  // uma qtd. digitada só na grade se perdia sem aviso). Só depois de a alteração entrar na tela.
+  const alteracaoNaoGravada =
+    alteracao.mudou ||
+    (emAlteracao &&
+      alteracaoAplicada === numeroAlteracao &&
+      alteracao.ajustesIniciais !== null &&
+      gradeDaAlteracaoMudou(alteracao.ajustesIniciais, rascunhos, rascunhoTotais));
+
   // D12: com alteração não gravada, fechar a aba ou F5 pede o aviso do navegador, e um link interno
   // abre o nosso quadro. Na fase de CAPTURA: o clique é visto antes de o React o entregar ao link.
   useEffect(() => {
-    if (!alteracao.mudou) return;
+    if (!alteracaoNaoGravada) return;
     const avisar = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -521,7 +531,7 @@ function Simulador() {
       window.removeEventListener("beforeunload", avisar);
       document.removeEventListener("click", conferirLink, true);
     };
-  }, [alteracao.mudou]);
+  }, [alteracaoNaoGravada]);
 
   const pendencias = useMemo(
     () =>

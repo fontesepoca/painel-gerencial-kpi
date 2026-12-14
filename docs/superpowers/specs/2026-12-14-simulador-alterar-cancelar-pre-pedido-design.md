@@ -1,7 +1,8 @@
 # Simulador de preço: alterar e cancelar o pré-pedido (etapa 4 da pré-compra)
 
-**Situação:** aprovada pelo Gabriel em 14/12/2026; implementada em 14/12/2026. Falta a conferência na
-tela e em homologação (sp63).
+**Situação:** aprovada pelo Gabriel em 14/12/2026; implementada em 14/12/2026; conferida na tela
+e em homologação em 14/12/2026 (sp63 confere). Em aberto: o F5 num navegador comum. (Blocos 3 e 4 da sp60 rodados em 14/12: 69 de 15.877 Liberados
+impedidos; o SQL dos impedimentos confere.)
 **Etapa 4 de 5** (1. custo NET e ST de entrada · 2. gravar · 3. lista e exportar · **4. alterar e
 cancelar** · 5. imprimir, quando chegar o tracer da impressão). As etapas anteriores:
 [gravar](2026-12-11-simulador-gravar-pre-pedido-design.md) e
@@ -145,7 +146,10 @@ regras da 9815, e com isso a 9815 deixa de ser necessária para a pré-compra (f
   alterações não gravadas no pré-pedido 44266. Se sair, elas serão perdidas." [Continuar editando]
   (azul) [Sair mesmo assim] (vermelho). Fechar a aba, F5 ou outro endereço: o aviso do navegador
   (`beforeunload`). **Não gravada** = o carrinho da alteração difere do que foi carregado
-  (quantidade, item a mais ou a menos) ou o quadro de gravar foi mexido.
+  (quantidade, item a mais ou a menos) ou o quadro de gravar foi mexido. **Ou a grade** difere da
+  carregada (qtd., NET, custo, verba, bonificada ou os totais da negociação): decisão do Gabriel em
+  14/12/2026, depois da conferência em homologação, porque uma qtd. digitada só na grade se perdia sem
+  aviso. Teste: sp61 bloco 8.
 - **Os bloqueios D17 e D18** desligam o botão "Alterar" na lista, com o motivo no `title`; quem abrir
   `?alterar=N` direto pela URL cai no "não pode ser alterado", com o mesmo motivo.
 - Dois temas; `<ControlesDeExibicao />`; nada novo no navegador.

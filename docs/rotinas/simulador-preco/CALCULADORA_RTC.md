@@ -1364,8 +1364,35 @@ Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-de
   bonificação, frete ou despesas da 9815, ou com produto repetido: o botão fica desligado com o motivo.
 - **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 12 a 15; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os três
   endpoints. Testes: sp60 (SQL, antes), sp61 (46), sp62 (98), sp63 (SQL, depois do teste em homologação).
-- **Em aberto:** a conferência na tela e o teste em homologação (cancelar um Liberado e um Exportado,
-  alterar mudando uma quantidade, desistir, sair por um link, F5, os dois temas) com a sp63.
+- **Conferida em homologação em 14/12/2026** (sp63, RESULTADOS): gravar 44269, alterar para 44270 (o
+  44269 vira 'D'), cancelar o Liberado 44270 e o Exportado 44264 — as colunas do cancelamento iguais às
+  da 9815 (44265), a exportação intacta. Na tela: o aviso de sair, o Desistir, o simulador voltando vazio
+  e em Compra, os botões da lista com os motivos, o tema claro da lista. **Em aberto:** o F5 no meio da
+  alteração (o painel do app não mostra o aviso do navegador; conferir num navegador comum), a faixa da
+  alteração no tema claro. Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
+  69 (0,43%) ficariam impedidos de alterar, e o SQL dos impedimentos confere no 44266.
+
+## Alíquotas de CBS e IBS na grade, e só em Parâmetros (14/12/2026)
+
+Pedido do Gabriel: "na GRID precisa aparecer como coluna a alíquota do CBS e IBS também. E no Modal de
+edição do produto eles não podem ser alterados, somente podem ser alterados no botão de parâmetros no
+Header".
+
+- **Duas colunas novas na Reforma:** **CBS %** antes da CBS (R$) e **IBS %** antes do IBS (R$). Mostram a
+  alíquota **efetiva** da linha, a mesma do cálculo: a nominal do cenário × (1 − redução da calculadora
+  da Receita para o NCM e a classificação). No IBS, estadual + municipal; a dica da célula mostra as
+  duas partes. As colunas mudam junto com o cenário e com os Parâmetros (ex.: 2026 → 0,90% e 0,10%;
+  2033 Pleno → 8,80% e 17,70%). A Reforma passou de 7 para 9 colunas (posições 41–49; a grade tem 48
+  colunas depois da do produto). Encolhida, fica o GROSS depois reforma, agora na posição 47. Entram no
+  painel de colunas e na linha de total. A impressão imprime a mesma tabela (sem posição fixa no
+  código), mas não foi conferida no papel.
+- **O quadro do produto não altera CBS nem IBS.** A "% CBS" do produto do cadastro (a do SQL, que só vale
+  para o preço atual) ficou **só leitura**, com a nota "altere em Parâmetros", fora do Tab, com o fundo
+  transparente e a borda tracejada nos dois temas. O quadro nunca teve campo de IBS. No produto novo
+  (sem cadastro), o campo continua digitável, porque não há SQL para ler.
+- **Uma % CBS digitada antes**, numa simulação salva, é **ignorada**: vale a do SQL
+  (`percentuaisEfetivos`). Os outros percentuais digitados continuam valendo.
+- **Testes:** sp64 (12), sp31 e sp32 (as posições novas), sp49 (linha de total = 48 + 1).
 
 ## Em aberto
 

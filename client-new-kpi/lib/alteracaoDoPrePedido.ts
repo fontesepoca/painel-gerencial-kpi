@@ -1,4 +1,5 @@
 import type { ItemDoCarrinho } from "@/lib/carrinho";
+import { contarPendencias, type AjustesPorConsulta, type TotaisPorConsulta } from "@/lib/rascunhoSimulacao";
 import type { ItemDaLista } from "@/types/pre-pedido";
 
 /**
@@ -56,6 +57,21 @@ export function montarAlteracao(
  * Se a alteração tem algo não gravado (D12): o carrinho difere do carregado (quantidade, item a mais
  * ou a menos, pela chave da linha) ou o quadro de gravar foi mexido.
  */
+/**
+ * Se a GRADE da alteração mudou em relação à carregada (D12, ampliada pelo Gabriel em 14/12/2026): uma
+ * qtd. digitada na grade e não levada ao carrinho também é alteração não gravada, e sair sem aviso a
+ * perdia. Compara nos dois sentidos (linha nova, linha mudada e linha apagada), e os totais da
+ * negociação, que na alteração começam vazios.
+ */
+export function gradeDaAlteracaoMudou(
+  iniciais: AjustesPorConsulta,
+  rascunhos: AjustesPorConsulta,
+  totais: TotaisPorConsulta,
+): boolean {
+  if (rascunhos === iniciais && Object.keys(totais).length === 0) return false;
+  return contarPendencias(iniciais, rascunhos) > 0 || contarPendencias(rascunhos, iniciais) > 0 || contarPendencias({}, totais) > 0;
+}
+
 export function alteracaoMudou(carregado: ItemDoCarrinho[], atual: ItemDoCarrinho[], quadroMexido: boolean): boolean {
   if (quadroMexido || carregado.length !== atual.length) return true;
   const antes = new Map(carregado.map((i) => [i.chave, i.qtdComprada] as const));

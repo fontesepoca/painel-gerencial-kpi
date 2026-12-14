@@ -36,10 +36,11 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   { id: "custo", titulo: "Custo", primeira: 30, ultima: 32 },
   { id: "saida", titulo: "Saída", primeira: 33, ultima: 38 },
   { id: "preco", titulo: "Preço", primeira: 39, ultima: 40 },
-  { id: "reforma", titulo: "Reforma", primeira: 41, ultima: 47 },
+  // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
+  { id: "reforma", titulo: "Reforma", primeira: 41, ultima: 49 },
 ];
 
-/** As 46 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 48 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -87,7 +88,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["preco", "st", "ST"],
     ["preco", "precoAntes", "Preço antes reforma"],
     ["reforma", "situacaoRfb", "Situação RFB"],
+    // A alíquota efetiva antes do valor de cada tributo (Gabriel, 14/12/2026).
+    ["reforma", "cbsPct", "CBS %"],
     ["reforma", "cbsReforma", "CBS (R$)"],
+    ["reforma", "ibsPct", "IBS %"],
     ["reforma", "ibs", "IBS (R$)"],
     ["reforma", "net", "NET depois reforma"],
     ["reforma", "gross", "GROSS depois reforma"],

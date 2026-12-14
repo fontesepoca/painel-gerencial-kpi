@@ -16,8 +16,11 @@
 --
 -- RESULTADOS (homologação, 14/12/2026):
 --   1. MOTIVOPOS VARCHAR2(200), nulo aceito; CODFUNCCANCELA NUMBER, DTCANCELA DATE, POSICAO CHAR(1).
---   3. (a preencher)
---   4. (a preencher)
+--   3. 15.877 Liberados; 69 (0,43%) cairiam em algum bloqueio de alterar: 44 com extras (bonificação,
+--      frete, seguro, despesas, ST fora da nota ou pauta), 27 com TIPOCALCST diferente de 'N', nenhum com
+--      produto repetido na filial (alguns têm mais de um motivo). TIPOCALCST nulo: nenhum (o NVL para 'N'
+--      fica só de guarda). A regra D18 quase não trava pedido da 9815.
+--   4. 44266: COMEXTRAS 0 e REPETIDOS nulo, como esperado. O SQL de ImpedimentosDosItens roda e lê certo.
 --   2. 219 cancelados, 209 com motivo (10 sem), o maior com 81 caracteres. Exemplos: "AAAAAE", "FAIL",
 --      "erro ao gerar pediddo", "pedido de teste". Texto livre, quase sempre preenchido.
 -- ============================================================================

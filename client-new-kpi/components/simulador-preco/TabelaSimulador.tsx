@@ -1377,12 +1377,12 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
-      {/* Entrada (6), Custo (3), Saída (6), Preço (2) e Reforma (7): vazios */}
+      {/* Entrada (6), Custo (3), Saída (6), Preço (2) e Reforma (9, com a CBS % e o IBS %): vazios */}
       {vazias(6)}
       {vazias(3)}
       {vazias(6)}
       {vazias(2, TD_FUNDO_PRECO)}
-      {vazias(7)}
+      {vazias(9)}
     </tr>
   );
 }

@@ -248,9 +248,12 @@ export const COLUNAS_CALCULADAS = [
 
 /**
  * Os percentuais que valem numa linha: os do SQL, com os que a pessoa trocou no quadro por cima.
+ * Menos a % CBS (Gabriel, 14/12/2026): CBS e IBS não se alteram no quadro do produto, só em
+ * Parâmetros; uma % CBS digitada antes, numa simulação salva, é ignorada e vale a do SQL. sp64.
  */
 export function percentuaisEfetivos(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): PercentuaisDaLinha {
-  return { ...percentuaisDe(p), ...ajuste?.percentuais };
+  const { percCbs: _ignorada, ...trocados } = ajuste?.percentuais ?? {};
+  return { ...percentuaisDe(p), ...trocados };
 }
 
 /**

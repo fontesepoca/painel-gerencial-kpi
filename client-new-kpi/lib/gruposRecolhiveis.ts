@@ -42,8 +42,9 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   { id: "saida", primeira: 33, colunas: 6, fica: "ultima" },
   { id: "preco", primeira: 39, colunas: 2, fica: "ultima" },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
-  // CBS, IBS, NET, GROSS, Dif. R$, Dif. %).
-  { id: "reforma", primeira: 41, colunas: 7, fica: 45 },
+  // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
+  // foi da 45 para a 47.
+  { id: "reforma", primeira: 41, colunas: 9, fica: 47 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

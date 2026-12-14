@@ -473,19 +473,19 @@ export function QuadroSimulacao(props: Props) {
           className={p === null ? "sm:col-span-2" : c === "percCbs" ? "col-span-2" : undefined}
           rotulo={`${curto} (%)`}
           rotuloCompleto={`${rotulo} (%)`}
-          // Spec RTC, seção 3: o percCbs é a única edição que NÃO entra no preço novo. A nota
-          // fica curta na linha do rótulo; a frase inteira, na dica do rótulo e da nota.
+          // CBS e IBS não se alteram no quadro (Gabriel, 14/12/2026): no produto do cadastro, a % CBS é
+          // a do SQL, só leitura, e só vale para o preço atual; a do preço novo se altera em Parâmetros.
           info={
             c === "percCbs" && p !== null
-              ? "Só vale para o preço atual; o novo usa a CBS da Receita ou do cenário"
+              ? "Do SQL, só leitura: vale para o preço atual. A CBS e o IBS do preço novo se alteram em Parâmetros"
               : info
           }
-          nota={c === "percCbs" && p !== null ? "só no preço atual" : undefined}
-          notaDica="Só vale para o preço atual; o novo usa a CBS da Receita ou do cenário"
+          nota={c === "percCbs" && p !== null ? "altere em Parâmetros" : undefined}
+          notaDica="Do SQL, só leitura: vale para o preço atual. A CBS e o IBS do preço novo se alteram em Parâmetros, no cabeçalho"
           erro={invalido ? "Percentual inválido." : undefined}
           alterado={p !== null && alterado}
           original={p ? `${paraCampo(referencia.percentuais[c] ?? 0)}%` : undefined}
-          onRedefinir={p ? () => setPercentuais((t) => ({ ...t, [c]: paraCampo(referencia.percentuais[c]) })) : undefined}
+          onRedefinir={p && c !== "percCbs" ? () => setPercentuais((t) => ({ ...t, [c]: paraCampo(referencia.percentuais[c]) })) : undefined}
         >
           {(id) => (
             <input
@@ -493,8 +493,16 @@ export function QuadroSimulacao(props: Props) {
               inputMode="decimal"
               value={percentuais[c]}
               placeholder="0"
+              readOnly={c === "percCbs" && p !== null}
+              tabIndex={c === "percCbs" && p !== null ? -1 : undefined}
               onChange={(e) => setPercentuais((t) => ({ ...t, [c]: e.target.value }))}
-              className={cn(campo(invalido, p !== null && alterado), "tabular text-right")}
+              className={cn(
+                campo(invalido, p !== null && alterado),
+                "tabular text-right",
+                // Só leitura à vista (nos dois temas): sem fundo e com a borda tracejada. O `!` porque o
+                // `cn` não resolve conflito com o fundo e a borda que o `campo` já traz.
+                c === "percCbs" && p !== null && "cursor-not-allowed border-dashed! bg-transparent! text-[var(--text-secondary)]",
+              )}
             />
           )}
         </Campo>,

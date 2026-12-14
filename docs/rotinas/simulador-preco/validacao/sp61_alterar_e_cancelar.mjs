@@ -9,7 +9,7 @@
 import {
   avisoDeCancelado, mensagemDaAlteracao, mensagemDeFalha, motivoDoCancelamento, motivoSemAlterar, motivoSemCancelar,
 } from "@/lib/prePedido.ts";
-import { alteracaoMudou, montarAlteracao } from "@/lib/alteracaoDoPrePedido.ts";
+import { alteracaoMudou, gradeDaAlteracaoMudou, montarAlteracao } from "@/lib/alteracaoDoPrePedido.ts";
 
 let conferencias = 0;
 let falhas = 0;
@@ -115,6 +115,26 @@ eq(alteracaoMudou(carregado, carregado, true), true, "quadro mexido");
   // Revisão final (Important 2): gravar recarrega a lista e o pré-pedido.
   const gravarHook = ler("hooks/useGravarPrePedido.ts");
   eq(/onSettled: \(\) => cliente\.invalidateQueries\(\{ queryKey: \["simulador-preco", "pre-pedidos"\] \}\)/.test(gravarHook), true, "gravar invalida a lista de pré-pedidos");
+}
+
+// ── 8. O aviso de sair também conta a grade (Gabriel, 14/12/2026, depois da conferência em homologação) ──
+// Uma qtd. digitada na grade e não levada ao carrinho se perdia sem aviso.
+{
+  const iniciais = { "7|1@234": { "7|66633": { qtdComprada: 1 } } };
+  eq(gradeDaAlteracaoMudou(iniciais, iniciais, {}), false, "a grade como carregada: não mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@234": { "7|66633": { qtdComprada: 1 } } }, {}), false, "outro objeto, mesmos valores: não mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@234": { "7|66633": { qtdComprada: 2 } } }, {}), true, "qtd. digitada na grade: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@234": { "7|66633": { qtdComprada: 1 }, "7|66636": { verbaPct: 5 } } }, {}), true, "edição noutra linha: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@234": { "7|66633": { qtdComprada: 1 } }, "7|1@902": { "7|1": { netDigitado: 3 } } }, {}), true, "edição noutra consulta: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, {}, {}), true, "a linha carregada voltou ao SQL: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@234": {} }, {}), true, "a linha carregada apagada: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, iniciais, { "7|1@234": { "234": { verbaTotal: 100 } } }), true, "total da negociação digitado: mudou");
+  eq(gradeDaAlteracaoMudou(iniciais, iniciais, { "7|1@234": {} }), false, "totais vazios: não mudou");
+
+  const { readFileSync } = await import("node:fs");
+  const pagina = readFileSync(new URL("../../../../client-new-kpi/app/simulador-preco/page.tsx", import.meta.url), "utf8");
+  eq(pagina.includes("gradeDaAlteracaoMudou(alteracao.ajustesIniciais, rascunhos, rascunhoTotais)"), true, "a página compara a grade com a carregada");
+  eq(pagina.includes("}, [alteracaoNaoGravada]);") && pagina.includes("if (!alteracaoNaoGravada) return;"), true, "o aviso (link e beforeunload) usa carrinho OU grade");
 }
 
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);

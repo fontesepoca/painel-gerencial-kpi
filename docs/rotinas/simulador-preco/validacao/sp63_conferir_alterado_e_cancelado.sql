@@ -16,7 +16,17 @@
 --    (ou 'A', se a STP mandar à análise), o mesmo fornecedor, o plano e as observações do quadro, a
 --    OBS4 "Simulador web :: Pré-Pedido Nro. <<NOVO>>" e os itens com as quantidades da alteração.
 --
--- RESULTADOS: (a preencher depois do teste em homologação)
+-- RESULTADOS (homologação, 14/12/2026; teste pela web conduzido no painel, cada gravação autorizada pelo Gabriel):
+--   Números: 44269 gravado (A, 66633 qtd 1); alterado para 44270 (qtd 2); 44270 cancelado (Liberado);
+--   44264 cancelado (Exportado). O da 9815 para comparar: 44265 (o cancelado mais recente sem OBS4 da web).
+--   Bloco 1 — CONFERE. Os dois da web: POSICAO 'C', CODFUNCCANCELA 5476, DTCANCELA 14/12 14:15,
+--     MOTIVOPOS = o motivo digitado; o 44264 manteve CODFUNCEXP/DTEXP de 08/12 (exportação intacta), como
+--     o 44265 da 9815 (exportado em 09/12 08:18, cancelado 08:23). CODFUNCLIBERA/DTLIBERA nulos nos três.
+--   Bloco 2 — CONFERE. Antigo 44269: POSICAO 'D' e nada mais mudado (sem cancelamento, OBS1 e OBS4 dele,
+--     item qtd 1). Novo 44270: mesmo fornecedor 234 e plano 5, OBS1 herdada do antigo, OBS2 digitada no
+--     quadro, OBS4 "Simulador web :: Pré-Pedido Nro. 44270", item 66633 filial 7 qtd 2, preços iguais
+--     (7,125056). Aparece 'C' porque foi cancelado depois, no teste do cancelamento.
+--   Os marcadores <<…>> dão ORA-00936 se ficarem no texto: troque TODOS antes de rodar.
 -- ============================================================================
 
 
