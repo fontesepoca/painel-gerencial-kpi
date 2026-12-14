@@ -1335,6 +1335,11 @@ Spec `docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md`
   mesma filial e preço: 400 com o motivo, nada exportado. Banco ocupado: 409, tente de novo.
 - **Conferido na tela (homologação, 11/12/2026):** a lista de 01 a 11/12, os itens do 44266, os dois
   temas e o número fora do período (que agora não abre itens de um pré-pedido fora da lista).
+- **Exportação de teste (homologação, 14/12/2026):** o 44266 virou a sugestão 42651 (filial 7, 66633,
+  100 un, 7,125056), com quem lançou e a data do lançamento, como a 9815; o cabeçalho foi a `E` com o
+  Gabriel e a hora. A lista da web bate com a consulta da 9815 (sp59). O pedido foi importado no WinThor.
+- **A conferir:** se quem cancela o exportado é a 220, como dizem os textos, ou a 275 (SCHEMA_BANCO,
+  dúvida 11).
 - **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 8 a 11; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os
   três endpoints. Testes: sp56 (SQL, rodada), sp57 (24), sp58 (119), sp59 (SQL, depois da exportação de
   teste).

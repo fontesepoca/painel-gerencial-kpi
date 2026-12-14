@@ -19,7 +19,14 @@
 --      SEM item) — uma sugestão órfã da própria 9815 na mesma filial, o caso das divergências 8 e 11.
 --      Nada do 44266 ainda.
 --   3. 44266 ainda L, CODFUNCEXP e DTEXP nulos: a exportação de teste não tinha sido feita.
--- 2ª rodada (depois de exportar o 44266): (a preencher)
+-- 2ª rodada (homologação, 14/12/2026, depois de o Gabriel exportar o 44266 pela página):
+--   1. 44266 passou a E; o resto igual.
+--   2. Sugestão 42651 da web: CODEDITAL 44266, filial 7, fornecedor 234, CODUSUARIOSUGESTAO 5476 (quem
+--      lançou) e DATASUGESTAO 11/12/2026 11:35:32 (o lançamento) — as mesmas regras da 42643 da 9815.
+--      Item: 66633, QTSUGERIDA 100, PCOMPRALIQSUGERIDO 7,125056 (o PRNET). Uma sugestão por filial,
+--      sem órfã (a 9815 deixou a 42644, sem item, no 44263).
+--   3. 44266 em E, CODFUNCEXP 5476, DTEXP 14/12/2026 09:34:29.
+--   O Gabriel importou o pedido a partir da sugestão 42651 no WinThor. Etapa 3 conferida.
 -- ============================================================================
 
 

@@ -1,7 +1,8 @@
 # Simulador de preço: lista de pré-pedidos e exportar para o WinThor (etapa 3 da pré-compra)
 
-**Situação:** implementada em 11/12/2026 (plano `docs/superpowers/plans/2026-12-11-simulador-exportar-pre-pedido.md`);
-falta a exportação de teste na homologação e a conferência dela pela sp59.
+**Situação:** implementada em 11/12/2026 (plano `docs/superpowers/plans/2026-12-11-simulador-exportar-pre-pedido.md`)
+e conferida em 14/12/2026: o 44266 virou a sugestão 42651, igual à regra da 9815 (sp59), e o pedido foi
+importado no WinThor. Em aberto: qual rotina cancela o exportado, 220 ou 275 (SCHEMA_BANCO, dúvida 11).
 **Etapa 3 de 4** (1. custo NET e ST de entrada · 2. gravar · **3. lista e exportar** · 4. alterar,
 cancelar e imprimir). A etapa 2 está em
 [2026-12-11-simulador-gravar-pre-pedido-design.md](2026-12-11-simulador-gravar-pre-pedido-design.md).

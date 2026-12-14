@@ -518,6 +518,14 @@ mostrou por quê, e o Gabriel corrigiu: `GRANT SELECT` em `PCTRIBUTACAO` e
 **Todas as dúvidas fechadas em 09/12/2026.** Próximo: a spec da gravação, da exportação, da
 lista, do editar e do cancelar, com estas decisões.
 
+11. **Qual rotina do WinThor cancela o pedido depois de exportado: a 220 ou a 275?** *(aberta pelo
+    Gabriel em 14/12/2026, a validar)* Os textos da exportação dizem **220**: a confirmação
+    ("Depois de exportado, só a 220 cancela o pedido", `ConfirmarExportacao.tsx`), o aviso de sugestão
+    já existente ("Confira na 220 antes de exportar de novo", `mensagemDaExportacao` em
+    `lib/prePedido.ts`, com o teste no sp57) e a divergência 11. O Gabriel acha que quem cancela é a
+    **275**. Validado, troca-se o número nesses quatro lugares, e no item 8 acima, se também valer
+    para o cancelar.
+
 Já resolvido, sem pergunta: numeração por `max+1` com nova tentativa no `ORA-00001`;
 cabeçalho e itens numa transação só, gravados no fim e não a cada célula; sem o `DELETE`
 (o pré-pedido nasce novo).
