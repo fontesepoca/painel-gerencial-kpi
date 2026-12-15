@@ -238,4 +238,16 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
 
     public Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(string codFilial, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp23 não usa.");
+
+    public Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
+        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int> fornecedores, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp23 não usa.");
+
+    public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
+        IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp23 não usa.");
+
+    public Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
+        IReadOnlyList<string> filiais, IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp23 não usa.");
 }

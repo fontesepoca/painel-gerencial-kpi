@@ -12,6 +12,7 @@ import {
   combinacoesRtc,
   deveTentarDeNovoAliquotas,
   estadoDasAliquotas,
+  lotesDeCombinacoesRtc,
   staleTimeDasAliquotas,
 } from "@/lib/simuladorPreco";
 import { linhasPorFilial, mesmaConsulta } from "@/lib/filtroSimulador";
@@ -148,11 +149,7 @@ export function useAliquotasRtc(filiais: readonly string[], linhas: ProdutoSimul
       retry: deveTentarDeNovoAliquotas,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RespostaAliquotasRtc> => {
         try {
-          return await apiClient.post<RespostaAliquotasRtc>(
-            "/api/simulador-preco/aliquotas-rtc",
-            { codFilial, combinacoes },
-            { signal },
-          );
+          return await pedirAliquotasRtc(codFilial, combinacoes, signal);
         } catch (erro) {
           if (!signal.aborted) console.error("Falha ao consultar as alíquotas da calculadora RTC.", erro);
           throw erro;
@@ -184,6 +181,63 @@ export function useAliquotasRtc(filiais: readonly string[], linhas: ProdutoSimul
     return porFilial;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a assinatura resume as consultas
   }, [assinatura]);
+}
+
+/**
+ * A chamada à calculadora da Receita: a MESMA para a página da grade (`useAliquotasRtc`) e para o
+ * Relatório Pré-Compra ({@link buscarAliquotasRtc}). Até 100 combinações (`MAX_COMBINACOES_RTC`).
+ */
+export async function pedirAliquotasRtc(
+  codFilial: string,
+  combinacoes: Array<{ ncm: string; cst: string; cClassTrib: string }>,
+  signal?: AbortSignal,
+): Promise<RespostaAliquotasRtc> {
+  return apiClient.post<RespostaAliquotasRtc>("/api/simulador-preco/aliquotas-rtc", { codFilial, combinacoes }, { signal });
+}
+
+/** As alíquotas de uma filial, para o Relatório Pré-Compra: o mapa por chave e se a calculadora respondeu. */
+export interface AliquotasDoRelatorio {
+  porChave: ReadonlyMap<string, AliquotaRtc>;
+  disponivel: boolean;
+}
+
+/**
+ * As alíquotas de TODAS as linhas do relatório (plano 2026-12-15, Task 4): por filial (o IBS
+ * municipal depende do município) e em lotes de 100 ({@link lotesDeCombinacoesRtc}). Uma filial com
+ * algum lote que falhou fica `disponivel: false` — as linhas dela saem com o motivo, e o relatório
+ * não trava. Fora do React Query: o relatório é chamado só ao imprimir, e nada fica guardado.
+ */
+export async function buscarAliquotasRtc(
+  filiais: readonly string[],
+  linhas: ProdutoSimulado[],
+  signal?: AbortSignal,
+): Promise<Record<string, AliquotasDoRelatorio>> {
+  const grupos = linhasPorFilial(linhas);
+  const porFilial: Record<string, AliquotasDoRelatorio> = {};
+  await Promise.all(
+    filiais.map(async (bruto) => {
+      const codFilial = bruto.trim();
+      const porChave = new Map<string, AliquotaRtc>();
+      let disponivel = true;
+      for (const lote of lotesDeCombinacoesRtc(grupos[codFilial] ?? [])) {
+        try {
+          const resposta = await pedirAliquotasRtc(codFilial, lote, signal);
+          if (!estadoDasAliquotas(resposta, null).disponivel) {
+            disponivel = false;
+            break;
+          }
+          for (const it of resposta.itens) porChave.set(chaveRtc(it.ncm, it.cst, it.cClassTrib), it);
+        } catch (erro) {
+          if (signal?.aborted) throw erro;
+          console.error("Falha ao consultar as alíquotas da calculadora RTC para o relatório.", erro);
+          disponivel = false;
+          break;
+        }
+      }
+      porFilial[codFilial] = { porChave: disponivel ? porChave : SEM_ALIQUOTAS, disponivel };
+    }),
+  );
+  return porFilial;
 }
 
 /** As alíquotas de UMA filial da consulta, no formato que a Reforma de cada linha lê. */

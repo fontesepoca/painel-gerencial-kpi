@@ -397,6 +397,26 @@ export function combinacoesRtc(
 }
 
 /**
+ * TODAS as combinações distintas das linhas, em lotes de {@link MAX_COMBINACOES_RTC} (o máximo por
+ * pedido à calculadora): o Relatório Pré-Compra leva todas as páginas da consulta, e não pode cortar
+ * como a página da grade. Mesma normalização e mesma ordem de {@link combinacoesRtc}.
+ */
+export function lotesDeCombinacoesRtc(
+  linhas: ReadonlyArray<Pick<ProdutoSimulado, "ncm" | "cst" | "cClassTrib">>,
+): Array<Array<{ ncm: string; cst: string; cClassTrib: string }>> {
+  const distintas = new Map<string, { ncm: string; cst: string; cClassTrib: string }>();
+  for (const l of linhas) {
+    const c = combinacaoRtcDoProduto(l);
+    if (c === null) continue;
+    distintas.set(chaveRtc(c.ncm, c.cst, c.cClassTrib), c);
+  }
+  const ordenadas = [...distintas.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v);
+  const lotes: Array<Array<{ ncm: string; cst: string; cClassTrib: string }>> = [];
+  for (let i = 0; i < ordenadas.length; i += MAX_COMBINACOES_RTC) lotes.push(ordenadas.slice(i, i + MAX_COMBINACOES_RTC));
+  return lotes;
+}
+
+/**
  * O ST que vale numa linha: o digitado no quadro, se houver; senão, o `VLST` do SQL (zero quando
  * nulo, como o `NVL` da v2). Simulação salva antes da v2 não tem `st`, e cai no do SQL.
  */

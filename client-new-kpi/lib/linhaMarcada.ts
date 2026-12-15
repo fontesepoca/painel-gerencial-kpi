@@ -76,32 +76,7 @@ export function atualizarMarcada(
   return atualizarLinha(sel, chave, valor);
 }
 
-/**
- * O contexto da Reforma de uma linha marcada, na hora de imprimir (revisão final, 07/12/2026): o
- * CENÁRIO, os parâmetros e o crédito do Simples são os de agora — os do cabeçalho da folha —; da
- * linha guardada vêm só as alíquotas da página onde ela foi vista (que já não estão carregadas).
- */
-export function contextoNaFolha(
-  guardado: ContextoReforma,
-  agora: Pick<ContextoReforma, "cenario" | "mudancas" | "creditoSimples">,
-): ContextoReforma {
-  return { ...guardado, cenario: agora.cenario, mudancas: agora.mudancas, creditoSimples: agora.creditoSimples };
-}
-
-/** As marcadas na ordem da folha, com os produtos novos à parte (eles têm o grupo deles na grade). */
-export function linhasParaImprimir(sel: ReadonlyMap<string, LinhaMarcada>): { novos: LinhaMarcada[]; consulta: LinhaMarcada[] } {
-  const todas = [...sel.values()].sort((a, b) => a.ordem - b.ordem);
-  return { novos: todas.filter((l) => l.novo), consulta: todas.filter((l) => !l.novo) };
-}
-
 /** Os pedidos das marcadas: é o que o carrinho e o rodapé dele somam. */
 export function pedidosDaSelecao(sel: ReadonlyMap<string, LinhaMarcada>): PedidoDaLinha[] {
   return [...sel.values()].flatMap((l) => (l.pedido === null ? [] : [l.pedido]));
-}
-
-/** O texto de apoio do Imprimir: o que vai sair, antes de imprimir (spec). */
-export function textoDoQueImprime(marcadas: number, linhasNaPagina: number): string {
-  if (marcadas === 1) return "Imprime a linha marcada";
-  if (marcadas > 1) return `Imprime as ${marcadas} linhas marcadas`;
-  return `Imprime esta página (${linhasNaPagina === 1 ? "1 linha" : `${linhasNaPagina} linhas`})`;
 }

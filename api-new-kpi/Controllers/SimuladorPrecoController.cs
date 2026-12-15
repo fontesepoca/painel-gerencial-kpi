@@ -73,6 +73,39 @@ public sealed class SimuladorPrecoController : ControllerBase
     }
 
     /// <summary>
+    /// O Relatório Pré-Compra (plano 2026-12-15): todas as linhas da consulta, com os mesmos
+    /// filtros, mais os campos da 9815 que a grade não tem. Só leitura; chamado só ao imprimir.
+    /// </summary>
+    [HttpPost("relatorio")]
+    public async Task<IActionResult> Relatorio(
+        [FromBody] SimuladorPrecoFiltroDto filtro,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // A matrícula vem do token assinado, como na consulta: ela decide o que a PCLIB libera.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _servico.GerarRelatorioAsync(filtro, matricula, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<RelatorioPreCompraDto>.Ok(
+            resultado.Valor! with { Base = BaseDto.De(_baseAtual.Base) }));
+    }
+
+    /// <summary>
     /// As filiais em que o comprador logado tem região vinculada na TAB_REG_PR_FILIAL, e qual
     /// (spec 2026-11-25-simulador-regiao-pelo-vinculo-do-comprador). A tela oferece só estas.
     /// </summary>

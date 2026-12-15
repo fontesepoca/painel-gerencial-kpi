@@ -320,6 +320,62 @@ export interface ConsultaSimulador {
   base: { id: string; rotulo: string } | null;
 }
 
+/**
+ * Os campos do "9815 - Relatório Pré-Compra" que a grade não tem, de UMA linha (produto × filial).
+ * Espelho do `ExtraDaLinhaDto` (plano 2026-12-15). `pendente` = "P:", `transito` = "Tr:",
+ * `repos` = TEMREPOS, `icms` = CHAVENATURAL, `prVenda`/`margem` = PV/MC da 9815 (sp65).
+ */
+export interface ExtraDaLinha {
+  codFilial: string;
+  codProd: number;
+  pesoBruto: number;
+  qtUnitCx: number;
+  qtTotPal: number | null;
+  alturaPal: number | null;
+  lastroPal: number | null;
+  capacidadePicking: number;
+  repos: number | null;
+  pisCofins: string;
+  icms: string | null;
+  percCkt: number | null;
+  /** O "Cla" da 9815: `NVL(PF.CLASSE, P.CLASSE)` — não é a curva ABC (`classeVenda`) da grade. */
+  classe: string | null;
+  valorUltEnt: number;
+  qtUltEnt: number | null;
+  /** ISO, como o .NET serializa `DateTime`. */
+  dtUltEnt: string | null;
+  custoFin: number;
+  pendente: number;
+  transito: number;
+  qtAvaria: number;
+  qtFuro: number;
+  qtVencido: number;
+  prVenda: number | null;
+  margem: number | null;
+  precoSugFornec: number | null;
+  prConcorrente: number | null;
+}
+
+/** O cabeçalho de um fornecedor no relatório (espelho do `FornecedorDoRelatorioDto`). */
+export interface FornecedorDoRelatorio {
+  codFornec: number;
+  fornecedor: string;
+  contato: string | null;
+  telRep: string | null;
+  telFab: string | null;
+  prazoPagamento: string | null;
+}
+
+/** A resposta de `POST /api/simulador-preco/relatorio` (espelho do `RelatorioPreCompraDto`). */
+export interface RelatorioPreCompra {
+  /** TODAS as linhas da consulta, de todas as páginas, com os filtros da tela. */
+  linhas: ProdutoSimulado[];
+  regioes: RegiaoDaFilial[];
+  extras: ExtraDaLinha[];
+  fornecedores: FornecedorDoRelatorio[];
+  base: { id: string; rotulo: string } | null;
+}
+
 /** Uma filial em que o comprador tem região vinculada (`GET /api/simulador-preco/vinculos`). */
 export interface VinculoDeRegiao {
   codFilial: string;

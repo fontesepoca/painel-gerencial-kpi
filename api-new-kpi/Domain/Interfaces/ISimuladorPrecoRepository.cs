@@ -42,6 +42,22 @@ public interface ISimuladorPrecoRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Os campos do Relatório Pré-Compra que a grade não tem, dos <paramref name="produtos"/> da
+    /// grade nas filiais dos pares (plano 2026-12-15). Só leitura. Os lotes que cabem num bind são
+    /// assunto do repositório.
+    /// </summary>
+    Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
+        IReadOnlyList<FilialRegiao> pares,
+        IReadOnlyList<int> fornecedores,
+        IReadOnlyList<decimal> produtos,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>O cabeçalho de cada fornecedor no Relatório Pré-Compra. Só leitura.</summary>
+    Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
+        IReadOnlyList<int> fornecedores,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// O município (código IBGE e UF) da filial, pela ligação nome + UF da <c>PCFILIAL</c> com a
     /// <c>PCCIDADE</c> (D11, sp20). Devolve todas as linhas que casarem: nenhuma ou mais de uma é
     /// o serviço que recusa, com a mensagem da spec.

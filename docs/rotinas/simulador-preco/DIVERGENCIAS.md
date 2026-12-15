@@ -24,6 +24,7 @@ não estiver aqui é defeito, não escolha.
 | [9](#9-a-exportação-trava-o-pré-pedido--11122026) | Trava e posição conferida na exportação | nada; impede a exportação dupla | — | spec da etapa 3, 11/12/2026 (D12) |
 | [10](#10-número-da-sugestão-com-nova-tentativa--11122026) | `ORA-00001` no número da sugestão | nada | — | spec da etapa 3, 11/12/2026 (D13) |
 | [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
+| [16](#16-a-venda-do-mês-vem-do-pcest--15122026) | Venda do mês e GMês no Relatório Pré-Compra | só o papel (a grade já usava o `PCEST`) | 66632 F27 setembro: 59 na 9815, 20 aqui (homologação) | Gabriel, 15/12/2026 |
 
 ---
 
@@ -252,3 +253,26 @@ vinculada (D17), com bonificação, frete ou despesas gravados pela 9815, `TIPOC
 cancelar e gravar de novo. Cancelar continua valendo (D13).
 
 **Efeito no WinThor:** nenhum: o novo nasceria sem esses itens ou valores.
+
+---
+
+## 16. A venda do mês vem do PCEST — 15/12/2026
+
+**A 9815:** soma a `tab_ger_dm_fat_prod` por mês da data (`CONDVENDA IN (1,3,5,6,8)`), descontando a
+devolução (`qde − qde_dev`) e filtrando `cod_comprador` = o comprador da sessão. GMês =
+`round((mês−1 + mês−2 + mês−3) / 3, 2)`. As colunas levam o nome do mês da data.
+
+**O simulador:** a grade e o Relatório Pré-Compra leem `PCEST.QTVENDMES` (mês atual) a
+`QTVENDMES3`, que o próprio Winthor mantém; GMês = média de `QTVENDMES1..3`. No papel as colunas
+são "Atual" e o nome dos três meses anteriores à emissão (Gabriel, 15/12/2026). Os nomes supõem que o
+Winthor virou o mês do `PCEST` no dia 1; numa base que não virou (a homologação), não batem.
+
+**Medido (sp68, homologação, 66632):** a homologação é uma cópia que parou em outubro — o data mart
+não tem novembro nem dezembro, e o mês atual do `PCEST` é outubro (F24 30 e F27 42, iguais ao
+outubro do data mart). Setembro difere: data mart 102 / 46 / 59 (F7 / F24 / F27) × `PCEST` 48 / 40 / 20.
+O filtro do comprador não pesou (um só comprador). A medir em produção.
+
+**Por que fica assim:** o papel segue a grade (regra do Gabriel de 15/12/2026: nossos cálculos têm
+prioridade), e a tela e o papel nunca divergem entre si.
+
+**Efeito no WinThor:** nenhum: é leitura, só na tela e no papel.

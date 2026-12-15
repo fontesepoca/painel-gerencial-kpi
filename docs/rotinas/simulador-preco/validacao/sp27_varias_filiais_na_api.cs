@@ -113,6 +113,41 @@ Console.WriteLine("C — fora de linha (02/12/2026): o pedido sem o campo é \"N
     Conferir("sem o campo: não inclui; com true: inclui", repo.Inclusoes.SequenceEqual([false, true]));
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("D — o Relatório Pré-Compra (15/12/2026): todas as páginas, o teto e os lotes de produtos");
+{
+    var (s, repo) = Montar();
+    repo.ProdutosDoRelatorio = 250;
+    var r = await s.GerarRelatorioAsync(F(["7"]), Matricula);
+    Conferir("250 produtos: Ok, com as 250 linhas", r.Sucesso && r.Valor!.Linhas.Count == 250);
+    Conferir("leu as 3 páginas da grade (100 por página)", repo.Pedidos.Count == 3);
+    Conferir("o SQL da 9815 recebe só os produtos da grade (e não o fornecedor inteiro), uma vez",
+        repo.PedidosDeExtras.Count == 1
+        && repo.PedidosDeExtras[0].Order().SequenceEqual(Enumerable.Range(100001, 250).Select(i => (decimal)i)));
+    Conferir("os extras voltam ligados às linhas (o que a grade não trouxe sai)", r.Valor!.Extras.Count == 250);
+
+    var (s2, _) = Montar();
+    var mil = await s2.GerarRelatorioAsync(F(["7"]), Matricula);
+    Conferir("sem produtos na grade: nem vai ao SQL da 9815", mil.Sucesso && mil.Valor!.Extras.Count == 0);
+
+    // Os lotes do bind de texto (o repositório usa esta função).
+    var milCodigos = Enumerable.Range(0, 1000).Select(i => 9_000_000m + i).ToList();
+    var lotes = RelatorioPreCompraQueries.LotesDeProdutos([.. milCodigos, .. milCodigos.Take(5)]);
+    Conferir("1000 códigos de 7 dígitos: mais de um lote, cada um até 4000 e entre vírgulas",
+        lotes.Count > 1 && lotes.All(l => l.Length <= RelatorioPreCompraQueries.TamanhoDoLoteDeProdutos && l.StartsWith(',') && l.EndsWith(',')));
+    Conferir("nenhum código partido nem repetido entre os lotes",
+        lotes.SelectMany(l => l.Split(',', StringSplitOptions.RemoveEmptyEntries)).Select(decimal.Parse).SequenceEqual(milCodigos));
+    Conferir("lista vazia: nenhum lote", RelatorioPreCompraQueries.LotesDeProdutos([]).Count == 0);
+
+    var (s3, repo3) = Montar();
+    repo3.ProdutosDoRelatorio = 1001;
+    var demais = await s3.GerarRelatorioAsync(F(["7"]), Matricula);
+    Conferir("1001 produtos: \"Mais de 1000 produtos: filtre a consulta para imprimir.\"",
+        demais.Erro == "Mais de 1000 produtos: filtre a consulta para imprimir.");
+    Conferir("a recusa vem na 1ª página, sem o SQL da 9815 nem o dos fornecedores",
+        repo3.Pedidos.Count == 1 && repo3.PedidosDeExtras.Count == 0 && repo3.LeiturasDeFornecedores == 0);
+}
+
 Console.WriteLine();
 Console.WriteLine(falhas == 0 ? "sp27 (API): todas as conferências passaram." : $"sp27 (API): {falhas} FALHA(S).");
 return falhas == 0 ? 0 : 1;
@@ -132,14 +167,49 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
         return Task.FromResult(vinculos);
     }
 
+    /// <summary>Com valor, a consulta pagina de verdade: N produtos (códigos 100001…) na filial 7.</summary>
+    public int ProdutosDoRelatorio { get; set; }
+    public List<IReadOnlyList<decimal>> PedidosDeExtras { get; } = [];
+    public int LeiturasDeFornecedores { get; private set; }
+
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
         string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
     {
         Pedidos.Add(pares);
         Inclusoes.Add(incluirForaDeLinha);
+        if (ProdutosDoRelatorio > 0)
+        {
+            var de = (pagina - 1) * produtosPorPagina;
+            var itens = Enumerable.Range(de + 1, Math.Max(0, Math.Min(produtosPorPagina, ProdutosDoRelatorio - de)))
+                .Select(i => new ProdutoSimulado { CodFilial = "7", CodProd = 100000 + i, CodFornec = 815 })
+                .ToList();
+            return Task.FromResult<(IReadOnlyList<ProdutoSimulado>, int, int)>((itens, ProdutosDoRelatorio, ProdutosDoRelatorio));
+        }
         return Task.FromResult<(IReadOnlyList<ProdutoSimulado>, int, int)>(([], Produtos, Linhas));
     }
+
+    public Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
+        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int> fornecedores, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default)
+    {
+        PedidosDeExtras.Add(produtos);
+        // Mais um produto que a grade não trouxe: o serviço tem de descartá-lo.
+        IReadOnlyList<ExtraDoRelatorio> extras = produtos.Append(999999m)
+            .Select(c => new ExtraDoRelatorio { CodFilial = "7", CodProd = c })
+            .ToList();
+        return Task.FromResult(extras);
+    }
+
+    public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
+        IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default)
+    {
+        LeiturasDeFornecedores++;
+        return Task.FromResult<IReadOnlyList<FornecedorDoRelatorio>>([]);
+    }
+
+    public Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
+        IReadOnlyList<string> filiais, IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp27 não usa.");
 
     public Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(string codFilial, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp27 não usa.");

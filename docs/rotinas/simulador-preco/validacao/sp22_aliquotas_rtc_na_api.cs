@@ -549,6 +549,18 @@ sealed class RepositorioFalso(IReadOnlyList<MunicipioDaFilial> municipios) : ISi
         if (Erro is not null) return Task.FromException<IReadOnlyList<MunicipioDaFilial>>(Erro);
         return Task.FromResult(municipios);
     }
+    public Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
+        IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int> fornecedores, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp22 não usa.");
+
+    public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
+        IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp22 não usa.");
+
+    public Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
+        IReadOnlyList<string> filiais, IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp22 não usa.");
+
 
     public Task<IReadOnlyList<VinculoDeRegiao>> ObterVinculosDeRegiaoAsync(int matricula, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
