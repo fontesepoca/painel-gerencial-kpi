@@ -137,5 +137,21 @@ eq(alteracaoMudou(carregado, carregado, true), true, "quadro mexido");
   eq(pagina.includes("}, [alteracaoNaoGravada]);") && pagina.includes("if (!alteracaoNaoGravada) return;"), true, "o aviso (link e beforeunload) usa carrinho OU grade");
 }
 
+// ── 9. O F5 pede o aviso do jeito que o Chrome mostra (Gabriel, 15/12/2026: "Atualizando a página ele só
+//       deu reload"). Só preventDefault() com returnValue "" não abria a janela no Chrome dele; com um
+//       texto não vazio, abriu. Os dois avisos do simulador usam a mesma função. ──
+{
+  const { readFileSync } = await import("node:fs");
+  const { pedirAvisoDeSaida } = await import("@/lib/avisoDeSaida.ts");
+  const evento = { prevenido: false, returnValue: undefined, preventDefault() { this.prevenido = true; } };
+  const volta = pedirAvisoDeSaida(evento);
+  eq(evento.prevenido, true, "chama o preventDefault (o jeito do padrão)");
+  eq(typeof evento.returnValue === "string" && evento.returnValue.length > 0, true, "põe um texto NÃO vazio no returnValue (o jeito antigo)");
+  eq(volta, evento.returnValue, "devolve o mesmo texto (o onbeforeunload antigo lê o retorno)");
+  const pagina = readFileSync(new URL("../../../../client-new-kpi/app/simulador-preco/page.tsx", import.meta.url), "utf8");
+  eq(pagina.includes('e.returnValue = ""'), false, "nenhum aviso da página põe returnValue vazio");
+  eq(pagina.split('addEventListener("beforeunload", pedirAvisoDeSaida)').length - 1, 2, "os dois avisos (alteração e simulação) usam pedirAvisoDeSaida");
+}
+
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);
 process.exit(falhas ? 1 : 0);

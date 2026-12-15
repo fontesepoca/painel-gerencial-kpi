@@ -1,7 +1,7 @@
 # Simulador de preço: alterar e cancelar o pré-pedido (etapa 4 da pré-compra)
 
 **Situação:** aprovada pelo Gabriel em 14/12/2026; implementada em 14/12/2026; conferida na tela
-e em homologação em 14/12/2026 (sp63 confere). Em aberto: o F5 num navegador comum. (Aviso de sair pela grade e faixa no tema claro conferidos na tela
+e em homologação em 14/12/2026 (sp63 confere). Nada em aberto: o F5 no Chrome conferido em 15/12, depois da correção (só recarregava: returnValue vazio). (Aviso de sair pela grade e faixa no tema claro conferidos na tela
 em 14/12, no 44262, sem gravar. Blocos 3 e 4 da sp60 rodados em 14/12: 69 de 15.877 Liberados
 impedidos; o SQL dos impedimentos confere.)
 **Etapa 4 de 5** (1. custo NET e ST de entrada · 2. gravar · 3. lista e exportar · **4. alterar e

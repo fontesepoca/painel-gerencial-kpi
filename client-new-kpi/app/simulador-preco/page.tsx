@@ -86,6 +86,7 @@ import {
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
+import { pedirAvisoDeSaida } from "@/lib/avisoDeSaida";
 import { gradeDaAlteracaoMudou } from "@/lib/alteracaoDoPrePedido";
 import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { camposEfetivosDaConsulta, trocarTotais } from "@/lib/totaisDaNegociacao";
@@ -510,10 +511,6 @@ function Simulador() {
   // abre o nosso quadro. Na fase de CAPTURA: o clique é visto antes de o React o entregar ao link.
   useEffect(() => {
     if (!alteracaoNaoGravada) return;
-    const avisar = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
     const conferirLink = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element | null)?.closest?.("a[href]");
@@ -525,10 +522,10 @@ function Simulador() {
       e.stopPropagation();
       setSaindo({ tipo: "sair", destino: destino.pathname + destino.search + destino.hash });
     };
-    window.addEventListener("beforeunload", avisar);
+    window.addEventListener("beforeunload", pedirAvisoDeSaida);
     document.addEventListener("click", conferirLink, true);
     return () => {
-      window.removeEventListener("beforeunload", avisar);
+      window.removeEventListener("beforeunload", pedirAvisoDeSaida);
       document.removeEventListener("click", conferirLink, true);
     };
   }, [alteracaoNaoGravada]);
@@ -563,10 +560,6 @@ function Simulador() {
   // Na alteração do pré-pedido, quem pergunta é o efeito dela (D12): nada aqui é salvo.
   useEffect(() => {
     if (pendencias === 0 || modoAlteracao) return;
-    const avisar = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
     // Ir a outra tela pela barra lateral não recarrega a página (é um `next/link`): o
     // `beforeunload` não dispara, e o rascunho sumiria calado (revisão de 24/11/2026). Na fase de
     // CAPTURA do documento, o clique é visto antes de o React o entregar ao link.
@@ -582,10 +575,10 @@ function Simulador() {
         e.stopPropagation();
       }
     };
-    window.addEventListener("beforeunload", avisar);
+    window.addEventListener("beforeunload", pedirAvisoDeSaida);
     document.addEventListener("click", conferirLink, true);
     return () => {
-      window.removeEventListener("beforeunload", avisar);
+      window.removeEventListener("beforeunload", pedirAvisoDeSaida);
       document.removeEventListener("click", conferirLink, true);
     };
   }, [pendencias, modoAlteracao]);

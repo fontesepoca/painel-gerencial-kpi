@@ -1371,7 +1371,11 @@ Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-de
   alteração (o painel do app não mostra o aviso do navegador; conferir num navegador comum). Conferidos na
   tela em 14/12/2026, sem gravar (o Liberado 44262 da 9815 aberto em alteração e largado sem Salvar): o
   aviso de sair com uma qtd. digitada só na grade aparece; desfeita a qtd., sai sem aviso; a faixa da
-  alteração no tema claro, legível. Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
+  alteração no tema claro, legível. **F5 no Chrome (15/12/2026):** só recarregava. A página pedia o
+  aviso (preventDefault com returnValue vazio), mas o Chrome do Gabriel só abre a janela com um texto
+  não vazio. Os dois avisos do simulador (alteração e simulação não salva) passaram a usar
+  `pedirAvisoDeSaida` (lib/avisoDeSaida.ts), que faz os dois jeitos; sp61 bloco 9. Conferido pelo Gabriel no
+  Chrome em 15/12/2026: o F5 com qtd. digitada na grade abre "Recarregar site?". Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
   69 (0,43%) ficariam impedidos de alterar, e o SQL dos impedimentos confere no 44266.
 
 ## Alíquotas de CBS e IBS na grade, e só em Parâmetros (14/12/2026)
