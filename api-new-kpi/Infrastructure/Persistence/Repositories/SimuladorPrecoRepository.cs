@@ -141,6 +141,74 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
             : (itens, (int)itens[0].TotalProdutos, (int)itens[0].TotalLinhas);
     }
 
+    /// <summary>
+    /// O SQL dos campos da 9815 roda por todos os produtos dos fornecedores nas filiais, sem
+    /// paginação: mais folga que a página da grade.
+    /// </summary>
+    private const int TempoLimiteDoRelatorio = 120;
+
+    public async Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
+        IReadOnlyList<FilialRegiao> pares,
+        IReadOnlyList<int> fornecedores,
+        IReadOnlyList<decimal> produtos,
+        CancellationToken cancellationToken = default)
+    {
+        if (pares.Count == 0 || fornecedores.Count == 0 || produtos.Count == 0)
+        {
+            return [];
+        }
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        // Um SELECT por lote de produtos (",123,456,", até 4000 caracteres: o limite do bind de
+        // texto). Até 1000 produtos dão poucos lotes, na mesma conexão.
+        var lidos = new List<ExtraDoRelatorio>();
+        foreach (var lote in RelatorioPreCompraQueries.LotesDeProdutos(produtos))
+        {
+            // A ORDEM DOS Add É A ORDEM DOS :placeholders NO TEXTO (a sp66 confere): os dois :pares
+            // do SELECT interno, depois :filiais, :fornecedores e :produtos do WHERE. Texto tipado.
+            var parametros = new DynamicParameters();
+            parametros.Add("pares1", ParesFilialRegiao.Pares(pares), DbType.String);
+            parametros.Add("pares2", ParesFilialRegiao.Pares(pares), DbType.String);
+            parametros.Add("filiais", ParesFilialRegiao.Filiais(pares), DbType.String);
+            parametros.Add("fornecedores", string.Join(",", fornecedores), DbType.String);
+            parametros.Add("produtos", lote, DbType.String);
+
+            lidos.AddRange(await conexao.QueryAsync<ExtraDoRelatorio>(
+                new CommandDefinition(
+                    RelatorioPreCompraQueries.Extras,
+                    parametros,
+                    commandTimeout: TempoLimiteDoRelatorio,
+                    cancellationToken: cancellationToken)));
+        }
+
+        return lidos;
+    }
+
+    public async Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
+        IReadOnlyList<int> fornecedores,
+        CancellationToken cancellationToken = default)
+    {
+        if (fornecedores.Count == 0)
+        {
+            return [];
+        }
+
+        var parametros = new DynamicParameters();
+        parametros.Add("fornecedores", string.Join(",", fornecedores), DbType.String);
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var linhas = await conexao.QueryAsync<FornecedorDoRelatorio>(
+            new CommandDefinition(
+                RelatorioPreCompraQueries.Fornecedores,
+                parametros,
+                commandTimeout: TempoLimiteSegundos,
+                cancellationToken: cancellationToken));
+
+        return linhas.ToList();
+    }
+
     public async Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(
         string codFilial,
         CancellationToken cancellationToken = default)

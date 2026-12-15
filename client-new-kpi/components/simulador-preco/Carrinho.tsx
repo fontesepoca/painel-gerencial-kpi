@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import Link from "next/link";
 import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
 import { cn } from "@/lib/cn";
 import {
@@ -21,6 +22,8 @@ import {
 import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
+import { fornecedoresDoCarrinho, linkDaLista, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
 
 /**
  * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
@@ -44,10 +47,13 @@ const TD_NUM = cn(TD, "tabular text-right");
 
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 const reais = (v: number) => `R$ ${formatarValor(v)}`;
-/** O % ao lado dos totais (04/12/2026): uma casa, "7,5%". Sem base, vazio. */
-const pct = (parte: number, base: number) => {
+/**
+ * O % ao lado dos totais (04/12/2026): uma casa, "7,5%". Sem base, vazio. O ST de entrada usa duas
+ * (Gabriel, 10/12/2026), para bater com a alíquota da grade e do quadro: 27,68%, não 27,7%.
+ */
+const pct = (parte: number, base: number, casas: 1 | 2 = 1) => {
   const p = percentualDe(parte, base);
-  return p === null ? "" : `${formatarPercentual(p, 1)}%`;
+  return p === null ? "" : `${formatarPercentual(p, casas)}%`;
 };
 
 export function Carrinho({
@@ -55,16 +61,37 @@ export function Carrinho({
   onMudar,
   onFechar,
   onEmitir,
+  sessao,
+  alteracao,
 }: {
   carrinho: DadosDoCarrinho;
   onMudar: (mudanca: (atual: DadosDoCarrinho) => DadosDoCarrinho) => void;
   onFechar: () => void;
   onEmitir: () => void;
+  /** A base da sessão e se ela grava o pré-pedido (spec 2026-12-11, D17). Nulo enquanto a sessão carrega. */
+  sessao: { base: { id: string; rotulo: string } } | null;
+  /**
+   * O carrinho da ALTERAÇÃO do pré-pedido `numero` (etapa 4, spec 2026-12-14, 6.2): um fornecedor só,
+   * o botão diz "Gravar alteração do N", e o quadro de gravar vem com o plano e as observações dele.
+   */
+  alteracao?: {
+    numero: number;
+    codFornec: number;
+    codPlPag: number;
+    obs: string[];
+    onGravada: (r: { codPrePedido: number; posicao: string }) => void;
+    onQuadroMexido: () => void;
+  };
 }) {
   // A data das condições padrão (validade até o fim do mês): a da abertura da tela.
   const [agora] = useState(() => new Date());
   const termos = agruparEmTermos(carrinho, agora);
   const resumo = resumoDoCarrinho(carrinho);
+  // O pré-pedido é por FORNECEDOR, juntando os termos dele (D1): um botão por fornecedor.
+  const fornecedores = fornecedoresDoCarrinho(carrinho);
+  const [gravando, setGravando] = useState<FornecedorDoCarrinho | null>(null);
+  // O texto do aviso e o link para o pré-pedido na lista (etapa 3: "Ver na lista de pré-pedidos").
+  const [gravado, setGravado] = useState<{ texto: string; link: string } | null>(null);
 
   // Esc fecha — menos com um diálogo ou menu aberto por cima (a mesma guarda da Tela cheia).
   useEffect(() => {
@@ -101,7 +128,7 @@ export function Carrinho({
             - Cabeçalho: o título à esquerda e o "Voltar à simulação" à direita, na mesma linha, a mais
               alta do painel (a saída no canto de sempre); embaixo, o resumo e os controles de exibição.
             - Rodapé: o que fecha a compra fica sempre à vista, por maior que seja a lista — o "Total a
-              pagar" (com impostos) e o "Emitir pedido" à direita, onde termina a leitura; o "Esvaziar",
+              pagar" (com impostos) e o "Emitir termo" à direita, onde termina a leitura; o "Esvaziar",
               que apaga, longe dele, à esquerda. */}
         <header className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
           <div className="flex items-center justify-between gap-3">
@@ -109,7 +136,7 @@ export function Carrinho({
               <span aria-hidden>🛒</span> Carrinho da pré-compra
             </h2>
             {/* Ênfase (Gabriel, 03/12/2026): contorno azul de 2px, fundo azulado e texto azul — chama a
-                atenção sem disputar com o "Emitir pedido", que é o único azul cheio. */}
+                atenção sem disputar com o "Emitir termo", que é o único azul cheio. */}
             <button
               type="button"
               onClick={onFechar}
@@ -136,6 +163,19 @@ export function Carrinho({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {gravado && (
+            <p role="status" className="mb-4 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-3 py-2">
+              <span className="flex-1">
+                {gravado.texto}{" "}
+                <Link href={gravado.link} className="font-semibold underline underline-offset-4">
+                  Ver na lista de pré-pedidos
+                </Link>
+              </span>
+              <button type="button" onClick={() => setGravado(null)} className={cn(FOCO, "text-[var(--text-secondary)] hover:text-[var(--text-primary)]")} title="Fechar o aviso">
+                ✕
+              </button>
+            </p>
+          )}
           {termos.length === 0 ? (
             <div className="mx-auto mt-16 max-w-xl rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
               <p className="text-[var(--text-primary)]">O carrinho está vazio.</p>
@@ -145,6 +185,17 @@ export function Carrinho({
             </div>
           ) : (
             <div className="flex flex-col gap-4">
+              {sessao && fornecedores.length > 0 && (
+                <FaixaDePrePedidos
+                  fornecedores={fornecedores}
+                  sessao={sessao}
+                  alteracao={alteracao}
+                  onGravar={(f) => {
+                    setGravado(null);
+                    setGravando(f);
+                  }}
+                />
+              )}
               {termos.map((t) => (
                 <BlocoDoTermo
                   key={t.chave}
@@ -198,8 +249,15 @@ export function Carrinho({
             <button
               type="button"
               onClick={onEmitir}
-              disabled={resumo.itens === 0}
-              title={resumo.itens === 0 ? "O carrinho está vazio" : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"}
+              // Na alteração, o termo (outra aba) leria o carrinho normal do navegador, não este.
+              disabled={resumo.itens === 0 || alteracao !== undefined}
+              title={
+                alteracao
+                  ? "Na alteração, o termo não sai daqui: grave a alteração e emita o termo pelo carrinho normal"
+                  : resumo.itens === 0
+                    ? "O carrinho está vazio"
+                    : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"
+              }
               className={cn(
                 FOCO,
                 "inline-flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white",
@@ -210,12 +268,93 @@ export function Carrinho({
               <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
                 <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
               </svg>
-              Emitir pedido
+              Emitir termo
             </button>
           </div>
         </footer>
       </div>
+      {gravando && sessao && (
+        <QuadroPrePedido
+          fornecedor={gravando}
+          base={sessao.base}
+          onFechar={() => setGravando(null)}
+          alteracao={
+            alteracao && { numero: alteracao.numero, codPlPag: alteracao.codPlPag, obs: alteracao.obs, onMexido: alteracao.onQuadroMexido }
+          }
+          onGravado={(numero, posicao) => {
+            if (alteracao) {
+              // O carrinho da alteração é descartado por quem o abriu; o carrinho normal não muda.
+              setGravando(null);
+              alteracao.onGravada({ codPrePedido: numero, posicao });
+              return;
+            }
+            const codFornec = gravando.codFornec;
+            // D14: os itens do fornecedor gravado saem do carrinho, com as condições dos termos dele.
+            onMudar((c) => semOFornecedor(c, codFornec));
+            setGravando(null);
+            setGravado({
+              texto:
+                posicao === "A"
+                  ? `Pré-pedido ${numero} gravado em análise; liberar exige o controle 30.`
+                  : `Pré-pedido ${numero} gravado na ${sessao.base.rotulo}.`,
+              link: linkDaLista(numero, new Date()),
+            });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * Um botão "Gravar pré-pedido · <base>" por fornecedor (spec 2026-12-11, seção 6). Bloqueado, com o
+ * motivo na dica, quando a base não grava (D17) ou o fornecedor tem item que não pode ir (D2).
+ */
+function FaixaDePrePedidos({
+  fornecedores,
+  sessao,
+  onGravar,
+  alteracao,
+}: {
+  fornecedores: FornecedorDoCarrinho[];
+  sessao: { base: { id: string; rotulo: string } };
+  alteracao?: { numero: number; codFornec: number };
+  onGravar: (f: FornecedorDoCarrinho) => void;
+}) {
+  return (
+    <section aria-label="Pré-pedidos" className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
+      <h3 className="mb-2 font-semibold">Pré-pedidos</h3>
+      <ul className="flex flex-col gap-2">
+        {fornecedores.map((f) => {
+          const motivo =
+            alteracao && f.codFornec !== alteracao.codFornec
+              ? `A alteração do ${alteracao.numero} só grava o fornecedor ${alteracao.codFornec}: tire os itens deste.`
+              : motivoDeBloqueio(f.itens);
+          const filiais = new Set(f.itens.map((i) => i.codFilial)).size;
+          return (
+            <li key={f.codFornec} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="min-w-0 flex-1">
+                {f.codFornec} · {f.fornecedor}
+                <span className="tabular text-[var(--text-secondary)]">
+                  {" "}
+                  — {f.itens.length === 1 ? "1 item" : `${f.itens.length} itens`}
+                  {filiais > 1 ? ` em ${filiais} filiais` : ""}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onGravar(f)}
+                disabled={motivo !== null}
+                title={motivo ?? "Confere com o banco de hoje e grava um pré-pedido com todos os itens deste fornecedor"}
+                className={BOTAO}
+              >
+                {alteracao && f.codFornec === alteracao.codFornec ? `Gravar alteração do ${alteracao.numero}` : rotuloDoBotao(sessao.base)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -369,7 +508,10 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
   return (
     <dl className="mt-3 ml-auto grid w-fit grid-cols-[auto_auto_auto] gap-x-6 gap-y-1">
       {parcela("Total bruto", totais.totalBruto)}
-      {parcela("+ ST", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
+      {/* Os dois STs (spec 2026-12-10). O de ENTRADA já está no custo de compra, logo no bruto: aparece
+          para ser conferido, sem somar de novo. O de SAÍDA soma, como antes. */}
+      {parcela("ST entrada (no custo)", totais.totalStEntrada, pct(totais.totalStEntrada, totais.totalBruto, 2))}
+      {parcela("+ ST saída", totais.totalSt, pct(totais.totalSt, totais.totalBruto))}
       {parcela("+ IPI", totais.totalIpi, pct(totais.totalIpi, totais.totalBruto))}
       <div className={cn(LINHA, "mt-1 border-t-2 border-[var(--primary)] pt-1.5")}>
         <dt className="font-semibold">Total a pagar</dt>
@@ -427,7 +569,7 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
       {aberto && (
         <div id={idDoDetalhe} role="group" aria-label="Cada imposto do termo" className={cn(LINHA, "ml-1.5 border-l-2 border-[var(--border-strong)] pl-2.5 gap-y-1")}>
           {grupo("Somam ao preço")}
-          {imposto("ST", imp.st)}
+          {imposto("ST saída", imp.st)}
           {imposto("IPI", imp.ipi)}
           {grupo("Já estão no preço")}
           {imposto("ICMS", imp.icms)}

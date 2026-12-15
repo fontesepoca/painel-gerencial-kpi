@@ -181,9 +181,12 @@ const entradaCongelada = {
     codFilial: "7", codProd: 65118, descricao: "CD COLGATE", ncm: "33061000", cst: "200", cClassTrib: "200035",
     codFornec: 815, fornecedor: "COLGATE", simplesNacional: "S",
     percIpi: null, percIcmsEnt: 25, percBaseRedEnt: null, perPisEnt: 1.65, perCofinsEnt: 7.6, percFreteFobEnt: null,
+    percIva: 50, percAliqInt: 18, percAliqExt: null,
   },
   campos: { qtdComprada: 1000, qtdBonificada: 50, verbaPct: 2, baseVerba: "NET" },
   linha: { vlUltPCompra: 7.2205, vlIpi: 0, vlSt: 1.5976 },
+  // O NET e o ST de entrada que a linha mostra (spec 2026-12-10).
+  compra: { net: 5.271, stEntrada: 1.9495 },
   // O comprador editou o ICMS de entrada (25 → 7) e o frete FOB (0 → 2) no quadro.
   percentuais: { percIpi: null, percIcmsEnt: 7, percBaseRedEnt: null, perPis: 1.65, perCofins: 7.6, percFreteFob: 2 },
   reforma: {
@@ -201,6 +204,9 @@ const entradaCongelada = {
 };
 const congelado = congelarItem(entradaCongelada);
 eq(congelado.custoCompra, 7.2205, "custo de compra: o efetivo da linha");
+eq([congelado.custoSemSt, congelado.vlStEntrada, congelado.percIva, congelado.percAliqInt, congelado.percAliqExt],
+  [5.271, 1.9495, 50, 18, 0], "o NET, o ST de entrada e a figura da última entrada (nulo vira zero), 10/12/2026");
+eq(congelado.vlSt, 1.5976, "o vlSt continua sendo o ST de saída da linha");
 eq([congelado.qtdComprada, congelado.qtdBonificada, congelado.bonifGeraCredito], [1000, 50, false], "quantidades e bonificação");
 eq([congelado.verbaPct, congelado.baseVerba, congelado.verbaFixa, congelado.verbaUnit], [2, "NET", 0, 0.102422], "verba");
 eq([congelado.percIpi, congelado.percBaseRedEnt], [0, 0], "nulos viram zero");
@@ -231,6 +237,7 @@ const entradaDaFilial = {
     percIpi: 0, percIcmsEnt: 18, percBaseRedEnt: 0, perPisEnt: 1.65, perCofinsEnt: 7.6, percFreteFobEnt: 0,
   },
   linha: { vlUltPCompra: 7.2205, vlIpi: 0, vlSt: 0 },
+  compra: { net: 7.2205, stEntrada: 0 },
   percentuais: { percIpi: 0, percIcmsEnt: 18, percBaseRedEnt: 0, perPis: 1.65, perCofins: 7.6, percFreteFob: 0 },
   reforma: {
     caso: "calculado",

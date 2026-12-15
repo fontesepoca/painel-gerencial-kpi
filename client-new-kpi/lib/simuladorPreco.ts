@@ -12,6 +12,7 @@ import {
   somar,
   subtrair,
 } from "@/lib/decimalExato";
+import { compraDaLinha } from "@/lib/stEntrada";
 import type {
   AjusteDaLinha,
   CamposDaReforma,
@@ -82,6 +83,11 @@ export interface LinhaCalculada {
   prFuturo: number | null;
   /** `PRECOFINAL` (v2): o preço futuro mais o ST, num `ROUND` só. Nulo junto com o preço futuro. */
   prFinal: number | null;
+  /**
+   * A base do IPI quando não é o preço: o NET digitado (D19). Ausente no caso comum, em que o IPI é
+   * sobre o `vlUltPCompra`. A conta da Reforma (`calcularReforma`) usa a mesma base.
+   */
+  baseIpi?: number;
 }
 
 /** O `NVL(x, 0)` do SQL, já convertido para decimal. */
@@ -110,7 +116,12 @@ export function percentuaisDe(p: ProdutoSimulado): PercentuaisDaLinha {
  * @param st o `VLST` em R$ — o da tabela de preço (`NVL(TP.VLST, 0)`) ou o digitado no quadro.
  *   Ele NÃO depende do preço de compra, e na v2 só entra no preço final.
  */
-export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): LinhaCalculada {
+/**
+ * `baseIpi` (D19, spec 2026-12-11): a base do IPI quando ela não é o preço. No NET digitado, o IPI é
+ * sobre o NET, sem o ST (sp50 bloco 6: 12 de 12 itens da 9815 a 5,0000% do PRNET). Sem ele, o IPI é
+ * sobre o preço, como sempre (o custo da última compra, com ST: sp48, sp50 7b).
+ */
+export function calcular(preco: number, pc: PercentuaisDaLinha, st: number, baseIpi?: number): LinhaCalculada {
   const P = de(preco);
   const ST = de(st);
 
@@ -124,7 +135,7 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
 
   // As parcelas CRUAS. As colunas de valor arredondam cada uma; o custo e a base da CBS usam as
   // cruas, como o SQL v2, que repete as expressões dentro de um ROUND só.
-  const ipiCru = porCento(multiplicar(P, percIpi));
+  const ipiCru = porCento(multiplicar(baseIpi === undefined ? P : de(baseIpi), percIpi));
   const icmsCru = porCento(multiplicar(P, percIcmCusto));
   const baseSemIcms = subtrair(P, icmsCru);
   const pisCru = porCento(multiplicar(baseSemIcms, absoluto(nvl0(pc.perPis))));
@@ -186,6 +197,7 @@ export function calcular(preco: number, pc: PercentuaisDaLinha, st: number): Lin
     indice: paraNumero(indice),
     prFuturo,
     prFinal,
+    ...(baseIpi === undefined ? {} : { baseIpi }),
   };
 }
 
@@ -236,15 +248,20 @@ export const COLUNAS_CALCULADAS = [
 
 /**
  * Os percentuais que valem numa linha: os do SQL, com os que a pessoa trocou no quadro por cima.
+ * Menos a % CBS (Gabriel, 14/12/2026): CBS e IBS não se alteram no quadro do produto, só em
+ * Parâmetros; uma % CBS digitada antes, numa simulação salva, é ignorada e vale a do SQL. sp64.
  */
 export function percentuaisEfetivos(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): PercentuaisDaLinha {
-  return { ...percentuaisDe(p), ...ajuste?.percentuais };
+  const { percCbs: _ignorada, ...trocados } = ajuste?.percentuais ?? {};
+  return { ...percentuaisDe(p), ...trocados };
 }
 
-/** O preço que vale numa linha: o digitado, se for válido; senão, o do SQL. */
+/**
+ * O custo que vale na conta do preço de uma linha: o do SQL; o digitado antigo (custo com ST); ou,
+ * com o NET digitado, NET + ST de entrada (spec 2026-12-10). Quem decide é {@link compraDaLinha}.
+ */
 export function precoEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): number {
-  const digitado = lerPreco(ajuste?.preco ?? "");
-  return digitado === null || Number.isNaN(digitado) ? (p.vlUltPCompra ?? 0) : digitado;
+  return compraDaLinha(p, ajuste).custo;
 }
 
 /**
@@ -380,22 +397,54 @@ export function combinacoesRtc(
 }
 
 /**
+ * TODAS as combinações distintas das linhas, em lotes de {@link MAX_COMBINACOES_RTC} (o máximo por
+ * pedido à calculadora): o Relatório Pré-Compra leva todas as páginas da consulta, e não pode cortar
+ * como a página da grade. Mesma normalização e mesma ordem de {@link combinacoesRtc}.
+ */
+export function lotesDeCombinacoesRtc(
+  linhas: ReadonlyArray<Pick<ProdutoSimulado, "ncm" | "cst" | "cClassTrib">>,
+): Array<Array<{ ncm: string; cst: string; cClassTrib: string }>> {
+  const distintas = new Map<string, { ncm: string; cst: string; cClassTrib: string }>();
+  for (const l of linhas) {
+    const c = combinacaoRtcDoProduto(l);
+    if (c === null) continue;
+    distintas.set(chaveRtc(c.ncm, c.cst, c.cClassTrib), c);
+  }
+  const ordenadas = [...distintas.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v);
+  const lotes: Array<Array<{ ncm: string; cst: string; cClassTrib: string }>> = [];
+  for (let i = 0; i < ordenadas.length; i += MAX_COMBINACOES_RTC) lotes.push(ordenadas.slice(i, i + MAX_COMBINACOES_RTC));
+  return lotes;
+}
+
+/**
  * O ST que vale numa linha: o digitado no quadro, se houver; senão, o `VLST` do SQL (zero quando
  * nulo, como o `NVL` da v2). Simulação salva antes da v2 não tem `st`, e cai no do SQL.
  */
+/**
+ * A linha calculada com as edições: a mesma chamada para a grade e o carrinho. No NET digitado, o IPI
+ * é sobre o NET (D19).
+ */
+export function linhaCalculada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): LinhaCalculada {
+  const compra = compraDaLinha(p, ajuste);
+  return calcular(compra.custo, percentuaisEfetivos(p, ajuste), stEfetivo(p, ajuste), compra.netDigitado ? compra.net : undefined);
+}
+
 export function stEfetivo(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): number {
   return ajuste?.st ?? p.vlSt ?? 0;
 }
 
 /**
- * A linha está simulada — o preço digitado difere do SQL, algum percentual foi trocado, o ST
+ * A linha está simulada — o preço (ou o NET) digitado difere do SQL, algum percentual foi trocado, o ST
  * digitado difere do ST do SQL, ou algum campo da Reforma saiu do padrão.
  */
 export function linhaSimulada(p: ProdutoSimulado, ajuste: AjusteDaLinha | undefined): boolean {
   if (!ajuste) return false;
   const percentuais = Object.keys(ajuste.percentuais ?? {}).length > 0;
-  const digitado = lerPreco(ajuste.preco ?? "");
-  const preco = digitado !== null && !Number.isNaN(digitado) && digitado !== p.vlUltPCompra;
+  const compra = compraDaLinha(p, ajuste);
+  // NET digitado: simula se difere do NET calculado do SQL; o digitado antigo, se difere do custo.
+  const preco = compra.netDigitado
+    ? compra.net !== compraDaLinha(p, undefined).net
+    : compra.custo !== (p.vlUltPCompra ?? 0);
   const st = ajuste.st !== undefined && ajuste.st !== (p.vlSt ?? 0);
   return percentuais || preco || st || !reformaPadrao(ajuste.reforma);
 }
@@ -438,6 +487,10 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     tipoImposto: null,
     percIpi: n.percentuais.percIpi,
     percSt: 0,
+    // Sem última entrada: sem ST de entrada.
+    percIva: null,
+    percAliqInt: null,
+    percAliqExt: null,
     percIcmsEnt: n.percentuais.percIcmsEnt,
     percBaseRedEnt: n.percentuais.percBaseRedEnt,
     perPisEnt: n.percentuais.perPis,

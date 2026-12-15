@@ -20,10 +20,132 @@ public sealed class SimuladorPrecoService
         int matricula,
         CancellationToken cancellationToken = default)
     {
+        var validado = await ValidarFiltroAsync(filtro, matricula, cancellationToken);
+        if (validado.Falha)
+        {
+            return Result<ConsultaSimuladorDto>.Invalido(validado.Erro!);
+        }
+
+        var (pares, fornecedores, busca, classes, codigos, semResultado) = validado.Valor!;
+
+        IReadOnlyList<ProdutoSimulado> linhas = [];
+        var totalProdutos = 0;
+        var totalLinhas = 0;
+        if (!semResultado)
+        {
+            (linhas, totalProdutos, totalLinhas) = await _repositorio.ConsultarPaginaAsync(
+                pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
+                filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
+        }
+
+        // Página vazia é resposta, nunca nulo: o front distingue "nenhum produto" de erro.
+        return Result<ConsultaSimuladorDto>.Ok(new ConsultaSimuladorDto(
+            new PagedResult<ProdutoSimuladoDto>
+            {
+                Itens = linhas.Select(ParaDto).ToList(),
+                Pagina = filtro.Pagina,
+                TamanhoPagina = TamanhoDaPagina,
+                TotalItens = totalProdutos,
+            },
+            pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
+            totalLinhas));
+    }
+
+    /// <summary>
+    /// O Relatório Pré-Compra (plano 2026-12-15): todas as páginas da consulta, com os mesmos
+    /// filtros e a mesma validação, mais os campos da 9815 que a grade não tem e o cabeçalho de
+    /// cada fornecedor. Só leitura. Acima de <see cref="LimiteDoRelatorio"/> produtos recusa logo
+    /// na primeira página, antes do SQL dos campos da 9815.
+    /// </summary>
+    public async Task<Result<RelatorioPreCompraDto>> GerarRelatorioAsync(
+        SimuladorPrecoFiltroDto filtro,
+        int matricula,
+        CancellationToken cancellationToken = default)
+    {
+        var validado = await ValidarFiltroAsync(filtro, matricula, cancellationToken);
+        if (validado.Falha)
+        {
+            return Result<RelatorioPreCompraDto>.Invalido(validado.Erro!);
+        }
+
+        var (pares, fornecedores, busca, classes, codigos, semResultado) = validado.Valor!;
+
+        var linhas = new List<ProdutoSimulado>();
+        if (!semResultado)
+        {
+            for (var pagina = 1; ; pagina++)
+            {
+                var (itens, totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
+                    pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
+                    pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
+
+                if (totalProdutos > LimiteDoRelatorio)
+                {
+                    return Result<RelatorioPreCompraDto>.Invalido(
+                        $"Mais de {LimiteDoRelatorio} produtos: filtre a consulta para imprimir.");
+                }
+
+                linhas.AddRange(itens);
+                if (itens.Count == 0 || pagina * TamanhoDaPagina >= totalProdutos)
+                {
+                    break;
+                }
+            }
+        }
+
+        IReadOnlyList<ExtraDaLinhaDto> extras = [];
+        IReadOnlyList<FornecedorDoRelatorioDto> cabecalhos = [];
+        if (linhas.Count > 0)
+        {
+            // O SQL da 9815 roda só para os produtos da grade (revisão final, 15/12/2026: antes, o
+            // fornecedor inteiro); ficam os pares produto × filial que a grade trouxe (D4).
+            var naGrade = linhas.Select(l => ((l.CodFilial ?? "").Trim(), l.CodProd)).ToHashSet();
+            var produtosDaGrade = linhas.Select(l => l.CodProd).Distinct().ToList();
+            var lidos = await _repositorio.ObterExtrasDoRelatorioAsync(pares, fornecedores, produtosDaGrade, cancellationToken);
+            extras = lidos
+                .Where(e => naGrade.Contains((e.CodFilial.Trim(), e.CodProd)))
+                .Select(ParaDto)
+                .ToList();
+
+            var dasLinhas = linhas
+                .Select(l => l.CodFornec is { } c ? (int)c : 0)
+                .Where(c => c > 0)
+                .Distinct()
+                .Order()
+                .ToList();
+            var lidosFornecedores = await _repositorio.ObterFornecedoresDoRelatorioAsync(dasLinhas, cancellationToken);
+            cabecalhos = lidosFornecedores
+                .Select(f => new FornecedorDoRelatorioDto(
+                    (int)f.CodFornec, f.Fornecedor, f.Contato, f.TelRep, f.TelFab, f.PrazoPagamento))
+                .ToList();
+        }
+
+        return Result<RelatorioPreCompraDto>.Ok(new RelatorioPreCompraDto(
+            linhas.Select(ParaDto).ToList(),
+            pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
+            extras,
+            cabecalhos));
+    }
+
+    private static ExtraDaLinhaDto ParaDto(ExtraDoRelatorio e) => new(
+        e.CodFilial.Trim(), e.CodProd, e.PesoBruto, e.QtUnitCx, e.QtTotPal, e.AlturaPal, e.LastroPal,
+        e.CapacidadePicking, e.Repos, e.PisCofins, e.Icms, e.PercCkt, e.Classe, e.ValorUltEnt, e.QtUltEnt,
+        e.DtUltEnt, e.CustoFin, e.Pendente, e.Transito, e.QtAvaria, e.QtFuro, e.QtVencido,
+        e.PrVenda, e.Margem, e.PrecoSugFornec, e.PrConcorrente);
+
+    /// <summary>
+    /// A validação do filtro, a MESMA da consulta e do relatório (plano 2026-12-15, Task 2): extraída
+    /// do ConsultarAsync sem mudar mensagem nenhuma. Termina com a região de cada filial.
+    /// </summary>
+    private async Task<Result<FiltroValidado>> ValidarFiltroAsync(
+        SimuladorPrecoFiltroDto filtro,
+        int matricula,
+        CancellationToken cancellationToken)
+    {
         // ── Várias filiais (spec 2026-12-01-simulador-varias-filiais). Ao menos uma. ──
         if (filtro.Filiais is not { Count: > 0 })
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Escolha ao menos uma filial.");
+            return Result<FiltroValidado>.Invalido("Escolha ao menos uma filial.");
         }
 
         // Só dígitos: o código vai como bind, então não é questão de injeção — é de não mandar ao
@@ -33,7 +155,7 @@ public sealed class SimuladorPrecoService
         // baixo lançaria, e a API devolveria 500 em vez da recusa.
         if (digitadas.Any(f => f.Length == 0 || !f.All(char.IsAsciiDigit) || !int.TryParse(f, out _)))
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Escolha uma filial.");
+            return Result<FiltroValidado>.Invalido("Escolha uma filial.");
         }
 
         // "7", "07" e " 7 " são a mesma filial (MesmaFilial): uma só, na ordem do número.
@@ -44,28 +166,28 @@ public sealed class SimuladorPrecoService
             .ToList();
         if (filiais.Count > LimiteDeFiliais)
         {
-            return Result<ConsultaSimuladorDto>.Invalido($"Mais de {LimiteDeFiliais} filiais: divida a consulta.");
+            return Result<FiltroValidado>.Invalido($"Mais de {LimiteDeFiliais} filiais: divida a consulta.");
         }
 
         // Vários fornecedores (spec 2026-11-24-simulador-varios-fornecedores). Ao menos um:
         // obrigatório desde 01/12/2026 (Gabriel) — antes, a lista vazia era "todos".
         if (filtro.Fornecedores is not { Count: > 0 })
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Escolha ao menos um fornecedor.");
+            return Result<FiltroValidado>.Invalido("Escolha ao menos um fornecedor.");
         }
 
         IReadOnlyList<int> fornecedores;
         {
             if (filtro.Fornecedores.Count > LimiteDeFornecedores)
             {
-                return Result<ConsultaSimuladorDto>.Invalido(
+                return Result<FiltroValidado>.Invalido(
                     $"Mais de {LimiteDeFornecedores} fornecedores: divida a consulta.");
             }
 
             // Zero ou negativo é recusado.
             if (filtro.Fornecedores.Any(f => f <= 0))
             {
-                return Result<ConsultaSimuladorDto>.Invalido("Código de fornecedor inválido.");
+                return Result<FiltroValidado>.Invalido("Código de fornecedor inválido.");
             }
 
             fornecedores = filtro.Fornecedores.Distinct().Order().ToList();
@@ -74,7 +196,7 @@ public sealed class SimuladorPrecoService
         // ── A paginação no back-end (spec 2026-11-24-simulador-paginacao-no-backend). ──
         if (filtro.Pagina < 1)
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Página inválida.");
+            return Result<FiltroValidado>.Invalido("Página inválida.");
         }
 
         var busca = filtro.Busca?.Trim();
@@ -87,18 +209,18 @@ public sealed class SimuladorPrecoService
         {
             if (busca!.Length > TamanhoMaximoDaLista)
             {
-                return Result<ConsultaSimuladorDto>.Invalido(
+                return Result<FiltroValidado>.Invalido(
                     $"Lista de códigos muito longa (máximo {TamanhoMaximoDaLista} caracteres).");
             }
 
             if (listaDaBusca.Count == 0)
             {
-                return Result<ConsultaSimuladorDto>.Invalido("Informe ao menos um código na lista.");
+                return Result<FiltroValidado>.Invalido("Informe ao menos um código na lista.");
             }
 
             if (listaDaBusca.Count > LimiteDeCodigos)
             {
-                return Result<ConsultaSimuladorDto>.Invalido(
+                return Result<FiltroValidado>.Invalido(
                     $"Mais de {LimiteDeCodigos} códigos na lista: divida em partes.");
             }
 
@@ -106,7 +228,7 @@ public sealed class SimuladorPrecoService
         }
         else if (busca is { Length: > TamanhoMaximoDaBusca })
         {
-            return Result<ConsultaSimuladorDto>.Invalido(
+            return Result<FiltroValidado>.Invalido(
                 $"Busca muito longa (máximo {TamanhoMaximoDaBusca} caracteres).");
         }
 
@@ -115,13 +237,13 @@ public sealed class SimuladorPrecoService
         {
             if (filtro.Classes.Count == 0)
             {
-                return Result<ConsultaSimuladorDto>.Invalido("Marque ao menos uma classe.");
+                return Result<FiltroValidado>.Invalido("Marque ao menos uma classe.");
             }
 
             var normalizadas = filtro.Classes.Select(c => c?.Trim().ToUpperInvariant() ?? "").Distinct().ToList();
             if (normalizadas.Any(c => !ClassesDeVenda.Contains(c)))
             {
-                return Result<ConsultaSimuladorDto>.Invalido("Classe inválida.");
+                return Result<FiltroValidado>.Invalido("Classe inválida.");
             }
 
             // As três marcadas = sem filtro de classe: assim uma linha sem classe (ou de outra
@@ -134,7 +256,7 @@ public sealed class SimuladorPrecoService
         {
             if (filtro.Codigos.Count > LimiteDeCodigos)
             {
-                return Result<ConsultaSimuladorDto>.Invalido(
+                return Result<FiltroValidado>.Invalido(
                     $"Mais de {LimiteDeCodigos} produtos simulados: use a busca.");
             }
 
@@ -143,7 +265,7 @@ public sealed class SimuladorPrecoService
             var limpos = filtro.Codigos.Select(c => c?.Trim() ?? "").ToList();
             if (limpos.Any(c => c.Length == 0 || !c.All(char.IsAsciiDigit)))
             {
-                return Result<ConsultaSimuladorDto>.Invalido("Código de produto inválido.");
+                return Result<FiltroValidado>.Invalido("Código de produto inválido.");
             }
 
             codigos = limpos.Distinct().ToList();
@@ -172,14 +294,14 @@ public sealed class SimuladorPrecoService
         // A região escolhida (30/11/2026): número inválido nem vai ao banco.
         if (filtro.NumRegiao is <= 0)
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Região inválida.");
+            return Result<FiltroValidado>.Invalido("Região inválida.");
         }
 
         // Com várias filiais, cada uma usa a região do SEU vínculo (F3): escolher uma região não
         // vale. A tela não manda; a API não confia na tela.
         if (filtro.NumRegiao is not null && filiais.Count > 1)
         {
-            return Result<ConsultaSimuladorDto>.Invalido("Com várias filiais, cada uma usa a região do seu vínculo.");
+            return Result<FiltroValidado>.Invalido("Com várias filiais, cada uma usa a região do seu vínculo.");
         }
 
         // ── A região: do vínculo do comprador, nunca digitada (spec 2026-11-25-simulador-regiao-
@@ -195,34 +317,23 @@ public sealed class SimuladorPrecoService
             var resolvida = ResolverRegiao(cadastro, codFilial, filtro.NumRegiao);
             if (resolvida.Falha)
             {
-                return Result<ConsultaSimuladorDto>.Invalido(resolvida.Erro!);
+                return Result<FiltroValidado>.Invalido(resolvida.Erro!);
             }
 
             pares.Add(resolvida.Valor);
         }
 
-        IReadOnlyList<ProdutoSimulado> linhas = [];
-        var totalProdutos = 0;
-        var totalLinhas = 0;
-        if (!semResultado)
-        {
-            (linhas, totalProdutos, totalLinhas) = await _repositorio.ConsultarPaginaAsync(
-                pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
-                filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
-        }
-
-        // Página vazia é resposta, nunca nulo: o front distingue "nenhum produto" de erro.
-        return Result<ConsultaSimuladorDto>.Ok(new ConsultaSimuladorDto(
-            new PagedResult<ProdutoSimuladoDto>
-            {
-                Itens = linhas.Select(ParaDto).ToList(),
-                Pagina = filtro.Pagina,
-                TamanhoPagina = TamanhoDaPagina,
-                TotalItens = totalProdutos,
-            },
-            pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
-            totalLinhas));
+        return Result<FiltroValidado>.Ok(new FiltroValidado(pares, fornecedores, busca, classes, codigos, semResultado));
     }
+
+    /// <summary>O filtro já validado: o que a consulta da grade recebe.</summary>
+    private sealed record FiltroValidado(
+        IReadOnlyList<FilialRegiao> Pares,
+        IReadOnlyList<int> Fornecedores,
+        string? Busca,
+        IReadOnlyList<string>? Classes,
+        IReadOnlyList<string>? Codigos,
+        bool SemResultado);
 
     /// <summary>
     /// A região que vale para UMA filial: a do vínculo do comprador (spec 2026-11-25) ou, com uma
@@ -394,6 +505,12 @@ public sealed class SimuladorPrecoService
     /// <summary>Filiais por consulta (spec 2026-12-01-simulador-varias-filiais).</summary>
     private const int LimiteDeFiliais = 10;
 
+    /// <summary>
+    /// O teto do Relatório Pré-Compra (plano 2026-12-15): 1000 produtos são 250 folhas. Acima disso
+    /// a impressão pede filtro, em vez de rodar o SQL da 9815 por milhares de produtos.
+    /// </summary>
+    internal const int LimiteDoRelatorio = 1000;
+
     private const int TamanhoMaximoDaBusca = 60;
 
     /// <summary>
@@ -435,6 +552,7 @@ public sealed class SimuladorPrecoService
         p.CodFilial, p.CodProd, p.Descricao, p.ClasseVenda,
         p.Ncm, p.CodigoTributacao, p.DescricaoTributacao, p.TipoImposto,
         p.VlUltPCompra, p.PercIpi, p.VlIpi, p.PercSt, p.VlSt,
+        p.PercIva, p.PercAliqInt, p.PercAliqExt,
         p.PercIcmsEnt, p.PercBaseRedEnt, p.PercIcmCusto, p.VlIcmsEnt,
         p.PerPisEnt, p.VlPisEnt, p.PerCofinsEnt, p.VlCofinsEnt,
         p.PercFreteFobEnt, p.VlFreteFobEnt,

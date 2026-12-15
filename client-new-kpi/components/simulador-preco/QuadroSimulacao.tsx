@@ -3,7 +3,7 @@
 import { filialInicialDoNovo } from "@/lib/filtroSimulador";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { formatarValor4 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import {
   CAMPOS_PERCENTUAIS,
@@ -27,6 +27,7 @@ import {
   trocarTotais,
   type ResumoDaFamilia,
 } from "@/lib/totaisDaNegociacao";
+import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -127,7 +128,8 @@ export function QuadroSimulacao(props: Props) {
   const [referencia] = useState<{ preco: number | null; percentuais: PercentuaisDaLinha; st: number }>(() => {
     if (props.modo === "existente") {
       return {
-        preco: props.produto.vlUltPCompra,
+        // O campo do custo é o NET sem ST desde 10/12/2026 (spec 2026-12-10): a referência é o NET do SQL.
+        preco: compraDaLinha(props.produto, undefined).net,
         percentuais: percentuaisDe(props.produto),
         st: props.produto.vlSt ?? 0,
       };
@@ -152,7 +154,7 @@ export function QuadroSimulacao(props: Props) {
     props.modo === "novo" ? filialInicialDoNovo(props.inicial?.codFilial, props.filiais ?? []) : "",
   );
   const [preco, setPreco] = useState(() => {
-    if (props.modo === "existente") return paraCampo(precoEfetivo(props.produto, props.ajuste));
+    if (props.modo === "existente") return paraCampo(compraDaLinha(props.produto, props.ajuste).net);
     return props.inicial ? paraCampo(props.inicial.preco) : "";
   });
   // O ST em R$ (SQL v2, decisão V2): do quadro anterior, do ajuste, ou do SQL.
@@ -228,7 +230,15 @@ export function QuadroSimulacao(props: Props) {
   const stLido = lerPreco(st);
   const stInvalido = Number.isNaN(stLido);
   const stUsado = stLido === null || stInvalido ? referencia.st : stLido;
-  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(precoUsado, lidos, stUsado) : null;
+  // O custo da conta: no produto do cadastro, o NET digitado + ST de entrada (com o IPI do quadro), ou
+  // o do SQL quando o NET é o do SQL ou está vazio — a mesma regra da grade (compraDaLinha). No produto
+  // novo, o digitado, sem ST de entrada.
+  const compra =
+    props.modo === "existente"
+      ? compraDaLinha(props.produto, { preco, precoNet: true, percentuais: { percIpi: lidos.percIpi } })
+      : null;
+  const custoUsado = compra?.custo ?? precoUsado;
+  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado, compra?.netDigitado ? compra.net : undefined) : null;
 
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);
@@ -300,7 +310,10 @@ export function QuadroSimulacao(props: Props) {
       ),
     );
     const ajuste: AjusteDaLinha = {};
-    if (precoUsado !== referencia.preco) ajuste.preco = preco;
+    if (precoUsado !== referencia.preco) {
+      ajuste.preco = preco;
+      ajuste.precoNet = true;
+    }
     if (Object.keys(trocados).length > 0) ajuste.percentuais = trocados;
     if (stUsado !== referencia.st) ajuste.st = stUsado;
     // Só os campos fora do padrão; todos no padrão = sem `reforma` (nunca se guarda uma
@@ -353,6 +366,8 @@ export function QuadroSimulacao(props: Props) {
       linha: r,
       // Os percentuais digitados no quadro: os mesmos do `r` (revisão final, I1).
       percentuais: lidos,
+      // O NET e o ST de entrada do quadro (spec 2026-12-10); `compra` só é nula no produto novo.
+      compra: compra ?? { net: custoUsado, stEntrada: 0 },
       reforma: reformaDoQuadro,
       campos: camposQueValem,
       cenario: carrinho.cenario,
@@ -366,6 +381,8 @@ export function QuadroSimulacao(props: Props) {
   };
 
   const p = props.modo === "existente" ? props.produto : null;
+  // O ST de entrada como linha da tabela do quadro (Gabriel, 10/12/2026).
+  const stEntradaDaTabela = p && compra ? { valor: compra.stEntrada, percentual: percentualStEntrada(p) } : undefined;
   const semPreco = r !== null && (r.indice <= 0 || r.prFuturo === null);
   // A variação é do PREÇO FINAL (V1): é ele que está em destaque.
   const variacao =
@@ -378,8 +395,9 @@ export function QuadroSimulacao(props: Props) {
   // (Gabriel, 30/11/2026: quadro sem rolagem — no produto do cadastro eles vão em grupos.)
   const campoPreco = (className?: string) => (
     <Campo
-      rotulo="Custo (R$)"
-      rotuloCompleto="Custo de compra (R$)"
+      rotulo={p ? "NET s/ ST (R$)" : "Custo (R$)"}
+      rotuloCompleto={p ? "Custo NET (sem ST) (R$)" : "Custo de compra (R$)"}
+      info={p ? "O custo sem ST. O ST de entrada vem da última entrada (PCEST) e entra no custo da conta." : undefined}
       className={className}
       erro={precoInvalido ? "Custo inválido." : faltaPreco ? "Informe o custo." : undefined}
       alterado={p !== null && !precoInvalido && precoUsado !== referencia.preco}
@@ -398,10 +416,27 @@ export function QuadroSimulacao(props: Props) {
     </Campo>
   );
 
-  // O ST ao lado do preço: os dois em R$.
+  // O custo com ST e o ST de entrada, só leitura, ao lado do NET (spec 2026-12-10).
+  const camposDaEntrada = (className?: string) =>
+    compra === null ? null : (
+      <>
+        <Campo rotulo="ST entrada (R$)" className={className} nota={p ? `${formatarPercentualLivre(percentualStEntrada(p))}%` : undefined} notaDica="O % do ST de entrada: (1 + IVA) × alíquota interna − alíquota externa." info="(1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Não é o ST de saída.">
+          {(id) => (
+            <input id={id} readOnly tabIndex={-1} value={formatarValor4(compra.stEntrada)} className={cn(campo(false, false), "tabular text-right text-[var(--text-secondary)]")} />
+          )}
+        </Campo>
+        <Campo rotulo="Custo c/ ST (R$)" rotuloCompleto="Custo de compra com ST (R$)" className={className} info="NET + ST entrada: o custo que entra na conta do preço.">
+          {(id) => (
+            <input id={id} readOnly tabIndex={-1} value={formatarValor4(compra.custo)} className={cn(campo(false, false), "tabular text-right text-[var(--text-secondary)]")} />
+          )}
+        </Campo>
+      </>
+    );
+
+  // O ST ao lado do preço: os dois em R$. É o ST de SAÍDA (o VLST da tabela de preço).
   const campoSt = (className?: string) => (
     <Campo
-      rotulo="ST (R$)"
+      rotulo="ST saída (R$)"
       className={className}
       info="O VLST da tabela de preço. Não depende do custo de compra; entra só no preço final."
       erro={stInvalido ? "Valor inválido." : undefined}
@@ -438,19 +473,19 @@ export function QuadroSimulacao(props: Props) {
           className={p === null ? "sm:col-span-2" : c === "percCbs" ? "col-span-2" : undefined}
           rotulo={`${curto} (%)`}
           rotuloCompleto={`${rotulo} (%)`}
-          // Spec RTC, seção 3: o percCbs é a única edição que NÃO entra no preço novo. A nota
-          // fica curta na linha do rótulo; a frase inteira, na dica do rótulo e da nota.
+          // CBS e IBS não se alteram no quadro (Gabriel, 14/12/2026): no produto do cadastro, a % CBS é
+          // a do SQL, só leitura, e só vale para o preço atual; a do preço novo se altera em Parâmetros.
           info={
             c === "percCbs" && p !== null
-              ? "Só vale para o preço atual; o novo usa a CBS da Receita ou do cenário"
+              ? "Do SQL, só leitura: vale para o preço atual. A CBS e o IBS do preço novo se alteram em Parâmetros"
               : info
           }
-          nota={c === "percCbs" && p !== null ? "só no preço atual" : undefined}
-          notaDica="Só vale para o preço atual; o novo usa a CBS da Receita ou do cenário"
+          nota={c === "percCbs" && p !== null ? "altere em Parâmetros" : undefined}
+          notaDica="Do SQL, só leitura: vale para o preço atual. A CBS e o IBS do preço novo se alteram em Parâmetros, no cabeçalho"
           erro={invalido ? "Percentual inválido." : undefined}
           alterado={p !== null && alterado}
           original={p ? `${paraCampo(referencia.percentuais[c] ?? 0)}%` : undefined}
-          onRedefinir={p ? () => setPercentuais((t) => ({ ...t, [c]: paraCampo(referencia.percentuais[c]) })) : undefined}
+          onRedefinir={p && c !== "percCbs" ? () => setPercentuais((t) => ({ ...t, [c]: paraCampo(referencia.percentuais[c]) })) : undefined}
         >
           {(id) => (
             <input
@@ -458,8 +493,16 @@ export function QuadroSimulacao(props: Props) {
               inputMode="decimal"
               value={percentuais[c]}
               placeholder="0"
+              readOnly={c === "percCbs" && p !== null}
+              tabIndex={c === "percCbs" && p !== null ? -1 : undefined}
               onChange={(e) => setPercentuais((t) => ({ ...t, [c]: e.target.value }))}
-              className={cn(campo(invalido, p !== null && alterado), "tabular text-right")}
+              className={cn(
+                campo(invalido, p !== null && alterado),
+                "tabular text-right",
+                // Só leitura à vista (nos dois temas): sem fundo e com a borda tracejada. O `!` porque o
+                // `cn` não resolve conflito com o fundo e a borda que o `campo` já traz.
+                c === "percCbs" && p !== null && "cursor-not-allowed border-dashed! bg-transparent! text-[var(--text-secondary)]",
+              )}
             />
           )}
         </Campo>,
@@ -731,6 +774,7 @@ export function QuadroSimulacao(props: Props) {
               <LinhaDeCampos nome="Entrada" cor="entrada">
                 <Grupo nome="Compra" cor="compra">
                   {campoPreco()}
+                  {camposDaEntrada()}
                 </Grupo>
                 <Grupo nome="Entrada" cor="entrada">
                   {camposPct.percIpi}
@@ -955,12 +999,13 @@ export function QuadroSimulacao(props: Props) {
                   rotuloDoCenario={props.rotuloDoCenario}
                   natureza={props.natureza}
                   cabecalhoNoTitulo
+                  stEntrada={stEntradaDaTabela}
                 />
               ) : (
                 // A visão simplificada (Gabriel, 02/12/2026): a cascata à esquerda, com toda a largura que sobra (print de 02/12: "precisa ter maior visibilidade"), e o
                 // NET/GROSS ao lado; em tela estreita, um embaixo do outro.
                 <div className="grid min-w-0 gap-x-6 gap-y-2 lg:grid-cols-[minmax(0,1fr)_16rem]">
-                  <CascataDoPreco reforma={reformaDoQuadro} natureza={props.natureza} />
+                  <CascataDoPreco reforma={reformaDoQuadro} natureza={props.natureza} stEntrada={stEntradaDaTabela} />
                   {reformaDoQuadro?.caso === "calculado" && <FaixaNetGross reforma={reformaDoQuadro} vertical />}
                 </div>
               )}

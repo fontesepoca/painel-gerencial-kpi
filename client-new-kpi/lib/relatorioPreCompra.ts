@@ -1,0 +1,306 @@
+import type {
+  AjusteDaLinha,
+  CamposDaReforma,
+  ExtraDaLinha,
+  FornecedorDoRelatorio,
+  ProdutoSimulado,
+} from "@/types/simulador-preco";
+import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
+import { compraDaLinha } from "@/lib/stEntrada";
+
+/**
+ * O Relatório Pré-Compra (spec 2026-12-15-simulador-relatorio-pre-compra): a linha do papel e as
+ * folhas. Funções puras; a página junta a resposta da API, o digitado e a Reforma, e o componente
+ * só desenha.
+ *
+ * Sem divergência entre a tela e o papel (Gabriel, 15/12/2026): o que a grade mostra sai daqui com
+ * as MESMAS funções da grade (`linhaCalculada`, `reformaDaLinha`); só os campos que a grade não tem
+ * vêm do `extra` (o SQL da 9815).
+ */
+
+/**
+ * Linhas duplas de uma folha A4 deitada na fonte da impressão (7pt). Um produto custa as filiais + 2
+ * (o título e o TOTAL). A conta (revisão final, 15/12/2026): 194mm úteis (210 − 2×8), menos ~20mm dos
+ * cabeçalhos da folha e das colunas, a ~5,6mm a linha dupla → 30 com folga. Com 32, 4 produtos de 6
+ * filiais davam ~198mm e o 4º saltava para uma página em branco. 4 filiais (o caso da 9815): 4 por folha.
+ */
+export const CAPACIDADE_DA_FOLHA = 30;
+/** O padrão da 9815 (D1): até 4 produtos por folha. */
+export const PRODUTOS_POR_FOLHA = 4;
+
+/** A faixa da Reforma no papel: os números, ou o motivo de não haver número. */
+export type ReformaNoPapel =
+  | {
+      cbsPct: number | null;
+      ibsPct: number | null;
+      cbs: number | null;
+      ibs: number | null;
+      net: number | null;
+      gross: number | null;
+      difValor: number | null;
+      difPct: number | null;
+    }
+  | { motivo: string };
+
+export interface LinhaDoRelatorio {
+  produto: ProdutoSimulado;
+  extra: ExtraDaLinha | null;
+  /** O digitado: Qde negociada, bonificada e o NET de compra digitado (sem ST). */
+  compra: { qde: number | null; bonif: number | null; preco: number | null };
+  /** A verba efetiva da linha (já dividida pela família, como na grade). */
+  verba: { pct: number | null; valor: number | null };
+  /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
+  simulado: { futuro: number | null; final: number | null };
+  /** O GMês da 9815 — média dos 3 meses anteriores, 2 casas — sobre as vendas da grade. */
+  giroMes: number;
+  reforma: ReformaNoPapel;
+}
+
+export interface TotalDoProduto {
+  qtVendMes: number;
+  qtVendMes1: number;
+  qtVendMes2: number;
+  qtVendMes3: number;
+  giroMes: number;
+  pendente: number;
+  transito: number;
+  qtReserv: number;
+  qtDisp: number;
+  qtAvaria: number;
+  qtFuro: number;
+  qtVencido: number;
+  compraQde: number;
+  compraBonif: number;
+}
+
+export interface ProdutoDoRelatorio {
+  codProd: number;
+  descricao: string;
+  codFornec: number;
+  linhas: LinhaDoRelatorio[];
+  total: TotalDoProduto;
+}
+
+export interface Folha {
+  fornecedor: FornecedorDoRelatorio;
+  produtos: ProdutoDoRelatorio[];
+  /** Página X… */
+  numero: number;
+  /** …de Y. */
+  total: number;
+}
+
+const positivo = (v: number | null | undefined): number | null => (v !== null && v !== undefined && v > 0 ? v : null);
+const nvl0 = (v: number | null | undefined): number => (v === null || v === undefined || Number.isNaN(v) ? 0 : v);
+const duasCasas = (v: number): number => Math.round(v * 100) / 100;
+
+function motivoDe(r: ReformaDaLinha): string {
+  switch (r.caso) {
+    case "semCadastro":
+      return "Sem tributação RTC";
+    case "indisponivel":
+      return "Calculadora indisponível";
+    case "semResposta":
+      return "Sem resposta da calculadora";
+    case "inconsistencia":
+      return "Inconsistência";
+    case "carregando":
+      return "Calculando";
+    case "calculado":
+      return "";
+  }
+}
+
+/**
+ * Uma linha do papel. `campos` são os campos da Reforma EFETIVOS (com os totais da negociação já
+ * divididos — `camposEfetivosDaConsulta`), os mesmos que a grade passa à Reforma.
+ */
+export function linhaDoRelatorio(
+  p: ProdutoSimulado,
+  ajuste: AjusteDaLinha | undefined,
+  campos: CamposDaReforma | undefined,
+  ctx: ContextoReforma,
+  extra: ExtraDaLinha | null,
+): LinhaDoRelatorio {
+  const conta = linhaCalculada(p, ajuste);
+  const digitado = lerPreco(ajuste?.preco ?? "");
+  const preco = digitado === null || Number.isNaN(digitado) ? null : compraDaLinha(p, ajuste).net;
+
+  const r = reformaDaLinha(
+    { produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), st: stEfetivo(p, ajuste), campos },
+    ctx,
+  );
+  const reforma: ReformaNoPapel =
+    r.caso === "calculado"
+      ? {
+          cbsPct: r.resultado.efetivaCbs,
+          ibsPct: r.resultado.efetivaIbs,
+          cbs: r.resultado.cbs,
+          ibs: r.resultado.ibs,
+          net: r.resultado.baseSaida,
+          gross: r.resultado.precoNovo,
+          difValor: r.difReais,
+          difPct: r.difPct,
+        }
+      : { motivo: motivoDe(r) };
+
+  return {
+    produto: p,
+    extra,
+    compra: { qde: positivo(campos?.qtdComprada), bonif: positivo(campos?.qtdBonificada), preco },
+    verba: { pct: positivo(campos?.verbaPct), valor: positivo(campos?.verbaFixa) },
+    simulado: { futuro: conta.prFuturo, final: conta.prFinal },
+    giroMes: duasCasas((nvl0(p.qtVendMes1) + nvl0(p.qtVendMes2) + nvl0(p.qtVendMes3)) / 3),
+    reforma,
+  };
+}
+
+/**
+ * O TOTAL de um produto. As quantidades da FILIAL (vendas, estoque, P:, Tr:) contam uma vez por
+ * filial: a linha "#2" é a mesma filial com outra tributação, e repetir o estoque dela dobraria o
+ * total. A quantidade comprada é de cada linha, e soma todas.
+ */
+export function totalDoProduto(linhas: LinhaDoRelatorio[]): TotalDoProduto {
+  const t: TotalDoProduto = {
+    qtVendMes: 0, qtVendMes1: 0, qtVendMes2: 0, qtVendMes3: 0, giroMes: 0, pendente: 0, transito: 0,
+    qtReserv: 0, qtDisp: 0, qtAvaria: 0, qtFuro: 0, qtVencido: 0, compraQde: 0, compraBonif: 0,
+  };
+  const filiais = new Set<string>();
+  for (const l of linhas) {
+    t.compraQde += nvl0(l.compra.qde);
+    t.compraBonif += nvl0(l.compra.bonif);
+    const filial = (l.produto.codFilial ?? "").trim();
+    if (filiais.has(filial)) continue;
+    filiais.add(filial);
+    const p = l.produto;
+    t.qtVendMes += nvl0(p.qtVendMes);
+    t.qtVendMes1 += nvl0(p.qtVendMes1);
+    t.qtVendMes2 += nvl0(p.qtVendMes2);
+    t.qtVendMes3 += nvl0(p.qtVendMes3);
+    t.giroMes = duasCasas(t.giroMes + l.giroMes);
+    t.qtReserv += nvl0(p.qtReserv);
+    t.qtDisp += nvl0(p.estoqueDisponivel);
+    t.pendente += nvl0(l.extra?.pendente);
+    t.transito += nvl0(l.extra?.transito);
+    t.qtAvaria += nvl0(l.extra?.qtAvaria);
+    t.qtFuro += nvl0(l.extra?.qtFuro);
+    t.qtVencido += nvl0(l.extra?.qtVencido);
+  }
+  return t;
+}
+
+/**
+ * As linhas em produtos: por fornecedor (na ordem em que aparecem), depois por produto (idem). Um
+ * fornecedor fica junto mesmo que a grade o intercale com outro: cada um ganha folhas próprias.
+ */
+export function agruparProdutos(linhas: LinhaDoRelatorio[]): ProdutoDoRelatorio[] {
+  const porFornecedor = new Map<number, Map<number, LinhaDoRelatorio[]>>();
+  for (const l of linhas) {
+    const fornec = l.produto.codFornec ?? 0;
+    let produtos = porFornecedor.get(fornec);
+    if (!produtos) porFornecedor.set(fornec, (produtos = new Map()));
+    const doProduto = produtos.get(l.produto.codProd);
+    if (doProduto) doProduto.push(l);
+    else produtos.set(l.produto.codProd, [l]);
+  }
+  const saida: ProdutoDoRelatorio[] = [];
+  for (const [codFornec, produtos] of porFornecedor) {
+    for (const [codProd, ls] of produtos) {
+      saida.push({ codProd, descricao: ls[0]?.produto.descricao ?? "", codFornec, linhas: ls, total: totalDoProduto(ls) });
+    }
+  }
+  return saida;
+}
+
+const custo = (p: ProdutoDoRelatorio): number => p.linhas.length + 2;
+
+/**
+ * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 4 produtos ou quando o
+ * próximo não cabe nas 32 linhas. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
+ * produtos por folha com muitas filiais — a fonte não diminui (D1).
+ */
+export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: FornecedorDoRelatorio[]): Folha[] {
+  const cabecalho = (codFornec: number): FornecedorDoRelatorio =>
+    fornecedores.find((f) => f.codFornec === codFornec) ?? {
+      codFornec, fornecedor: "", contato: null, telRep: null, telFab: null, prazoPagamento: null,
+    };
+
+  const grupos: { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[] }[] = [];
+  let atual: { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[] } | null = null;
+  let usadas = 0;
+  for (const p of produtos) {
+    const cabe =
+      atual !== null &&
+      atual.fornecedor.codFornec === p.codFornec &&
+      atual.produtos.length < PRODUTOS_POR_FOLHA &&
+      usadas + custo(p) <= CAPACIDADE_DA_FOLHA;
+    if (!cabe || atual === null) {
+      atual = { fornecedor: cabecalho(p.codFornec), produtos: [] };
+      grupos.push(atual);
+      usadas = 0;
+    }
+    atual.produtos.push(p);
+    usadas += custo(p);
+  }
+  return grupos.map((g, i) => ({ ...g, numero: i + 1, total: grupos.length }));
+}
+
+/**
+ * A região no cabeçalho da folha: uma só ("1 — MINAS GERAIS") quando todas as filiais usam a mesma;
+ * senão, por filial ("F7: 1 · F27: 83").
+ */
+export function regiaoNoPapel(regioes: ReadonlyArray<{ codFilial: string; numRegiao: number; nome: string | null }>): string {
+  const primeira = regioes[0];
+  if (primeira === undefined) return "";
+  if (regioes.every((r) => r.numRegiao === primeira.numRegiao)) {
+    return primeira.nome ? `${primeira.numRegiao} — ${primeira.nome}` : String(primeira.numRegiao);
+  }
+  return regioes.map((r) => `F${r.codFilial.trim()}: ${r.numRegiao}`).join(" · ");
+}
+
+// ── A cor no número (Gabriel, 15/12/2026): só o que pede ação do comprador ──
+
+/** A cobertura de estoque abaixo disto (em meses) é risco de faltar; acima de MAXIMA, estoque parado. */
+export const COBERTURA_MINIMA = 1;
+export const COBERTURA_MAXIMA = 3;
+
+/**
+ * Quantos meses o disponível dura no giro do mês (Disp ÷ GMês, a GMês da PCEST). Com estoque e sem
+ * giro, `Infinity` (parado). Sem estoque e sem giro, ou sem o disponível, `null`: nada a dizer.
+ */
+export function coberturaEmMeses(disponivel: number | null | undefined, giroMes: number | null | undefined): number | null {
+  if (disponivel === null || disponivel === undefined || Number.isNaN(disponivel)) return null;
+  const giro = giroMes ?? 0;
+  if (giro <= 0) return disponivel > 0 ? Infinity : null;
+  return Math.max(0, disponivel) / giro;
+}
+
+export type SinalDaCobertura = "falta" | "parado";
+export function sinalDaCobertura(meses: number | null): SinalDaCobertura | null {
+  if (meses === null) return null;
+  if (meses < COBERTURA_MINIMA) return "falta";
+  if (meses > COBERTURA_MAXIMA) return "parado";
+  return null;
+}
+
+/** O preço simulado contra o PV de hoje: desce (verde) ou sobe (vermelho). Sem um dos dois, nada. */
+export function sinalDoPreco(simulado: number | null | undefined, pv: number | null | undefined): "desce" | "sobe" | null {
+  if (simulado === null || simulado === undefined || pv === null || pv === undefined || pv <= 0) return null;
+  if (simulado < pv) return "desce";
+  if (simulado > pv) return "sobe";
+  return null;
+}
+
+/** A diferença da Reforma: positiva encarece (vermelho), negativa barateia (verde). */
+export function sinalDaDiferenca(dif: number | null | undefined): "barateia" | "encarece" | null {
+  if (dif === null || dif === undefined || dif === 0) return null;
+  return dif > 0 ? "encarece" : "barateia";
+}
+
+/** Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). */
+export function estimarFolhas(totalProdutos: number, filiais: number): number {
+  if (totalProdutos <= 0) return 0;
+  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(CAPACIDADE_DA_FOLHA / (filiais + 2))));
+  return Math.ceil(totalProdutos / porFolha);
+}

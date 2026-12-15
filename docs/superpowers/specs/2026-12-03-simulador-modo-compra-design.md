@@ -15,6 +15,8 @@ quem está comprando não corre o risco de gravar por cima de uma simulação sa
 - Um interruptor **"Simulação ⟷ Compra"** à esquerda do interruptor de tema. Ícone de **olho** em
   Simulação e de **carrinho** em Compra.
 - **O padrão é Simulação**, e **todo acesso começa em Simulação** (o modo não é lembrado).
+  **Mudado em 14/12/2026 (Gabriel):** o padrão passou a ser **Compra**; todo acesso começa em Compra, e o
+  modo continua não lembrado.
 - **Modo Compra:** aparecem os botões de adicionar ao carrinho (o 🛒 da grade e o rodapé do quadro do
   produto) e o carrinho ("Ver carrinho"). Não aparece nada de salvar simulação.
 - **Modo Simulação:** aparece o "Salvar simulação" (e o que é dele). Não aparece nada do carrinho.

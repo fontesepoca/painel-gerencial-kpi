@@ -48,6 +48,9 @@ public record ProdutoSimuladoDto(
     decimal? VlIpi,
     decimal? PercSt,
     decimal? VlSt,
+    decimal? PercIva,
+    decimal? PercAliqInt,
+    decimal? PercAliqExt,
     decimal? PercIcmsEnt,
     decimal? PercBaseRedEnt,
     decimal? PercIcmCusto,
@@ -124,6 +127,60 @@ public record ConsultaSimuladorDto(
     IReadOnlyList<RegiaoDaFilialDto> Regioes,
     int TotalLinhas,
     BaseDto? Base = null);
+
+/// <summary>
+/// O Relatório Pré-Compra (plano 2026-12-15): TODAS as linhas da consulta (todas as páginas, com
+/// os mesmos filtros), as regiões, os campos da 9815 que a grade não tem (por produto e filial)
+/// e o cabeçalho de cada fornecedor. O front calcula o digitado e a Reforma como na grade.
+/// </summary>
+public record RelatorioPreCompraDto(
+    IReadOnlyList<ProdutoSimuladoDto> Linhas,
+    IReadOnlyList<RegiaoDaFilialDto> Regioes,
+    IReadOnlyList<ExtraDaLinhaDto> Extras,
+    IReadOnlyList<FornecedorDoRelatorioDto> Fornecedores,
+    BaseDto? Base = null);
+
+/// <summary>
+/// Os campos da 9815 de UMA linha (produto × filial). Pendente = "P:", Transito = "Tr:",
+/// Repos = TEMREPOS, Icms = CHAVENATURAL, PrVenda/Margem = PVENDA1 do vínculo e a "Margem de
+/// Custo" (sp65, 15/12/2026).
+/// </summary>
+public record ExtraDaLinhaDto(
+    string CodFilial,
+    decimal CodProd,
+    decimal PesoBruto,
+    decimal QtUnitCx,
+    decimal? QtTotPal,
+    decimal? AlturaPal,
+    decimal? LastroPal,
+    decimal CapacidadePicking,
+    decimal? Repos,
+    string PisCofins,
+    string? Icms,
+    decimal? PercCkt,
+    string? Classe,
+    decimal ValorUltEnt,
+    decimal? QtUltEnt,
+    DateTime? DtUltEnt,
+    decimal CustoFin,
+    decimal Pendente,
+    decimal Transito,
+    decimal QtAvaria,
+    decimal QtFuro,
+    decimal QtVencido,
+    decimal? PrVenda,
+    decimal? Margem,
+    decimal? PrecoSugFornec,
+    decimal? PrConcorrente);
+
+/// <summary>O cabeçalho de um fornecedor no relatório.</summary>
+public record FornecedorDoRelatorioDto(
+    int CodFornec,
+    string Fornecedor,
+    string? Contato,
+    string? TelRep,
+    string? TelFab,
+    string? PrazoPagamento);
 
 /// <summary>Uma filial da consulta e a região que valeu para ela.</summary>
 public record RegiaoDaFilialDto(string CodFilial, int NumRegiao);

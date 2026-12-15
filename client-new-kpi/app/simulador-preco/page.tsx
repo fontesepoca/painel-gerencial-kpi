@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { flushSync } from "react-dom";
 import { FolhaDaImpressao } from "@/components/dre-gerencial/impressao";
 import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
 import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
+import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
+import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
 import {
   FiltrosSimulador,
   type EstadoDosFiltros,
@@ -13,19 +16,28 @@ import {
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { Carrinho } from "@/components/simulador-preco/Carrinho";
 import { useCarrinho } from "@/hooks/useCarrinho";
+import { useAlteracaoDoPrePedido } from "@/hooks/useAlteracaoDoPrePedido";
+import { FaixaDaAlteracao, FaixaSemAlteracao } from "@/components/simulador-preco/FaixaDaAlteracao";
+import { QuadroSairDaAlteracao } from "@/components/simulador-preco/QuadroSairDaAlteracao";
+import { linkDaLista, mensagemDaAlteracao } from "@/lib/prePedido";
 import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
-import { RodapeDaImpressao, RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
+import { RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
+import { QuadroDoRelatorio } from "@/components/simulador-preco/relatorio/QuadroDoRelatorio";
+import { RelatorioPreCompra } from "@/components/simulador-preco/relatorio/RelatorioPreCompra";
+import { TEXTO_DO_SELO } from "@/components/simulador-preco/SeloDoCenario";
+import { useRelatorioPreCompra } from "@/hooks/useRelatorioPreCompra";
+import {
+  agruparProdutos,
+  estimarFolhas,
+  linhaDoRelatorio,
+  montarFolhas,
+  regiaoNoPapel,
+  type Folha,
+} from "@/lib/relatorioPreCompra";
 import { MenuExportar } from "@/components/dre-gerencial/MenuExportar";
 import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
-import {
-  atualizarMarcada,
-  contextoNaFolha,
-  linhasParaImprimir,
-  pedidosDaSelecao,
-  textoDoQueImprime,
-  type LinhaMarcada,
-} from "@/lib/linhaMarcada";
+import { atualizarMarcada, pedidosDaSelecao, type LinhaMarcada } from "@/lib/linhaMarcada";
 import {
   SELECAO_VAZIA,
   atualizarLinha,
@@ -42,7 +54,7 @@ import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
-import { chaveDaConsulta, useSimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
+import { chaveDaConsulta, useSimulacaoGuardada, type SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
 import { CENARIOS } from "@/lib/cenariosReforma";
@@ -79,6 +91,8 @@ import {
   salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
+import { pedirAvisoDeSaida } from "@/lib/avisoDeSaida";
+import { gradeDaAlteracaoMudou } from "@/lib/alteracaoDoPrePedido";
 import { linhaDeProdutoNovo } from "@/lib/simuladorPreco";
 import { camposEfetivosDaConsulta, trocarTotais } from "@/lib/totaisDaNegociacao";
 import { QuadroLimpar } from "@/components/simulador-preco/QuadroLimpar";
@@ -146,7 +160,21 @@ const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
 /** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
 const SEM_REGIOES: readonly RegiaoDaFilial[] = [];
 
+/** Na alteração do pré-pedido (D15), a simulação salva não é carregada nem gravada. */
+const SEM_SIMULACAO: SimulacaoGuardada = { consultas: {}, novos: [] };
+const NAO_GRAVA = () => {};
+const MOTIVO_SEM_SALVAR = "Na alteração, nada é salvo no navegador: grave a alteração ou desista";
+
 export default function SimuladorPrecoPage() {
+  // useSearchParams (o `?alterar=` da etapa 4) pede um Suspense em volta.
+  return (
+    <Suspense fallback={null}>
+      <Simulador />
+    </Suspense>
+  );
+}
+
+function Simulador() {
   const [filtros, setFiltros] = useState<EstadoDosFiltros>({
     filiais: [],
     fornecedores: [],
@@ -201,19 +229,42 @@ export default function SimuladorPrecoPage() {
   const { data: usuario } = useSessao();
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
   const filiais = useFiliaisDoSimulador();
-  const { simulacao, alterar } = useSimulacaoGuardada(usuario?.base.id ?? null, usuario?.matricula ?? null);
+
+  // ── O MODO ALTERAÇÃO do pré-pedido (etapa 4, spec 2026-12-14-simulador-alterar-cancelar, 6.2) ──
+  // `?alterar=N`: carrinho, edições da grade e simulação só em memória (D10, D15); o carrinho normal
+  // e a simulação salva continuam no navegador, intocados.
+  const router = useRouter();
+  const params = useSearchParams();
+  const textoAlterar = params.get("alterar");
+  const numeroAlteracao = textoAlterar !== null && /^\d{1,12}$/.test(textoAlterar) ? Number(textoAlterar) : null;
+  const alteracao = useAlteracaoDoPrePedido(numeroAlteracao);
+  /** Carregando ou pronto: nada do navegador entra nem sai. */
+  const modoAlteracao = alteracao.estado === "carregando" || alteracao.estado === "pronto";
+  const emAlteracao = alteracao.estado === "pronto";
+  const [saindo, setSaindo] = useState<{ tipo: "sair" | "desistir"; destino: string } | null>(null);
+  /** O aviso depois de gravar a alteração: fica até a pessoa fechar. */
+  const [avisoDaAlteracao, setAvisoDaAlteracao] = useState<{ texto: string; link: string } | null>(null);
+
+  const guardada = useSimulacaoGuardada(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  const simulacao = modoAlteracao ? SEM_SIMULACAO : guardada.simulacao;
+  const alterar = modoAlteracao ? NAO_GRAVA : guardada.alterar;
   // O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo): no navegador, por base e matrícula.
-  const { carrinho, pronto: carrinhoPronto, mudar: mudarCarrinho } = useCarrinho(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  // Na alteração, o carrinho dela, em memória.
+  const carrinhoNormal = useCarrinho(usuario?.base.id ?? null, usuario?.matricula ?? null);
+  const carrinho = modoAlteracao ? alteracao.carrinho : carrinhoNormal.carrinho;
+  const carrinhoPronto = modoAlteracao ? emAlteracao : carrinhoNormal.pronto;
+  const mudarCarrinho = modoAlteracao ? alteracao.mudarCarrinho : carrinhoNormal.mudar;
   /** O aviso curto depois de adicionar ao carrinho; some sozinho. `quando` reinicia o tempo num aviso igual. */
   const [aviso, setAviso] = useState<{ texto: string; quando: number } | null>(null);
   /**
-   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em Simulação.
+   * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em COMPRA (Gabriel,
+   * 14/12/2026; antes começava em Simulação). O modo continua não lembrado.
    * UMA EDIÇÃO SÓ (Gabriel, 04/12/2026: "sincronize as edições da simulação com o modo compra"): os
    * dois modos mostram e mudam as MESMAS edições — o salvo e o rascunho —, e o Salvar grava nos dois.
    * Antes a Compra abria limpa, com edições só dela, e trazia a simulação pelo "Importar simulação".
    * O que o modo muda: na Compra, o carrinho e sem produtos novos; na Simulação, os produtos novos.
    */
-  const [modo, setModo] = useState<ModoDoSimulador>("simulacao");
+  const [modo, setModo] = useState<ModoDoSimulador>("compra");
   const emCompra = modo === "compra";
   /**
    * A SELEÇÃO DA GRADE PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): as linhas
@@ -407,6 +458,83 @@ export default function SimuladorPrecoPage() {
   const [novosRascunho, setNovosRascunho] = useState<ProdutoNovo[] | null>(null);
   const novosNaTela = novosRascunho ?? simulacao.novos;
 
+  // A alteração entra e sai da tela DURANTE o render (o padrão do React para "derivar de uma mudança",
+  // como a página da busca): num efeito, a grade chegaria a consultar com os filtros de antes.
+  const [alteracaoAplicada, setAlteracaoAplicada] = useState<number | null>(null);
+  if (alteracaoAplicada !== null && (alteracaoAplicada !== numeroAlteracao || !modoAlteracao)) {
+    // Saiu (gravou, desistiu, outro endereço), trocou de número ou deixou de estar no modo: o que era
+    // da alteração some, e nada dela vira edição da simulação normal.
+    setAlteracaoAplicada(null);
+    alteracao.sair();
+    setFiltros({ filiais: [], fornecedores: [], numRegiao: null });
+    setAplicado(null);
+    setRascunhos({});
+    setRascunhoTotais({});
+    setNovosRascunho(null);
+    setModo("compra");
+    setForaDeLinha(false);
+    setQuadro(null);
+    setSelecao(SELECAO_VAZIA);
+    setConfirmandoSelecao(false);
+    setVendoCarrinho(false);
+  } else if (emAlteracao && alteracao.prePedido && alteracao.ajustesIniciais && alteracaoAplicada !== numeroAlteracao) {
+    const p = alteracao.prePedido;
+    const doPre = [...new Set(p.itens.map((i) => i.codFilial.trim()))].sort((a, b) => Number(a) - Number(b));
+    const filiaisDoPre = doPre.map((f) => (filiais.data ?? []).find((x) => x.codFilial.trim() === f)?.codFilial ?? f);
+    setAlteracaoAplicada(numeroAlteracao);
+    setFiltros({
+      filiais: filiaisDoPre,
+      fornecedores: [{ codFornec: p.codFornec, fornecedor: p.fornecedor, cgc: null, codFornecPrinc: null }],
+      numRegiao: null,
+    });
+    setAplicado({ filiais: doPre, fornecedores: [p.codFornec], numRegiao: null });
+    // D15: as qtd. gravadas entram na grade como qtd. negociada; nada da simulação salva.
+    setRascunhos(alteracao.ajustesIniciais);
+    setRascunhoTotais({});
+    setNovosRascunho(null);
+    setModo("compra");
+    setClasses(CLASSES);
+    setForaDeLinha(true);
+    setBusca("");
+    setSoSimulados(null);
+    setPagina(1);
+    setQuadro(null);
+    setSelecao(SELECAO_VAZIA);
+    setConfirmandoSelecao(false);
+  }
+
+  // D12: "não gravada" é o carrinho da alteração OU a grade diferente da carregada (Gabriel, 14/12/2026:
+  // uma qtd. digitada só na grade se perdia sem aviso). Só depois de a alteração entrar na tela.
+  const alteracaoNaoGravada =
+    alteracao.mudou ||
+    (emAlteracao &&
+      alteracaoAplicada === numeroAlteracao &&
+      alteracao.ajustesIniciais !== null &&
+      gradeDaAlteracaoMudou(alteracao.ajustesIniciais, rascunhos, rascunhoTotais));
+
+  // D12: com alteração não gravada, fechar a aba ou F5 pede o aviso do navegador, e um link interno
+  // abre o nosso quadro. Na fase de CAPTURA: o clique é visto antes de o React o entregar ao link.
+  useEffect(() => {
+    if (!alteracaoNaoGravada) return;
+    const conferirLink = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.("a[href]");
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+      const destino = new URL(link.href, window.location.href);
+      if (destino.origin !== window.location.origin) return;
+      if (destino.pathname === window.location.pathname && destino.search === window.location.search) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setSaindo({ tipo: "sair", destino: destino.pathname + destino.search + destino.hash });
+    };
+    window.addEventListener("beforeunload", pedirAvisoDeSaida);
+    document.addEventListener("click", conferirLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", pedirAvisoDeSaida);
+      document.removeEventListener("click", conferirLink, true);
+    };
+  }, [alteracaoNaoGravada]);
+
   const pendencias = useMemo(
     () =>
       contarPendencias(simulacao.consultas, rascunhos) +
@@ -434,12 +562,9 @@ export default function SimuladorPrecoPage() {
   );
 
   // Com alteração não salva, recarregar ou fechar a aba pergunta antes (o texto é do navegador).
+  // Na alteração do pré-pedido, quem pergunta é o efeito dela (D12): nada aqui é salvo.
   useEffect(() => {
-    if (pendencias === 0) return;
-    const avisar = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
+    if (pendencias === 0 || modoAlteracao) return;
     // Ir a outra tela pela barra lateral não recarrega a página (é um `next/link`): o
     // `beforeunload` não dispara, e o rascunho sumiria calado (revisão de 24/11/2026). Na fase de
     // CAPTURA do documento, o clique é visto antes de o React o entregar ao link.
@@ -455,18 +580,22 @@ export default function SimuladorPrecoPage() {
         e.stopPropagation();
       }
     };
-    window.addEventListener("beforeunload", avisar);
+    window.addEventListener("beforeunload", pedirAvisoDeSaida);
     document.addEventListener("click", conferirLink, true);
     return () => {
-      window.removeEventListener("beforeunload", avisar);
+      window.removeEventListener("beforeunload", pedirAvisoDeSaida);
       document.removeEventListener("click", conferirLink, true);
     };
-  }, [pendencias]);
+  }, [pendencias, modoAlteracao]);
 
   // Estáveis: as linhas são `memo`, e uma função nova a cada render as redesenharia todas.
   const mudarPreco = useCallback(
     (chave: string, texto: string) =>
-      ajustar(chave, (a) => ({ ...a, preco: texto === "" ? undefined : texto })),
+      // O campo da grade é o NET sem ST desde 10/12/2026 (spec 2026-12-10): `precoNet` marca isso.
+      // Vazio volta ao SQL e tira a marca junto.
+      ajustar(chave, (a) =>
+        texto === "" ? { ...a, preco: undefined, precoNet: undefined } : { ...a, preco: texto, precoNet: true },
+      ),
     [ajustar],
   );
   const redefinir = useCallback((chave: string) => ajustar(chave, () => undefined), [ajustar]);
@@ -590,7 +719,7 @@ export default function SimuladorPrecoPage() {
   const temEdicoes =
     Object.keys(simulacao.consultas).length > 0 || Object.keys(totaisSalvos ?? {}).length > 0 || pendencias > 0;
   const temNovos = simulacao.novos.length > 0 || novosNaTela.length > 0;
-  const temAlgoParaLimpar = temEdicoes || temNovos;
+  const temAlgoParaLimpar = !modoAlteracao && (temEdicoes || temNovos);
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
   // As células da Compra bloqueadas pelos totais da negociação, linha a linha (02/12/2026).
   const travasDaCompra = useMemo(() => {
@@ -647,15 +776,16 @@ export default function SimuladorPrecoPage() {
   const totaisDaSelecao = selecao.size > 0 ? totaisDoTermo(itensSelecionados) : null;
   /** As marcadas com a verba chegando ao custo ou passando dele: o rodapé avisa (04/12/2026). */
   const verbaAcimaNaSelecao = itensSelecionados.filter((i) => i.verbaPassaDoCusto).length;
-  // Nos dois modos (07/12/2026): no Compra, com o carrinho já lido do navegador. Estável entre teclas:
-  // as funções são `useCallback`, e só a seleção troca o objeto.
+  // Só no modo Compra, com o carrinho já lido do navegador. O "Marcar para imprimir" do modo Simulação
+  // (07/12/2026) saiu com o Relatório Pré-Compra (15/12/2026): imprimir leva a consulta inteira. A coluna
+  // continua no mesmo lugar nos dois modos — as posições da grade não mudam —, vazia no Simulação.
+  // Estável entre teclas: as funções são `useCallback`, e só a seleção troca o objeto.
   const selecaoNaGrade = useMemo<SelecaoNaGrade | undefined>(
     () =>
-      // No Compra, o carrinho (com o carrinho já lido do navegador); no Simulação, a impressão (07/12/2026).
-      emCompra && !carrinhoPronto
+      !emCompra || !carrinhoPronto
         ? undefined
         : {
-            paraQue: emCompra ? "carrinho" : "impressao",
+            paraQue: "carrinho",
             marcadas,
             onSelecionar: selecionarLinha,
             onAtualizar: atualizarSelecao,
@@ -676,46 +806,100 @@ export default function SimuladorPrecoPage() {
   };
   const novoDoQuadro = quadro?.tipo === "novo" && quadro.id ? novosNaTela.find((n) => n.id === quadro.id) : undefined;
 
-  // ── A impressão da grade (spec 2026-12-07-simulador-impressao-da-grade-design) ──
+  // ── O Relatório Pré-Compra (spec 2026-12-15-simulador-relatorio-pre-compra) ──
   /**
-   * IMPRIMIR AS MARCADAS: por um instante, a MESMA tabela troca as linhas da página pelas marcadas (de
-   * qualquer página), o diálogo abre e, ao fechar, ela volta. `flushSync` desenha a troca antes do
-   * `window.print()`, que bloqueia até o diálogo fechar. A mesma instância da tabela guarda as colunas
-   * escondidas e os grupos encolhidos — a folha sai como a tela. Sem marcadas (e no Ctrl+P), sai a página.
+   * Exportar ▸ Imprimir abre o quadro; Imprimir pede o relatório à API (todas as páginas, com os filtros
+   * da tela) e as alíquotas de todas as linhas, monta cada linha com as MESMAS funções da grade (o
+   * digitado e os totais da família de `ajustes`/`camposReforma`, que cobrem a consulta inteira) e as
+   * folhas, e abre o diálogo de impressão com SÓ o relatório no papel. A grade não muda.
    */
-  const [imprimindoMarcadas, setImprimindoMarcadas] = useState(false);
-  const imprimir = () => {
-    if (selecao.size === 0) {
-      window.print();
+  const relatorio = useRelatorioPreCompra();
+  const [quadroDoRelatorio, setQuadroDoRelatorio] = useState(false);
+  /** A geração em andamento: Cancelar a aborta, e a impressão não abre depois (revisão final, 15/12/2026). */
+  const geracao = useRef<AbortController | null>(null);
+  /** A falha ao montar as folhas (depois da resposta): aparece no quadro, como a da API. */
+  const [erroDoPapel, setErroDoPapel] = useState<string | null>(null);
+  const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<{
+    folhas: Folha[];
+    cenario: { rotulo: string; selo: string };
+    emissao: Date;
+    regiao: string;
+  } | null>(null);
+  const abrirRelatorio = () => {
+    relatorio.limpar();
+    setErroDoPapel(null);
+    setQuadroDoRelatorio(true);
+  };
+  const fecharRelatorio = () => {
+    geracao.current?.abort();
+    geracao.current = null;
+    relatorio.limpar();
+    setErroDoPapel(null);
+    setQuadroDoRelatorio(false);
+  };
+  const imprimirRelatorio = async () => {
+    if (pedido === null) return;
+    geracao.current?.abort();
+    const controle = new AbortController();
+    geracao.current = controle;
+    setErroDoPapel(null);
+    let resposta;
+    try {
+      resposta = await relatorio.gerar({ pedido, signal: controle.signal });
+    } catch {
+      return; // a mensagem fica no quadro (relatorio.erro); cancelado, o quadro já fechou
+    }
+    // Cancelado enquanto a resposta chegava: nada de impressão.
+    if (controle.signal.aborted || geracao.current !== controle) return;
+    geracao.current = null;
+    let folhasProntas;
+    try {
+      folhasProntas = montarOPapel(resposta);
+    } catch (e) {
+      setErroDoPapel(e instanceof Error ? `Não foi possível montar as folhas: ${e.message}` : "Não foi possível montar as folhas.");
       return;
     }
-    flushSync(() => setImprimindoMarcadas(true));
+    flushSync(() => {
+      setQuadroDoRelatorio(false);
+      setFolhasDoRelatorio(folhasProntas);
+    });
+    document.documentElement.classList.add("imprimindo-relatorio");
     try {
       window.print();
     } finally {
-      setImprimindoMarcadas(false);
+      document.documentElement.classList.remove("imprimindo-relatorio");
+      setFolhasDoRelatorio(null);
     }
   };
-  /** As props da tabela com as marcadas: cada linha com as edições e as alíquotas de quando foi vista. */
-  const folhaDasMarcadas = useMemo(() => {
-    if (!imprimindoMarcadas) return null;
-    const { novos: n, consulta: c } = linhasParaImprimir(selecao);
-    const todas = [...n, ...c];
-    const por = <T,>(valor: (l: LinhaMarcada) => T | undefined) =>
-      Object.fromEntries(todas.flatMap((l) => {
-        const v = valor(l);
-        return v === undefined ? [] : [[l.chave, v] as const];
-      }));
+  /** As folhas a partir da resposta: as linhas com as MESMAS funções da grade, agrupadas e paginadas. */
+  const montarOPapel = (resposta: Awaited<ReturnType<typeof relatorio.gerar>>) => {
+    const { relatorio: r, aliquotas: porFilial } = resposta;
+    // O extra de cada linha por produto × filial: um mapa, e não um find por linha (até 10 mil linhas).
+    const extraPor = new Map(r.extras.map((e) => [`${e.codFilial.trim()}|${e.codProd}`, e] as const));
+    const linhasDoPapel = r.linhas.map((produto) => {
+      const consultaDaLinhaNoPapel = consultaDaLinha(produto.codFilial, r.regioes);
+      const linha = chaveDaLinha(produto);
+      const chave = consultaDaLinhaNoPapel ? chaveNaTela(consultaDaLinhaNoPapel, linha) : linha;
+      const filial = (produto.codFilial ?? "").trim();
+      const a = porFilial[filial];
+      const contexto: ContextoReforma = {
+        cenario: cenarios.cenario,
+        mudancas: cenarios.mudancas,
+        creditoSimples: cenarios.creditoSimples,
+        porChave: a?.porChave ?? new Map(),
+        carregando: false,
+        disponivel: a?.disponivel ?? false,
+      };
+      const extra = extraPor.get(`${filial}|${produto.codProd}`) ?? null;
+      return linhaDoRelatorio(produto, ajustes[chave], camposReforma[chave], contexto, extra);
+    });
     return {
-      linhas: c.map((l) => ({ produto: l.produto, chave: l.chave })),
-      novos: n.map((l) => ({ produto: l.produto, chave: l.chave })),
-      ajustes: por((l) => l.ajuste),
-      camposReforma: por((l) => l.campos),
-      travasDaCompra: por((l) => l.travas),
-      // O cenário é o de agora (o do cabeçalho da folha); da linha vêm só as alíquotas (revisão final).
-      reformaPorChave: por((l) => contextoNaFolha(l.contexto, cenarios)),
+      folhas: montarFolhas(agruparProdutos(linhasDoPapel), r.fornecedores),
+      cenario: { rotulo: definicaoDoCenario.rotulo, selo: TEXTO_DO_SELO[definicaoDoCenario.natureza] },
+      emissao: new Date(),
+      regiao: regiaoNoPapel(regioesDaConsulta),
     };
-  }, [imprimindoMarcadas, selecao, cenarios]);
+  };
   // A folha e a fonte pela largura real da tabela (o mesmo da DRE). A3 deitada é a folha segura.
   const areaDaImpressao = useRef<HTMLElement>(null);
   useEscalaDeImpressao(areaDaImpressao, temConsulta);
@@ -738,11 +922,7 @@ export default function SimuladorPrecoPage() {
         ]
           .filter((f) => f !== null)
           .join(" · "),
-        imprimindoMarcadas
-          ? selecao.size === 1
-            ? "1 linha marcada"
-            : `${selecao.size} linhas marcadas`
-          : `Página ${pagina} de ${Math.max(totalPaginas, 1)} da consulta`,
+        `Página ${pagina} de ${Math.max(totalPaginas, 1)} da consulta`,
         `Impresso em ${new Date().toLocaleString("pt-BR")}${usuario ? ` por ${usuario.nome} (${usuario.matricula})` : ""}`,
       ].filter((l) => l !== "")
     : [];
@@ -752,12 +932,48 @@ export default function SimuladorPrecoPage() {
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell
       trilha={["Época Analytics", "Simulador de Preço"]}
-      controles={<InterruptorDoModo modo={modo} onMudar={trocarModo} />}
+      controles={
+        <span className="flex items-center gap-4">
+          {/* A lista de pré-pedidos e a exportação (etapa 3, spec 2026-12-11-simulador-exportar, 6). */}
+          <LinkDeNavegacao href="/simulador-preco/pre-pedidos" sentido="ir">
+            Consultar pré-pedidos
+          </LinkDeNavegacao>
+          {/* Na alteração, só o modo Compra (spec 6.2). */}
+          {!modoAlteracao && <InterruptorDoModo modo={modo} onMudar={trocarModo} />}
+          <DivisorDoCabecalho />
+        </span>
+      }
     >
       {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e
           aproveita a janela inteira, em qualquer monitor. */}
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
+        {avisoDaAlteracao && (
+          <p role="status" className="nao-imprime flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-3 py-2">
+            <span className="flex-1">
+              {avisoDaAlteracao.texto}{" "}
+              <Link href={avisoDaAlteracao.link} className="underline underline-offset-4">
+                Ver na lista de pré-pedidos
+              </Link>
+            </span>
+            <button type="button" onClick={() => setAvisoDaAlteracao(null)} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]" title="Fechar o aviso">
+              ✕
+            </button>
+          </p>
+        )}
+        {numeroAlteracao !== null && alteracao.estado === "impedido" && (
+          <FaixaSemAlteracao numero={numeroAlteracao} motivo={alteracao.motivo ?? "o pré-pedido não foi encontrado nas suas filiais."} />
+        )}
+        {numeroAlteracao !== null && alteracao.estado === "carregando" && (
+          <Aviso>Carregando o pré-pedido {numeroAlteracao} e os produtos dele…</Aviso>
+        )}
+        {emAlteracao && alteracao.prePedido && (
+          <FaixaDaAlteracao
+            prePedido={alteracao.prePedido}
+            naoVoltaram={alteracao.naoVoltaram}
+            onDesistir={() => setSaindo({ tipo: "desistir", destino: "/simulador-preco" })}
+          />
+        )}
         {/* `nao-imprime` (07/12/2026): os filtros vão ao papel resumidos no cabeçalho da folha. */}
         <section className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-card)]">
           <FiltrosSimulador
@@ -775,6 +991,9 @@ export default function SimuladorPrecoPage() {
             onEscolherCenario={cenarios.escolher}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
+            fornecedorTravado={
+              emAlteracao && alteracao.prePedido ? `${alteracao.prePedido.codFornec} ${alteracao.prePedido.fornecedor}` : undefined
+            }
           />
         </section>
 
@@ -788,7 +1007,7 @@ export default function SimuladorPrecoPage() {
         {/* A TELA INICIAL DO DRE (Gabriel, 03/12/2026: "exatamente com a estilização da mensagem do
             DRE"): a mesma caixa tracejada e centralizada da `Inicial` de app/dre-gerencial/page.tsx —
             a instrução em cima, na fonte da tela, e o "o que acontece depois" embaixo, menor. */}
-        {aplicado === null && (
+        {aplicado === null && !modoAlteracao && (
           <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-16 text-center">
             <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
               Escolha a filial e clique em Consultar.
@@ -910,13 +1129,18 @@ export default function SimuladorPrecoPage() {
                   onLimpar={() => setLimpando(true)}
                   pendencias={pendencias}
                   onSalvar={salvar}
+                  motivoSemSalvar={modoAlteracao ? MOTIVO_SEM_SALVAR : undefined}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
-                  // IMPRIMIR E PDF (spec 2026-12-07-simulador-impressao-da-grade-design): o menu da DRE, sem
-                  // o Excel. O texto de apoio diz o que vai sair: as marcadas ou esta página.
+                  // IMPRIMIR E PDF: o menu da DRE, sem o Excel. Desde 15/12/2026 abre o quadro do Relatório
+                  // Pré-Compra (spec 2026-12-15): a consulta inteira, no desenho da 9815. O Ctrl+P continua
+                  // imprimindo a página da grade, como antes.
                   exportar={
                     temConsulta ? (
-                      <MenuExportar onImprimir={imprimir} avisoDaImpressao={textoDoQueImprime(selecao.size, linhas.length + novos.length)} />
+                      <MenuExportar
+                        onImprimir={abrirRelatorio}
+                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 4 por folha"
+                      />
                     ) : undefined
                   }
                 />
@@ -979,27 +1203,24 @@ export default function SimuladorPrecoPage() {
                 // topo (revisão final, 23/11/2026). Sem isto, quem rolava até o fim da página 1 e ia
                 // à próxima via a página 2 já rolada para o fim. São no máximo 100 linhas por vez.
                 key={JSON.stringify(pedido)}
-                // Imprimindo as marcadas, a tabela recebe só elas (com as edições de quando foram vistas).
-                linhas={folhaDasMarcadas?.linhas ?? (temConsulta ? linhas : [])}
-                carregando={folhaDasMarcadas ? false : consulta.isPlaceholderData}
-                ajustes={folhaDasMarcadas?.ajustes ?? ajustes}
-                camposReforma={folhaDasMarcadas?.camposReforma ?? camposReforma}
+                linhas={temConsulta ? linhas : []}
+                carregando={consulta.isPlaceholderData}
+                ajustes={ajustes}
+                camposReforma={camposReforma}
                 onPreco={mudarPreco}
                 onRedefinir={redefinir}
                 onAbrir={abrir}
-                novos={folhaDasMarcadas?.novos ?? novos}
+                novos={novos}
                 onAbrirNovo={abrirNovo}
                 onRemoverNovo={removerNovo}
                 reforma={contextoReforma}
                 reformaPorFilial={reformaPorFilial}
-                reformaPorChave={folhaDasMarcadas?.reformaPorChave}
-                travasDaCompra={folhaDasMarcadas?.travasDaCompra ?? travasDaCompra}
+                travasDaCompra={travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
                 onBaseDaVerba={mudarBaseDaVerba}
-                // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha). No modo
-                // Simulação, o mesmo checkbox marca para imprimir (07/12/2026); a página dá a ordem na folha.
-                // Imprimindo as marcadas, sem seleção: nenhuma linha da folha reescreve a seleção.
-                selecao={folhaDasMarcadas ? undefined : selecaoNaGrade}
+                // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha), só no modo
+                // Compra. No Simulação a coluna fica vazia (o "Marcar para imprimir" saiu em 15/12/2026).
+                selecao={selecaoNaGrade}
                 // A página dos DADOS na tela, e não a pedida (revisão final, 07/12/2026): enquanto a próxima
                 // carrega, a grade mostra a anterior, e as linhas dela não podem ganhar o número da nova.
                 pagina={dados?.pagina ?? pagina}
@@ -1011,10 +1232,6 @@ export default function SimuladorPrecoPage() {
             {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)
                 e, com grade, as linhas marcadas e o "Adicionar ao carrinho" à direita. No modo Compra,
                 com ou sem consulta — o cartão aparece sem consulta quando o carrinho tem itens. */}
-            {/* O RODAPÉ DA IMPRESSÃO (07/12/2026): no modo Simulação, no lugar do rodapé do carrinho. */}
-            {!emCompra && temConsulta && (
-              <RodapeDaImpressao linhas={selecao.size} onDesmarcar={() => setSelecao(SELECAO_VAZIA)} onImprimir={imprimir} />
-            )}
             {emCompra && carrinhoPronto && (
               <RodapeDaSelecao
                 carrinho={resumoCarrinho}
@@ -1029,6 +1246,28 @@ export default function SimuladorPrecoPage() {
           </section>
         )}
       </div>
+
+      {/* O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15): o quadro de antes de imprimir e, só durante a impressão,
+          as folhas (num portal no fim do <body>). */}
+      {quadroDoRelatorio && (
+        <QuadroDoRelatorio
+          produtos={dados?.totalItens ?? 0}
+          folhas={estimarFolhas(dados?.totalItens ?? 0, regioesDaResposta.length)}
+          cenario={definicaoDoCenario.rotulo}
+          gerando={relatorio.gerando}
+          erro={relatorio.erro ?? erroDoPapel}
+          onImprimir={() => void imprimirRelatorio()}
+          onCancelar={fecharRelatorio}
+        />
+      )}
+      {folhasDoRelatorio && (
+        <RelatorioPreCompra
+          folhas={folhasDoRelatorio.folhas}
+          cenario={folhasDoRelatorio.cenario}
+          emissao={folhasDoRelatorio.emissao}
+          regiao={folhasDoRelatorio.regiao}
+        />
+      )}
 
       {/* Montado só quando aberto: o quadro nasce com os valores do momento e some ao fechar. */}
       {linhaDoQuadro && (
@@ -1092,6 +1331,41 @@ export default function SimuladorPrecoPage() {
           onFechar={fecharCarrinho}
           // O termo é uma rota própria (spec 5.4), numa aba nova: lê o mesmo carrinho do navegador.
           onEmitir={() => window.open("/simulador-preco/termo", "_blank", "noopener")}
+          sessao={usuario ? { base: usuario.base } : null}
+          alteracao={
+            emAlteracao && alteracao.prePedido && numeroAlteracao !== null
+              ? {
+                  numero: numeroAlteracao,
+                  codFornec: alteracao.prePedido.codFornec,
+                  codPlPag: alteracao.prePedido.codPlPag,
+                  obs: alteracao.prePedido.obs,
+                  onQuadroMexido: alteracao.marcarQuadroMexido,
+                  onGravada: (r) => {
+                    // O antigo virou 'D' junto com o novo (D9). O carrinho da alteração some; o normal não muda.
+                    setAvisoDaAlteracao({
+                      texto: mensagemDaAlteracao({ tipo: "gravado", ...r }, numeroAlteracao),
+                      link: linkDaLista(r.codPrePedido, new Date()),
+                    });
+                    alteracao.sair();
+                    router.replace("/simulador-preco");
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
+      {saindo && numeroAlteracao !== null && (
+        <QuadroSairDaAlteracao
+          numero={numeroAlteracao}
+          tipo={saindo.tipo}
+          onContinuar={() => setSaindo(null)}
+          onSair={() => {
+            const destino = saindo.destino;
+            setSaindo(null);
+            alteracao.sair();
+            if (saindo.tipo === "desistir") router.replace(destino);
+            else router.push(destino);
+          }}
         />
       )}
       {aviso && (

@@ -2219,30 +2219,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 22):nth-child(-n + 27) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 28):nth-child(-n + 30) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 31):nth-child(-n + 36) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 22):nth-child(-n + 27) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 28):nth-child(-n + 30) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 31):nth-child(-n + 36) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2836,4 +2836,202 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   .tabela-rolagem[aria-busy="true"] {
     opacity: 1 !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15-simulador-relatorio-pre-compra)
+   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": 4 produtos por folha A4
+   deitada, uma linha dupla por filial e o TOTAL. Desenhado num portal no fim do <body>
+   (`RelatorioPreCompra`); só vai ao papel com `html.imprimindo-relatorio`, e então vai SÓ ele.
+   Nunca aparece na tela. Sempre preto no branco: o papel não tem tema, por isso as cores daqui
+   são fixas, e não tokens.
+   ═══════════════════════════════════════════════════════════════ */
+.relatorio-pre-compra {
+  display: none;
+}
+
+@media print {
+  html.imprimindo-relatorio body > *:not(.relatorio-pre-compra) {
+    display: none !important;
+  }
+  html.imprimindo-relatorio .relatorio-pre-compra {
+    display: block;
+  }
+}
+
+.relatorio-pre-compra {
+  color: #000;
+  background: #fff;
+  /* 7pt: o piso dos números do projeto (`PISO_DOS_NUMEROS`, lib/escalaDeImpressao.ts). Com muitas
+     filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
+  font-size: 7pt;
+  line-height: 1.12;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.rpc-folha {
+  break-after: page;
+}
+
+.rpc-folha:last-child {
+  break-after: auto;
+}
+
+.rpc-produto {
+  break-inside: avoid;
+  margin-top: 1.4mm;
+  /* Entre produtos, um fio preto: cada produto vira uma caixa (Gabriel, 15/12/2026). */
+  border-top: 0.5mm solid #000;
+}
+
+.relatorio-pre-compra table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.relatorio-pre-compra th,
+.relatorio-pre-compra td {
+  padding: 0 0.6mm;
+  /* Fio fino entre colunas (Gabriel, 15/12/2026; a 9815 não tem nenhum). */
+  border-left: 0.2mm solid #b8bec6;
+  border-right: 0.2mm solid #b8bec6;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.relatorio-pre-compra th {
+  font-weight: 600;
+  text-align: center;
+}
+
+.relatorio-pre-compra .rpc-num {
+  text-align: right;
+}
+
+/* O título da coluna quebra linha em vez de cortar ("Cla · Ult.Pr Compra", "GROSS dep."). */
+.relatorio-pre-compra .rpc-colunas th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+/* AS ETAPAS (Gabriel, 15/12/2026): o fundo de cada coluna diz a etapa da leitura — hoje (sem cor) →
+   simulado → tributação → negociação → reforma. As cores da grade: verde do grupo Preço, azul do
+   grupo Compra. Tons claros de propósito: na impressora preto e branco viram cinzas leves. O título
+   do grupo leva o tom mais forte da mesma cor. Entre etapas, um fio de 0,4mm (no `<col>`: no
+   `border-collapse` o fio mais grosso vence o das células). */
+col.rpc-e-simulado {
+  background: #e8f6ef;
+}
+col.rpc-e-tributacao {
+  background: #f1f3f5;
+}
+col.rpc-e-negociacao {
+  background: #e9f0fd;
+}
+col.rpc-e-reforma {
+  background: #f1ecfb;
+}
+/* A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação. Tons escuros, que
+   leem bem sobre os fundos claros das etapas. */
+.relatorio-pre-compra .rpc-falta,
+.relatorio-pre-compra .rpc-sobe,
+.relatorio-pre-compra .rpc-encarece {
+  color: #b42318;
+  font-weight: 700;
+}
+.relatorio-pre-compra .rpc-desce,
+.relatorio-pre-compra .rpc-barateia {
+  color: #18794e;
+  font-weight: 700;
+}
+.relatorio-pre-compra .rpc-parado {
+  color: #a15c07;
+  font-weight: 700;
+}
+.relatorio-pre-compra .rpc-digitado {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+col.rpc-inicio-etapa {
+  border-left: 0.4mm solid #6b7280;
+}
+.rpc-colunas .rpc-grupos th.rpc-e-simulado {
+  background: #c9ecd9;
+}
+.rpc-colunas .rpc-grupos th.rpc-e-tributacao {
+  background: #dde2e7;
+}
+.rpc-colunas .rpc-grupos th.rpc-e-negociacao {
+  background: #ccdbf9;
+}
+.rpc-colunas .rpc-grupos th.rpc-e-reforma {
+  background: #ddd1f4;
+}
+
+.rpc-cabecalho {
+  border-bottom: 0.3mm solid #000;
+  padding-bottom: 0.8mm;
+  margin-bottom: 0.8mm;
+}
+
+.rpc-cab-linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+}
+
+.rpc-cab-titulo,
+.rpc-cab-fornecedor {
+  font-weight: 700;
+  font-size: 8pt;
+}
+
+.rpc-caixa {
+  display: inline-block;
+  width: 2.6mm;
+  height: 2.6mm;
+  border: 0.2mm solid #000;
+  vertical-align: middle;
+}
+
+.rpc-colunas .rpc-grupos th {
+  border-bottom: 0.15mm solid #000;
+}
+
+.rpc-colunas .rpc-rotulos-fim th {
+  border-bottom: 0.3mm solid #000;
+}
+
+.rpc-titulo {
+  display: flex;
+  justify-content: space-between;
+  gap: 4mm;
+  padding-top: 0.3mm;
+}
+
+.rpc-titulo strong {
+  font-size: 8.5pt;
+}
+
+/* Entre filiais, o fio fino; entre as duas linhas da MESMA filial, nenhum. */
+.rpc-produto .rpc-l2 td {
+  border-bottom: 0.2mm solid #b8bec6;
+}
+
+.rpc-produto .rpc-total td {
+  font-weight: 700;
+}
+
+.rpc-produto .rpc-total.rpc-l1 td {
+  border-top: 0.2mm solid #000;
+}
+
+
+.relatorio-pre-compra .rpc-motivo {
+  white-space: normal;
+  color: #444;
+  vertical-align: middle;
 }

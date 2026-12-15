@@ -183,6 +183,9 @@ public static class SimuladorPrecoQueries
                VLIPI                           AS VLIPI,
                PERCST                          AS PERCST,
                VLST                            AS VLST,
+               PERCIVA                         AS PERCIVA,
+               PERCALIQINT                     AS PERCALIQINT,
+               PERCALIQEXT                     AS PERCALIQEXT,
                PERCICMS_ENT                    AS PERCICMSENT,
                PERC_BASE_RED_ENT               AS PERCBASEREDENT,
                PERCICM_CUSTO                   AS PERCICMCUSTO,
@@ -213,7 +216,7 @@ public static class SimuladorPrecoQueries
                B.PERCOFINS AS PERCOFINS_ENT, B.VLCOFINS AS VLCOFINS_ENT, B.PERCFRETEFOB AS PERCFRETEFOB_ENT,
                B.VLFRETEFOB AS VLFRETEFOB_ENT, B.CUSTO_ANTES_CBS, B.PERC_CBS, B.BASE_CBS, B.VLCBS,
                ROUND(NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0),6) AS CUSTO_CALC,
-               B.MARGEM, B.PERCICMS_SAID, B.PERPIS AS PERPIS_SAID, B.PERCOFINS AS PERCOFINS_SAID, B.VLST,
+               B.MARGEM, B.PERCICMS_SAID, B.PERPIS AS PERPIS_SAID, B.PERCOFINS AS PERCOFINS_SAID, B.VLST, B.PERCIVA, B.PERCALIQINT, B.PERCALIQEXT,
                ROUND(1 - (NVL(B.MARGEM,0) + NVL(B.PERCICMS_SAID,0) + NVL(B.PERPIS,0) +
                      NVL(B.PERCOFINS,0) + NVL(B.PERC_CBS,0)) / 100,6) AS INDICE,
                ROUND((NVL(B.CUSTO_ANTES_CBS,0) - NVL(B.VLCBS,0)) /
@@ -258,6 +261,7 @@ public static class SimuladorPrecoQueries
                        NVL(TP.MARGEM,0) AS MARGEM,
                        NVL(PF.PERCICMS_SAID,0) AS PERCICMS_SAID,
                        NVL(TP.VLST,0) AS VLST,
+               NVL(E.IVAULTENT,0) AS PERCIVA, NVL(E.ALIQICMS1ULTENT,0) AS PERCALIQINT, NVL(E.ALIQICMS2ULTENT,0) AS PERCALIQEXT,
                        NVL(CBS.PERC_CBS,0) AS PERC_CBS,
                        ROUND(NVL(:pCompra9,NVL(E.VLULTPCOMPRA,0)) -
                              NVL(:pCompra10,NVL(E.VLULTPCOMPRA,0)) *
@@ -450,7 +454,7 @@ public static class SimuladorPrecoQueries
                                ROW_NUMBER() OVER (PARTITION BY C.CODFILIAL, C.CODPROD, C.CODIGOTRIBUTACAO
                                                   ORDER BY C.DESCRICAO, C.CODFILIAL, C.CLASSEVENDA, C.CLASSECOMISSAO, C.NCM,
                                                            C.DESCRICAOTRIBUTACAO, C.TIPOIMPOSTO, C.VLULTPCOMPRA,
-                                                           C.PERCIPI, C.VLIPI, C.PERCST, C.VLST, C.PERCICMSENT,
+                                                           C.PERCIPI, C.VLIPI, C.PERCST, C.VLST, C.PERCIVA, C.PERCALIQINT, C.PERCALIQEXT, C.PERCICMSENT,
                                                            C.PERCBASEREDENT, C.PERCICMCUSTO, C.VLICMSENT,
                                                            C.PERPISENT, C.VLPISENT, C.PERCOFINSENT, C.VLCOFINSENT,
                                                            C.PERCFRETEFOBENT, C.VLFRETEFOBENT, C.CUSTOANTESCBS,

@@ -118,7 +118,13 @@ export function contaDaTaxa(l: Pick<LinhaDaCascata, "base" | "taxas" | "valor">)
     : `${texto} = ${reais(valor)}`;
 }
 
-export function cascataDoPreco(reforma: Calculada): Cascata {
+/** O ST de entrada do item (spec 2026-12-10): R$/un e o %. Ausente no produto novo. */
+export interface StEntradaDaCascata {
+  valor: number;
+  percentual: number;
+}
+
+export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascata): Cascata {
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
   const n = (x: number | null | undefined) => x ?? 0;
   const fator = c.fatorIcmsSt;
@@ -172,6 +178,23 @@ export function cascataDoPreco(reforma: Calculada): Cascata {
     taxas: [],
     valor: custoCompra,
   });
+
+  // O ST de entrada, só informativo (Gabriel, 10/12/2026: "ele tem que saber de tudo"): já está
+  // DENTRO do custo de compra, por isso não soma de novo e a cascata fecha igual.
+  if (stEntrada) {
+    custo({
+      id: "stEntrada",
+      sinal: "",
+      rotulo: "ST entrada",
+      nota: `${pct(stEntrada.percentual)} · já no custo de compra`,
+      descricao:
+        "O ST pago na compra, que já está dentro do custo de compra: (1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (PCEST). Mostrado mesmo quando a nota não o destaca; não soma de novo.",
+      base: null,
+      taxas: [],
+      valor: stEntrada.valor,
+      conta: `${pct(stEntrada.percentual)} do NET = ${reais(stEntrada.valor)} (já no custo de compra)`,
+    });
+  }
 
   // Sempre, mesmo zerada (Gabriel, 02/12/2026): o comprador vê que a bonificação existe.
   custo({
@@ -230,11 +253,23 @@ export function cascataDoPreco(reforma: Calculada): Cascata {
       sinal: "+",
       rotulo: "IPI",
       descricao: "O IPI da nota de compra: não gera crédito, então entra no custo.",
-      base: r.precoMedio,
-      baseRotulo: rotuloDoMedio,
-      baseDica: dicaDoMedio,
-      taxas: [{ op: "×", valor: percIpi, unidade: "%", tipo: "aliquota", dica: "A alíquota de IPI do produto (campo IPI % do quadro)." }],
-      valor: (r.precoMedio * percIpi) / 100,
+      // Com o NET digitado, o IPI é sobre o NET (D19), rateado como o preço médio. O NET não é uma
+      // linha da cascata, e a base tem de ser um valor de cima (07/12/2026): a conta vai na nota,
+      // como na linha do ST de entrada.
+      ...(linha.baseIpi === undefined
+        ? {
+            base: r.precoMedio,
+            baseRotulo: rotuloDoMedio,
+            baseDica: dicaDoMedio,
+            taxas: [{ op: "×", valor: percIpi, unidade: "%", tipo: "aliquota", dica: "A alíquota de IPI do produto (campo IPI % do quadro)." }],
+          }
+        : {
+            base: null,
+            taxas: [],
+            // A nota vira a conta do hover no laço do fim ("R$ 0,4000: 5% do NET digitado").
+            nota: `${pct(percIpi)} do NET digitado${temBonificacao ? ", rateado" : ""}, como na 9815`,
+          }),
+      valor: r.ipi,
     });
   }
   const percFrete = n(pc.percFreteFob);

@@ -1,0 +1,285 @@
+import {
+  coberturaEmMeses,
+  sinalDaCobertura,
+  sinalDaDiferenca,
+  sinalDoPreco,
+  type LinhaDoRelatorio,
+  type ProdutoDoRelatorio,
+} from "@/lib/relatorioPreCompra";
+import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
+import { textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
+import { cn } from "@/lib/cn";
+import { ETAPAS_DAS_COLUNAS, LARGURAS_MM, dataCurta, num, qtd } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+
+/**
+ * As colunas da folha (larguras e etapas em `formatoDoPapel`). A cor da etapa e o fio mais grosso
+ * entre etapas ficam no `<col>` (Gabriel, 15/12/2026): toda célula da coluna herda, sem marcar uma
+ * por uma.
+ */
+export function ColunasDoRelatorio() {
+  return (
+    <colgroup>
+      {LARGURAS_MM.map((mm, i) => (
+        <col
+          key={i}
+          style={{ width: `${mm}mm` }}
+          className={cn(`rpc-e-${ETAPAS_DAS_COLUNAS[i]}`, i > 0 && ETAPAS_DAS_COLUNAS[i] !== ETAPAS_DAS_COLUNAS[i - 1] && "rpc-inicio-etapa")}
+        />
+      ))}
+    </colgroup>
+  );
+}
+
+/**
+ * O cabeçalho das colunas, uma vez por folha: os grupos da 9815 na ordem dela, o "Simulado" depois
+ * de PV/MC (D7) e a faixa da Reforma no fim. Cada grupo tem duas linhas de rótulos, como cada filial
+ * tem duas linhas de números.
+ */
+export function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: string }) {
+  return (
+    <thead>
+      <tr className="rpc-grupos">
+        <th>Fil</th>
+        <th>ICMS</th>
+        <th colSpan={2}>Cla · Ult.Pr Compra</th>
+        <th colSpan={2}>Última entrada</th>
+        <th colSpan={4}>Qt. fat. mês</th>
+        <th colSpan={3}>Estoque</th>
+        <th>PV · MC</th>
+        <th className="rpc-e-simulado">Simulado</th>
+        <th colSpan={2} className="rpc-e-tributacao">Tributação</th>
+        <th colSpan={2} className="rpc-e-negociacao">Compra</th>
+        <th colSpan={2} className="rpc-e-negociacao">Verba</th>
+        <th colSpan={5} className="rpc-e-reforma">Reforma · {cenario}</th>
+      </tr>
+      <tr className="rpc-rotulos">
+        <th />
+        <th>ICMS</th>
+        <th>Cla</th>
+        <th>Ult.Pr</th>
+        <th>Valor</th>
+        <th>Qde</th>
+        {meses.map((m) => (
+          <th key={m}>{m}</th>
+        ))}
+        <th>Res</th>
+        <th>Disp</th>
+        <th>Cob.</th>
+        <th>PV</th>
+        <th>Fut</th>
+        <th>%IPI</th>
+        <th>%IVA</th>
+        <th>Qde</th>
+        <th>Preço</th>
+        <th>%</th>
+        <th>R$</th>
+        <th className="rpc-reforma">CBS %</th>
+        <th className="rpc-reforma">IBS %</th>
+        <th className="rpc-reforma">NET dep.</th>
+        <th className="rpc-reforma">GROSS dep.</th>
+        <th className="rpc-reforma">Dif %</th>
+      </tr>
+      <tr className="rpc-rotulos rpc-rotulos-fim">
+        <th />
+        <th>%CKT</th>
+        <th />
+        <th />
+        <th>Data</th>
+        <th>C.Méd.F</th>
+        <th>P:</th>
+        <th>Tr:</th>
+        <th>GMês</th>
+        <th />
+        <th>Furo</th>
+        <th>Avar</th>
+        <th>Venc</th>
+        <th>MC</th>
+        <th>Fin</th>
+        <th>%ST</th>
+        <th />
+        <th>Bonif</th>
+        <th />
+        <th />
+        <th />
+        <th className="rpc-reforma">CBS R$</th>
+        <th className="rpc-reforma">IBS R$</th>
+        <th className="rpc-reforma" />
+        <th className="rpc-reforma" />
+        <th className="rpc-reforma">Dif R$</th>
+      </tr>
+    </thead>
+  );
+}
+
+/**
+ * A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação do comprador.
+ * Cobertura de estoque (falta / parado), o simulado contra o PV (desce / sobe), a diferença da
+ * Reforma (barateia / encarece) e o que o comprador digitou (azul). O resto fica preto.
+ */
+const COR = {
+  falta: "rpc-falta",
+  parado: "rpc-parado",
+  desce: "rpc-desce",
+  sobe: "rpc-sobe",
+  barateia: "rpc-barateia",
+  encarece: "rpc-encarece",
+} as const;
+const cor = (sinal: keyof typeof COR | null) => (sinal === null ? undefined : COR[sinal]);
+const DIGITADO = "rpc-digitado";
+
+/** "1,8 m"; sem giro, "s/giro". */
+function textoDaCobertura(meses: number | null): string {
+  if (meses === null) return "";
+  return meses === Infinity ? "s/giro" : `${num(meses, 1)} m`;
+}
+
+function CelulaDaCobertura({ meses }: { meses: number | null }) {
+  return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{textoDaCobertura(meses)}</td>;
+}
+
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${formatarPercentualLivre(v)}%`);
+const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
+
+/** As duas linhas de uma filial. */
+function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
+  const p = l.produto;
+  const x = l.extra;
+  const r = l.reforma;
+  const cobertura = coberturaEmMeses(p.estoqueDisponivel, l.giroMes);
+  return (
+    <>
+      <tr className="rpc-l1">
+        <td>
+          {(p.codFilial ?? "").trim()}
+          {p.ocorrencia > 1 ? <> #{l.produto.ocorrencia}</> : null}
+        </td>
+        <td>{x?.icms ?? ""}</td>
+        <td>{x?.classe ?? ""}</td>
+        <td className="rpc-num">{num(p.vlUltPCompra, 2)}</td>
+        <td className="rpc-num">{num(x?.valorUltEnt, 2)}</td>
+        <td className="rpc-num">{qtd(x?.qtUltEnt)}</td>
+        <td className="rpc-num">{qtd(p.qtVendMes)}</td>
+        <td className="rpc-num">{qtd(p.qtVendMes1)}</td>
+        <td className="rpc-num">{qtd(p.qtVendMes2)}</td>
+        <td className="rpc-num">{qtd(p.qtVendMes3)}</td>
+        <td className="rpc-num">{qtd(p.qtReserv)}</td>
+        <td className="rpc-num">{qtd(p.estoqueDisponivel)}</td>
+        <CelulaDaCobertura meses={cobertura} />
+        <td className="rpc-num">{num(x?.prVenda, 2)}</td>
+        <td className={cn("rpc-num", cor(sinalDoPreco(l.simulado.futuro, x?.prVenda)))}>{v4(l.simulado.futuro)}</td>
+        <td className="rpc-num">{num(p.percIpi, 2)}</td>
+        <td className="rpc-num">{num(p.percIva, 2)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{qtd(l.compra.qde)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{v4(l.compra.preco)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{num(l.verba.pct, 2)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{v4(l.verba.valor)}</td>
+        {"motivo" in r ? (
+          <td colSpan={5} rowSpan={2} className="rpc-reforma rpc-motivo">
+            — {r.motivo}
+          </td>
+        ) : (
+          <>
+            <td className="rpc-num rpc-reforma">{pct(r.cbsPct)}</td>
+            <td className="rpc-num rpc-reforma">{pct(r.ibsPct)}</td>
+            <td className="rpc-num rpc-reforma">{v4(r.net)}</td>
+            <td className="rpc-num rpc-reforma">{v4(r.gross)}</td>
+            <td className={cn("rpc-num rpc-reforma", cor(sinalDaDiferenca(r.difPct)))}>
+              {r.difPct === null ? "" : textoDiferenca(r.difPct, "%")}
+            </td>
+          </>
+        )}
+      </tr>
+      <tr className="rpc-l2">
+        <td />
+        <td className="rpc-num">{num(x?.percCkt, 2)}</td>
+        <td />
+        <td />
+        <td>{dataCurta(x?.dtUltEnt)}</td>
+        <td className="rpc-num">{num(x?.custoFin, 2)}</td>
+        <td className="rpc-num">{qtd(x?.pendente)}</td>
+        <td className="rpc-num">{qtd(x?.transito)}</td>
+        <td className="rpc-num">{qtd(l.giroMes)}</td>
+        <td />
+        <td className="rpc-num">{qtd(x?.qtFuro)}</td>
+        <td className="rpc-num">{qtd(x?.qtAvaria)}</td>
+        <td className="rpc-num">{qtd(x?.qtVencido)}</td>
+        <td className="rpc-num">{num(x?.margem, 2)}</td>
+        <td className={cn("rpc-num", cor(sinalDoPreco(l.simulado.final, x?.prVenda)))}>{v4(l.simulado.final)}</td>
+        <td className="rpc-num">{num(p.percSt, 2)}</td>
+        <td />
+        <td className={cn("rpc-num", DIGITADO)}>{qtd(l.compra.bonif)}</td>
+        <td />
+        <td />
+        <td />
+        {"motivo" in r ? null : (
+          <>
+            <td className="rpc-num rpc-reforma">{v4(r.cbs)}</td>
+            <td className="rpc-num rpc-reforma">{v4(r.ibs)}</td>
+            <td className="rpc-reforma" />
+            <td className="rpc-reforma" />
+            <td className={cn("rpc-num rpc-reforma", cor(sinalDaDiferenca(r.difValor)))}>
+              {r.difValor === null ? "" : textoDiferenca(r.difValor)}
+            </td>
+          </>
+        )}
+      </tr>
+    </>
+  );
+}
+
+/**
+ * Um produto: o cabeçalho (código e descrição em destaque; os dados do produto da 9815), uma linha
+ * dupla por filial e o TOTAL. Uma tabela por produto, com as larguras da folha, para o produto nunca
+ * se partir entre folhas (`break-inside: avoid` no bloco).
+ */
+export function BlocoDoProduto({ produto }: { produto: ProdutoDoRelatorio }) {
+  const x = produto.linhas.find((l) => l.extra !== null)?.extra ?? null;
+  const t = produto.total;
+  return (
+    <div className="rpc-produto">
+      <div className="rpc-titulo">
+        <strong>
+          {produto.codProd} {produto.descricao}
+        </strong>
+        <span>
+          PesoBr {num(x?.pesoBruto, 3)} · Repos {qtd(x?.repos)} · Cx {qtd(x?.qtUnitCx)} · Palet {qtd(x?.qtTotPal)} · Alt{" "}
+          {qtd(x?.alturaPal)} · Las {qtd(x?.lastroPal)} · Pick {qtd(x?.capacidadePicking)} · Pis/Cof {x?.pisCofins ?? ""}
+        </span>
+      </div>
+      <table>
+        <ColunasDoRelatorio />
+        <tbody>
+          {produto.linhas.map((l, i) => (
+            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} />
+          ))}
+          <tr className="rpc-total rpc-l1">
+            <td colSpan={6}>TOTAL</td>
+            <td className="rpc-num">{qtd(t.qtVendMes)}</td>
+            <td className="rpc-num">{qtd(t.qtVendMes1)}</td>
+            <td className="rpc-num">{qtd(t.qtVendMes2)}</td>
+            <td className="rpc-num">{qtd(t.qtVendMes3)}</td>
+            <td className="rpc-num">{qtd(t.qtReserv)}</td>
+            <td className="rpc-num">{qtd(t.qtDisp)}</td>
+            <CelulaDaCobertura meses={coberturaEmMeses(t.qtDisp, t.giroMes)} />
+            <td colSpan={4} />
+            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde || null)}</td>
+            <td colSpan={8} />
+          </tr>
+          <tr className="rpc-total rpc-l2">
+            <td colSpan={6} />
+            <td className="rpc-num">{qtd(t.pendente)}</td>
+            <td className="rpc-num">{qtd(t.transito)}</td>
+            <td className="rpc-num">{qtd(t.giroMes)}</td>
+            <td />
+            <td className="rpc-num">{qtd(t.qtFuro)}</td>
+            <td className="rpc-num">{qtd(t.qtAvaria)}</td>
+            <td className="rpc-num">{qtd(t.qtVencido)}</td>
+            <td colSpan={4} />
+            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif || null)}</td>
+            <td colSpan={8} />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -24,15 +24,18 @@ public sealed class SimuladorPrecoController : ControllerBase
     private readonly SimuladorPrecoService _servico;
     private readonly AliquotasRtcService _servicoRtc;
     private readonly IBaseAtual _baseAtual;
+    private readonly PrePedidoService _prePedido;
 
     public SimuladorPrecoController(
         SimuladorPrecoService servico,
         AliquotasRtcService servicoRtc,
-        IBaseAtual baseAtual)
+        IBaseAtual baseAtual,
+        PrePedidoService prePedido)
     {
         _servico = servico;
         _servicoRtc = servicoRtc;
         _baseAtual = baseAtual;
+        _prePedido = prePedido;
     }
 
     /// <summary>
@@ -66,6 +69,39 @@ public sealed class SimuladorPrecoController : ControllerBase
         }
 
         return Ok(ApiResponse<ConsultaSimuladorDto>.Ok(
+            resultado.Valor! with { Base = BaseDto.De(_baseAtual.Base) }));
+    }
+
+    /// <summary>
+    /// O Relatório Pré-Compra (plano 2026-12-15): todas as linhas da consulta, com os mesmos
+    /// filtros, mais os campos da 9815 que a grade não tem. Só leitura; chamado só ao imprimir.
+    /// </summary>
+    [HttpPost("relatorio")]
+    public async Task<IActionResult> Relatorio(
+        [FromBody] SimuladorPrecoFiltroDto filtro,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // A matrícula vem do token assinado, como na consulta: ela decide o que a PCLIB libera.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _servico.GerarRelatorioAsync(filtro, matricula, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<RelatorioPreCompraDto>.Ok(
             resultado.Valor! with { Base = BaseDto.De(_baseAtual.Base) }));
     }
 
@@ -159,6 +195,285 @@ public sealed class SimuladorPrecoController : ControllerBase
         }
 
         return Ok(ApiResponse<PartesDoTermoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Os planos de pagamento para o quadro de gravação do pré-pedido, com o plano padrão do
+    /// fornecedor marcado (spec 2026-12-11, D5). Só leitura: vale em qualquer base.
+    /// </summary>
+    [HttpGet("planos-de-pagamento")]
+    public async Task<IActionResult> PlanosDePagamento(
+        [FromQuery] int fornecedor,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out _))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var resultado = await _prePedido.PlanosDePagamentoAsync(fornecedor, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro == ResultErrorType.NaoEncontrado
+                ? NotFound(ApiResponse<object>.Falha(resultado.Erro!))
+                : BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PlanosDePagamentoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Confere e grava o pré-pedido de UM fornecedor (spec 2026-12-11, 7.2). Grava só nas
+    /// <c>TAB_PRE_PEDIDO_*</c>, numa transação.
+    /// <para>200 com <c>tipo</c>: <c>gravado</c>, <c>mudou</c> ou <c>repetido</c> — só o primeiro
+    /// gravou (os <c>dados</c> de um não-2xx não chegam à tela). 400 formato ou cadastro; 403 filial
+    /// fora do token ou sessão em outra base; 409 banco ocupado, nada gravado.</para>
+    /// </summary>
+    [HttpPost("pre-pedidos")]
+    public async Task<IActionResult> GravarPrePedido(
+        [FromBody] GravarPrePedidoRequest pedido,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado, nunca do corpo.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        // O carrinho é por base (a chave do localStorage leva a base). Se a sessão trocou de base em
+        // outra aba, o carrinho desta tela é de outra base: recusa antes de qualquer leitura.
+        if (!string.Equals(pedido.Base, _baseAtual.Base.Id, StringComparison.Ordinal))
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha(
+                    $"A sessão está na base {_baseAtual.Base.Rotulo}, e este carrinho é de outra. Recarregue a página."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).ToHashSet();
+
+        var resultado = await _prePedido.GravarAsync(
+            pedido,
+            matricula,
+            filiais,
+            cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro switch
+            {
+                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.NaoEncontrado => NotFound(ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.Conflito => Conflict(ApiResponse<object>.Falha(resultado.Erro!)),
+                _ => BadRequest(ApiResponse<object>.Falha(resultado.Erro!)),
+            };
+        }
+
+        return Ok(ApiResponse<RespostaDaGravacaoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// A lista de pré-pedidos da 9815 (etapa 3, spec 7.1): das filiais do JWT, lançados no período e,
+    /// se informado, com o número (D18). 50 por página. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos")]
+    public async Task<IActionResult> ListarPrePedidos(
+        [FromQuery] DateOnly? de,
+        [FromQuery] DateOnly? ate,
+        [FromQuery] long? numero,
+        CancellationToken cancellationToken,
+        [FromQuery] int pagina = 1)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // As filiais vêm do token assinado, nunca da requisição.
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ListaAsync(de, ate, numero, pagina, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return BadRequest(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PagedResult<LinhaDaListaDto>>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Um pré-pedido pelo número (etapa 4, spec 7.1): cabeçalho, itens e os impedimentos de alterar, sem
+    /// o filtro de período da lista. 404 se não tem item numa filial do JWT. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos/{numero:long}")]
+    public async Task<IActionResult> ObterPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado, nunca da requisição.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ObterAsync(numero, matricula, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return NotFound(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<PrePedidoCompletoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Cancela UM pré-pedido Liberado ou Exportado (etapa 4, spec 7.2), numa transação.
+    /// Mexe só no pré-pedido: o pedido do WinThor cancela-se na 275.
+    /// <para>200 cancelado; 400 motivo; 403 rotina; 404 fora das filiais; 409 a posição
+    /// mudou ou o banco estava ocupado — nada cancelado.</para>
+    /// </summary>
+    [HttpPost("pre-pedidos/{numero:long}/cancelar")]
+    public async Task<IActionResult> CancelarPrePedido(
+        long numero,
+        [FromBody] CancelarPrePedidoRequest pedido,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado, nunca do corpo.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.CancelarAsync(
+            numero,
+            pedido?.Motivo,
+            matricula,
+            filiais,
+            cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro switch
+            {
+                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.NaoEncontrado => NotFound(ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.Conflito => Conflict(ApiResponse<object>.Falha(resultado.Erro!)),
+                _ => BadRequest(ApiResponse<object>.Falha(resultado.Erro!)),
+            };
+        }
+
+        return Ok(ApiResponse<RespostaDoCancelamentoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Os itens de um pré-pedido (spec 7.2), de todas as filiais dele, se ele tiver item numa filial do
+    /// JWT; senão 404. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos/{numero:long}/itens")]
+    public async Task<IActionResult> ItensDoPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ItensAsync(numero, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return NotFound(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<IReadOnlyList<ItemDaListaDto>>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Exporta UM pré-pedido Liberado para a <c>PCSUGESTAOCOMPRAC/I</c> (etapa 3, spec 7.3), numa transação.
+    /// Sem corpo.
+    /// <para>200 com <c>tipo</c>: <c>exportado</c>, <c>naoLiberado</c> ou <c>jaTemSugestao</c> — só o primeiro
+    /// exportou. 400 produto sem cadastro ou item repetido; 403 rotina; 404 fora das
+    /// filiais; 409 banco ocupado, nada exportado.</para>
+    /// </summary>
+    [HttpPost("pre-pedidos/{numero:long}/exportar")]
+    public async Task<IActionResult> ExportarPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        // Matrícula e filiais vêm do token assinado, nunca do corpo.
+        if (!int.TryParse(User.FindFirst(GeradorDeToken.ClaimMatricula)?.Value, out var matricula))
+        {
+            return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ExportarAsync(
+            numero,
+            matricula,
+            filiais,
+            cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return resultado.TipoErro switch
+            {
+                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.NaoEncontrado => NotFound(ApiResponse<object>.Falha(resultado.Erro!)),
+                ResultErrorType.Conflito => Conflict(ApiResponse<object>.Falha(resultado.Erro!)),
+                _ => BadRequest(ApiResponse<object>.Falha(resultado.Erro!)),
+            };
+        }
+
+        return Ok(ApiResponse<RespostaDaExportacaoDto>.Ok(resultado.Valor!));
     }
 
     private bool PodeAbrir() =>

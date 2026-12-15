@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentual, formatarValor4 } from "@/lib/formato";
+import { formatarPercentual, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { AVISO_VERBA_PASSA_DO_CUSTO, MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
 
@@ -15,7 +15,12 @@ import { AVISO_VERBA_PASSA_DO_CUSTO, MOTIVO_SEM_PRECO } from "@/lib/precoReforma
  */
 
 /** Quantas colunas o grupo tem — entra no `COLUNAS_DEPOIS_DO_PRODUTO` da tabela. */
-export const COLUNAS_DA_REFORMA = 7;
+export const COLUNAS_DA_REFORMA = 9;
+
+/** A alíquota efetiva em %, com 2 a 4 casas (a CBS de 2026 é 0,9%; reduzida, 0,36%). */
+const textoAliquota = (v: number | null | undefined) => (v === null || v === undefined ? null : `${formatarPercentualLivre(v)}%`);
+const DICA_ALIQUOTA =
+  "Alíquota efetiva da linha: a do cenário (Parâmetros) × (1 − redução da calculadora da Receita para o NCM e a classificação). É a que entra no cálculo.";
 
 const TH =
   "px-[var(--celula-x)] py-1.5 text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] whitespace-nowrap";
@@ -31,7 +36,9 @@ export function CabecalhoReforma() {
       <th className={cn(TH, "col-bloco text-center")} title="O estado da combinação NCM + CST + classe na calculadora da Receita.">
         Situação RFB
       </th>
+      <th className={cn(TH_NUM, "col-interna")} title={DICA_ALIQUOTA}>CBS %</th>
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída, em 4 casas.">CBS (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title={`${DICA_ALIQUOTA} No IBS, a soma do estadual e do municipal.`}>IBS %</th>
       <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída, em 4 casas.">IBS (R$)</th>
       {/* NET e GROSS (Gabriel, 01/12/2026): NET sem tributos (custo líquido + margem = a base de
           saída); GROSS com todos (o preço depois da reforma). Títulos em duas linhas. */}
@@ -112,7 +119,19 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
             coluna mede o texto ("Calculado"); o "Sem tributação RTC no cadastro" quebra em linhas. */}
         <span className="situacao-rfb block w-32">{situacao}</span>
       </td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{textoAliquota(r?.efetivaCbs) ?? TRACO}</td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.cbs !== null ? formatarValor4(r.cbs) : TRACO}</td>
+      <td
+        className={cn(TD_NUM, "col-interna")}
+        title={
+          titulo ??
+          (r && r.efetivaIbsUf !== null && r.efetivaIbsMun !== null
+            ? `Estadual ${formatarPercentualLivre(r.efetivaIbsUf)}% + municipal ${formatarPercentualLivre(r.efetivaIbsMun)}%`
+            : undefined)
+        }
+      >
+        {textoAliquota(r?.efetivaIbs) ?? TRACO}
+      </td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>
       {/* NET depois da reforma: a base de saída (AK), sem tributos (01/12/2026). */}
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.baseSaida !== null ? formatarValor4(r.baseSaida) : TRACO}</td>

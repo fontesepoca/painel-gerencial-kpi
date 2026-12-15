@@ -1,0 +1,49 @@
+"use client";
+
+import { createPortal } from "react-dom";
+import type { Folha } from "@/lib/relatorioPreCompra";
+import { BlocoDoProduto, CabecalhoDasColunas, ColunasDoRelatorio } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
+import { CabecalhoDoRelatorio, type CenarioNoPapel } from "@/components/simulador-preco/relatorio/CabecalhoDoRelatorio";
+import { rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+
+/**
+ * O Relatório Pré-Compra no papel (spec 2026-12-15): as folhas, no desenho da 9815.
+ *
+ * Desenhado FORA da grade, num portal no fim do `<body>`: com a classe `imprimindo-relatorio` no
+ * `<html>`, o CSS de impressão esconde tudo o mais e mostra só isto. Na tela nunca aparece. A regra
+ * `@page` daqui (A4 deitada) vem depois da que a grade escreve no `beforeprint` (`useEscalaDeImpressao`)
+ * e por isso vale. Sempre claro: o papel não tem tema.
+ *
+ * Só é montado depois do clique em Imprimir (nunca no servidor), então o `document` existe.
+ */
+export function RelatorioPreCompra({
+  folhas,
+  cenario,
+  emissao,
+  regiao,
+}: {
+  folhas: Folha[];
+  cenario: CenarioNoPapel;
+  emissao: Date;
+  regiao: string;
+}) {
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="relatorio-pre-compra">
+      <style>{"@media print { @page { size: 297mm 210mm; margin: 8mm; } }"}</style>
+      {folhas.map((folha) => (
+        <section key={folha.numero} className="rpc-folha">
+          <CabecalhoDoRelatorio folha={folha} cenario={cenario} emissao={emissao} regiao={regiao} />
+          <table className="rpc-colunas">
+            <ColunasDoRelatorio />
+            <CabecalhoDasColunas meses={rotulosDosMeses(emissao)} cenario={cenario.rotulo} />
+          </table>
+          {folha.produtos.map((produto) => (
+            <BlocoDoProduto key={`${produto.codFornec}-${produto.codProd}`} produto={produto} />
+          ))}
+        </section>
+      ))}
+    </div>,
+    document.body,
+  );
+}

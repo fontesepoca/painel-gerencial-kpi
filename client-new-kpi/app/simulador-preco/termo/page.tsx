@@ -10,7 +10,7 @@ import { montarTermos } from "@/lib/termoDeNegociacao";
 
 /**
  * Os Termos de Negociação da pré-compra, prontos para imprimir ou salvar em PDF (spec
- * 2026-12-03-pre-compra-carrinho-e-termo, 5.4). Abre numa aba nova pelo "Emitir pedido" do
+ * 2026-12-03-pre-compra-carrinho-e-termo, 5.4). Abre numa aba nova pelo "Emitir termo" do
  * carrinho e lê o MESMO carrinho do navegador; não o esvazia.
  *
  * As partes (razão social, CNPJ, IE, endereço) vêm da API na hora (`/partes`). Se ela falhar, o

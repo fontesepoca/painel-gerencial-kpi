@@ -23,6 +23,8 @@
 //        (filial e OBS2 = 'FL'), condicional pelo bind :incluirForaDeLinha.
 //   A11 — várias filiais (01/12/2026): TP.NUMREGIAO = :NUMREGIAO e E.CODFILIAL IN (:CODFILIAL) viram
 //        os testes do par (:pares, ",7:90,27:12,") e da lista (:filiais, ",7,27,").
+//   A13 — ST de entrada (10/12/2026): o SELECT de dentro ganha PERCIVA, PERCALIQINT e PERCALIQEXT do
+//        PCEST E (IVAULTENT, ALIQICMS1ULTENT, ALIQICMS2ULTENT) e o do meio os repassa.
 //
 // Desde 26/11/2026 a referência é a sql-v3.sql.
 //
@@ -97,6 +99,24 @@ for (const [de, para] of trocasA11) {
   r = r.replace(de, para);
 }
 
+// A13 (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada): o IVA e as alíquotas da
+// ÚLTIMA ENTRADA (PCEST da filial, decisão do gestor), para o front calcular o ST de entrada. O
+// SELECT de dentro lê do PCEST E que já está no FROM (nenhum join novo) e o do meio repassa.
+// Só acrescenta colunas; nenhuma conta da consulta muda.
+const trocasA13 = [
+  ["NVL(TP.VLST,0) AS VLST,",
+    "NVL(TP.VLST,0) AS VLST, NVL(E.IVAULTENT,0) AS PERCIVA, NVL(E.ALIQICMS1ULTENT,0) AS PERCALIQINT, NVL(E.ALIQICMS2ULTENT,0) AS PERCALIQEXT,"],
+  ["B.PERCOFINS AS PERCOFINS_SAID, B.VLST,",
+    "B.PERCOFINS AS PERCOFINS_SAID, B.VLST, B.PERCIVA, B.PERCALIQINT, B.PERCALIQEXT,"],
+];
+for (const [de, para] of trocasA13) {
+  if (r.split(de).length !== 2) {
+    console.log(`A13: "${de}" não aparece exatamente uma vez na referência; a adaptação precisa ser revista.`);
+    process.exit(1);
+  }
+  r = r.replace(de, para);
+}
+
 // A1: conta as ocorrências de cada nome e numera quando repete.
 const ocorrencias = new Map();
 for (const [, nome] of r.matchAll(/:([A-Z][A-Z0-9_]*)(?![A-Za-z0-9_])/g)) {
@@ -117,7 +137,7 @@ const esperado = norm(r);
 const constante = norm(cs);
 
 if (constante.includes(esperado)) {
-  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""}, A10, A11 e A12 (${m} matrícula(s)).`);
+  console.log(`IDENTICO: o miolo é a referência com só as adaptações A1, A2, A4, A5, A8${comA9 ? ", A9" : ""}, A10, A11, A12 e A13 (${m} matrícula(s)).`);
 } else {
   // Onde começa a divergir: o maior prefixo da referência que a constante contém.
   let lo = 0, hi = esperado.length;

@@ -5,9 +5,11 @@ import {
   percentuaisEfetivos,
   precoEfetivo,
   stEfetivo,
+  linhaCalculada,
   type LinhaCalculada,
   type PercentuaisDaLinha,
 } from "@/lib/simuladorPreco";
+import { compraDaLinha, type CompraDaLinha } from "@/lib/stEntrada";
 import type { AjusteDaLinha, AliquotaRtc, CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -37,6 +39,8 @@ export interface PedidoDaLinha {
   produto: ProdutoSimulado;
   linha: LinhaCalculada;
   percentuais: PercentuaisDaLinha;
+  /** O NET e o ST de entrada da linha (spec 2026-12-10): vão congelados no item. */
+  compra: CompraDaLinha;
   reforma: ReformaDaLinha;
   campos: CamposDaReforma | undefined;
 }
@@ -55,10 +59,10 @@ export function pedidoDaLinha(e: {
 }): PedidoDaLinha | null {
   const { produto: p, ajuste } = e;
   const percentuais = percentuaisEfetivos(p, ajuste);
-  const linha = calcular(precoEfetivo(p, ajuste), percentuais, stEfetivo(p, ajuste));
+  const linha = linhaCalculada(p, ajuste);
   const reforma = reformaDaLinha({ produto: p, linha, percentuais, st: stEfetivo(p, ajuste), campos: e.campos }, e.contexto);
   if (motivoParaNaoEntrar(e.campos, reforma) !== null) return null;
-  return { chave: e.chave, produto: p, linha, percentuais, reforma, campos: e.campos };
+  return { chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos };
 }
 
 /** O item congelado, ou o motivo de a filial não poder entrar. */

@@ -1169,6 +1169,237 @@ Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026
 
   Sem login, só foi conferido que as regras de papel estão carregadas no CSS.
 
+## Custo NET sem ST e ST de entrada (10/12/2026)
+
+Etapa 1 da pré-compra. Spec `docs/superpowers/specs/2026-12-10-simulador-custo-net-e-st-entrada-design.md`,
+plano `docs/superpowers/plans/2026-12-10-simulador-custo-net-e-st-entrada.md`.
+
+**Decisões do gestor (10/12/2026, via Gabriel):**
+- as alíquotas do ST de entrada vêm do `PCEST` da filial, da última entrada: `IVAULTENT`,
+  `ALIQICMS1ULTENT` e `ALIQICMS2ULTENT`;
+- o `VLULTPCOMPRA` já tem o ST dentro: "a 9815 parte do custo já com ST, por isso ela retira".
+
+**A conta.** Ela fica num lugar só, `compraDaLinha` em `client-new-kpi/lib/stEntrada.ts`.
+
+| | ST de entrada | NET | Custo da conta do preço |
+|---|---|---|---|
+| Não digitado (`C` = `VLULTPCOMPRA`) | `C × (1 + IVA) × int − C × ext` | `C − ST` | `C`, como antes |
+| NET digitado (`N`) | `(N + IPI) × (1 + IVA) × int − N × ext` | `N` | `N + ST` |
+
+Prova, sp49: o 65120 da F25 dá ST 1,223655, igual ao do gestor, e NET 3,197064.
+
+**O que mudou:**
+- **API:** a consulta traz `PERCIVA`, `PERCALIQINT` e `PERCALIQEXT` do `PCEST E` que já estava no
+  FROM. No sp5 é a adaptação A13, e as três colunas entram também no `ROW_NUMBER` da `ConsultaPaginada`
+  (sp15).
+- **Grade, grupo Compra (9 colunas):**
+  - "Custo de compra" passa a ser só leitura e mostra o custo com ST;
+  - "NET (sem ST)" é o campo digitável;
+  - "ST entrada" é só leitura.
+  - Tudo depois da Compra andou 2 posições: `GRUPOS_DA_GRADE`, `GRUPOS_RECOLHIVEIS` e as faixas do
+    `globals.css` (sp31, sp32).
+  - Encolhido, o grupo fica com o custo, como a spec pede.
+- **Quadro do produto:**
+  - o campo do custo passa a ser "Custo NET (sem ST)";
+  - ao lado dele aparecem, só leitura, "ST entrada" e "Custo c/ ST";
+  - o ST editável passa a se chamar "ST saída".
+- **Carrinho e termo:**
+  - o item guarda `custoSemSt`, `vlStEntrada`, `percIva`, `percAliqInt` e `percAliqExt`, opcionais
+    como o `icmsUnit`, então o item de antes soma 0;
+  - os totais ganham `totalStEntrada`, e o `totalNfe` não muda;
+  - no carrinho: "ST entrada (no custo)" e "+ ST saída";
+  - no termo: as colunas "ST saída" e "ST entrada" por item, e os dois totais no resumo (sp34, sp35, sp49).
+
+**Rulings da execução (o que o plano não previa ou dizia diferente):**
+- *O campo digitável.* A coluna do custo era o próprio campo, e o plano pedia que ela mostrasse o
+  custo com ST **e** recebesse o NET. Segui o desenho da spec: o custo é só leitura, e o NET é o
+  campo. Encolhido, o grupo fica com o custo e o campo some, como a spec diz. Se o comprador digitar
+  com o grupo encolhido, trocar o `fica` da Compra para 16.
+- *O mesmo NET do SQL é a linha do SQL.* Com IPI, `N + ST(N)` não volta ao `C`, porque as duas
+  contas da 9815 não se desfazem uma na outra. Sem esse ajuste, abrir o quadro e confirmar sem mexer
+  mudaria o preço.
+- *Simulação salva antes,* com `preco` e sem `precoNet`: na grade, o digitado continua sendo o
+  custo com ST, com os mesmos preços. No quadro, o campo abre com o NET equivalente, e confirmar
+  grava o NET. Com IPI o custo muda um pouco, pela mesma razão do item anterior.
+- *`custoSemSt`, e não `custoNet`, no item:* `custoNet` já é o custo líquido da Reforma.
+- *Os campos novos do item são opcionais,* e o `lerCarrinho` não os inventa: um item antigo abre
+  igual e soma 0.
+- *O ST de entrada no carrinho não soma no total a pagar,* porque já está no custo e, portanto, no
+  bruto. O termo mudou de texto: "Total de ST de Saída/Entrada Estimada no Pedido".
+
+**Revisão final (revisor novo, 10/12/2026), corrigida com teste no sp49 (RED → GREEN):**
+- C1: o quadro quebrava enquanto o IPI estava sendo digitado ("6,", que vira NaN); agora vale o IPI
+  do SQL até o campo ficar válido.
+- C2: a linha "Total · N filiais" tinha 45 células, e não 47; ganhou as do NET e do ST entrada. O
+  sp49 agora conta as células dela contra o catálogo.
+- I1: numa simulação salva antes, o campo NET da grade mostrava o custo com ST. Agora mostra o NET
+  equivalente (`textoDoNet`), como o quadro.
+- I3: entrada no `DIVERGENCIAS.md`.
+
+**Ficaram para depois:**
+- (I2) com a Compra encolhida, o campo NET some. A spec diz "encolhido: só o custo", e a decisão é
+  do Gabriel.
+- (minor) um item antigo do carrinho mostra ST entrada 0,0000, e não "—".
+- (minor) o placeholder do NET tem 4 casas e o NET do SQL tem 6: redigitar o que aparece simula a linha.
+- (minor) `N + ST` não é arredondado quando o NET digitado tem mais de 6 casas.
+- (minor) um NET do SQL negativo (com `(1 + IVA) × int − ext > 1`) trava o Confirmar do quadro.
+- (minor) só com o IPI trocado e o mesmo NET do SQL, a linha fica no SQL; mudar o NET em 0,000001 faz
+  o custo pular.
+
+**Conferido pelo Gabriel no navegador (homologação, 10/12/2026, depois do merge da main):** 65120 F25
+com custo com ST 4,4207, NET 3,1971 e ST entrada 1,2237. No carrinho, com 12 un., "ST entrada (no
+custo)" R$ 14,68 (12 × 1,223655), 27,7% do bruto, e "+ ST saída" R$ 0,00. O total a pagar ficou
+igual ao bruto.
+- A conferir: a carga "Impostos na nota" não conta o ST de entrada, porque ele está "no custo". Se ele
+  deve somar aos impostos na nota, é a mesma conversa do possível ST em dobro no `totalNfe`.
+
+**Decisões do Gabriel depois da conferência (10/12/2026):**
+- com a Compra encolhida, fica o custo, como está, "ao menos por enquanto";
+- a carga "Impostos na nota" continua sem o ST de entrada, como está;
+- "quando o ST não é destacado, é importante o comprador visualizar o percentual dele assim mesmo,
+  ele tem que saber de tudo". Por isso o **% do ST de entrada** (`percentualStEntrada`,
+  `(1 + IVA) × int − ext`; 27,68% no 65120 F25) aparece:
+  - na grade, embaixo do valor da coluna ST entrada;
+  - no quadro, na nota do campo ST entrada;
+  - no termo, na coluna ST entrada: "1,2237 (27,68%)".
+  - na tabela do quadro do produto (pedido do Gabriel, 10/12/2026), como LINHA logo abaixo do
+    "Custo de compra": na cascata, "ST entrada · 27,68% · já no custo de compra"; no modo auditoria,
+    "ST entrada (no custo)" no grupo Entrada. É só informativa: já está dentro do custo, não soma
+    de novo, e a cascata fecha igual.
+  - Testes: sp49 (37/37), sp35 e sp29 (462, com o bloco 1a). Falta a conferência na tela.
+  - No carrinho, o % do ST entrada passou a ter duas casas (Gabriel, 10/12/2026): 27,68%, e não
+    27,7%. Os outros % do carrinho continuam com uma casa (regra de 04/12/2026). Como o % é sobre o
+    total bruto, só bate com a alíquota quando não há IPI.
+
+**Falta (o resto):**
+- a conferência no navegador, logado, depois de reiniciar a API: o 65120 F25 mostra custo
+  4,4207, NET 3,1971 e ST entrada 1,2237, nos dois temas;
+- a resposta da API para o 65120 F25: `percIva 58.72`, `percAliqInt 25`, `percAliqExt 12`;
+- ~~a entrada no `DIVERGENCIAS.md`~~: feita, divergência 1 de [DIVERGENCIAS.md](DIVERGENCIAS.md);
+- a conta do ST na API, na gravação (etapa 2).
+
+## Gravar o pré-pedido (etapa 2, 11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-11-simulador-gravar-pre-pedido.md`.
+
+**Correção D19, o IPI do NET digitado (Task 1).** Com o NET digitado, o IPI da linha passa a ser
+calculado sobre o NET, e não mais sobre NET + ST. A 9815 faz assim: na sp50, bloco 6, os 12 itens
+deram 5,0000% sobre o `PRNET`. Sem NET digitado, nada muda: o IPI continua sobre o custo com ST,
+como a 9815 (sp48; sp50 7b).
+- **O que muda na tela:** o IPI e o preço de venda do item com NET digitado **e** IPI.
+- **Onde:** `calcular(…, baseIpi)` e `linhaCalculada(p, ajuste)` em `simuladorPreco.ts`, usadas
+  pela grade, pelo carrinho e pelo quadro.
+- **Teste:** sp49, 42/42.
+- **Na Reforma também (11/12/2026):** a base de entrada (V) passou de `N × (1 + IPI% + frete%)` para
+  `N × (1 + frete%) + IPI`, em que o IPI é `N × IPI%` (igual a antes) ou, com o NET digitado, o NET × IPI%,
+  rateado como o preço médio. Exemplo (sp21): NET 8, custo com ST 10, IPI 5% → V = 9,2, e não 9,3. A
+  memória de cálculo e a cascata mostram o mesmo IPI (`ResultadoReforma.ipi`); com o NET digitado, a
+  linha do IPI diz "5% do NET digitado" em vez da conta base × taxa, porque o NET não é linha da cascata.
+  Testes: sp21 (163) e sp29 (595).
+
+**O botão "Emitir pedido" passou a se chamar "Emitir termo"** (Gabriel, 11/12/2026). Ele só monta
+o termo com o que está no carrinho e não grava nada; o nome antigo se confundia com o "Gravar
+pré-pedido". O quadro do pré-pedido avisa que, depois de gravar, os itens e os termos do
+fornecedor saem do carrinho (D14): quem precisa do termo emite antes.
+
+**Conferência do gravado e documentação (Task 8).** O primeiro pré-pedido da web é o **44266**
+(homologação, 11/12/2026), conferido pela sp53: cabeçalho, `OBS4`, item, `TIPOCALCST 'N'`,
+`QT_SUGERIDA` nula e a conta batem com a spec. O mesmo produto (66633 F7) na 9815 (44229, 44101)
+tem ST 1,084772, e a web 0.
+- **Os dois STs (gestor, via Gabriel, 11/12/2026):** **entrada** = a fórmula do gestor com o `PCEST`
+  (`IVAULTENT`, `ALIQICMS1ULTENT`, `ALIQICMS2ULTENT`); **saída** = `PCTABPR.VLST`, pronto. A 9815
+  usa a fórmula de entrada com os percentuais da figura de saída (`PCTABPR.CODST → PCTRIBUT`), um
+  terceiro número. **Na gravação vale o ST de entrada** ("faça conforme o gestor informou"): o
+  `VLST` e os percentuais do item vêm do `PCEST`. O `PCTABPR.VLST` não vai para o pré-pedido.
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 1 (com a gravação e o 66633) e 2 a 7 (da spec,
+  seção 9); [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os dois endpoints novos e a situação da pré-compra.
+- **Revisão final do código (11/12/2026):** banco ocupado (3ª `ORA-00001` ou tempo limite) responde 409
+  "Nada foi gravado; tente de novo", em vez de "Erro interno" ou "Reduza o período"; sem resposta da API, o
+  quadro diz que não dá para saber se gravou e manda conferir na 9815; trava síncrona contra o clique
+  duplo; o Rollback que falha não esconde mais o erro original (sp51, sp54).
+
+## Lista de pré-pedidos e exportar para o WinThor (etapa 3, 11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-11-simulador-exportar-pre-pedido.md`.
+
+- **Página nova `/simulador-preco/pre-pedidos`** (link "Pré-pedidos" no topo do simulador e "Ver na
+  lista de pré-pedidos" no aviso de gravado do carrinho). Filtros de período e número na URL (D14,
+  D18); a lista é a consulta da 9815, 50 por página; os itens do selecionado com as colunas da grade
+  que o pré-pedido grava (D19): Custo de compra, NET (sem ST), ST entrada com o %, Qtd. negociada,
+  IPI e o total, com subtotal por filial.
+- **Exportar para o WinThor:** só o Liberado, com uma confirmação (sem chave por base desde 14/12/2026). Grava a `PCSUGESTAOCOMPRAC/I` com os `INSERT` da 9815 e marca `'E'`, numa transação,
+  sem `DELETE`. Já tem sugestão: não exporta e avisa (D17). Produto sem cadastro ou item repetido na
+  mesma filial e preço: 400 com o motivo, nada exportado. Banco ocupado: 409, tente de novo.
+- **Conferido na tela (homologação, 11/12/2026):** a lista de 01 a 11/12, os itens do 44266, os dois
+  temas e o número fora do período (que agora não abre itens de um pré-pedido fora da lista).
+- **Exportação de teste (homologação, 14/12/2026):** o 44266 virou a sugestão 42651 (filial 7, 66633,
+  100 un, 7,125056), com quem lançou e a data do lançamento, como a 9815; o cabeçalho foi a `E` com o
+  Gabriel e a hora. A lista da web bate com a consulta da 9815 (sp59). O pedido foi importado no WinThor.
+- **Quem cancela o exportado é a 275** (Gabriel, 14/12/2026; SCHEMA_BANCO, dúvida 11): a confirmação da
+  exportação dizia 220 e foi corrigida, com guarda no sp58. O "Confira na 220" do aviso de sugestão já
+  existente continua, porque ali é conferir a sugestão, não cancelar.
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 8 a 11; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os
+  três endpoints. Testes: sp56 (SQL, rodada), sp57 (24), sp58 (119), sp59 (SQL, depois da exportação de
+  teste).
+
+## Alterar e cancelar o pré-pedido (etapa 4, 14/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md`, plano
+`docs/superpowers/plans/2026-12-14-simulador-alterar-cancelar-pre-pedido.md`.
+
+- **Cancelar pré-pedido** (vermelho, na página de pré-pedidos): Liberado ou Exportado, com motivo
+  obrigatório de até 200 caracteres. Depois, o aviso da 9815: "Pré pedido N cancelado com sucesso.
+  LEMBRE-SE DE CANCELAR NO WINTHOR". No exportado, o quadro lembra que o pedido se cancela na 275.
+- **Alterar** (só o Liberado): abre o simulador em `?alterar=N`, no modo Compra, com o fornecedor
+  travado, as filiais do pré-pedido e as quantidades gravadas na grade e num carrinho próprio, só em
+  memória. A simulação salva não é carregada e o "Salvar simulação" fica desligado; o carrinho normal
+  não muda. O botão do carrinho diz "Gravar alteração do N", e o quadro vem com o plano e as
+  observações do pré-pedido. Gravar põe o novo e troca o antigo para `'D'` na mesma transação.
+- **Sair sem gravar:** [Desistir] vermelho com confirmação; um link interno com alteração não gravada
+  abre "Continuar editando" (azul) / "Sair mesmo assim" (vermelho); fechar a aba ou F5 mostra o aviso do
+  navegador. Produto do pré-pedido que não voltou na consulta aparece numa faixa, com o motivo.
+- **Não altera** o exportado ("edite na 220"), nem pré-pedido com item em filial fora do acesso, com
+  bonificação, frete ou despesas da 9815, ou com produto repetido: o botão fica desligado com o motivo.
+- **Registrado:** [DIVERGENCIAS.md](DIVERGENCIAS.md) 12 a 15; [SCHEMA_BANCO.md](SCHEMA_BANCO.md), os três
+  endpoints. Testes: sp60 (SQL, antes), sp61 (46), sp62 (98), sp63 (SQL, depois do teste em homologação).
+- **Conferida em homologação em 14/12/2026** (sp63, RESULTADOS): gravar 44269, alterar para 44270 (o
+  44269 vira 'D'), cancelar o Liberado 44270 e o Exportado 44264 — as colunas do cancelamento iguais às
+  da 9815 (44265), a exportação intacta. Na tela: o aviso de sair, o Desistir, o simulador voltando vazio
+  e em Compra, os botões da lista com os motivos, o tema claro da lista. **Em aberto:** o F5 no meio da
+  alteração (o painel do app não mostra o aviso do navegador; conferir num navegador comum). Conferidos na
+  tela em 14/12/2026, sem gravar (o Liberado 44262 da 9815 aberto em alteração e largado sem Salvar): o
+  aviso de sair com uma qtd. digitada só na grade aparece; desfeita a qtd., sai sem aviso; a faixa da
+  alteração no tema claro, legível. **F5 no Chrome (15/12/2026):** só recarregava. A página pedia o
+  aviso (preventDefault com returnValue vazio), mas o Chrome do Gabriel só abre a janela com um texto
+  não vazio. Os dois avisos do simulador (alteração e simulação não salva) passaram a usar
+  `pedirAvisoDeSaida` (lib/avisoDeSaida.ts), que faz os dois jeitos; sp61 bloco 9. Conferido pelo Gabriel no
+  Chrome em 15/12/2026: o F5 com qtd. digitada na grade abre "Recarregar site?". Os blocos 3 e 4 da sp60 rodaram em 14/12/2026: dos 15.877 Liberados, só
+  69 (0,43%) ficariam impedidos de alterar, e o SQL dos impedimentos confere no 44266.
+
+## Alíquotas de CBS e IBS na grade, e só em Parâmetros (14/12/2026)
+
+Pedido do Gabriel: "na GRID precisa aparecer como coluna a alíquota do CBS e IBS também. E no Modal de
+edição do produto eles não podem ser alterados, somente podem ser alterados no botão de parâmetros no
+Header".
+
+- **Duas colunas novas na Reforma:** **CBS %** antes da CBS (R$) e **IBS %** antes do IBS (R$). Mostram a
+  alíquota **efetiva** da linha, a mesma do cálculo: a nominal do cenário × (1 − redução da calculadora
+  da Receita para o NCM e a classificação). No IBS, estadual + municipal; a dica da célula mostra as
+  duas partes. As colunas mudam junto com o cenário e com os Parâmetros (ex.: 2026 → 0,90% e 0,10%;
+  2033 Pleno → 8,80% e 17,70%). A Reforma passou de 7 para 9 colunas (posições 41–49; a grade tem 48
+  colunas depois da do produto). Encolhida, fica o GROSS depois reforma, agora na posição 47. Entram no
+  painel de colunas e na linha de total. A impressão imprime a mesma tabela (sem posição fixa no
+  código), mas não foi conferida no papel.
+- **O quadro do produto não altera CBS nem IBS.** A "% CBS" do produto do cadastro (a do SQL, que só vale
+  para o preço atual) ficou **só leitura**, com a nota "altere em Parâmetros", fora do Tab, com o fundo
+  transparente e a borda tracejada nos dois temas. O quadro nunca teve campo de IBS. No produto novo
+  (sem cadastro), o campo continua digitável, porque não há SQL para ler.
+- **Uma % CBS digitada antes**, numa simulação salva, é **ignorada**: vale a do SQL
+  (`percentuaisEfetivos`). Os outros percentuais digitados continuam valendo.
+- **Testes:** sp64 (12), sp31 e sp32 (as posições novas), sp49 (linha de total = 48 + 1).
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
@@ -1178,8 +1409,36 @@ Plano: [2026-12-07-simulador-impressao-da-grade.md](../../superpowers/plans/2026
       mas fica para depois: a prioridade agora é gravar a pré-compra no banco do Winthor. Os pontos
       ainda não foram listados — pedir a lista ao Gabriel quando o assunto voltar. Somar os pequenos
       da revisão final (seção "Impressão da grade", "Ficou para depois").
+- [ ] **Usuário da API trocado de EDI para EPCTI (Gabriel, 08/12/2026)**, para a pré-compra poder
+      gravar. Com o EPCTI, o fornecedor respondeu e a consulta do simulador deu tabela não encontrada.
+      As tabelas de cada tela estão no [SCHEMA_BANCO.md](SCHEMA_BANCO.md); a conferência, rodada como
+      EPCTI, é a `sp42_acesso_do_usuario_da_api.sql`. Depois dela: os grants e sinônimos que faltarem
+      (como a sp7 fez para o EDI) e atualizar a AUTENTICACAO.md e o SCHEMA_BANCO.md da plataforma.
 - [ ] **Pré-compra:** levar o carrinho, a numeração do termo e as simulações salvas (que desde 04/12/2026 valem nos dois modos) para o banco (hoje Local Storage).
 - [ ] **Pré-compra:** conferir na tela (adicionar F7 e F12, substituir, emitir) e o PDF contra o docx.
+- [ ] **Custo digitado = NET sem ST e coluna de ST de entrada (Gabriel, 10/12/2026).** Hoje o custo
+      digitado substitui o `VLULTPCOMPRA` (com ST) e a grade só mostra o ST de saída
+      (`PCTABPR.VLST`). Passa a valer como na 9815: o digitado é NET sem ST, e a simulação ganha o
+      ST de entrada, calculado pela figura da região (`PCTRIBUT`: `IVA`, `ALIQICMS1`, `ALIQICMS2`).
+      Fórmulas e medição em [SCHEMA_BANCO.md](SCHEMA_BANCO.md) (dúvida 3, sp48). Entra na spec da
+      gravação do pré-pedido.
+      **Resolvido (gestor, 10/12/2026):** as alíquotas vêm do `PCEST` (`IVAULTENT`, `ALIQICMS1ULTENT`,
+      `ALIQICMS2ULTENT`), não da figura da região. O `VLSTULTENT` pronto não serve: só 26% fecha com a
+      fórmula (sp48, 8b). Implementado no front; falta conferir no navegador (seção "Custo NET sem ST e
+      ST de entrada").
+- [x] **ST de entrada e de saída no carrinho e no termo (Gabriel, 10/12/2026):** confirmado — os
+      **dois** ficam registrados e detalhados (por item e no total). Entrada (fórmula do gestor com o
+      `PCEST`: 0 no 66632 F7, onde a 9815 dá 3,404 pela figura de saída) e saída (`PCTABPR.VLST`,
+      3,581) são números diferentes e ambos necessários. Corrigido em 11/12/2026: o 3,404 é o da
+      9815, não o nosso (DIVERGENCIAS 1).
+- [ ] **Avaliar tirar o "Salvar simulação" (Gabriel, 10/12/2026):** "com a opção de pré-pedido, a
+      opção de Salvar simulação não vai ser tão necessária, desde que apliquemos a opção Consultar
+      pré-pedido, conforme a rotina atual 9815 faz". Decidir depois das etapas 2 (lista) e 4
+      (editar = reabrir no simulador). Também tira dado do navegador (pendência do Dev). Até lá, a
+      etapa 1 mantém as simulações salvas com os mesmos números (marca `precoNet`).
+- [ ] **A conferir:** `totaisDoTermo` (`lib/carrinho.ts`) faz `totalNfe = bruto + ST + IPI` com o ST
+      de saída, e o `bruto` usa o custo de compra, que já tem o ST de entrada dentro
+      (`VLULTPCOMPRA`). Ver se o ST não está somado duas vezes no total da NF-e.
 
 - [x] **Teste 3:** caso de redução válido, feito com o produto 41057 (ver acima).
 - [x] **Bonificação e verbas são digitadas na tela** (D7).

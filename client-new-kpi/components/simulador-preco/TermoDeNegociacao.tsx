@@ -120,7 +120,8 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
               <th>IPI (%)</th>
               <th>ICMS Ent. (%)</th>
               <th>Red. Base ICMS (%)</th>
-              <th>ST (R$/un)</th>
+              <th>ST saída (R$/un)</th>
+              <th>ST entrada (R$/un)</th>
               <th>PIS / COFINS (%)</th>
               <th>CBS Efetiva (%)</th>
               <th>IBS Est. + Mun. (%)</th>
@@ -138,6 +139,7 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
                 <td className="termo-num">{f.icms}</td>
                 <td className="termo-num">{f.redBase}</td>
                 <td className="termo-num">{f.st}</td>
+                <td className="termo-num">{f.stEntrada}</td>
                 <td className="termo-num">{f.pisCofins}</td>
                 <td className="termo-num">{f.cbs}</td>
                 <td className="termo-num">{f.ibs}</td>
