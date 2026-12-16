@@ -2758,7 +2758,7 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* ═══════════════════════════════════════════════════════════════
    O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15-simulador-relatorio-pre-compra)
-   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": 4 produtos por folha A4
+   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": até 3 produtos por folha A4
    deitada, uma linha dupla por filial e o TOTAL. Desenhado num portal no fim do <body>
    (`RelatorioPreCompra`); só vai ao papel com `html.imprimindo-relatorio`, e então vai SÓ ele.
    Nunca aparece na tela. Sempre preto no branco: o papel não tem tema, por isso as cores daqui
@@ -2780,10 +2780,11 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 .relatorio-pre-compra {
   color: #000;
   background: #fff;
-  /* 7pt: o piso dos números do projeto (`PISO_DOS_NUMEROS`, lib/escalaDeImpressao.ts). Com muitas
-     filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
-  font-size: 7pt;
-  line-height: 1.12;
+  /* 8pt (Gabriel, 16/12/2026: com 3 produtos por folha, a letra usa o espaço; eram 7pt, o piso do
+     projeto). A largura é o limite: cada coluna cabe o seu maior número a 8pt (`LARGURAS_MM`). Com
+     muitas filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
+  font-size: 8pt;
+  line-height: 1.15;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -2831,6 +2832,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* O título da coluna quebra linha em vez de cortar ("Cla · Ult.Pr Compra", "GROSS dep."). */
 .relatorio-pre-compra .rpc-colunas th {
+  /* Os títulos ficam em 7pt: "%CKT" e "Cla" não cabem a 8pt nas colunas estreitas. */
+  font-size: 7pt;
   white-space: normal;
   vertical-align: bottom;
 }
@@ -2904,7 +2907,7 @@ col.rpc-inicio-etapa {
 .rpc-cab-titulo,
 .rpc-cab-fornecedor {
   font-weight: 700;
-  font-size: 8pt;
+  font-size: 9pt;
 }
 
 .rpc-caixa {
@@ -2923,15 +2926,32 @@ col.rpc-inicio-etapa {
   border-bottom: 0.3mm solid #000;
 }
 
+/* O título do produto: o nome e, logo depois, PesoBr, Repos… (Gabriel, 16/12/2026: perto do nome,
+   não na ponta direita). Em seguida vem o cabeçalho das colunas do próprio produto. */
 .rpc-titulo {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 4mm;
   padding-top: 0.3mm;
 }
 
 .rpc-titulo strong {
-  font-size: 8.5pt;
+  font-size: 9.5pt;
+}
+
+/* O RESPIRO (Gabriel, 16/12/2026): a sobra de altura de cada folha (`--rpc-respiro`, por linha dupla,
+   calculada em `montarFolhas`) vira espaço em cima e embaixo de cada linha de número, para os produtos
+   ocuparem a folha. Uma linha dupla tem 2 linhas × 2 lados: um quarto do respiro em cada. */
+.rpc-produto tbody td {
+  padding-top: calc(var(--rpc-respiro, 0mm) / 4);
+  padding-bottom: calc(var(--rpc-respiro, 0mm) / 4);
+}
+
+/* AS FILIAIS EM FAIXAS (Gabriel, 16/12/2026): branco e cinza claro alternados, as duas linhas da mesma
+   filial com a mesma cor. Cinza SEMITRANSPARENTE: por cima do fundo da etapa (Simulado, Compra,
+   Reforma…), que só escurece um pouco e continua visível. */
+.rpc-produto tr.rpc-cinza td {
+  background: rgb(0 0 0 / 0.06);
 }
 
 /* Entre filiais, o fio fino; entre as duas linhas da MESMA filial, nenhum. */

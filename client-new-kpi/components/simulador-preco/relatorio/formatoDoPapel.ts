@@ -38,12 +38,25 @@ export function rotulosDosMeses(emissao: Date): string[] {
   return ["Atual", ...[1, 2, 3].map((atras) => NOMES_DOS_MESES[(emissao.getMonth() - atras + 12) % 12] ?? "")];
 }
 
+/** A margem dos lados da folha (o `@page`). 6mm, e não 8: a letra de 8pt pede ~284mm de colunas. */
+export const MARGEM_LATERAL_MM = 6;
+
 /**
- * As 26 colunas da folha, em milímetros (A4 deitada: 297 − 2 × 8 de margem = 281). Larguras fixas
+ * As 26 colunas da folha, em milímetros (A4 deitada: 297 − 2 × 6 de margem = 285). Larguras fixas
  * e iguais em todas as tabelas da folha: o cabeçalho das colunas sai uma vez, e as colunas de cada
- * produto alinham com ele.
+ * produto alinham com ele. Cada uma cabe o seu maior conteúdo a 8pt (medido na Geist, 16/12/2026) mais
+ * 1,4mm de recuo e fio: o número que não cabe é cortado pela esquerda. Ver a sp67.
  */
-export const LARGURAS_MM = [9, 9, 5, 12, 13, 13, 11, 11, 11, 11, 10, 11, 8, 12, 13, 10, 10, 11, 12, 8, 10, 11, 11, 13, 13, 12];
+export const LARGURAS_MM = [
+  8.6, 8.5, 5, // Fil · ICMS/%CKT · Cla
+  12.7, 14.3, 12.7, // Ult.Pr · Valor/Data · Qde/C.Méd.F
+  10.5, 10.5, 11, 10.5, // os 4 meses (com P.Pend, Tr:, GMês)
+  10.5, 11.7, 9.8, // Res/Furo · Disp/Avar · Cob./Venc
+  12.7, 13.5, // PV/MC · Fut/Fin
+  9, 10.5, // %IPI/%ST · %IVA
+  11.1, 13.5, 9.4, 10, // Qde/Bonif · Preço · Verba % · Verba R$
+  10.5, 10.5, 12.7, 12.7, 12.2, // CBS · IBS · NET dep. · GROSS dep. · Dif
+];
 
 /** A etapa da leitura de cada linha, da esquerda para a direita: hoje → simulado → negociação → reforma. */
 export type EtapaDoPapel = "hoje" | "simulado" | "tributacao" | "negociacao" | "reforma";

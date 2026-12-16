@@ -2,9 +2,9 @@
 
 import { createPortal } from "react-dom";
 import type { Folha } from "@/lib/relatorioPreCompra";
-import { BlocoDoProduto, CabecalhoDasColunas, ColunasDoRelatorio } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
+import { BlocoDoProduto } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
 import { CabecalhoDoRelatorio, type CenarioNoPapel } from "@/components/simulador-preco/relatorio/CabecalhoDoRelatorio";
-import { rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+import { MARGEM_LATERAL_MM, rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
 
 /**
  * O Relatório Pré-Compra no papel (spec 2026-12-15): as folhas, no desenho da 9815.
@@ -30,16 +30,22 @@ export function RelatorioPreCompra({
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="relatorio-pre-compra">
-      <style>{"@media print { @page { size: 297mm 210mm; margin: 8mm; } }"}</style>
+      <style>{`@media print { @page { size: 297mm 210mm; margin: 8mm ${MARGEM_LATERAL_MM}mm; } }`}</style>
       {folhas.map((folha) => (
-        <section key={folha.numero} className="rpc-folha">
+        <section
+          key={folha.numero}
+          className="rpc-folha"
+          // O respiro desta folha (os mm a mais por linha dupla): os produtos ocupam a altura.
+          style={{ "--rpc-respiro": `${folha.respiro}mm` } as React.CSSProperties}
+        >
           <CabecalhoDoRelatorio folha={folha} cenario={cenario} emissao={emissao} regiao={regiao} />
-          <table className="rpc-colunas">
-            <ColunasDoRelatorio />
-            <CabecalhoDasColunas meses={rotulosDosMeses(emissao)} cenario={cenario.rotulo} />
-          </table>
           {folha.produtos.map((produto) => (
-            <BlocoDoProduto key={`${produto.codFornec}-${produto.codProd}`} produto={produto} />
+            <BlocoDoProduto
+              key={`${produto.codFornec}-${produto.codProd}`}
+              produto={produto}
+              meses={rotulosDosMeses(emissao)}
+              cenario={cenario.rotulo}
+            />
           ))}
         </section>
       ))}

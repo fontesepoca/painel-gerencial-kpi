@@ -1139,7 +1139,7 @@ function Simulador() {
                     temConsulta ? (
                       <MenuExportar
                         onImprimir={abrirRelatorio}
-                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 4 por folha"
+                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 3 por folha"
                       />
                     ) : undefined
                   }

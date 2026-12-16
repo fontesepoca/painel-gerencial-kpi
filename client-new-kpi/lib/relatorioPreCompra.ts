@@ -19,15 +19,28 @@ import { compraDaLinha } from "@/lib/stEntrada";
  * vêm do `extra` (o SQL da 9815).
  */
 
-/**
- * Linhas duplas de uma folha A4 deitada na fonte da impressão (7pt). Um produto custa as filiais + 2
- * (o título e o TOTAL). A conta (revisão final, 15/12/2026): 194mm úteis (210 − 2×8), menos ~20mm dos
- * cabeçalhos da folha e das colunas, a ~5,6mm a linha dupla → 30 com folga. Com 32, 4 produtos de 6
- * filiais davam ~198mm e o 4º saltava para uma página em branco. 4 filiais (o caso da 9815): 4 por folha.
+/*
+ * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (16/12/2026). A folha A4 deitada tem
+ * 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada produto leva o título (4,2), o SEU
+ * cabeçalho das colunas (8,9; Gabriel, 16/12/2026: acima de cada produto, para ninguém se perder) e o
+ * fio com a margem (1,9), mais uma linha dupla (6,62) por filial e uma pelo TOTAL. Com as folgas:
+ * 3 produtos de até 5 filiais por folha; de 6 a 10 filiais, 2. (A 7pt e sem o cabeçalho por produto
+ * eram 30 linhas duplas; com 32 o último produto saltava para uma página em branco.)
  */
-export const CAPACIDADE_DA_FOLHA = 30;
-/** O padrão da 9815 (D1): até 4 produtos por folha. */
-export const PRODUTOS_POR_FOLHA = 4;
+/** O que sobra para os produtos: 194 − 12 do cabeçalho da folha − 2 de folga. */
+export const ALTURA_UTIL_DA_FOLHA_MM = 180;
+/** Uma filial (ou o TOTAL): duas linhas de 8pt × 1,15 e o fio. Medido: 6,62. */
+export const ALTURA_DA_LINHA_DUPLA_MM = 6.7;
+/** O que todo produto leva além das linhas: título 4,2 + cabeçalho das colunas 8,9 + fio e margem 1,9. */
+export const ALTURA_FIXA_DO_PRODUTO_MM = 15.5;
+/**
+ * O respiro (Gabriel, 16/12/2026: os 3 produtos têm de ocupar a folha, sem o branco embaixo). A letra
+ * não cresce mais (a largura das colunas é o limite), então a sobra de altura da folha vira espaço em
+ * cada linha dupla, até este máximo: uma folha com um produto só não estica as linhas sem fim.
+ */
+export const RESPIRO_MAXIMO_MM = 2.5;
+/** Até 3 produtos por folha (Gabriel, 16/12/2026; a 9815 põe 4). Com muitas filiais, menos. */
+export const PRODUTOS_POR_FOLHA = 3;
 
 /** A faixa da Reforma no papel: os números, ou o motivo de não haver número. */
 export type ReformaNoPapel =
@@ -89,6 +102,8 @@ export interface Folha {
   numero: number;
   /** …de Y. */
   total: number;
+  /** Os mm a mais em cada linha dupla desta folha, para os produtos ocuparem a altura (até 2,5). */
+  respiro: number;
 }
 
 const positivo = (v: number | null | undefined): number | null => (v !== null && v !== undefined && v > 0 ? v : null);
@@ -157,7 +172,7 @@ export function linhaDoRelatorio(
 }
 
 /**
- * O TOTAL de um produto. As quantidades da FILIAL (vendas, estoque, P:, Tr:) contam uma vez por
+ * O TOTAL de um produto. As quantidades da FILIAL (vendas, estoque, P.Pend, Tr:) contam uma vez por
  * filial: a linha "#2" é a mesma filial com outra tributação, e repetir o estoque dela dobraria o
  * total. A quantidade comprada é de cada linha, e soma todas.
  */
@@ -213,11 +228,26 @@ export function agruparProdutos(linhas: LinhaDoRelatorio[]): ProdutoDoRelatorio[
   return saida;
 }
 
-const custo = (p: ProdutoDoRelatorio): number => p.linhas.length + 2;
+/** A altura de um produto com `filiais` linhas, em mm: o fixo + uma linha dupla por filial e o TOTAL. */
+const alturaDoProduto = (filiais: number): number =>
+  ALTURA_FIXA_DO_PRODUTO_MM + (filiais + 1) * ALTURA_DA_LINHA_DUPLA_MM;
 
 /**
- * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 4 produtos ou quando o
- * próximo não cabe nas 32 linhas. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
+ * A sobra de altura da folha (180 − o que os produtos usam) repartida pelas linhas duplas (as filiais e
+ * os TOTAIS), em décimos de mm para baixo e no máximo {@link RESPIRO_MAXIMO_MM}. Para baixo: o
+ * produto nunca passa da folha. Sem sobra (o produto maior que a folha), zero.
+ */
+function respiroDaFolha(produtos: ProdutoDoRelatorio[]): number {
+  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length), 0);
+  const linhas = produtos.reduce((s, p) => s + p.linhas.length + 1, 0);
+  const sobra = ALTURA_UTIL_DA_FOLHA_MM - usada;
+  if (sobra <= 0 || linhas === 0) return 0;
+  return Math.min(RESPIRO_MAXIMO_MM, Math.floor((sobra / linhas) * 10 + 1e-9) / 10);
+}
+
+/**
+ * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 3 produtos ou quando o
+ * próximo não cabe na altura da folha. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
  * produtos por folha com muitas filiais — a fonte não diminui (D1).
  */
 export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: FornecedorDoRelatorio[]): Folha[] {
@@ -234,16 +264,16 @@ export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: Forne
       atual !== null &&
       atual.fornecedor.codFornec === p.codFornec &&
       atual.produtos.length < PRODUTOS_POR_FOLHA &&
-      usadas + custo(p) <= CAPACIDADE_DA_FOLHA;
+      usadas + alturaDoProduto(p.linhas.length) <= ALTURA_UTIL_DA_FOLHA_MM;
     if (!cabe || atual === null) {
       atual = { fornecedor: cabecalho(p.codFornec), produtos: [] };
       grupos.push(atual);
       usadas = 0;
     }
     atual.produtos.push(p);
-    usadas += custo(p);
+    usadas += alturaDoProduto(p.linhas.length);
   }
-  return grupos.map((g, i) => ({ ...g, numero: i + 1, total: grupos.length }));
+  return grupos.map((g, i) => ({ ...g, numero: i + 1, total: grupos.length, respiro: respiroDaFolha(g.produtos) }));
 }
 
 /**
@@ -301,6 +331,6 @@ export function sinalDaDiferenca(dif: number | null | undefined): "barateia" | "
 /** Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). */
 export function estimarFolhas(totalProdutos: number, filiais: number): number {
   if (totalProdutos <= 0) return 0;
-  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(CAPACIDADE_DA_FOLHA / (filiais + 2))));
+  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(ALTURA_UTIL_DA_FOLHA_MM / alturaDoProduto(filiais))));
   return Math.ceil(totalProdutos / porFolha);
 }

@@ -41,6 +41,15 @@ const BOTAO = cn(
   "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 font-medium whitespace-nowrap text-[var(--text-secondary)]",
   "hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
 );
+/**
+ * O "Esvaziar" em vermelho (Gabriel, 16/12/2026): apaga o carrinho inteiro. Contorno e texto no
+ * `--negative` (que muda com o tema), e o fundo vermelho claro ao passar o mouse; cheio não, para não
+ * disputar com o "Emitir termo", a ação principal.
+ */
+const BOTAO_ESVAZIAR = cn(
+  BOTAO,
+  "border-[var(--negative)] text-[var(--negative)] hover:bg-[var(--negative-glow)] hover:text-[var(--negative)]",
+);
 const TH = "px-2 py-1.5 text-center font-medium text-[var(--text-secondary)]";
 const TD = "px-2 py-1.5";
 const TD_NUM = cn(TD, "tabular text-right");
@@ -216,8 +225,9 @@ export function Carrinho({
         </div>
 
         <footer className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-          <button type="button" onClick={esvaziarTudo} disabled={resumo.itens === 0} className={BOTAO} title="Tira todos os itens do carrinho">
-            {/* A lixeira (Gabriel, 03/12/2026): SVG no traço dos outros ícones da casa, na cor do texto. */}
+          <button type="button" onClick={esvaziarTudo} disabled={resumo.itens === 0} className={BOTAO_ESVAZIAR} title="Tira todos os itens do carrinho">
+            {/* A lixeira (Gabriel, 03/12/2026): SVG no traço dos outros ícones da casa, na cor do texto
+                (vermelho, como o botão). */}
             <svg
               aria-hidden
               viewBox="0 0 24 24"

@@ -457,6 +457,35 @@ export function QuadroSimulacao(props: Props) {
     </Campo>
   );
 
+  // O IBS à vista (Gabriel, 16/12/2026), só leitura, ao lado da CBS: a alíquota efetiva da Reforma
+  // da linha (cenário × redução da calculadora; estadual + municipal), a mesma "IBS %" da grade. O
+  // SQL não tem IBS: ele não entra no preço atual, só no preço depois da Reforma, e muda em Parâmetros.
+  const resultadoReforma = reformaDoQuadro?.caso === "calculado" ? reformaDoQuadro.resultado : null;
+  const ibsDaReforma = resultadoReforma?.efetivaIbs ?? null;
+  const dicaIbs =
+    "Da Reforma, só leitura: a alíquota efetiva do IBS da linha, a mesma da coluna IBS % da grade. " +
+    "Não entra no preço atual (o SQL não tem IBS), só no preço depois da Reforma. Altere em Parâmetros, no cabeçalho" +
+    (resultadoReforma?.efetivaIbsUf != null && resultadoReforma.efetivaIbsMun != null
+      ? `. Estadual ${formatarPercentualLivre(resultadoReforma.efetivaIbsUf)}% + municipal ${formatarPercentualLivre(resultadoReforma.efetivaIbsMun)}%`
+      : "");
+  const campoIbs = (
+    <Campo rotulo="IBS (%)" info={dicaIbs} nota="da Reforma" notaDica={dicaIbs}>
+      {(id) => (
+        <input
+          id={id}
+          readOnly
+          tabIndex={-1}
+          value={ibsDaReforma === null ? "" : formatarPercentualLivre(ibsDaReforma)}
+          placeholder="—"
+          className={cn(
+            campo(false, false),
+            "tabular text-right cursor-not-allowed border-dashed! bg-transparent! text-[var(--text-secondary)]",
+          )}
+        />
+      )}
+    </Campo>
+  );
+
   const camposPct = Object.fromEntries(
     CAMPOS_PERCENTUAIS.map(({ campo: c, rotulo, info }) => {
       const invalido = invalidos.includes(c);
@@ -789,6 +818,7 @@ export function QuadroSimulacao(props: Props) {
               <LinhaDeCampos nome="Custo" cor="custo">
                 <Grupo nome="Custo" cor="custo">
                   {camposPct.percCbs}
+                  {campoIbs}
                 </Grupo>
                 {/* Os campos da Reforma (spec RTC, seção 3): bonificação e verba. */}
                 <Grupo nome="Reforma" cor="reforma">

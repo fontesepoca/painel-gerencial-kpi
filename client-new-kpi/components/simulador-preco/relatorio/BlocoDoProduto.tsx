@@ -35,13 +35,13 @@ export function ColunasDoRelatorio() {
  * de PV/MC (D7) e a faixa da Reforma no fim. Cada grupo tem duas linhas de rótulos, como cada filial
  * tem duas linhas de números.
  */
-export function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: string }) {
+function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: string }) {
   return (
     <thead>
       <tr className="rpc-grupos">
         <th>Fil</th>
         <th>ICMS</th>
-        <th colSpan={2}>Cla · Ult.Pr Compra</th>
+        <th colSpan={2}>Últ. compra</th>
         <th colSpan={2}>Última entrada</th>
         <th colSpan={4}>Qt. fat. mês</th>
         <th colSpan={3}>Estoque</th>
@@ -75,8 +75,8 @@ export function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenar
         <th>R$</th>
         <th className="rpc-reforma">CBS %</th>
         <th className="rpc-reforma">IBS %</th>
-        <th className="rpc-reforma">NET dep.</th>
-        <th className="rpc-reforma">GROSS dep.</th>
+        <th className="rpc-reforma">NET</th>
+        <th className="rpc-reforma">GROSS</th>
         <th className="rpc-reforma">Dif %</th>
       </tr>
       <tr className="rpc-rotulos rpc-rotulos-fim">
@@ -86,7 +86,7 @@ export function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenar
         <th />
         <th>Data</th>
         <th>C.Méd.F</th>
-        <th>P:</th>
+        <th>P.Pend</th>
         <th>Tr:</th>
         <th>GMês</th>
         <th />
@@ -103,8 +103,8 @@ export function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenar
         <th />
         <th className="rpc-reforma">CBS R$</th>
         <th className="rpc-reforma">IBS R$</th>
-        <th className="rpc-reforma" />
-        <th className="rpc-reforma" />
+        <th className="rpc-reforma">dep.</th>
+        <th className="rpc-reforma">dep.</th>
         <th className="rpc-reforma">Dif R$</th>
       </tr>
     </thead>
@@ -141,14 +141,15 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? "
 const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
 
 /** As duas linhas de uma filial. */
-function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
+/** `cinza`: as filiais alternam branco e cinza claro (Gabriel, 16/12/2026); as duas linhas juntas. */
+function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
   const p = l.produto;
   const x = l.extra;
   const r = l.reforma;
   const cobertura = coberturaEmMeses(p.estoqueDisponivel, l.giroMes);
   return (
     <>
-      <tr className="rpc-l1">
+      <tr className={cn("rpc-l1", cinza && "rpc-cinza")}>
         <td>
           {(p.codFilial ?? "").trim()}
           {p.ocorrencia > 1 ? <> #{l.produto.ocorrencia}</> : null}
@@ -189,7 +190,7 @@ function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
           </>
         )}
       </tr>
-      <tr className="rpc-l2">
+      <tr className={cn("rpc-l2", cinza && "rpc-cinza")}>
         <td />
         <td className="rpc-num">{num(x?.percCkt, 2)}</td>
         <td />
@@ -228,11 +229,20 @@ function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
 }
 
 /**
- * Um produto: o cabeçalho (código e descrição em destaque; os dados do produto da 9815), uma linha
+ * Um produto: o título (código e descrição em destaque e, logo depois, os dados do produto da 9815),
+ * o cabeçalho das colunas (em cada produto, para ninguém se perder; Gabriel, 16/12/2026), uma linha
  * dupla por filial e o TOTAL. Uma tabela por produto, com as larguras da folha, para o produto nunca
  * se partir entre folhas (`break-inside: avoid` no bloco).
  */
-export function BlocoDoProduto({ produto }: { produto: ProdutoDoRelatorio }) {
+export function BlocoDoProduto({
+  produto,
+  meses,
+  cenario,
+}: {
+  produto: ProdutoDoRelatorio;
+  meses: string[];
+  cenario: string;
+}) {
   const x = produto.linhas.find((l) => l.extra !== null)?.extra ?? null;
   const t = produto.total;
   return (
@@ -246,11 +256,12 @@ export function BlocoDoProduto({ produto }: { produto: ProdutoDoRelatorio }) {
           {qtd(x?.alturaPal)} · Las {qtd(x?.lastroPal)} · Pick {qtd(x?.capacidadePicking)} · Pis/Cof {x?.pisCofins ?? ""}
         </span>
       </div>
-      <table>
+      <table className="rpc-colunas">
         <ColunasDoRelatorio />
+        <CabecalhoDasColunas meses={meses} cenario={cenario} />
         <tbody>
           {produto.linhas.map((l, i) => (
-            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} />
+            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} cinza={i % 2 === 1} />
           ))}
           <tr className="rpc-total rpc-l1">
             <td colSpan={6}>TOTAL</td>
