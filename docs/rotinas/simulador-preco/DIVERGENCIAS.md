@@ -299,3 +299,19 @@ sumiria (spec `2026-12-16-simulador-prazo-por-filial-design.md`, seção 4).
 **Efeito no WinThor:** nenhum número muda. A 9815, ao abrir um pré-pedido da web com duas filiais,
 mostra só o plano do cabeçalho (o da menor filial). A exportação não muda: a `PCSUGESTAOCOMPRAC` não
 tem plano, e o prazo do pedido é definido na 220.
+
+## 18. Prazo por filial na impressão do pré-pedido — 17/12/2026
+
+**A 9815:** a folha do pré-pedido mostra um prazo só, o do cabeçalho (`TAB_PRE_PEDIDO_CAB.CODPLPAG`).
+
+**O simulador:** a folha é a da 9815 (spec `2026-12-17-simulador-imprimir-pre-pedido-design.md`), com
+uma diferença: quando as filiais têm planos diferentes na `TAB_PRE_PEDIDO_PRAZO` (entrada 17), a barra
+"FIL:" de cada filial mostra o prazo dela. O cabeçalho continua com o prazo do cabeçalho, como a 9815.
+Com um plano só (ou nenhuma linha na tabela nova), a folha é igual à da 9815. Filial sem linha usa o
+prazo do cabeçalho.
+
+**Por que fica assim:** sem o prazo da filial, o papel mandado ao fornecedor diria um prazo errado para
+as outras filiais.
+
+**Efeito nos números:** nenhum. Quantidades, preços e totais são os da 9815 (conferidos pela sp73 com a
+foto do 44272).

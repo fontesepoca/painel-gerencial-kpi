@@ -21,7 +21,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 | Acesso | Objetos |
 |---|---|
 | **Leitura** | 29 tabelas — todas as listadas abaixo, exceto as da próxima linha |
-| **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (a simulação salva e o menu Exibição) |
+| **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (os parâmetros dos cenários e o menu Exibição) |
 | **Execução** | `EPCTI.DECRYPT` — confere a senha no login |
 | **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026; sem chave por base desde 14/12/2026: grava no banco da string de conexão)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO` (o plano por filial, 16/12/2026) e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
 
@@ -98,7 +98,7 @@ O simulador reaproveita os dois endpoints do DRE.
 
 | Objeto | Acesso | Para quê |
 |---|---|---|
-| `TAB_WEB_PREFERENCIA_TELA` | `SELECT, INSERT, UPDATE` | a simulação salva e as opções de exibição, por matrícula ([PREFERENCIAS.md](../../plataforma/PREFERENCIAS.md)) |
+| `TAB_WEB_PREFERENCIA_TELA` | `SELECT, INSERT, UPDATE` | os parâmetros dos cenários e as opções de exibição, por matrícula ([PREFERENCIAS.md](../../plataforma/PREFERENCIAS.md)) |
 
 ### Região do comprador — `GET /api/simulador-preco/vinculos`
 
@@ -195,6 +195,22 @@ Só leitura. 404 se o pré-pedido não tiver item numa filial do token.
 |---|---|---|
 | `TAB_PRE_PEDIDO_ITEM` | leitura | as colunas da grade que o pré-pedido grava (D19), de todas as filiais |
 | `PCPRODUT` | leitura | a descrição (junção externa: produto sem cadastro aparece sem descrição) |
+
+### Imprimir o pré-pedido — `GET /api/simulador-preco/pre-pedidos/{n}/impressao` *(17/12/2026)*
+
+Só leitura, com as consultas do tracer da 9815 de 17/12/2026 (spec
+`2026-12-17-simulador-imprimir-pre-pedido`). 404 se o pré-pedido não tiver item numa filial do token.
+As junções são externas `(+)`: um cadastro faltando deixa o campo vazio, mas a folha sai.
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` | leitura | posição, data, plano e observações |
+| `TAB_PRE_PEDIDO_ITEM` | leitura | os itens de todas as filiais, com `BNFDIN` e `BNFMERC` |
+| `TAB_PRE_PEDIDO_PRAZO` + `PCPARCELASC` | leitura | o prazo de cada filial e o do cabeçalho |
+| `PCFORNEC` + `PCEMPR` | leitura | o fornecedor dos produtos e o comprador |
+| `PCPRODUT` | leitura | a descrição, o peso bruto e o volume (× quantidade) |
+| `FILIAIS` | leitura | a razão social e o CNPJ da barra "FIL:" |
+| `PCFILIAL` | leitura | o quadro de agendamento: `FANTASIA`, `NOMEREMETENTE`, `EMAILREMETENTE` e `EMAIL` (conferido na sp72) |
 
 ### Exportar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/exportar` *(11/12/2026)*
 

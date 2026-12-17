@@ -2683,6 +2683,223 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   }
 }
 
+/* ── A FOLHA DO PRÉ-PEDIDO (spec 2026-12-17-simulador-imprimir-pre-pedido) ──
+   O desenho da 9815 (foto do 44272): título com faixa, cabeçalho em caixas, barras "Fornec:" e "FIL:"
+   em cinza, tabela de 13 colunas com grupos COMPRA / BONIFIC / FINAL e totais em negrito. Na tela,
+   as cores do tema; no papel, sempre preto no branco (o bloco @media print logo abaixo). */
+.folha-pp-area {
+  padding: 1.25rem;
+}
+.folha-pp {
+  max-width: 290mm;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.folha-pp-titulo {
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+  padding: 0.25rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+}
+.folha-pp-cabecalho {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin: 0.5rem 0;
+}
+.folha-pp-cabecalho > * {
+  border: 1px solid var(--border-strong);
+  padding: 0.25rem 0.5rem;
+}
+.folha-pp-nro {
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+}
+.folha-pp-partes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.5rem;
+}
+.folha-pp-partes dt {
+  font-weight: 600;
+}
+.folha-pp-prazo,
+.folha-pp-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.folha-pp-total b {
+  font-size: 0.9375rem;
+}
+.folha-pp-cancelado {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.25rem;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--negative);
+  border: 2px solid var(--negative);
+}
+.folha-pp-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  margin-top: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+}
+.folha-pp-rotulo {
+  font-weight: 700;
+}
+.folha-pp-nome {
+  font-weight: 600;
+  color: var(--negative);
+}
+.folha-pp-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+}
+.folha-pp-tabela th,
+.folha-pp-tabela td {
+  border: 1px solid var(--border-strong);
+  padding: 0.125rem 0.25rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.folha-pp-tabela th {
+  text-align: center;
+  font-weight: 600;
+  background: var(--surface-2);
+}
+.folha-pp-tabela .folha-pp-texto {
+  text-align: left;
+  white-space: normal;
+}
+.folha-pp-grupos th:empty {
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+  background: transparent;
+}
+.folha-pp-tabela tfoot td {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.folha-pp-rotulo-total {
+  text-align: left !important;
+}
+.folha-pp-final {
+  margin-top: 0.375rem;
+}
+.folha-pp-obs,
+.folha-pp-agendamento {
+  margin-top: 0.75rem;
+  break-inside: avoid;
+}
+.folha-pp-obs h2,
+.folha-pp-agendamento h2 {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.folha-pp-agendamento table {
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+}
+.folha-pp-agendamento th,
+.folha-pp-agendamento td {
+  border: 1px solid var(--border-strong);
+  padding: 0.125rem 0.5rem;
+  text-align: left;
+}
+.folha-pp-agendamento th {
+  background: var(--surface-2);
+}
+.folha-pp-tabela tr,
+.folha-pp-barra {
+  break-inside: avoid;
+}
+.folha-pp-barra {
+  break-after: avoid;
+}
+
+@media print {
+  /* Sempre preto no branco, em qualquer tema: a folha vai para o fornecedor. */
+  body:has(.pagina-folha-pp),
+  .pagina-folha-pp {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .folha-pp-area {
+    padding: 0;
+  }
+  .folha-pp {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 8pt;
+  }
+  .folha-pp * {
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .folha-pp .folha-pp-nome,
+  .folha-pp .folha-pp-cancelado {
+    color: #c00000 !important;
+  }
+  .folha-pp-cancelado {
+    border-color: #c00000;
+  }
+  .folha-pp-titulo,
+  .folha-pp-barra {
+    background: #d9d9d9 !important;
+  }
+  .folha-pp-tabela th,
+  .folha-pp-tabela tfoot td,
+  .folha-pp-agendamento th {
+    background: #eeeeee !important;
+  }
+  .folha-pp-tabela,
+  .folha-pp-agendamento table {
+    font-size: 7pt;
+  }
+  .folha-pp-titulo,
+  .folha-pp-cabecalho > *,
+  .folha-pp-barra,
+  .folha-pp-tabela th,
+  .folha-pp-tabela td,
+  .folha-pp-agendamento th,
+  .folha-pp-agendamento td {
+    border-color: #000;
+  }
+  .folha-pp-grupos th:empty {
+    background: transparent !important;
+    border-top-color: transparent;
+    border-left-color: transparent;
+    border-right-color: transparent;
+  }
+}
+
 /* ── A GRADE DO SIMULADOR NO PAPEL (spec 2026-12-07-simulador-impressao-da-grade-design) ──
    As regras gerais da `.tabela-rolagem` no papel (sem rolagem, sem sticky, o cabeçalho repetido a
    cada folha) já valem para a grade; aqui fica só o que é dela. A folha e a fonte vêm do

@@ -99,7 +99,8 @@ eq(alteracaoMudou(carregado, carregado, true), true, "quadro mexido");
   eq(/useState<\{ numero: number; carrinho: Carrinho;/.test(hook), true, "o carrinho da alteração é useState (preso ao número)");
   const pagina = ler("app/simulador-preco/page.tsx");
   eq(/<Suspense/.test(pagina) && /useSearchParams()/.test(pagina), true, "a página lê ?alterar= com Suspense");
-  eq(pagina.includes("Na alteração, nada é salvo no navegador: grave a alteração ou desista"), true, "Salvar simulação desligado (D15)");
+  // D15: na alteração nada ia ao navegador. Desde 17/12/2026 o "Salvar simulação" saiu de vez (sp13).
+  eq(/Salvar simula|localStorage/.test(pagina), false, "nada da simulação vai ao navegador, na alteração ou fora dela (D15)");
   const sair = ler("components/simulador-preco/QuadroSairDaAlteracao.tsx");
   eq(["Continuar editando", "Sair mesmo assim", "Desistir", "o que você mudou será perdido".slice(0, 0)].every((x) => sair.includes(x)), true, "os botões do quadro de sair (D11, D12)");
   eq(sair.includes("alterações não gravadas no pré-pedido"), true, "o texto de sair (spec 6.2)");

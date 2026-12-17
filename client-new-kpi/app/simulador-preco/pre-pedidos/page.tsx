@@ -9,6 +9,7 @@ import { AvisoDeCancelado, CancelarPrePedido } from "@/components/simulador-prec
 import { ConfirmarExportacao } from "@/components/simulador-preco/ConfirmarExportacao";
 import { ItensDoPrePedido } from "@/components/simulador-preco/ItensDoPrePedido";
 import { ListaDePrePedidos } from "@/components/simulador-preco/ListaDePrePedidos";
+import { MenuImprimirPrePedido } from "@/components/simulador-preco/MenuImprimirPrePedido";
 import { useCancelarPrePedido } from "@/hooks/useCancelarPrePedido";
 import { useExportarPrePedido } from "@/hooks/useExportarPrePedido";
 import { useItensDoPrePedido } from "@/hooks/useItensDoPrePedido";
@@ -274,13 +275,16 @@ function PrePedidos() {
         </section>
 
         {linha && (
-          <section aria-label={`Itens do ${linha.codPrePedido}`} className={cn(CARTAO, "flex max-h-[45%] min-h-0 flex-col overflow-hidden")}>
+          <section aria-label={`Itens do ${linha.codPrePedido}`} className={cn(CARTAO, "flex max-h-[45%] min-h-0 flex-col")}>
             <header className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-2">
               <h2 className="font-semibold">Itens do {linha.codPrePedido}</h2>
               <span className="text-[var(--text-secondary)]">
                 {linha.codFornec} {linha.fornecedor}
               </span>
-              <span className="ml-auto" title={motivoDeAlterar ?? undefined}>
+              <span className="ml-auto">
+                <MenuImprimirPrePedido numero={linha.codPrePedido} />
+              </span>
+              <span title={motivoDeAlterar ?? undefined}>
                 {motivoDeAlterar === null ? (
                   <Link
                     href={`/simulador-preco?alterar=${linha.codPrePedido}`}
@@ -315,7 +319,9 @@ function PrePedidos() {
                 </button>
               </span>
             </header>
-            <div className="min-h-0 flex-1 overflow-auto">
+            {/* Sem overflow-hidden no cartão, para o menu "Imprimir ▾" não ser cortado; a rolagem e o
+                canto arredondado ficam nesta caixa. */}
+            <div className="min-h-0 flex-1 overflow-auto rounded-b-[var(--radius-lg)]">
               {itens.isError ? (
                 <p role="alert" className="px-4 py-4 text-[var(--negative)]">
                   {itens.error.message}

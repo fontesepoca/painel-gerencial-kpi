@@ -6,10 +6,14 @@ import { chaveDoCarrinho } from "@/lib/chavesPorBase";
 
 /**
  * O carrinho da pré-compra guardado no navegador (spec 2026-12-03-pre-compra-carrinho-e-termo;
- * Gabriel, 03/12/2026: "por enquanto… no Local Storage. Posteriormente… no banco"). A mesma loja do
- * `useSimulacaoGuardada`, que explica o porquê de cada peça: o dado vive FORA do React e a tela o lê
- * no próprio render (`useSyncExternalStore`); duas abas ficam em sincronia (o termo abre em outra);
- * com o armazenamento bloqueado, o carrinho vive só na memória desta aba.
+ * Gabriel, 03/12/2026: "por enquanto… no Local Storage. Posteriormente… no banco"). Desde 17/12/2026 é
+ * o único dado do simulador no navegador: a simulação saiu dele (spec 2026-12-17-simulador-sem-salvar-
+ * simulacao), e o carrinho é onde o comprador guarda o que simulou.
+ *
+ * O dado vive FORA do React e a tela o lê no próprio render (`useSyncExternalStore`, como o
+ * `useOrdemSalva` do DRE, que explica o porquê): ler o `localStorage` num efeito faria a tela nascer
+ * vazia e saltar no render seguinte. De graça, duas abas ficam em sincronia (o termo abre em outra).
+ * Com o armazenamento bloqueado, o carrinho vive só na memória desta aba.
  *
  * Por base E matrícula (`chaveDoCarrinho`): o carrinho de uma pessoa não aparece para outra no mesmo
  * navegador, nem o da Época no Minas Rural.

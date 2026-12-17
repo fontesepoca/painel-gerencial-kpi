@@ -430,6 +430,34 @@ public sealed class SimuladorPrecoController : ControllerBase
     }
 
     /// <summary>
+    /// A folha do pré-pedido para imprimir (spec 2026-12-17-simulador-imprimir-pre-pedido): cabeçalho,
+    /// itens de todas as filiais, contatos e prazos, se ele tiver item numa filial do JWT; senão 404. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos/{numero:long}/impressao")]
+    public async Task<IActionResult> ImpressaoDoPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.ImpressaoAsync(numero, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return NotFound(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<ImpressaoDoPrePedidoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
     /// Exporta UM pré-pedido Liberado para a <c>PCSUGESTAOCOMPRAC/I</c> (etapa 3, spec 7.3), numa transação.
     /// Sem corpo.
     /// <para>200 com <c>tipo</c>: <c>exportado</c>, <c>naoLiberado</c> ou <c>jaTemSugestao</c> — só o primeiro

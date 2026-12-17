@@ -129,6 +129,47 @@ public sealed record ItemDaListaDto(
     decimal VlIpi,
     decimal PrFinal);
 
+// ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido) ──
+
+/// <summary>
+/// Tudo o que a folha precisa. <c>Comprador</c> = "183 - PEDRO VB" ("" sem comprador); <c>Prazo</c> = o do
+/// cabeçalho, "028 dias" ("" fora da <c>PCPARCELASC</c>); <c>FornecedorDoCabecalho</c> = "1-COLGATE…", ou
+/// "&lt;VARIOS&gt;" com mais de um fornecedor nos produtos (o <c>CASE</c> do tracer); <c>Obs</c> = as não vazias.
+/// </summary>
+public sealed record ImpressaoDoPrePedidoDto(
+    long CodPrePedido,
+    string Posicao,
+    DateTime? DtLanc,
+    string Comprador,
+    string FornecedorDoCabecalho,
+    string Prazo,
+    IReadOnlyList<string> Obs,
+    IReadOnlyList<PrazoDaFilialLidoDto> Prazos,
+    IReadOnlyList<ItemDaImpressaoDto> Itens,
+    IReadOnlyList<ContatoDaFilialDto> Contatos);
+
+/// <summary>Um item da folha. <c>PesoBruto</c> e <c>Volume</c> já multiplicados pela quantidade.</summary>
+public sealed record ItemDaImpressaoDto(
+    int NroItem,
+    int CodProd,
+    string? Descricao,
+    string CodFilial,
+    string? RazaoFilial,
+    string? CnpjFilial,
+    int? CodFornec,
+    string? Fornecedor,
+    decimal QtPedida,
+    decimal PrNet,
+    decimal PrCompra,
+    decimal PesoBruto,
+    decimal Volume,
+    decimal BnfDin,
+    decimal BnfMerc,
+    decimal PrFinal);
+
+/// <summary>Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML.</summary>
+public sealed record ContatoDaFilialDto(string CodFilial, string? Fantasia, string? Contato, string? EmailAgendamento, string? EmailXml);
+
 // ── Etapa 3: a exportação (spec 7.3) ──
 
 /// <summary>Uma sugestão criada (ou já existente) no WinThor.</summary>

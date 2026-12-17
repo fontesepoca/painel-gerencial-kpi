@@ -3,7 +3,7 @@
 **Data:** 17/12/2026 · **Revê:** `2026-11-23-simulador-salvar-limpar-design.md` (o Salvar e o
 Limpar) e a D22 da spec mãe ("a tela se guarda sozinha").
 
-**Status:** aprovada pelo Gabriel em 17/12/2026. Começa depois do commit do prazo por filial.
+**Status:** aprovada pelo Gabriel em 17/12/2026 e implementada no mesmo dia (sem commit). Conferida na tela nos dois temas.
 
 **Para guardar uma simulação:** o comprador passa para o modo Compra e põe os itens no
 carrinho (Gabriel, 17/12/2026).

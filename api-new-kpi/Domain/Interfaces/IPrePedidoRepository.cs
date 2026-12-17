@@ -90,4 +90,11 @@ public interface IPrePedidoRepository
     /// filial. Lista vazia devolve vazio sem ir ao banco. Só leitura.
     /// </summary>
     Task<IReadOnlyList<PrazoDoPrePedido>> PrazosAsync(IReadOnlyList<long> numeros, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// O que a folha do pré-pedido precisa (spec 2026-12-17-simulador-imprimir-pre-pedido): cabeçalho,
+    /// itens e contatos das filiais, numa conexão só. Nulo sem cabeçalho. Só leitura; quem chama confere
+    /// a visibilidade antes.
+    /// </summary>
+    Task<DadosDaImpressao?> ImpressaoAsync(long numero, CancellationToken cancellationToken = default);
 }

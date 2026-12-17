@@ -624,6 +624,28 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
         return prazos.ToList();
     }
 
+    public async Task<DadosDaImpressao?> ImpressaoAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+
+        CommandDefinition Comando(string sql) =>
+            new(sql, parametros, commandTimeout: TempoLimiteSegundos, cancellationToken: cancellationToken);
+
+        var cabecalho = await conexao.QuerySingleOrDefaultAsync<CabecalhoDaImpressao>(Comando(PrePedidoQueries.ImpressaoCabecalho));
+        if (cabecalho is null)
+        {
+            return null;
+        }
+
+        var itens = await conexao.QueryAsync<ItemDaImpressao>(Comando(PrePedidoQueries.ImpressaoItens));
+        var contatos = await conexao.QueryAsync<ContatoDaFilial>(Comando(PrePedidoQueries.ImpressaoContatos));
+
+        return new DadosDaImpressao(cabecalho, itens.ToList(), contatos.ToList());
+    }
+
     /// <summary>
     /// Desfaz a transação sem deixar a falha do próprio Rollback (conexão caída, Commit que falhou)
     /// esconder o erro original nem pular o log de quem chamou. Numa sessão morta o Oracle desfaz

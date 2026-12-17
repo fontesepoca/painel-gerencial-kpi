@@ -25,15 +25,15 @@ export const chavesAntigasDaOrdem = (baseId: string, analise: string): string[] 
   baseId === BASE_DAS_CHAVES_ANTIGAS ? [`epoca:dre:ordem:v1:${analise}`] : [];
 
 /**
- * A simulação de preço guardada no navegador (spec do simulador §3.6), por base E por
- * matrícula: o que uma pessoa simulou não aparece para outra que use o mesmo navegador.
+ * O começo das chaves da simulação de preço que o "Salvar simulação" gravava até 17/12/2026
+ * (`…:v1:<base>:<matrícula>`). Nada mais grava nelas: a tela só as apaga ao abrir
+ * (`apagarSimulacoesAntigas`, spec 2026-12-17-simulador-sem-salvar-simulacao).
  */
-export const chaveDaSimulacao = (baseId: string, matricula: number) =>
-  `epoca:simulador-preco:v1:${baseId}:${matricula}`;
+export const PREFIXO_DA_SIMULACAO_ANTIGA = "epoca:simulador-preco:v1:";
 
 /**
- * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo), por base E por matrícula,
- * como a simulação. Provisório no navegador até ir ao banco.
+ * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo), por base E por matrícula:
+ * o de uma pessoa não aparece para outra no mesmo navegador. Provisório no navegador até ir ao banco.
  */
 export const chaveDoCarrinho = (baseId: string, matricula: number) =>
   `epoca:simulador-preco:carrinho:v1:${baseId}:${matricula}`;

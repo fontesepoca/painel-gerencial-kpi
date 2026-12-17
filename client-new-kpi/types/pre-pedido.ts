@@ -165,3 +165,49 @@ export interface RespostaDoCancelamento {
   codPrePedido: number;
   posicao: "C";
 }
+
+// ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido). Espelham os DTOs da rota
+// `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. ──
+
+/** Um item da folha. `pesoBruto` e `volume` já multiplicados pela quantidade, como no tracer da 9815. */
+export interface ItemDaImpressao {
+  nroItem: number;
+  codProd: number;
+  descricao: string | null;
+  codFilial: string;
+  razaoFilial: string | null;
+  cnpjFilial: string | null;
+  codFornec: number | null;
+  fornecedor: string | null;
+  qtPedida: number;
+  prNet: number;
+  prCompra: number;
+  pesoBruto: number;
+  volume: number;
+  bnfDin: number;
+  bnfMerc: number;
+  prFinal: number;
+}
+
+/** Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML. */
+export interface ContatoDaFilial {
+  codFilial: string;
+  fantasia: string | null;
+  contato: string | null;
+  emailAgendamento: string | null;
+  emailXml: string | null;
+}
+
+/** Tudo o que a folha precisa. `comprador`, `prazo` e `fornecedorDoCabecalho` já vêm prontos para mostrar. */
+export interface ImpressaoDoPrePedido {
+  codPrePedido: number;
+  posicao: string;
+  dtLanc: string | null;
+  comprador: string;
+  fornecedorDoCabecalho: string;
+  prazo: string;
+  obs: string[];
+  prazos: PrazoDaFilialLido[];
+  itens: ItemDaImpressao[];
+  contatos: ContatoDaFilial[];
+}

@@ -551,6 +551,63 @@ public sealed class PrePedidoService
         };
     }
 
+    /// <summary>
+    /// A folha do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido), se ele tiver item numa filial
+    /// do JWT; senão 404, sem dizer que existe (como o <see cref="ItensAsync"/>). Só leitura.
+    /// </summary>
+    public async Task<Result<ImpressaoDoPrePedidoDto>> ImpressaoAsync(
+        long numero,
+        IReadOnlyList<string> filiaisDoToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (numero <= 0 || !await _repositorio.VisivelAsync(numero, filiaisDoToken, cancellationToken))
+        {
+            return Result<ImpressaoDoPrePedidoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var dados = await _repositorio.ImpressaoAsync(numero, cancellationToken);
+        if (dados is null)
+        {
+            return Result<ImpressaoDoPrePedidoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var prazos = await _repositorio.PrazosAsync([numero], cancellationToken);
+        var c = dados.Cabecalho;
+
+        // O "Fornecedor:" do cabeçalho, como o CASE do tracer: <VARIOS> com mais de um fornecedor nos produtos
+        // (o COUNT(DISTINCT) do Oracle ignora o nulo: produto sem cadastro não conta como outro fornecedor).
+        var fornecedores = dados.Itens.Where(i => i.CodFornec is not null).Select(i => i.CodFornec).Distinct().ToList();
+        var primeiro = dados.Itens.FirstOrDefault(i => i.CodFornec is not null);
+        var fornecedorDoCabecalho = fornecedores.Count > 1
+            ? "<VARIOS>"
+            : primeiro is null || primeiro.CodFornec is null
+                ? string.Empty
+                : $"{primeiro.CodFornec}-{primeiro.Fornecedor?.Trim()}";
+
+        return Result<ImpressaoDoPrePedidoDto>.Ok(new ImpressaoDoPrePedidoDto(
+            c.CodPrePedido,
+            c.Posicao.Trim(),
+            c.DtLanc,
+            c.CodComprador is null ? string.Empty : $"{c.CodComprador} - {c.NomeComprador?.Trim()}",
+            fornecedorDoCabecalho,
+            string.IsNullOrWhiteSpace(c.DescricaoDoPlano) ? string.Empty : $"{c.DescricaoDoPlano.Trim()} dias",
+            new[] { c.Obs1, c.Obs2, c.Obs3, c.Obs4 }
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .Select(o => o!.Trim())
+                .ToList(),
+            PrazosLidos(prazos),
+            dados.Itens
+                .Select(i => new ItemDaImpressaoDto(
+                    i.NroItem, i.CodProd, i.Descricao?.Trim(), i.CodFilial.Trim(), i.RazaoFilial?.Trim(), i.CnpjFilial?.Trim(),
+                    i.CodFornec, i.Fornecedor?.Trim(), i.QtPedida, i.PrNet, i.PrCompra, i.PesoBruto, i.Volume,
+                    i.BnfDin, i.BnfMerc, i.PrFinal))
+                .ToList(),
+            dados.Contatos
+                .Select(k => new ContatoDaFilialDto(
+                    k.CodFilial.Trim(), k.Fantasia?.Trim(), k.Contato?.Trim(), k.EmailAgendamento?.Trim(), k.EmailXml?.Trim()))
+                .ToList()));
+    }
+
     /// <summary>Os prazos lidos, na ordem da consulta; a descrição como a <c>Prazo</c> da lista ("… dias").</summary>
     private static IReadOnlyList<PrazoDaFilialLidoDto> PrazosLidos(IEnumerable<PrazoDoPrePedido> prazos) =>
         prazos

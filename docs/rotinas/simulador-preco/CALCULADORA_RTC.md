@@ -1455,6 +1455,45 @@ Sem a flag, a mesma entrada dá AK = 17,9292 e vProd = 20,3741, que é a conta d
 
 Este preço não entra no `DIVERGENCIAS.md`: a 9815 não tem o preço da Reforma.
 
+## Sem o "Salvar simulação" (17/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-17-simulador-sem-salvar-simulacao-design.md`. Com o pré-pedido
+gravado no banco e o carrinho guardando o próprio preço, verba e custo de cada item, o botão de
+salvar a simulação no navegador ficou sem uso (Gabriel). Ele saiu, e com ele o último dado da
+simulação no navegador, como o Dev pediu.
+
+- **Onde vivem as edições.** As edições da grade, os totais da negociação e os produtos novos ficam
+  num rascunho, só na memória da aba. O F5 perde tudo, e o navegador pergunta antes. Em PL/SQL: uma
+  tabela temporária que nunca recebe o MERGE.
+- **Para guardar.** O comprador passa ao modo Compra e põe os itens no carrinho. Os produtos novos não
+  entram no carrinho (não têm código) e somem no F5 (Gabriel).
+- **Na tela.** No lugar do botão, o aviso "N edições na simulação", com a explicação no `title`. O
+  "Limpar simulações" do "⋯" virou **"Descartar edições"**: os mesmos dois quadradinhos e a mesma
+  confirmação, só sobre o rascunho da aba.
+- **O que estava salvo.** Ao abrir, a tela apaga as chaves `epoca:simulador-preco:v1:*` de todas
+  as bases e matrículas (`apagarSimulacoesAntigas`). O carrinho (`…:carrinho:v1:…`) e a ordem do
+  DRE têm outro prefixo e ficam.
+- **Código que saiu.** O `hooks/useSimulacaoGuardada.ts`, `salvarRascunhos`, `juntarChavesAntigas`,
+  `limparSimulacao`, `contarPendenciasDeNovos` e a `chaveDaSimulacao`. O `ajustesNaTela` e o
+  `ajustesDasConsultas` leem só o rascunho.
+- **Testes.** O `sp13_rascunho_sem_salvar.mjs` substitui o `sp13_salvar_e_limpar.mjs`: a lógica do
+  rascunho, a limpeza das chaves (com um armazenamento de mentira, incluindo o bloqueado) e uma
+  guarda de código para o Salvar não voltar. O `sp18` ficou só com a chave da consulta, e o `sp28` e
+  o `sp61` foram ajustados.
+- **O que ficou para trás.** As seções anteriores que falam do "Salvar simulação", da "simulação
+  salva" e do "Limpar simulações" são o histórico.
+
+## Imprimir o pré-pedido pela consulta (17/12/2026)
+
+Na consulta de pré-pedidos, o cabeçalho do pré-pedido selecionado ganhou o "Imprimir ▾"
+(spec `2026-12-17-simulador-imprimir-pre-pedido-design.md`). "Pré-pedido" abre numa aba nova a folha
+no desenho da 9815: cabeçalho com Nro, Fornecedor, Comprador, Prazo e TOTAL; blocos por fornecedor e
+filial com as 13 colunas; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
+imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm da rota só de leitura
+`GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
+e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
+`DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados
