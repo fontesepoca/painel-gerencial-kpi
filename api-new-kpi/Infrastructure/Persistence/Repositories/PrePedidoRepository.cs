@@ -113,6 +113,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
     public async Task<ResultadoDaGravacao?> GravarAsync(
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
+        IReadOnlyList<PrazoPrePedidoNovo> prazos,
         CancellationToken cancellationToken = default)
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
@@ -173,6 +174,19 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                     if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirItem, p, transacao, cancellationToken)) != 1)
                     {
                         throw new InvalidOperationException($"O item {item.NroItem} do pré-pedido não foi gravado.");
+                    }
+                }
+
+                // Prazo por filial (spec 2026-12-16): um plano por filial, depois dos itens e antes da STP.
+                foreach (var prazo in prazos)
+                {
+                    var p = new DynamicParameters();
+                    p.Add("pNum", numero);
+                    p.Add("pFilial", prazo.CodFilial);
+                    p.Add("pPlPag", prazo.CodPlPag);
+                    if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirPrazo, p, transacao, cancellationToken)) != 1)
+                    {
+                        throw new InvalidOperationException($"O prazo da filial {prazo.CodFilial} do pré-pedido não foi gravado.");
                     }
                 }
 
@@ -583,6 +597,31 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             cancellationToken: cancellationToken));
 
         return filiais.ToList();
+    }
+
+    public async Task<IReadOnlyList<PrazoDoPrePedido>> PrazosAsync(IReadOnlyList<long> numeros, CancellationToken cancellationToken = default)
+    {
+        if (numeros.Count == 0)
+        {
+            return [];
+        }
+
+        // :num0, :num1… — um bind por número; nunca o valor no texto do SQL.
+        var sql = string.Format(PrePedidoQueries.PrazosDosPrePedidos, string.Join(", ", numeros.Select((_, i) => $":num{i}")));
+        var parametros = new DynamicParameters();
+        for (var i = 0; i < numeros.Count; i++)
+        {
+            parametros.Add($"num{i}", numeros[i]);
+        }
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        var prazos = await conexao.QueryAsync<PrazoDoPrePedido>(new CommandDefinition(
+            sql,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        return prazos.ToList();
     }
 
     /// <summary>

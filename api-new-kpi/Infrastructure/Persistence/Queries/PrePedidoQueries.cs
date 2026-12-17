@@ -144,6 +144,16 @@ public static class PrePedidoQueries
         """;
 
     /// <summary>
+    /// O plano de uma filial (prazo por filial, spec 2026-12-16, P2 e P4): uma linha por filial, sempre,
+    /// na transação da gravação. Só INSERT: nada a altera nem apaga (P9).
+    /// Binds, nesta ordem: <c>:pNum, :pFilial, :pPlPag</c>.
+    /// </summary>
+    public const string InserirPrazo = """
+        INSERT INTO TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL, CODPLPAG)
+        VALUES (:pNum, :pFilial, :pPlPag)
+        """;
+
+    /// <summary>
     /// A STP que a 9815 chama ao gravar (D9). Hoje só conta itens acima da sugestão; o UPDATE da
     /// posição e o COMMIT dela estão comentados (sp52, bloco 5). Bind: <c>:pNum</c>.
     /// </summary>
@@ -431,5 +441,22 @@ public static class PrePedidoQueries
         SELECT DISTINCT TRIM(I.CODFILIAL) AS CodFilial
           FROM TAB_PRE_PEDIDO_ITEM I
          WHERE I.CODPREPEDIDO = :pNum
+        """;
+
+    /// <summary>
+    /// Os planos por filial dos pré-pedidos de uma página da lista ou do pré-pedido aberto na alteração
+    /// (prazo por filial, spec 2026-12-16, 5.3). Só lê. O <c>{0}</c> recebe <c>:num0, :num1…</c>, um bind
+    /// por número. Pré-pedido sem linhas (da 9815, ou gravado antes desta etapa) não volta: quem lê usa
+    /// o plano do cabeçalho (P5). O plano fora da <c>PCPARCELASC</c> volta com a descrição nula.
+    /// </summary>
+    public const string PrazosDosPrePedidos = """
+        SELECT P.CODPREPEDIDO     AS CodPrePedido,
+               TRIM(P.CODFILIAL)  AS CodFilial,
+               P.CODPLPAG         AS CodPlPag,
+               PL.DESCRICAO       AS Descricao
+          FROM TAB_PRE_PEDIDO_PRAZO P, PCPARCELASC PL
+         WHERE P.CODPLPAG = PL.CODPARCELA(+)
+           AND P.CODPREPEDIDO IN ({0})
+         ORDER BY P.CODPREPEDIDO, TO_NUMBER(P.CODFILIAL)
         """;
 }

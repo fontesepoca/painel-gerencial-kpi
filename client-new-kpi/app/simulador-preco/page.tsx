@@ -1354,6 +1354,7 @@ function Simulador() {
                   numero: numeroAlteracao,
                   codFornec: alteracao.prePedido.codFornec,
                   codPlPag: alteracao.prePedido.codPlPag,
+                  prazos: alteracao.prePedido.prazos,
                   obs: alteracao.prePedido.obs,
                   onQuadroMexido: alteracao.marcarQuadroMexido,
                   onGravada: (r) => {

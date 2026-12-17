@@ -1,6 +1,7 @@
 import { chaveDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
 import type {
-  FiltrosDaLista, ItemDaLista, PedidoDeGravacao, PlanoDePagamento, RespostaDaExportacao, RespostaDaGravacao, Sugestao,
+  FiltrosDaLista, ItemDaLista, LinhaDaLista, PedidoDeGravacao, PlanoDePagamento, PrazoDaFilial, RespostaDaExportacao,
+  RespostaDaGravacao, Sugestao,
 } from "@/types/pre-pedido";
 
 /**
@@ -17,21 +18,42 @@ export interface FornecedorDoCarrinho {
   itens: ItemDoCarrinho[];
   /** Os prazos escritos nos termos do fornecedor, sem repetir e sem vazios (D5: aviso, não bloqueio). */
   prazos: string[];
+  /** As filiais dos itens, em ordem numérica, cada uma com os prazos dos termos dela (prazo por filial, spec 2026-12-16). */
+  filiais: { codFilial: string; prazos: string[] }[];
+}
+
+/** As filiais aparadas, sem repetir, em ordem numérica ("7" antes de "27"); as não numéricas no fim, em ordem de texto. */
+export function filiaisEmOrdem(codigos: Iterable<string>): string[] {
+  const unicas = [...new Set([...codigos].map((c) => c.trim()))];
+  const numero = (c: string) => (/^\d+$/.test(c) ? Number(c) : Number.POSITIVE_INFINITY);
+  return unicas.sort((a, b) => numero(a) - numero(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** Os fornecedores do carrinho, na ordem em que aparecem. O produto novo (sem fornecedor) fica de fora. */
 export function fornecedoresDoCarrinho(c: Carrinho): FornecedorDoCarrinho[] {
   const porFornecedor = new Map<number, FornecedorDoCarrinho>();
+  const porFilial = new Map<number, Map<string, string[]>>();
   for (const i of c.itens) {
     if (i.codFornec === null) continue;
     let f = porFornecedor.get(i.codFornec);
-    if (!f) {
-      f = { codFornec: i.codFornec, fornecedor: i.fornecedor, itens: [], prazos: [] };
+    let filiais = porFilial.get(i.codFornec);
+    if (!f || !filiais) {
+      f = { codFornec: i.codFornec, fornecedor: i.fornecedor, itens: [], prazos: [], filiais: [] };
+      filiais = new Map();
       porFornecedor.set(i.codFornec, f);
+      porFilial.set(i.codFornec, filiais);
     }
     f.itens.push(i);
+    const codFilial = i.codFilial.trim();
+    const daFilial = filiais.get(codFilial) ?? [];
+    filiais.set(codFilial, daFilial);
     const prazo = c.condicoes[chaveDoTermo(i)]?.prazo.trim() ?? "";
     if (prazo !== "" && !f.prazos.includes(prazo)) f.prazos.push(prazo);
+    if (prazo !== "" && !daFilial.includes(prazo)) daFilial.push(prazo);
+  }
+  for (const f of porFornecedor.values()) {
+    const filiais = porFilial.get(f.codFornec) ?? new Map<string, string[]>();
+    f.filiais = filiaisEmOrdem(filiais.keys()).map((codFilial) => ({ codFilial, prazos: filiais.get(codFilial) ?? [] }));
   }
   return [...porFornecedor.values()];
 }
@@ -67,13 +89,13 @@ export function pedidoDeGravacao(
   base: string,
   itens: ItemDoCarrinho[],
   codFornec: number,
-  codPlPag: number,
+  prazos: PrazoDaFilial[],
   obs: string[],
 ): PedidoDeGravacao {
   return {
     base,
     codFornec,
-    codPlPag,
+    prazos: prazos.map((p) => ({ codFilial: p.codFilial.trim(), codPlPag: p.codPlPag })),
     obs,
     itens: itens.map((i) => ({
       codProd: i.codProd,
@@ -109,10 +131,71 @@ function diasDoPrazo(texto: string): string {
  * bloqueia). Nulo sem prazo no termo, sem plano escolhido ou quando todos batem.
  */
 export function avisoDePrazo(prazos: string[], plano: PlanoDePagamento | undefined): string | null {
-  if (!plano || prazos.length === 0) return null;
-  const doPlano = diasDoPrazo(plano.descricao);
-  if (prazos.every((p) => diasDoPrazo(p) === doPlano)) return null;
+  if (!plano || prazoBate(prazos, plano)) return null;
   return `O prazo do termo (${prazos.join("; ")}) é diferente do plano escolhido (${plano.codigo} - ${plano.descricao}).`;
+}
+
+/** Sem prazo no termo, ou todos com os mesmos dias do plano. */
+function prazoBate(prazos: string[], plano: PlanoDePagamento): boolean {
+  const doPlano = diasDoPrazo(plano.descricao);
+  return prazos.every((p) => diasDoPrazo(p) === doPlano);
+}
+
+/**
+ * Os avisos de prazo do quadro (prazo por filial, P8). Com uma filial, o aviso de hoje, com o mesmo
+ * texto (P6). Com duas ou mais, um por filial cujo termo não bate com o plano escolhido para ela.
+ */
+export function avisosDePrazo(
+  filiais: { codFilial: string; prazos: string[] }[],
+  planoDaFilial: (codFilial: string) => PlanoDePagamento | undefined,
+): string[] {
+  if (filiais.length === 1) {
+    const [f] = filiais;
+    const aviso = f ? avisoDePrazo(f.prazos, planoDaFilial(f.codFilial)) : null;
+    return aviso ? [aviso] : [];
+  }
+  return filiais.flatMap((f) => {
+    const plano = planoDaFilial(f.codFilial);
+    if (!plano || prazoBate(f.prazos, plano)) return [];
+    return [`Filial ${f.codFilial}: o prazo do termo (${f.prazos.join("; ")}) é diferente do plano escolhido (${plano.codigo} - ${plano.descricao}).`];
+  });
+}
+
+/**
+ * O plano com que o seletor de uma filial começa (P7): o gravado dela na alteração; na alteração sem
+ * nenhuma linha de prazo (pré-pedido da 9815 ou de antes desta etapa), o do cabeçalho (P5); depois, o
+ * do fornecedor; senão nenhum. Só vale um plano que está na lista: o que saiu da PCPARCELASC é pulado.
+ */
+export function planoInicialDaFilial(
+  codFilial: string,
+  alteracao: { codPlPag: number; prazos: PrazoDaFilial[] } | undefined,
+  codParcelaDoFornecedor: number | null,
+  planos: PlanoDePagamento[],
+): number | null {
+  const filial = codFilial.trim();
+  const candidatos = [
+    alteracao?.prazos.find((p) => p.codFilial.trim() === filial)?.codPlPag,
+    alteracao && alteracao.prazos.length === 0 ? alteracao.codPlPag : undefined,
+    codParcelaDoFornecedor ?? undefined,
+  ];
+  return candidatos.find((c) => c !== undefined && planos.some((p) => p.codigo === c)) ?? null;
+}
+
+/**
+ * O plano e o prazo de uma linha da lista. Até uma filial com plano, como hoje (o do cabeçalho). Com
+ * duas ou mais, "7: 156 · 27: 91", "por filial" e o detalhe de cada filial no título (hover).
+ */
+export function prazosDaLinha(l: Pick<LinhaDaLista, "codPlPag" | "prazo" | "prazos">): {
+  plano: string;
+  prazo: string;
+  titulo: string | null;
+} {
+  if (l.prazos.length < 2) return { plano: String(l.codPlPag), prazo: l.prazo, titulo: null };
+  return {
+    plano: l.prazos.map((p) => `${p.codFilial}: ${p.codPlPag}`).join(" · "),
+    prazo: "por filial",
+    titulo: l.prazos.map((p) => `Filial ${p.codFilial}: ${p.codPlPag}${p.descricao ? ` - ${p.descricao}` : ""}`).join("\n"),
+  };
 }
 
 /** O botão diz em que base grava: "Gravar pré-pedido · Época Distribuição" (spec 6). */

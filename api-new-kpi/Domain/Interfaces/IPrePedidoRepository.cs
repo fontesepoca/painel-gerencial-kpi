@@ -38,6 +38,7 @@ public interface IPrePedidoRepository
     Task<ResultadoDaGravacao?> GravarAsync(
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
+        IReadOnlyList<PrazoPrePedidoNovo> prazos,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -83,4 +84,10 @@ public interface IPrePedidoRepository
 
     /// <summary>As filiais dos itens do pré-pedido, aparadas (D17). Só leitura.</summary>
     Task<IReadOnlyList<string>> FiliaisDosItensAsync(long numero, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Os planos por filial dos pré-pedidos (prazo por filial, spec 2026-12-16), na ordem de número e de
+    /// filial. Lista vazia devolve vazio sem ir ao banco. Só leitura.
+    /// </summary>
+    Task<IReadOnlyList<PrazoDoPrePedido>> PrazosAsync(IReadOnlyList<long> numeros, CancellationToken cancellationToken = default);
 }

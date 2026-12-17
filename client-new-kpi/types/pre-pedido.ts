@@ -17,11 +17,23 @@ export interface ItemDoPrePedido {
   esperado: { custo: number; net: number; stEntrada: number; vlIpi: number };
 }
 
+/** O plano de pagamento de uma filial (prazo por filial, spec 2026-12-16). Espelha `PrazoDaFilialDto`. */
+export interface PrazoDaFilial {
+  codFilial: string;
+  codPlPag: number;
+}
+
+/** O plano de uma filial, lido da TAB_PRE_PEDIDO_PRAZO. `descricao` como a `prazo` da lista ("… dias"); "" fora da PCPARCELASC. */
+export interface PrazoDaFilialLido extends PrazoDaFilial {
+  descricao: string;
+}
+
 export interface PedidoDeGravacao {
   /** O id da base do carrinho: a API recusa se a sessão estiver em outra (trocada em outra aba). */
   base: string;
   codFornec: number;
-  codPlPag: number;
+  /** Um plano por filial dos itens (16/12/2026); a API põe no cabeçalho o da menor filial (P3). */
+  prazos: PrazoDaFilial[];
   /** OBS1..OBS3, até 100 caracteres cada; vazia vira nula na API. */
   obs: string[];
   itens: ItemDoPrePedido[];
@@ -84,6 +96,8 @@ export interface LinhaDaLista {
   cancelado: FuncionarioEData | null;
   liberado: FuncionarioEData | null;
   obs: string[];
+  /** Os planos por filial; vazio no pré-pedido sem linhas na TAB_PRE_PEDIDO_PRAZO: vale o `codPlPag` (P5). */
+  prazos: PrazoDaFilialLido[];
 }
 
 /** A página da lista, como o `PagedResult` da API. */
@@ -142,6 +156,8 @@ export interface PrePedidoCompleto {
   itens: ItemDaLista[];
   /** D6, D17, D18, calculados pela API; vazio = pode alterar. */
   impedimentosDeAlterar: string[];
+  /** Os planos por filial; vazio = todas no `codPlPag` (P5). */
+  prazos: PrazoDaFilialLido[];
 }
 
 /** A resposta do cancelamento (etapa 4, spec 7.2). */

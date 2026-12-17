@@ -63,11 +63,12 @@ const carrinho = {
 
 // ── 2. O flag do NET digitado vai ao pedido como número só quando o NET é digitado de verdade ──
 {
-  const ped = pedidoDeGravacao("Epoca", [a7, b27], 234, 156, ["obs 1", "", ""]);
+  const prazos = [{ codFilial: "7", codPlPag: 156 }, { codFilial: "27", codPlPag: 91 }]; // prazo por filial (16/12/2026)
+  const ped = pedidoDeGravacao("Epoca", [a7, b27], 234, prazos, ["obs 1", "", ""]);
   eq(ped.itens.map((i) => i.netDigitado), [null, 5.05], "netDigitado: null no não digitado, o NET no digitado");
   eq(ped.itens.map((i) => i.qtd), [50, 50], "qtd = a comprada; a bonificada não entra (D4)");
   eq(ped.itens[1].esperado, { custo: 5.956031, net: 5.05, stEntrada: 0.906031, vlIpi: 0 }, "esperado = os campos do carrinho");
-  eq([ped.base, ped.codFornec, ped.codPlPag, ped.obs], ["Epoca", 234, 156, ["obs 1", "", ""]], "cabeçalho do pedido, com a base do carrinho");
+  eq([ped.base, ped.codFornec, ped.prazos, ped.obs], ["Epoca", 234, prazos, ["obs 1", "", ""]], "cabeçalho do pedido, com a base do carrinho e os prazos por filial");
   eq(ped.itens[0], { codProd: 66632, codFilial: "7", qtd: 50, netDigitado: null, percIpi: 0,
     esperado: { custo: 22.37384, net: 22.37384, stEntrada: 0, vlIpi: 0 } }, "o item inteiro");
 }

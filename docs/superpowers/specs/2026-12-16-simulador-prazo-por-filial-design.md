@@ -1,7 +1,9 @@
 # Simulador de preço: prazo de pagamento por filial no pré-pedido
 
 **Situação:** desenho aprovado pelo Gabriel em 16/12/2026 (tabela nova com aval do gestor; menor
-filial no cabeçalho). Spec escrita em 16/12/2026, **aguardando revisão**. Nada implementado.
+filial no cabeçalho). **Implementada em 17/12/2026** (plano `2026-12-16-simulador-prazo-por-filial`):
+conferida pelos guardas (sp54, sp58, sp62, sp70), pela sp51, pelo `tsc` e pelo `dotnet build`. Falta o
+teste de gravação na homologação, com a sp69 bloco 3.
 Depende da tabela nova criada pelo DBA ([sp69](../../rotinas/simulador-preco/validacao/sp69_prazo_por_filial.sql)).
 
 ## 1. Por quê

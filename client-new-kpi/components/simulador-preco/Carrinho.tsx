@@ -25,6 +25,7 @@ import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
 import { fornecedoresDoCarrinho, linkDaLista, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
+import type { PrazoDaFilial } from "@/types/pre-pedido";
 
 /**
  * O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.3). Um PAINEL LATERAL na
@@ -88,6 +89,8 @@ export function Carrinho({
     numero: number;
     codFornec: number;
     codPlPag: number;
+    /** Os planos por filial do pré-pedido; vazio = todas no `codPlPag` (P5). */
+    prazos: PrazoDaFilial[];
     obs: string[];
     onGravada: (r: { codPrePedido: number; posicao: string }) => void;
     onQuadroMexido: () => void;
@@ -290,7 +293,13 @@ export function Carrinho({
           base={sessao.base}
           onFechar={() => setGravando(null)}
           alteracao={
-            alteracao && { numero: alteracao.numero, codPlPag: alteracao.codPlPag, obs: alteracao.obs, onMexido: alteracao.onQuadroMexido }
+            alteracao && {
+              numero: alteracao.numero,
+              codPlPag: alteracao.codPlPag,
+              prazos: alteracao.prazos,
+              obs: alteracao.obs,
+              onMexido: alteracao.onQuadroMexido,
+            }
           }
           onGravado={(numero, posicao) => {
             if (alteracao) {

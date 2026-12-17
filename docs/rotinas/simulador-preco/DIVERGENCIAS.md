@@ -5,7 +5,7 @@ Toda diferença numérica entre o que o simulador mostra ou grava e o que a roti
 na pré-compra tem de estar aqui, com três coisas: a medida, o motivo e a decisão registrada. O que
 não estiver aqui é defeito, não escolha.
 
-**Última revisão:** 11/12/2026.
+**Última revisão:** 17/12/2026.
 
 ---
 
@@ -25,6 +25,7 @@ não estiver aqui é defeito, não escolha.
 | [10](#10-número-da-sugestão-com-nova-tentativa--11122026) | `ORA-00001` no número da sugestão | nada | — | spec da etapa 3, 11/12/2026 (D13) |
 | [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
 | [16](#16-a-venda-do-mês-vem-do-pcest--15122026) | Venda do mês e GMês no Relatório Pré-Compra | só o papel (a grade já usava o `PCEST`) | 66632 F27 setembro: 59 na 9815, 20 aqui (homologação) | Gabriel, 15/12/2026 |
+| [17](#17-um-plano-de-pagamento-por-filial--16122026) | Plano de pagamento por filial | a 9815 mostra só o plano do cabeçalho (o da menor filial) | nenhum número muda | Gabriel, 16/12/2026 (spec P1–P9) |
 
 ---
 
@@ -276,3 +277,25 @@ O filtro do comprador não pesou (um só comprador). A medir em produção.
 prioridade), e a tela e o papel nunca divergem entre si.
 
 **Efeito no WinThor:** nenhum: é leitura, só na tela e no papel.
+
+---
+
+## 17. Um plano de pagamento por filial — 16/12/2026
+
+**A 9815:** guarda um plano por pré-pedido (`TAB_PRE_PEDIDO_CAB.CODPLPAG`), o mesmo para todas as
+filiais.
+
+**O simulador:** com mais de uma filial, o comprador escolhe um plano por filial. Cada um vai para a
+`TAB_PRE_PEDIDO_PRAZO` (tabela nova do EPCTI, uma linha por filial, só `INSERT`), e o
+`CODPLPAG` do cabeçalho recebe o plano da **menor filial** (ordem numérica: a 7 vem antes da 27), para
+a 9815 e o job `ATUALIZA_VENC_PED_COMPRA` continuarem lendo um plano válido. Pré-pedido sem linhas na
+tabela nova (os da 9815 e os da web de antes desta etapa) usa o plano do cabeçalho em todas as filiais.
+Com uma filial, a tela é a de sempre.
+
+**Por que fica assim:** cada filial pode negociar um prazo diferente com o fornecedor, e com um plano
+só o das outras se perdia. Uma coluna no item foi descartada: a 9815 apaga e insere os itens, e o dado
+sumiria (spec `2026-12-16-simulador-prazo-por-filial-design.md`, seção 4).
+
+**Efeito no WinThor:** nenhum número muda. A 9815, ao abrir um pré-pedido da web com duas filiais,
+mostra só o plano do cabeçalho (o da menor filial). A exportação não muda: a `PCSUGESTAOCOMPRAC` não
+tem plano, e o prazo do pedido é definido na 220.
