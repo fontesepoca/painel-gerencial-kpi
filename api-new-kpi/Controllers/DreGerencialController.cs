@@ -1,5 +1,6 @@
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
 using Epoca.Kpi.Api.Application.Features.DreGerencial;
 using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
 using System.Text.Json;
@@ -11,10 +12,12 @@ using Microsoft.Extensions.Options;
 namespace Epoca.Kpi.Api.Controllers;
 
 /// <summary>
-/// DRE Gerencial — rotina 9815 do Winthor.
+/// DRE Gerencial — rotina 9815 do Winthor. Só para quem pode abrir a 9815: sem a claim, 403
+/// (ver <see cref="Politicas"/>). Até 08/12/2026 bastava estar logado.
 /// </summary>
 [ApiController]
-[Authorize]
+[Authorize(Policy = Politicas.DreGerencial)]
+[FiliaisDaSessao]
 [Route("api/dre-gerencial")]
 public sealed class DreGerencialController : ControllerBase
 {

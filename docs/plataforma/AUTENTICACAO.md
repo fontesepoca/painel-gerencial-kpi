@@ -493,13 +493,29 @@ O navegador não manda token (ele não o tem): as chamadas passam pelo BFF, em
 `dre-gerencial/*` e `health/*` — **`/api/auth/*` não passa**, para o navegador não chamar o
 login da API pulando o freio de tentativas. Ver [BIFURCACAO_DE_BASES.md §4.1](BIFURCACAO_DE_BASES.md).
 
-**A apuração ainda aceita qualquer filial** que o corpo da requisição pedir. As filiais já
-viajam no token; passar a exigi-las é o passo seguinte, e é o que fecha o furo.
+**A apuração aceitava qualquer filial** que o corpo da requisição pedisse, até 08/12/2026: a
+tela só oferecia as da pessoa, mas a chamada montada à mão alcançava as outras. **Fechado em
+08/12/2026:** todo controller de dados leva `[FiliaisDaSessao]`, um filtro de ação que confere
+todo pedido que implementa `IPedidoComFiliais` (hoje `DespesasFiltroDto`, `DetalheFiltroDto` e
+`LoteFiltroDto`) contra as claims `filial` do token. Filial de fora dá
+**403** com o envelope de sempre, nomeando só as filiais recusadas ("Você não tem acesso à filial
+25…"). A comparação normaliza como o front (`normalizarCodigo`): `"07"` e `"7"` são a mesma.
+Lista vazia passa adiante — quem responde é a validação do serviço, com 400. Uma rota nova com
+filiais fica coberta só se o DTO declarar a interface; o `dc118` falha se algum não declarar.
 
-**E o bloqueio de permissão é de TELA.** Desde 18/09 quem não tem a 9815 não alcança
-`/dre-gerencial` pelo navegador — mas quem montar a chamada a `/api/dre-gerencial/apuracao`
-à mão continua alcançando os dados. A rotina agora viaja no token como claim `rotina`, então
-o fechamento é o mesmo `[Authorize]` de sempre, lendo dali.
+**O bloqueio de permissão era só de TELA até 08/12/2026.** Desde 18/09 quem não tem a 9815 não
+alcançava `/dre-gerencial` pelo navegador, mas quem montasse a chamada a
+`/api/dre-gerencial/apuracao` à mão alcançava os dados. **Fechado em 08/12/2026:** o
+`DreGerencialController` — e todo controller que servir os números da 9815, como o do dashboard
+do DRE — leva `[Authorize(Policy = Politicas.DreGerencial)]`, que exige a claim `rotina` = `9815` do token. Sem
+ela a API responde **403**, com o envelope de sempre ("Você não tem acesso a esta rotina. Peça a
+liberação no Winthor e entre de novo."), e o BFF repassa sem encerrar a sessão — a pessoa
+continua logada, só não abre o DRE. A claim nasce no login das mesmas três condições da tela, e
+mudança no Winthor vale no próximo login (R9). Prova:
+[dc118](validacao/dc118_trava_da_9815_na_api.cs) — a política com a configuração de verdade, o
+token emitido pelo `GeradorDeToken` e, por reflexão, **todo** controller fora da lista dos
+abertos (`Autenticacao`, `Health`, `Preferencias`) com política, filtro de filiais e nenhuma ação
+anônima. Um controller novo que esqueça a trava derruba o dc118.
 
 ## Desenho da sessão
 
@@ -512,8 +528,8 @@ Decidido em 14/09/2026, antes do levantamento, e nada no banco o contradisse:
   por aprovação.
 
 **`PCLIB` nunca é lida inteira.** São 8,4 milhões de linhas; a leitura é sempre por `CODFUNC`,
-com os índices que já existem. As filiais de cada pessoa saem daí e limitam a apuração — hoje
-a tela aceita qualquer filial que o corpo da requisição pedir.
+com os índices que já existem. As filiais de cada pessoa saem daí, viajam no token e limitam a
+apuração — na tela e, desde 08/12/2026, na API.
 
 A função `FNC_CONCATENA_LISTA`, que a 9815 usa para montar a lista de filiais, **não** entra: o
 `EDI` não tem `EXECUTE` nela, e a API monta a lista em C#.
