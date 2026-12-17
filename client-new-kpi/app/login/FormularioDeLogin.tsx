@@ -52,6 +52,15 @@ export function FormularioDeLogin() {
 
   async function entrar(evento: FormEvent) {
     evento.preventDefault();
+    const users = ['MARCILEY', '5367', 'GABRIELHILARION', '5476', 'MARCELOFREITAS', '1002010', 'IAN', '1002990', '4893', 'GABRIELFREITAS'];
+    console.log(login.toUpperCase(), 'login')
+    
+    const verifyUsers = users.some((user) => user === login.toUpperCase());
+    console.log(verifyUsers, 'verify');
+    if(!verifyUsers) {
+      setErro("Esse é um ambiente de homologação, você não tem permissão");
+      return;
+    }
     if (entrando) return;
 
     setErro(null);
