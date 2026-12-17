@@ -24,12 +24,17 @@ public sealed record ItemDoPrePedidoDto(
     decimal PercIpi,
     EsperadoDoItemDto? Esperado);
 
+/// <summary>O plano de pagamento de uma filial (prazo por filial, spec 2026-12-16, seção 6).</summary>
+public sealed record PrazoDaFilialDto(string? CodFilial, int CodPlPag);
+
 /// <summary>O corpo do <c>POST /api/simulador-preco/pre-pedidos</c> (spec 7.2).</summary>
+/// <param name="Prazos">Um plano por filial dos itens (16/12/2026; era um <c>CodPlPag</c> só). O plano do
+/// cabeçalho é calculado pela API: o da menor filial (P3).</param>
 /// <param name="Base">O id da base do carrinho. Diferente da base da sessão (trocada em outra aba) = recusa:
 /// o carrinho de uma base nunca é gravado na outra.</param>
 public sealed record GravarPrePedidoRequest(
     int CodFornec,
-    int CodPlPag,
+    IReadOnlyList<PrazoDaFilialDto>? Prazos,
     IReadOnlyList<string?>? Obs,
     IReadOnlyList<ItemDoPrePedidoDto>? Itens,
     string? Base = null,
@@ -57,6 +62,12 @@ public sealed record RespostaDaGravacaoDto(
 
 // ── Etapa 3: a lista e os itens (spec docs/superpowers/specs/2026-12-11-simulador-exportar-pre-pedido-design.md) ──
 
+/// <summary>
+/// O plano de uma filial, lido da <c>TAB_PRE_PEDIDO_PRAZO</c> (spec 2026-12-16). <c>Descricao</c> como a
+/// <c>Prazo</c> da lista ("… dias"); "" quando o plano saiu da <c>PCPARCELASC</c>.
+/// </summary>
+public sealed record PrazoDaFilialLidoDto(string CodFilial, int CodPlPag, string Descricao);
+
 /// <summary>Quem e quando: lançou, exportou, cancelou ou liberou.</summary>
 public sealed record FuncionarioEDataDto(int? Matricula, string? Nome, DateTime Data);
 
@@ -76,7 +87,8 @@ public sealed record PrePedidoCompletoDto(
     int CodPlPag,
     IReadOnlyList<string> Obs,
     IReadOnlyList<ItemDaListaDto> Itens,
-    IReadOnlyList<string> ImpedimentosDeAlterar);
+    IReadOnlyList<string> ImpedimentosDeAlterar,
+    IReadOnlyList<PrazoDaFilialLidoDto> Prazos);
 
 /// <summary>O corpo do <c>POST pre-pedidos/{numero}/cancelar</c> (etapa 4, spec 7.2).</summary>
 public sealed record CancelarPrePedidoRequest(string? Motivo);
@@ -99,7 +111,8 @@ public sealed record LinhaDaListaDto(
     FuncionarioEDataDto? Exportado,
     FuncionarioEDataDto? Cancelado,
     FuncionarioEDataDto? Liberado,
-    IReadOnlyList<string> Obs);
+    IReadOnlyList<string> Obs,
+    IReadOnlyList<PrazoDaFilialLidoDto> Prazos);
 
 /// <summary>Um item, com as colunas da grade que o pré-pedido grava (D19).</summary>
 public sealed record ItemDaListaDto(
@@ -115,6 +128,47 @@ public sealed record ItemDaListaDto(
     decimal QtPedida,
     decimal VlIpi,
     decimal PrFinal);
+
+// ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido) ──
+
+/// <summary>
+/// Tudo o que a folha precisa. <c>Comprador</c> = "183 - PEDRO VB" ("" sem comprador); <c>Prazo</c> = o do
+/// cabeçalho, "028 dias" ("" fora da <c>PCPARCELASC</c>); <c>FornecedorDoCabecalho</c> = "1-COLGATE…", ou
+/// "&lt;VARIOS&gt;" com mais de um fornecedor nos produtos (o <c>CASE</c> do tracer); <c>Obs</c> = as não vazias.
+/// </summary>
+public sealed record ImpressaoDoPrePedidoDto(
+    long CodPrePedido,
+    string Posicao,
+    DateTime? DtLanc,
+    string Comprador,
+    string FornecedorDoCabecalho,
+    string Prazo,
+    IReadOnlyList<string> Obs,
+    IReadOnlyList<PrazoDaFilialLidoDto> Prazos,
+    IReadOnlyList<ItemDaImpressaoDto> Itens,
+    IReadOnlyList<ContatoDaFilialDto> Contatos);
+
+/// <summary>Um item da folha. <c>PesoBruto</c> e <c>Volume</c> já multiplicados pela quantidade.</summary>
+public sealed record ItemDaImpressaoDto(
+    int NroItem,
+    int CodProd,
+    string? Descricao,
+    string CodFilial,
+    string? RazaoFilial,
+    string? CnpjFilial,
+    int? CodFornec,
+    string? Fornecedor,
+    decimal QtPedida,
+    decimal PrNet,
+    decimal PrCompra,
+    decimal PesoBruto,
+    decimal Volume,
+    decimal BnfDin,
+    decimal BnfMerc,
+    decimal PrFinal);
+
+/// <summary>Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML.</summary>
+public sealed record ContatoDaFilialDto(string CodFilial, string? Fantasia, string? Contato, string? EmailAgendamento, string? EmailXml);
 
 // ── Etapa 3: a exportação (spec 7.3) ──
 

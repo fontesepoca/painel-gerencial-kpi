@@ -27,7 +27,7 @@ tudo sem lupa, encontra os mesmos números da 9815 e, a mais, o que negociou na 
 
 | # | Decisão |
 |---|---|
-| D1 | **4 produtos por página**, cada um com o detalhamento do relatório da 9815 (cabeçalho do produto, uma linha dupla por filial e uma linha de TOTAL). Nada de imprimir a grade inteira numa folha. |
+| D1 | **3 produtos por página** (eram 4, como a 9815; o Gabriel mudou para 3 em 16/12/2026, com a letra de 8pt, o cabeçalho das colunas repetido em cada produto e o peso ao lado do nome; com 6 filiais ou mais, 2), cada um com o detalhamento do relatório da 9815 (cabeçalho do produto, uma linha dupla por filial e uma linha de TOTAL). Nada de imprimir a grade inteira numa folha. |
 | D2 | **A reforma entra no papel**: o simulador será apresentado em 2027, com a reforma valendo. Uma faixa da Reforma em cada linha de filial e o cenário no topo da página. |
 | D3 | **Imprimir é uma opção** depois de filtrar e consultar, no botão de sempre (Exportar ▸ Imprimir). Não depende de carrinho nem de pré-pedido. |
 | D4 | **Sai o que a consulta trouxe, respeitando os filtros da tela** (busca, classes, fora de linha, "só simulados"), de **todas** as páginas da grade. Quem quiser o fornecedor inteiro limpa os filtros. |
@@ -154,9 +154,9 @@ PesoBr 1,673  Repos 7  Cx 6  Palet 72  Alt 4  Las 18  Pick 20  Pis/Cof D/C
   cenário escolhido na tela. Linha sem cálculo (sem cadastro RTC, inconsistência): "—" e o motivo curto.
 - **Produto novo** (o digitado à mão, sem cadastro) não entra: o relatório é dos produtos do
   fornecedor. (Os produtos novos já têm a sua seção na tela.)
-- **Um produto nunca quebra entre folhas.** Se a consulta tiver muitas filiais (até 10) e 4 produtos não
-  couberem com a letra legível, a folha leva menos produtos (3, 2…), nunca letra menor. O normal (até
-  6 filiais) é 4.
+- **Um produto nunca quebra entre folhas.** Se a consulta tiver muitas filiais (até 10) e 3 produtos não
+  couberem com a letra legível, a folha leva menos produtos (2, 1), nunca letra menor. O normal (até
+  6 filiais) é 3.
 
 ### Os campos da 9815: de onde vem cada um
 

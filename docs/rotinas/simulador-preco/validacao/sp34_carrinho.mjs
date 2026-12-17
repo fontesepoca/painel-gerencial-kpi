@@ -14,6 +14,7 @@ import {
   adicionarItens,
   agruparEmTermos,
   chaveDoTermo,
+  cenarioDoTermo,
   condicoesPadrao,
   congelarItem,
   esvaziar,
@@ -277,6 +278,29 @@ const comCond = { ...adicionarItens(CARRINHO_VAZIO, [item({ chave: "a" })]).carr
 eq(removerItem(comCond, "a").condicoes, {}, "último item do termo sai: as condições dele também");
 const doisNoTermo = { ...comCond, itens: [...comCond.itens, item({ chave: "b" })] };
 eq(Object.keys(removerItem(doisNoTermo, "a").condicoes), ["815|7|1|2026"], "termo com item restante: condições ficam");
+
+// ── 10. ICMS sobre a CBS (spec 2026-12-17): o item guarda qual conta foi usada ──
+const comLei = item({ chave: "lei", cenario: { id: "2027", rotulo: "Reforma – 2027", icmsSobreCbs: true } });
+const semCampo = item({ chave: "antigo", cenario: { id: "2027", rotulo: "Reforma – 2027" } });
+const semLei = item({ chave: "sem", cenario: { id: "2027", rotulo: "Reforma – 2027", icmsSobreCbs: false } });
+eq(chaveDoTermo(comLei), "815|7|1|2027|icms-cbs", "com a lei: a chave do termo ganha |icms-cbs");
+eq(chaveDoTermo(semCampo), "815|7|1|2027", "item antigo, sem o campo: a chave de sempre");
+eq(chaveDoTermo(semLei), "815|7|1|2027", "sem a lei: a chave de sempre");
+eq(agruparEmTermos(adicionarItens(CARRINHO_VAZIO, [comLei, semCampo]).carrinho, new Date()).length, 2, "com e sem a lei: 2 termos");
+const lidos = lerCarrinho(JSON.stringify({
+  versao: 1,
+  itens: [comLei, semCampo, item({ chave: "torto", cenario: { id: "2027", rotulo: "x", icmsSobreCbs: "sim" } })],
+  condicoes: {},
+}));
+eq(lidos.itens.map((i) => i.chave), ["lei", "antigo"], "o campo pode faltar ou ser booleano; texto sai");
+const congeladoLei = congelarItem({
+  ...entradaCongelada,
+  reforma: { ...entradaCongelada.reforma, resultado: { ...entradaCongelada.reforma.resultado, icmsSobreCbs: true } },
+});
+eq(congeladoLei.cenario, { id: "2026", rotulo: "Reforma – 2026", icmsSobreCbs: true }, "congelar: a flag vem do resultado da linha");
+eq(congelado.cenario.icmsSobreCbs, false, "congelar sem a flag: false");
+eq(cenarioDoTermo(comLei), "Reforma – 2027 · com ICMS sobre a CBS", "cabeçalho do termo no carrinho: com a lei, diz");
+eq(cenarioDoTermo(semCampo), "Reforma – 2027", "cabeçalho do termo no carrinho: sem a lei, só o cenário");
 
 console.log(`sp34: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

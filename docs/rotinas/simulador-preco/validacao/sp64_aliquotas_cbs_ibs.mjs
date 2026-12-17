@@ -5,6 +5,8 @@
  *   2. O quadro do produto não altera CBS nem IBS: a "% CBS" do produto do cadastro é só leitura (a do
  *      SQL), e uma "% CBS" digitada antes, numa simulação salva, é ignorada. As alíquotas da Reforma
  *      mudam só em Parâmetros.
+ *   3. O quadro MOSTRA o IBS (Gabriel, 16/12/2026), só leitura, ao lado da CBS na linha Custo: a
+ *      alíquota efetiva da Reforma (a mesma "IBS %" da grade). O SQL não tem IBS; não há edição.
  * Sem banco e sem rede:
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
@@ -37,7 +39,7 @@ const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, impor
   const tabela = ler("components/simulador-preco/TabelaSimulador.tsx");
   eq(tabela.includes("{vazias(9)}") && !tabela.includes("{vazias(7)}"), true, "a linha de total tem 9 vazias na Reforma");
   const grupos = ler("lib/gruposRecolhiveis.ts");
-  eq(/\{ id: "reforma", primeira: 41, colunas: 9, fica: 47 \}/.test(grupos), true, "a Reforma encolhida fica com o GROSS (47)");
+  eq(/\{ id: "reforma", primeira: 44, colunas: 9, fica: 50 \}/.test(grupos), true, "a Reforma encolhida fica com o GROSS (50, desde o GMês e as coberturas de 17/12/2026)");
 }
 
 // ── 2. O quadro do produto não altera CBS nem IBS ──
@@ -53,7 +55,33 @@ const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, impor
   const quadro = ler("components/simulador-preco/QuadroSimulacao.tsx");
   eq(/readOnly=\{c === "percCbs" && p !== null\}/.test(quadro), true, "no produto do cadastro, a % CBS é só leitura");
   eq(quadro.includes("altere em Parâmetros"), true, "a nota diz onde alterar");
-  eq(/percIbs|ibsUf|ibsMun/.test(quadro.slice(0, quadro.indexOf("<MemoriaReforma"))), false, "nenhum campo de IBS no quadro");
+  eq(/percIbs/.test(quadro), false, "nenhum percentual de IBS editável (não existe percIbs)");
+}
+
+// ── 3. O IBS à vista no quadro, só leitura (Gabriel, 16/12/2026) ──
+{
+  const quadro = ler("components/simulador-preco/QuadroSimulacao.tsx");
+  const custo = quadro.slice(quadro.indexOf('<LinhaDeCampos nome="Custo"'), quadro.indexOf('<Grupo nome="Reforma"'));
+  eq(/\{camposPct\.percCbs\}\s*\{campoIbs\}/.test(custo), true, "o IBS logo depois da CBS, na linha Custo");
+  const campo = quadro.slice(quadro.indexOf("// O IBS à vista"), quadro.indexOf("const camposPct"));
+  eq(campo.includes('rotulo="IBS (%)"'), true, "o rótulo IBS (%), como o CBS (%)");
+  eq(/readOnly/.test(campo) && /tabIndex=\{-1\}/.test(campo) && !/onChange/.test(campo), true, "só leitura: sem onChange, fora do Tab");
+  eq(/border-dashed!/.test(campo), true, "o mesmo visual de só leitura da CBS (borda tracejada, sem fundo)");
+  eq(campo.includes("reformaDoQuadro.resultado") && /\.efetivaIbs \?\? null/.test(campo), true, "o valor é a efetiva da Reforma da linha (a da coluna IBS % da grade)");
+  eq(/efetivaIbsUf/.test(campo) && /efetivaIbsMun/.test(campo), true, "a dica separa o estadual e o municipal");
+  const { CAMPOS_PERCENTUAIS } = await import("@/lib/simuladorPreco.ts");
+  eq(CAMPOS_PERCENTUAIS.some((c) => /ibs/i.test(c.campo)), false, "o IBS não entra nos percentuais editáveis");
+}
+
+// ── 4. A CBS do quadro é a do cenário (Gabriel, 17/12/2026) ──
+// Mostrava a do SQL (0,9, a do preço atual) ao lado do IBS do cenário: parecia divergir da conta.
+{
+  const quadro = ler("components/simulador-preco/QuadroSimulacao.tsx");
+  eq(/const cbsDaReforma = resultadoReforma\?\.efetivaCbs \?\? null;/.test(quadro), true, "a CBS do quadro é a efetiva do cenário (a da coluna CBS % da grade)");
+  eq(/value=\{c === "percCbs" && p !== null \? \(cbsDaReforma === null \? "" : formatarPercentualLivre\(cbsDaReforma\)\) : percentuais\[c\]\}/.test(quadro), true,
+    "no produto do cadastro o campo mostra a CBS do cenário; no produto novo continua o percentual digitado");
+  eq(/dicaCbs/.test(quadro) && /referencia\.percentuais\.percCbs/.test(quadro.slice(quadro.indexOf("const dicaCbs"), quadro.indexOf("const campoIbs"))), true,
+    "a dica guarda a % CBS do SQL, a do preço atual");
 }
 
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);

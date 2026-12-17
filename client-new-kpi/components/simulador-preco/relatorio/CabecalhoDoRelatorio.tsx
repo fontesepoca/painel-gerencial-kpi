@@ -3,6 +3,8 @@ import type { Folha } from "@/lib/relatorioPreCompra";
 export interface CenarioNoPapel {
   rotulo: string;
   selo: string;
+  /** Qual conta da Reforma (spec 2026-12-17): `TEXTO_ICMS_SOBRE_CBS`. */
+  icms: string;
 }
 
 /** "15/12/26 08:39" — o formato da Emissão da 9815. */
@@ -50,7 +52,7 @@ export function CabecalhoDoRelatorio({
       </div>
       <div className="rpc-cab-linha">
         <span>
-          Cenário da reforma: <strong>{cenario.rotulo}</strong> — {cenario.selo}
+          Cenário da reforma: <strong>{cenario.rotulo}</strong> — {cenario.selo} · {cenario.icms}
         </span>
         <span>Região: {regiao}</span>
       </div>

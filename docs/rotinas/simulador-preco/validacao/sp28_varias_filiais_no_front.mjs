@@ -44,15 +44,15 @@ eq(lerChaveNaTela("49555|10"), null, "chave sem consulta (produto novo): nula");
 
 // ── 2. Mesmo produto, filiais diferentes: as edições não se misturam ───────────
 {
-  const salvos = { "7|90": { "49555|10": { preco: "12" } } };
-  const rascunhos = { "27|12": { "49555|10": { preco: "15" } } };
-  const porConsulta = ajustesDasConsultas(salvos, rascunhos, ["7|90", "27|12"]);
-  eq(porConsulta["7|90"]["49555|10"].preco, "12", "F7 lê o salvo dela");
+  // Sem o salvo desde 17/12/2026: as duas filiais leem só o rascunho.
+  const rascunhos = { "7|90": { "49555|10": { preco: "12" } }, "27|12": { "49555|10": { preco: "15" } } };
+  const porConsulta = ajustesDasConsultas(rascunhos, ["7|90", "27|12"]);
+  eq(porConsulta["7|90"]["49555|10"].preco, "12", "F7 lê o rascunho dela");
   eq(porConsulta["27|12"]["49555|10"].preco, "15", "F27 lê o rascunho dela, não o da F7");
-  eq(ajustesDasConsultas(salvos, {}, ["27|12"]), { "27|12": {} }, "F27 sem edição: vazia, mesmo com a F7 editada");
+  eq(ajustesDasConsultas({ "7|90": rascunhos["7|90"] }, ["27|12"]), { "27|12": {} }, "F27 sem edição: vazia, mesmo com a F7 editada");
   eq(Object.keys(achatarNaTela(porConsulta)).sort(), ["27|12@49555|10", "7|90@49555|10"],
     "na tela, o mesmo produto tem duas chaves, uma por filial");
-  eq(ajustesDasConsultas(salvos, {}, ["7|90", "7|90"]), { "7|90": { "49555|10": { preco: "12" } } },
+  eq(ajustesDasConsultas(rascunhos, ["7|90", "7|90"]), { "7|90": { "49555|10": { preco: "12" } } },
     "consulta repetida: uma só");
 }
 

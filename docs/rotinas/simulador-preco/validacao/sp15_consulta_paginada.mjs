@@ -126,9 +126,12 @@ if (paginada !== undefined) {
     "traz QTESTGER, QTRESERV e QTBLOQUEADA com aliases que o Dapper casa");
   ok(/CASE WHEN ES\.CODPROD IS NULL THEN NULL ELSE NVL\(ES\.QTESTGER,0\) - NVL\(ES\.QTRESERV,0\) - NVL\(ES\.QTBLOQUEADA,0\) END AS ESTOQUEDISPONIVEL\b/.test(p),
     "o disponível é ger. - reserv. - bloq., e nulo sem linha na PCEST");
-  // As vendas dos últimos meses (02/12/2026, spec 2026-12-02-simulador-vendas-por-mes): da mesma PCEST.
-  ok(["QTVENDMES", "QTVENDMES1", "QTVENDMES2", "QTVENDMES3"].every((c) => new RegExp(`ES\\.${c} AS ${c}\\b`).test(p)),
-    "traz QTVENDMES, QTVENDMES1, QTVENDMES2 e QTVENDMES3 da PCEST com aliases que o Dapper casa");
+  // As vendas dos meses: do data mart da 9815 desde 17/12/2026 (spec 2026-12-17-simulador-giro-e-
+  // cobertura; antes da PCEST). Os aliases continuam os mesmos; a regra da fonte é a sp76.
+  ok(["QTVENDMES", "QTVENDMES1", "QTVENDMES2", "QTVENDMES3"].every((c) => new RegExp(`NVL\\(V\\.${c},0\\) AS ${c}\\b`).test(p)),
+    "traz QTVENDMES, QTVENDMES1, QTVENDMES2 e QTVENDMES3 do data mart com aliases que o Dapper casa");
+  ok(/D\.DIASUTEISPASSADOS AS DIASUTEISPASSADOS\b/.test(p) && /D\.DIASUTEISMES AS DIASUTEISMES\b/.test(p),
+    "traz DIASUTEISPASSADOS e DIASUTEISMES com aliases que o Dapper casa");
   ok(!ordemDaNumeracao.includes("QTVENDMES"), "as vendas não entram na numeração das repetições");
   ok(!ordemDaNumeracao.includes("FORALINHA") && !ordemDaNumeracao.includes("OBS2"),
     "o fora de linha não entra na numeração das repetições");

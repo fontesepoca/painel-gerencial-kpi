@@ -124,6 +124,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
         cenario: cenarios.cenario,
         mudancas: cenarios.mudancas,
         creditoSimples: cenarios.creditoSimples,
+        icmsSobreCbs: cenarios.icmsSobreCbs,
         porChave: a?.porChave ?? new Map(),
         carregando: false,
         disponivel: a?.disponivel ?? false,
@@ -158,7 +159,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
       regioes,
       carrinho: adicionarItens(CARRINHO_VAZIO, m.itens).carrinho,
     };
-  }, [p, consulta.data, aliquotasProntas, aliquotas, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, vinculos]);
+  }, [p, consulta.data, aliquotasProntas, aliquotas, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs, vinculos]);
 
   // A MONTAGEM PRESA ao número (revisão final, Important 1): carregada uma vez, a alteração não volta a
   // "carregando" nem a "impedido" por uma releitura das alíquotas ou do pré-pedido. Guardada DURANTE o

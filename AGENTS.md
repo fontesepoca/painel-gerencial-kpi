@@ -20,6 +20,9 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
     (`CODFUNCCANCELA`, `DTCANCELA`, `POSICAO = 'C'`, `MOTIVOPOS`, com `POSICAO IN ('L','E')`) e o da
     alteração (só `POSICAO = 'D'`, com `POSICAO = 'L'`, na transação que grava o novo pré-pedido). O
     guarda `sp62_guarda_de_alterar_e_cancelar.mjs` confere.
+    **Prazo por filial (16/12/2026):** `INSERT` na `TAB_PRE_PEDIDO_PRAZO` (do EPCTI, criada pelo
+    DBA), uma linha por filial, na transação da gravação; sem `UPDATE` nem `DELETE`. Guardas:
+    `sp54_guarda_do_pre_pedido.mjs` e `sp70_prazo_por_filial.mjs`.
   - **Sem chave por base (14/12/2026, decisão do Gabriel):** gravar, exportar, alterar e cancelar estão
     sempre ligados. Não existe mais `GravaPrePedido` nem `ExportaPrePedido`. **O que separa homologação
     de produção é só a string de conexão do ambiente** (`appsettings.{Ambiente}.json` ou a variável de

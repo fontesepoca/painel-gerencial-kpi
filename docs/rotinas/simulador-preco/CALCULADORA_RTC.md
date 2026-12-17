@@ -1400,6 +1400,100 @@ Header".
   (`percentuaisEfetivos`). Os outros percentuais digitados continuam valendo.
 - **Testes:** sp64 (12), sp31 e sp32 (as posições novas), sp49 (linha de total = 48 + 1).
 
+## ICMS sobre a CBS — lei MG (17/12/2026)
+
+A diretoria decidiu em 17/12/2026 que o preço novo segue **a lei**. Em MG, a partir de 2027, a CBS
+entra na base do ICMS e do ICMS-ST (Consulta SEF/MG nº 020/2026). A conta de antes fica atrás de
+uma flag, para o dia em que isso cair: o PLP nº 16/2025 ou uma decisão judicial (memorial de
+fundamentação, item 7.4). Spec: [2026-12-17-simulador-icms-sobre-cbs](../../superpowers/specs/2026-12-17-simulador-icms-sobre-cbs-design.md).
+
+**As decisões:**
+- **D1:** uma caixinha nos filtros, logo abaixo do cenário: "ICMS sobre a CBS (lei MG)".
+- **D2:** a caixinha vem marcada toda vez que a tela abre. Como o cenário escolhido, ela não fica
+  guardada: nem no banco, nem no navegador.
+- **D3:** com a flag, a margem é a do **modo 2** do memorial: exata em % do valor do produto na
+  nota (vProd).
+- **D4:** a flag só vale no 2027, no 2029 e no Personalizado, e só com fator ICMS/ST > 0. No 2026
+  e no 2033 a caixinha fica desabilitada (`icmsSobreCbsVale`).
+- **D5:** o IBS não entra na base do ICMS (Flag_IBS = 0).
+- **D6:** com a flag desligada, o preço novo sai idêntico ao de antes. A conta é a mesma com
+  Φ = 0, e o sp21 passa sem mudança.
+
+**A conta** (`calcularReforma`, só a saída muda):
+- T = ICMS saída × fator + (PIS + COFINS) × ativo; M = margem.
+- Φ = a CBS efetiva quando a flag vale e o CST tributa a saída. Sem CBS na nota (CST 400, 410…),
+  Φ = 0. **Decisão do Gabriel, 17/12/2026:** a SEF/MG (Consulta nº 020/2026) põe a CBS na base porque
+  ela passa a ser cobrada do adquirente; com CST 400 ou 410 não há cobrança nem destaque, então não há
+  o que somar, e nenhuma norma manda usar uma alíquota cheia fictícia. Não há norma escrita para o caso
+  isento ou imune (a NT 2025.002 v1.61 é o leiaute da NF-e e não trata da base do ICMS). A tela explica
+  isso no hover da base do ICMS e do ST (`dicaSemCbsNaBase`).
+- D = 1 − (M ÷ (1 − T)) × (1 + T × Φ). Com D ≤ 0, não há preço (motivo "índice").
+- AK = AD ÷ D. CBS e IBS = AK × alíquota efetiva, em 4 casas.
+- Base do ICMS = AK × (1 + Φ) ÷ (1 − T). O ICMS e o PIS/COFINS de saída incidem sobre ela.
+- Valor do produto (vProd) = AK + ICMS + PIS/COFINS. No resultado, é o `precoBase`.
+- ST = ST da linha × fator × (1 + Φ).
+- **Preço novo = vProd + CBS + IBS + ST**, em 6 casas.
+- O quadro e a cascata mostram a margem base e o ajuste SEF/MG separados, como os subitens do
+  memorial.
+
+**O caso 64595 do memorial** (sp71): com AD = 13,548751, M = 21,5%, ICMS = 12%, CBS = 10,4%,
+IBS = 0,1% e ST = 4,895854, dá:
+- AK = 18,0018;
+- vProd = 20,7119;
+- ST = 5,4050;
+- preço = 28,0071;
+- margem sobre o vProd = 21,50%.
+
+Sem a flag, a mesma entrada dá AK = 17,9292 e vProd = 20,3741, que é a conta de antes.
+
+**No papel e no carrinho:** o item do carrinho guarda se a conta usou a flag
+(`cenario.icmsSobreCbs`).
+- **Termos:** itens com e sem a flag caem em termos separados. A chave do termo ganha
+  `|icms-cbs`, e os termos de antes mantêm a chave.
+- **Impressão:** o termo e o relatório dizem "Com ICMS sobre a CBS (lei MG)" ou "Sem ICMS sobre a
+  CBS".
+
+Este preço não entra no `DIVERGENCIAS.md`: a 9815 não tem o preço da Reforma.
+
+## Sem o "Salvar simulação" (17/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-17-simulador-sem-salvar-simulacao-design.md`. Com o pré-pedido
+gravado no banco e o carrinho guardando o próprio preço, verba e custo de cada item, o botão de
+salvar a simulação no navegador ficou sem uso (Gabriel). Ele saiu, e com ele o último dado da
+simulação no navegador, como o Dev pediu.
+
+- **Onde vivem as edições.** As edições da grade, os totais da negociação e os produtos novos ficam
+  num rascunho, só na memória da aba. O F5 perde tudo, e o navegador pergunta antes. Em PL/SQL: uma
+  tabela temporária que nunca recebe o MERGE.
+- **Para guardar.** O comprador passa ao modo Compra e põe os itens no carrinho. Os produtos novos não
+  entram no carrinho (não têm código) e somem no F5 (Gabriel).
+- **Na tela.** No lugar do botão, o aviso "N edições na simulação", com a explicação no `title`. O
+  "Limpar simulações" do "⋯" virou **"Descartar edições"**: os mesmos dois quadradinhos e a mesma
+  confirmação, só sobre o rascunho da aba.
+- **O que estava salvo.** Ao abrir, a tela apaga as chaves `epoca:simulador-preco:v1:*` de todas
+  as bases e matrículas (`apagarSimulacoesAntigas`). O carrinho (`…:carrinho:v1:…`) e a ordem do
+  DRE têm outro prefixo e ficam.
+- **Código que saiu.** O `hooks/useSimulacaoGuardada.ts`, `salvarRascunhos`, `juntarChavesAntigas`,
+  `limparSimulacao`, `contarPendenciasDeNovos` e a `chaveDaSimulacao`. O `ajustesNaTela` e o
+  `ajustesDasConsultas` leem só o rascunho.
+- **Testes.** O `sp13_rascunho_sem_salvar.mjs` substitui o `sp13_salvar_e_limpar.mjs`: a lógica do
+  rascunho, a limpeza das chaves (com um armazenamento de mentira, incluindo o bloqueado) e uma
+  guarda de código para o Salvar não voltar. O `sp18` ficou só com a chave da consulta, e o `sp28` e
+  o `sp61` foram ajustados.
+- **O que ficou para trás.** As seções anteriores que falam do "Salvar simulação", da "simulação
+  salva" e do "Limpar simulações" são o histórico.
+
+## Imprimir o pré-pedido pela consulta (17/12/2026)
+
+Na consulta de pré-pedidos, o cabeçalho do pré-pedido selecionado ganhou o "Imprimir ▾"
+(spec `2026-12-17-simulador-imprimir-pre-pedido-design.md`). "Pré-pedido" abre numa aba nova a folha
+no desenho da 9815: cabeçalho com Nro, Fornecedor, Comprador, Prazo e TOTAL; blocos por fornecedor e
+filial com as 13 colunas; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
+imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm da rota só de leitura
+`GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
+e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
+`DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados

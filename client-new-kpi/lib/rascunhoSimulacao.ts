@@ -1,18 +1,18 @@
 import { ajusteVazio } from "@/lib/simuladorPreco";
-import type { SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
-import type { AjusteDaLinha, ProdutoNovo, TotaisPorFamilia } from "@/types/simulador-preco";
+import { PREFIXO_DA_SIMULACAO_ANTIGA } from "@/lib/chavesPorBase";
+import type { AjusteDaLinha, TotaisPorFamilia } from "@/types/simulador-preco";
 
 /**
- * O rascunho da simulação e o "Salvar simulação" (spec 2026-11-23-simulador-salvar-limpar,
- * que revê a D22 só para as edições da tabela).
+ * O rascunho da simulação (spec 2026-12-17-simulador-sem-salvar-simulacao, que revê a
+ * 2026-11-23-simulador-salvar-limpar).
  *
- * As edições dos produtos da consulta ficam num RASCUNHO, na memória da aba, e só vão ao
- * localStorage quando a pessoa clica em Salvar. Desde 24/11/2026 (Gabriel), os produtos novos
- * também esperam o Salvar. Aqui mora só a lógica pura, conferida pelo sp13: a tela chama estas
- * funções.
+ * As edições dos produtos da consulta, os totais da negociação e os produtos novos ficam num
+ * RASCUNHO, só na memória da aba. Até 17/12/2026 o "Salvar simulação" os levava ao localStorage;
+ * desde então nada vai ao navegador (regra do Dev), e quem quer guardar passa ao modo Compra e põe
+ * no carrinho (Gabriel). O F5 perde o rascunho, com o aviso antes. Aqui mora só a lógica pura,
+ * conferida pelo sp13: a tela chama estas funções.
  *
- * Em PL/SQL seria o mesmo que editar numa tabela temporária e só dar o MERGE na definitiva
- * quando a pessoa confirma.
+ * Em PL/SQL: uma tabela temporária que nunca recebe o MERGE.
  */
 
 /** Por consulta (`chaveDaConsulta`), e dentro dela por linha (`chaveDaLinha`). */
@@ -21,7 +21,7 @@ export type AjustesPorConsulta = Record<string, Record<string, AjusteDaLinha>>;
 /**
  * Os totais da negociação (spec 2026-12-01-simulador-totais-da-negociacao): por consulta e, dentro
  * dela, por família de fornecedor. O mesmo formato das edições — por isso `ajustesNaTela`,
- * `contarPendencias` e `salvarRascunhos` servem aos dois (Gabriel, 01/12/2026).
+ * `ajustesDasConsultas` e `contarPendencias` servem aos dois (Gabriel, 01/12/2026).
  */
 export type TotaisPorConsulta = Record<string, TotaisPorFamilia>;
 
@@ -33,36 +33,13 @@ export type TotaisPorConsulta = Record<string, TotaisPorFamilia>;
  */
 export const chaveDaConsulta = (codFilial: string, numRegiao: number) => `${codFilial}|${numRegiao}`;
 
-/**
- * Junta as chaves antigas `filial|região|fornecedor` na chave nova `filial|região`, linha a linha.
- * Prioridade quando a mesma linha aparece em mais de uma: a chave nova, depois a de fornecedor
- * específico, depois a de "todos" (0). Idempotente: o que já está no formato novo fica igual.
- */
-export function juntarChavesAntigas(consultas: AjustesPorConsulta): AjustesPorConsulta {
-  // Quanto MAIOR, mais forte: 2 = chave nova, 1 = fornecedor específico, 0 = "todos".
-  const forca = (partes: string[]) => (partes.length === 2 ? 2 : partes[2] === "0" ? 0 : 1);
-  const ordenadas = Object.keys(consultas)
-    .map((chave) => ({ chave, partes: chave.split("|") }))
-    .filter(({ partes }) => partes.length === 2 || partes.length === 3)
-    // Das fracas para as fortes: a mais forte escreve por último e vence.
-    .sort((a, b) => forca(a.partes) - forca(b.partes));
-
-  const resultado: AjustesPorConsulta = {};
-  for (const { chave, partes } of ordenadas) {
-    const nova = chaveDaConsulta(partes[0]!, Number(partes[1]));
-    resultado[nova] = { ...resultado[nova], ...consultas[chave] };
-  }
-  return resultado;
-}
-
-/** O que a tela mostra: o rascunho da consulta, se houver; senão o salvo; senão nada. */
+/** O que a tela mostra de uma consulta: o rascunho dela, ou nada. */
 export function ajustesNaTela<T>(
-  salvos: Record<string, Record<string, T>>,
   rascunhos: Record<string, Record<string, T>>,
   consulta: string | null,
 ): Record<string, T> {
   if (consulta === null) return {};
-  return rascunhos[consulta] ?? salvos[consulta] ?? {};
+  return rascunhos[consulta] ?? {};
 }
 
 /** Uma cópia com o ajuste da linha trocado. `undefined` ou ajuste vazio apaga a linha. */
@@ -90,8 +67,9 @@ function textoEstavel(valor: unknown): string {
 }
 
 /**
- * Quantas linhas do rascunho diferem do salvo, somando as consultas. Editar e depois desfazer
- * até voltar ao salvo NÃO conta: o contador da tela tem de voltar a zero.
+ * Quantas linhas de `rascunhos` diferem de `salvos`, somando as consultas. Editar e depois
+ * desfazer NÃO conta: o contador tem de voltar a zero. A tela compara com o nada (`{}`) para o
+ * aviso ao sair; a alteração do pré-pedido compara com as qtd. gravadas (`gradeDaAlteracaoMudou`).
  */
 export function contarPendencias<T>(
   salvos: Record<string, Record<string, T>>,
@@ -108,57 +86,8 @@ export function contarPendencias<T>(
   return total;
 }
 
-/**
- * Quantos produtos novos o rascunho criou, removeu ou mudou em relação ao salvo. Desde
- * 24/11/2026 (Gabriel) os produtos novos também esperam o "Salvar simulação": `null` = sem
- * rascunho, nada pendente.
- */
-export function contarPendenciasDeNovos(salvos: readonly ProdutoNovo[], rascunho: readonly ProdutoNovo[] | null): number {
-  if (rascunho === null) return 0;
-  const porId = (lista: readonly ProdutoNovo[]) => new Map(lista.map((n) => [n.id, textoEstavel(n)]));
-  const antes = porId(salvos);
-  const depois = porId(rascunho);
-  let total = 0;
-  for (const id of new Set([...antes.keys(), ...depois.keys()])) {
-    if (antes.get(id) !== depois.get(id)) total++;
-  }
-  return total;
-}
-
-/** O salvo depois do Salvar: o rascunho substitui cada consulta; consulta vazia sai. */
-export function salvarRascunhos<T>(
-  salvos: Record<string, Record<string, T>>,
-  rascunhos: Record<string, Record<string, T>>,
-): Record<string, Record<string, T>> {
-  const resultado = { ...salvos };
-  for (const [consulta, rascunho] of Object.entries(rascunhos)) {
-    if (Object.keys(rascunho).length === 0) {
-      delete resultado[consulta];
-    } else {
-      resultado[consulta] = rascunho;
-    }
-  }
-  return resultado;
-}
-
-/**
- * O "Limpar simulações": apaga de TODAS as consultas o que foi marcado. Os totais da negociação
- * vão junto com as edições (01/12/2026); simulação salva antes deles, sem o campo, continua sem.
- */
-export function limparSimulacao(
-  s: SimulacaoGuardada,
-  o: { edicoes: boolean; novos: boolean },
-): SimulacaoGuardada {
-  if (!o.edicoes && !o.novos) return s;
-  return {
-    consultas: o.edicoes ? {} : s.consultas,
-    novos: o.novos ? [] : s.novos,
-    ...(s.totais !== undefined && { totais: o.edicoes ? {} : s.totais }),
-  };
-}
-
 // ── Várias filiais (spec 2026-12-01-simulador-varias-filiais) ─────────────────────────────────
-// A chave de guardar NÃO muda: edições e totais continuam por consulta (`filial|região`). Cada
+// A chave do rascunho: edições e totais continuam por consulta (`filial|região`). Cada
 // linha da grade é produto × filial e lê/grava na consulta da SUA filial. A tela junta as duas
 // partes numa chave só, `7|90@49555|10`, porque o mesmo produto aparece uma vez por filial.
 
@@ -181,13 +110,12 @@ export function lerChaveNaTela(chave: string): { consulta: string; linha: string
   return i < 0 ? null : { consulta: chave.slice(0, i), linha: chave.slice(i + 1) };
 }
 
-/** O que a tela mostra de CADA consulta (rascunho, senão salvo, senão nada), sem repetir consulta. */
+/** O que a tela mostra de CADA consulta (o rascunho dela, ou nada), sem repetir consulta. */
 export function ajustesDasConsultas<T>(
-  salvos: Record<string, Record<string, T>>,
   rascunhos: Record<string, Record<string, T>>,
   consultas: readonly string[],
 ): Record<string, Record<string, T>> {
-  return Object.fromEntries([...new Set(consultas)].map((c) => [c, ajustesNaTela(salvos, rascunhos, c)]));
+  return Object.fromEntries([...new Set(consultas)].map((c) => [c, ajustesNaTela(rascunhos, c)]));
 }
 
 /** As linhas de todas as consultas numa lista só, pela {@link chaveNaTela}. */
@@ -197,4 +125,35 @@ export function achatarNaTela<T>(porConsulta: Record<string, Readonly<Record<str
     for (const [linha, valor] of Object.entries(linhas)) resultado[chaveNaTela(consulta, linha)] = valor;
   }
   return resultado;
+}
+// ── As simulações salvas antes de 17/12/2026 ──────────────────────────────────────────────────
+
+/** O pedaço do navegador que a limpeza usa: o `localStorage` serve, e o teste passa um de mentira. */
+export interface ArmazenamentoQueApaga {
+  readonly length: number;
+  key(indice: number): string | null;
+  removeItem(chave: string): void;
+}
+
+/**
+ * Apaga do navegador as simulações que o "Salvar simulação" gravou (todas as bases e matrículas:
+ * sem o botão, esse dado não serve a ninguém). O carrinho e a ordem do DRE têm outro prefixo e
+ * ficam. Devolve quantas apagou; com o armazenamento bloqueado, 0 e nada quebra.
+ */
+export function apagarSimulacoesAntigas(armazenamento?: ArmazenamentoQueApaga): number {
+  try {
+    // Sem argumento, o do navegador. Dentro do `try`: ler o `localStorage` já falha quando bloqueado.
+    armazenamento ??= globalThis.localStorage;
+    if (!armazenamento) return 0;
+    const antigas: string[] = [];
+    for (let i = 0; i < armazenamento.length; i++) {
+      const chave = armazenamento.key(i);
+      if (chave?.startsWith(PREFIXO_DA_SIMULACAO_ANTIGA)) antigas.push(chave);
+    }
+    // Junta antes e apaga depois: apagar durante a volta muda os índices.
+    for (const chave of antigas) armazenamento.removeItem(chave);
+    return antigas.length;
+  } catch {
+    return 0;
+  }
 }

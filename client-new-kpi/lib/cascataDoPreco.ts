@@ -1,4 +1,4 @@
-import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
+import { MOTIVO_SEM_PRECO, dicaSemCbsNaBase, regraDoCst } from "@/lib/precoReforma";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 
 /**
@@ -522,6 +522,8 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
           `É o mesmo que ${pct(p)} do preço base: ${reais(precoBase)} × ${pct(p)} = ${reais((precoBase * p) / 100)}`,
           `Dividir pelo índice (${pct(indicePct)}) é o que faz ${nome} ficar em ${pct(p)} do PREÇO, e não do custo.`,
         ];
+  // Com o ICMS sobre a CBS (spec 2026-12-17) a formação é a do modo 2 do memorial, logo abaixo.
+  if (!r.icmsSobreCbs) {
   formacao({
     id: "margem",
     sinal: "+",
@@ -590,15 +592,141 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
             `Conferência: ${[custoLiq, ...partesDoIndice.map((p) => (precoBase * p) / 100)].map(reais).join(" + ")} = ${reais(precoBase)}`,
           ],
   });
+  }
+
+  // ── 2'. Formação com o ICMS sobre a CBS (lei MG, modo 2 do memorial) ──────────
+  // AK = AD ÷ D; a margem fica exata em % do valor do produto. O ICMS e o PIS/COFINS saem da base
+  // do ICMS, que leva a CBS: AK × (1 + Φ) ÷ (1 − T).
+  const phi = r.icmsSobreCbs && cst.tributaSaida ? n(r.efetivaCbs) : 0;
+  const tSaida = icmsSaida + pisCofinsSaida;
+  const razaoPct = tSaida >= 100 ? 0 : (margem / (100 - tSaida)) * 100;
+  const iPct = 100 - razaoPct;
+  const dPct = n(r.denominador) * 100;
+  // CST que não tributa a saída (400/410…): CBS 0% na base, com a decisão no hover (17/12/2026).
+  const semCbsNaBase = r.icmsSobreCbs && !cst.tributaSaida;
+  const taxaDoPhi: TaxaDaConta = {
+    op: "×",
+    valor: 100 + phi,
+    unidade: "%",
+    tipo: null,
+    nota: semCbsNaBase ? `100% + CBS 0% (CST ${a.cst ?? "—"})` : `100% + CBS ${pct(phi)}`,
+    dica: semCbsNaBase
+      ? dicaSemCbsNaBase(a.cst)
+      : `A CBS entra na base do ICMS (lei MG a partir de 2027): a base é o AK + ${pct(phi)} dele.`,
+  };
+  const taxaSemOsTributos: TaxaDaConta = {
+    op: "÷",
+    valor: 100 - tSaida,
+    unidade: "%",
+    tipo: null,
+    nota: `100% − ${pct(tSaida)}`,
+    dica: `O ICMS${pisCofinsSaida !== 0 ? ", o PIS e a COFINS" : ""} vão por dentro: dividir por 100% − ${pct(tSaida)} dá a base do ICMS.`,
+  };
+  if (r.icmsSobreCbs) {
+    const baseIcms = r.baseIcms;
+    formacao({
+      id: "margemBase",
+      sinal: "+",
+      rotulo: "Margem (base)",
+      nota: `${pct(margem)} do valor do produto, sem o efeito MG`,
+      descricao: "A margem como seria sem o ICMS sobre a CBS: custo líquido ÷ (1 − margem ÷ (1 − impostos de saída)) − custo líquido.",
+      ...baseDaFormacao,
+      taxas: [
+        { op: "×", valor: razaoPct, unidade: "%", tipo: "comercial", etiqueta: "margem", nota: `${pct(margem)} ÷ ${pct(100 - tSaida)}`, dica: "A margem desejada sobre o que sobra sem os impostos de saída: M ÷ (1 − T)." },
+        { op: "÷", valor: iPct, unidade: "%", tipo: null, nota: `100% − ${pct(razaoPct)}`, dica: "O índice base, sem o efeito MG: 1 − M ÷ (1 − T)." },
+      ],
+      valor: r.margemBase,
+      passos: r.margemBase === null ? undefined : [
+        `Índice base = 1 − ${pct(margem)} ÷ ${pct(100 - tSaida)} = ${pct(iPct)}`,
+        `Margem base = ${reais(custoLiq)} ÷ ${pct(iPct)} − ${reais(custoLiq)} = ${reais(r.margemBase)}`,
+      ],
+    });
+    formacao({
+      id: "ajusteMg",
+      sinal: "+",
+      rotulo: "Ajuste SEF/MG",
+      nota: "o que a margem precisa a mais para seguir exata com o ICMS sobre a CBS",
+      descricao: "O acréscimo de margem que o ICMS sobre a CBS pede para a margem continuar exata em % do valor do produto: custo líquido ÷ D − custo líquido ÷ índice base.",
+      ...baseDaFormacao,
+      taxas: [
+        { op: "×", valor: iPct - dPct, unidade: "%", tipo: null, nota: `${pct(iPct)} − ${pct(dPct)}`, dica: "Índice base − denominador final (I − D)." },
+        { op: "÷", valor: iPct, unidade: "%", tipo: null, nota: "índice base", dica: "O índice base, 1 − M ÷ (1 − T)." },
+        { op: "÷", valor: dPct, unidade: "%", tipo: null, nota: "denominador final", dica: `D = 1 − M ÷ (1 − T) × (1 + T × CBS) = ${pct(dPct)}` },
+      ],
+      valor: r.ajusteMg,
+      passos: r.ajusteMg === null ? undefined : [
+        `D = 1 − ${pct(razaoPct)} × (1 + ${pct(tSaida)} × ${pct(phi)}) = ${pct(dPct)}`,
+        `Ajuste = ${reais(custoLiq)} ÷ ${pct(dPct)} − ${reais(custoLiq)} ÷ ${pct(iPct)} = ${reais(r.ajusteMg)}`,
+      ],
+    });
+    formacao({
+      id: "baseSaida",
+      sinal: "=",
+      rotulo: "Base líquida (AK)",
+      nota: "custo líquido + margem; a base da CBS e do IBS",
+      descricao: "A receita líquida: paga o custo líquido e a margem. É a base da CBS e do IBS, que vão por fora.",
+      base: null,
+      taxas: [],
+      valor: r.baseSaida,
+      passos: r.baseSaida === null ? undefined : [`AK = ${reais(custoLiq)} ÷ ${pct(dPct)} = ${reais(r.baseSaida)}`],
+    });
+    const baseDoAk = { base: r.baseSaida, baseRotulo: "base líquida (AK)", baseDica: "A base líquida (AK), logo acima." };
+    formacao({
+      id: "icmsSaida",
+      sinal: "+",
+      rotulo: "ICMS de saída",
+      nota: `${pct(icmsSaida)} da base do ICMS, que leva a CBS`,
+      descricao: "O ICMS da venda, sobre a base do ICMS: o AK com a CBS (lei MG), por dentro.",
+      ...baseDoAk,
+      taxas: [
+        taxaDoPhi,
+        taxaSemOsTributos,
+        { op: "×", valor: icmsSaida, unidade: "%", tipo: "aliquota", nota: notaDoFator, dica: "O ICMS de saída (campo ICMS Saída %)" + (fator === 1 ? "." : `, × o fator ${qtd(fator)} de ICMS/ST do cenário.`) },
+      ],
+      valor: r.icmsSaida,
+      passos: baseIcms === null || r.baseSaida === null ? undefined : [
+        `Base do ICMS = ${reais(r.baseSaida)} × ${pct(100 + phi)} ÷ ${pct(100 - tSaida)} = ${reais(baseIcms)}`,
+        `ICMS = ${reais(baseIcms)} × ${pct(icmsSaida)} = ${reais(n(r.icmsSaida))}`,
+      ],
+    });
+    if (pisCofinsSaida !== 0) {
+      formacao({
+        id: "pisCofinsSaida",
+        sinal: "+",
+        rotulo: "PIS e COFINS de saída",
+        nota: `${pct(pisCofinsSaida)} da base do ICMS`,
+        descricao: "O PIS e a COFINS da venda, sobre a mesma base do ICMS, por dentro.",
+        ...baseDoAk,
+        taxas: [taxaDoPhi, taxaSemOsTributos, { op: "×", valor: pisCofinsSaida, unidade: "%", tipo: "aliquota", dica: "PIS + COFINS de saída." }],
+        valor: r.pisCofinsSaida,
+      });
+    }
+    formacao({
+      id: "precoBase",
+      sinal: "=",
+      rotulo: "Valor do produto",
+      nota: "AK + ICMS + PIS/COFINS (o vProd da nota)",
+      descricao: "O valor do produto na nota: a base líquida mais o ICMS e o PIS/COFINS por dentro. A margem é exata em % dele.",
+      base: null,
+      taxas: [],
+      valor: r.precoBase,
+    });
+  }
 
   // ── 3. Por fora ── (do preço base; CBS e IBS sem os impostos de saída, em 4 casas) ─
   const tributosSaida = icmsSaida + pisCofinsSaida;
   const nomeDosTributos = pisCofinsSaida !== 0 ? "ICMS, PIS e COFINS" : "ICMS";
-  const baseDoPorFora = {
-    base: precoBase,
-    baseRotulo: "preço base",
-    baseDica: "O preço base (fim da etapa Formação): os impostos por fora são somados a ele.",
-  };
+  // Com a lei, o fim da Formação é o "Valor do produto" (o vProd); sem ela, o "preço base" (17/12/2026).
+  const somadaAo = r.icmsSobreCbs ? "valor do produto" : "preço base";
+  const baseDoPorFora = r.icmsSobreCbs
+    ? { base: r.baseSaida, baseRotulo: "base líquida (AK)", baseDica: "A base líquida (AK): a CBS e o IBS incidem sobre ela, sem o ICMS." }
+    : {
+        base: precoBase,
+        baseRotulo: "preço base",
+        baseDica: "O preço base (fim da etapa Formação): os impostos por fora são somados a ele.",
+      };
+  /** Com o ICMS sobre a CBS a base já é o AK: sem a taxa "sem os tributos". */
+  const semOsTributosSeHoje = (t: TaxaDaConta): TaxaDaConta[] => (r.icmsSobreCbs ? [] : [t]);
   const semOsTributos: TaxaDaConta = {
     op: "×",
     valor: 100 - tributosSaida,
@@ -612,7 +740,7 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     precoBase === null || r.baseSaida === null || valor === null || !cst.tributaSaida
       ? undefined
       : [
-          `Sem o ${nomeDosTributos}: ${reais(precoBase)} × ${pct(100 - tributosSaida)} = ${reais(r.baseSaida)}`,
+          ...(r.icmsSobreCbs ? [] : [`Sem o ${nomeDosTributos}: ${reais(precoBase)} × ${pct(100 - tributosSaida)} = ${reais(r.baseSaida)}`]),
           `${nome}: ${reais(r.baseSaida)} × ${pct(aliq)} = ${reais((r.baseSaida * aliq) / 100)}`,
           ...extra,
         ];
@@ -621,11 +749,11 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     sinal: "+",
     rotulo: "CBS",
     nota: naoTributa,
-    descricao: "A Contribuição sobre Bens e Serviços da venda (federal). Vai por fora: somada ao preço base.",
+    descricao: `A Contribuição sobre Bens e Serviços da venda (federal). Vai por fora: somada ao ${somadaAo}.`,
     ...baseDoPorFora,
     taxas: cst.tributaSaida
       ? [
-          semOsTributos,
+          ...semOsTributosSeHoje(semOsTributos),
           {
             op: "×",
             valor: n(r.efetivaCbs),
@@ -647,11 +775,11 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     sinal: "+",
     rotulo: "IBS",
     nota: naoTributa,
-    descricao: "O Imposto sobre Bens e Serviços da venda (estadual + municipal). Vai por fora: somado ao preço base.",
+    descricao: `O Imposto sobre Bens e Serviços da venda (estadual + municipal). Vai por fora: somado ao ${somadaAo}.`,
     ...baseDoPorFora,
     taxas: cst.tributaSaida
       ? [
-          semOsTributos,
+          ...semOsTributosSeHoje(semOsTributos),
           {
             op: "×",
             valor: n(r.efetivaIbs),
@@ -680,8 +808,14 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
         nota: notaDoFator ? `da nota ${notaDoFator}` : "da nota",
         dica: "O valor do ST da nota, por unidade (campo ST R$)" + (fator === 1 ? "." : `, × o fator ${qtd(fator)} do cenário.`),
       },
+      // Lei MG (spec 2026-12-17): a CBS também entra na base do ST.
+      ...(r.icmsSobreCbs && phi !== 0
+        ? [{ op: "×" as const, valor: 100 + phi, unidade: "%" as const, tipo: null, nota: `100% + CBS ${pct(phi)}`, dica: "A CBS entra na base do ST (Consulta SEF/MG nº 020/2026)." }]
+        : semCbsNaBase
+          ? [{ op: "×" as const, valor: 100, unidade: "%" as const, tipo: null, nota: `100% + CBS 0% (CST ${a.cst ?? "—"})`, dica: dicaSemCbsNaBase(a.cst) }]
+          : []),
     ],
-    valor: reforma.st * fator,
+    valor: r.icmsSobreCbs ? r.stAjustado : reforma.st * fator,
   });
 
   // ── Resultado ──
@@ -691,7 +825,7 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
       etapa: "resultado",
       sinal: "=",
       rotulo: "Preço de venda",
-      descricao: "O preço base + os impostos por fora (CBS, IBS e ST).",
+      descricao: `O ${somadaAo} + os impostos por fora (CBS, IBS e ST).`,
       base: null,
       taxas: [],
       valor: r.precoNovo,

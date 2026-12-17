@@ -4,11 +4,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatarValor4 } from "@/lib/formato";
 import type { ItemDoCarrinho } from "@/lib/carrinho";
-import { avisoDePrazo, mensagemDeFalha, motivoDeBloqueio, pedidoDeGravacao, repetidos, rotuloDoBotao, type FornecedorDoCarrinho } from "@/lib/prePedido";
+import {
+  avisosDePrazo, mensagemDeFalha, motivoDeBloqueio, pedidoDeGravacao, planoInicialDaFilial, repetidos, rotuloDoBotao,
+  type FornecedorDoCarrinho,
+} from "@/lib/prePedido";
 import { useGravarPrePedido } from "@/hooks/useGravarPrePedido";
 import { ApiError } from "@/services/apiClient";
 import { usePlanosDePagamento } from "@/hooks/usePlanosDePagamento";
-import type { DiferencaDoItem } from "@/types/pre-pedido";
+import type { DiferencaDoItem, PrazoDaFilial } from "@/types/pre-pedido";
 
 /**
  * O quadro "Gravar pré-pedido" de UM fornecedor (spec 2026-12-11-simulador-gravar-pre-pedido, seção 6).
@@ -17,6 +20,9 @@ import type { DiferencaDoItem } from "@/types/pre-pedido";
  *
  * `<dialog>` com `showModal`, como o `QuadroLimpar`: o navegador prende o foco e cuida do Esc. Sem
  * rolagem: largo, com as observações em linhas curtas.
+ *
+ * Prazo por filial (spec 2026-12-16): um plano por filial. Com uma filial, o quadro de sempre (P6); com
+ * mais de 4, as filiais vão para 2 colunas e o quadro alarga, para não rolar.
  */
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
@@ -67,10 +73,10 @@ export function QuadroPrePedido({
   onFechar: () => void;
   /**
    * Etapa 4 (spec 2026-12-14, 6.2): a gravação da ALTERAÇÃO do pré-pedido `numero`. O quadro já vem
-   * com o plano e as observações dele, e o pedido leva `substitui`. `onMexido`: a pessoa mudou o
-   * plano ou uma observação (D12).
+   * com os planos e as observações dele, e o pedido leva `substitui`. `onMexido`: a pessoa mudou um
+   * plano ou uma observação (D12). `prazos` vazio: pré-pedido sem planos por filial, vale o `codPlPag` (P5).
    */
-  alteracao?: { numero: number; codPlPag: number; obs: string[]; onMexido: () => void };
+  alteracao?: { numero: number; codPlPag: number; prazos: PrazoDaFilial[]; obs: string[]; onMexido: () => void };
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
@@ -80,14 +86,15 @@ export function QuadroPrePedido({
   const planos = usePlanosDePagamento(base.id, fornecedor.codFornec);
   const gravar = useGravarPrePedido();
 
-  // O plano começa no do cadastro do fornecedor (D5), assim que a lista chega; a escolha da pessoa vale depois.
-  const [escolhido, setEscolhido] = useState<number | null>(null);
+  // O plano de cada filial começa em planoInicialDaFilial (P7: o gravado na alteração, senão o do cadastro do
+  // fornecedor, D5), assim que a lista chega; a escolha da pessoa vale depois. "Escolha o plano" volta ao inicial.
+  const [escolhidos, setEscolhidos] = useState<Record<string, number>>({});
   const padrao = planos.data?.codParcelaDoFornecedor ?? null;
-  // Na alteração, o plano do pré-pedido (se ainda está na lista); senão, o do cadastro.
-  const doPrePedido =
-    alteracaoFixa && planos.data?.planos.some((p) => p.codigo === alteracaoFixa.codPlPag) ? alteracaoFixa.codPlPag : null;
-  const planoAtual = escolhido ?? doPrePedido ?? (planos.data?.planos.some((p) => p.codigo === padrao) ? padrao : null);
-  const plano = planos.data?.planos.find((p) => p.codigo === planoAtual);
+  const listaDePlanos = planos.data?.planos ?? [];
+  const filiais = fornecedor.filiais;
+  const planoDaFilial = (codFilial: string): number | null =>
+    escolhidos[codFilial] ?? planoInicialDaFilial(codFilial, alteracaoFixa, padrao, listaDePlanos);
+  const semPlano = filiais.find((f) => planoDaFilial(f.codFilial) === null)?.codFilial;
 
   const [obs, setObs] = useState(() => [0, 1, 2].map((i) => alteracaoFixa?.obs[i] ?? ""));
   const [tela, setTela] = useState<Tela>({ tipo: "formulario" });
@@ -97,18 +104,24 @@ export function QuadroPrePedido({
   }, []);
 
   const bloqueio = motivoDeBloqueio(fornecedor.itens);
-  const aviso = avisoDePrazo(fornecedor.prazos, plano);
+  const avisos = avisosDePrazo(filiais, (f) => listaDePlanos.find((p) => p.codigo === planoDaFilial(f)));
   const enviando = gravar.isPending;
-  const podeGravar = !enviando && bloqueio === null && planoAtual !== null;
+  const podeGravar = !enviando && bloqueio === null && filiais.length > 0 && semPlano === undefined;
+  const motivoSemPlano =
+    semPlano === undefined ? undefined : filiais.length > 1 ? `Escolha o plano de pagamento da filial ${semPlano}` : "Escolha o plano de pagamento";
 
   // Trava síncrona contra o clique duplo: o isPending chega ao botão um ciclo depois, e dois cliques
   // nesse intervalo gravariam dois pré-pedidos (revisão final, 11/12/2026). Só solta se não gravou.
   const enviado = useRef(false);
   const enviar = () => {
+    const prazos = filiais.flatMap((f) => {
+      const codPlPag = planoDaFilial(f.codFilial);
+      return codPlPag === null ? [] : [{ codFilial: f.codFilial, codPlPag }];
+    });
     if (enviado.current) return;
-    if (!podeGravar || planoAtual === null) return;
+    if (!podeGravar || prazos.length !== filiais.length) return;
     enviado.current = true;
-    const pedido = pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, planoAtual, obs);
+    const pedido = pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, prazos, obs);
     gravar.mutate(alteracaoFixa ? { ...pedido, substitui: alteracaoFixa.numero } : pedido, {
       onSuccess: (r) => {
         if (r.tipo === "gravado") {
@@ -126,6 +139,37 @@ export function QuadroPrePedido({
   };
 
   const n = fornecedor.itens.length;
+  const emColunas = filiais.length > 4;
+
+  const seletor = (codFilial: string, id: string) => (
+    <select
+      id={id}
+      value={planoDaFilial(codFilial) ?? ""}
+      disabled={planos.isPending || planos.isError || enviando}
+      onChange={(e) => {
+        const valor = e.target.value;
+        setEscolhidos((atual) => {
+          const { [codFilial]: _antes, ...resto } = atual;
+          return valor === "" ? resto : { ...resto, [codFilial]: Number(valor) };
+        });
+        alteracaoFixa?.onMexido();
+      }}
+      className={cn(CAMPO, "w-auto min-w-56")}
+    >
+      <option value="">{planos.isPending ? "Carregando…" : "Escolha o plano"}</option>
+      {listaDePlanos.map((p) => (
+        <option key={p.codigo} value={p.codigo}>
+          {p.codigo} - {p.descricao}
+          {p.codigo === padrao ? " (do fornecedor)" : ""}
+        </option>
+      ))}
+    </select>
+  );
+  const prazoNoTermo = (prazos: string[]) => (
+    <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
+      Prazo no termo: {prazos.length === 0 ? "não informado" : prazos.join("; ")}
+    </span>
+  );
 
   return (
     <dialog
@@ -136,7 +180,10 @@ export function QuadroPrePedido({
         // Durante o envio o quadro fica: fechar no meio deixaria a pessoa sem saber se gravou.
         if (!enviando) onFechar();
       }}
-      className="m-auto w-[min(46rem,calc(100vw-2rem))] rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50"
+      className={cn(
+        emColunas ? "w-[min(72rem,calc(100vw-2rem))]" : "w-[min(46rem,calc(100vw-2rem))]",
+        "m-auto rounded-[var(--radius-xl)] border border-[var(--border-strong)] bg-[var(--surface-1)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-modal)] backdrop:bg-black/50",
+      )}
     >
       <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-[var(--border)] px-5 py-4">
         <h2 id={idTitulo} className="text-[length:var(--fs-base)] font-semibold">
@@ -163,44 +210,47 @@ export function QuadroPrePedido({
             </p>
           )}
 
-          <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
-            <label htmlFor={`${idTitulo}-plano`} className="text-[var(--text-secondary)]">
-              Plano de pagamento
-            </label>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <select
-                id={`${idTitulo}-plano`}
-                value={planoAtual ?? ""}
-                disabled={planos.isPending || planos.isError || enviando}
-                onChange={(e) => {
-                  setEscolhido(e.target.value === "" ? null : Number(e.target.value));
-                  alteracaoFixa?.onMexido();
-                }}
-                className={cn(CAMPO, "w-auto min-w-56")}
-              >
-                <option value="">{planos.isPending ? "Carregando…" : "Escolha o plano"}</option>
-                {planos.data?.planos.map((p) => (
-                  <option key={p.codigo} value={p.codigo}>
-                    {p.codigo} - {p.descricao}
-                    {p.codigo === padrao ? " (do fornecedor)" : ""}
-                  </option>
-                ))}
-              </select>
-              <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-                Prazo no termo: {fornecedor.prazos.length === 0 ? "não informado" : fornecedor.prazos.join("; ")}
-              </span>
+          {filiais.length <= 1 ? (
+            <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+              <label htmlFor={`${idTitulo}-plano`} className="text-[var(--text-secondary)]">
+                Plano de pagamento
+              </label>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {seletor(filiais[0]?.codFilial ?? "", `${idTitulo}-plano`)}
+                {prazoNoTermo(fornecedor.prazos)}
+              </div>
             </div>
-          </div>
+          ) : (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-[var(--text-secondary)]">Plano de pagamento por filial</legend>
+              <div className={cn("grid gap-x-8 gap-y-2", emColunas && "grid-cols-2")}>
+                {filiais.map((f) => (
+                  <div key={f.codFilial} className="grid grid-cols-[4.5rem_1fr] items-center gap-x-3">
+                    <label htmlFor={`${idTitulo}-plano-${f.codFilial}`} className="tabular text-[var(--text-secondary)]">
+                      Filial {f.codFilial}
+                    </label>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      {seletor(f.codFilial, `${idTitulo}-plano-${f.codFilial}`)}
+                      {prazoNoTermo(f.prazos)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {planos.isError && (
             <p role="alert" className="text-[var(--negative)]">
               Não foi possível carregar os planos: {planos.error.message}
             </p>
           )}
-          {aviso && (
-            <p className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-3 py-2">
+          {avisos.map((aviso) => (
+            <p
+              key={aviso}
+              className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-3 py-2"
+            >
               <span aria-hidden>⚠</span> {aviso}
             </p>
-          )}
+          ))}
 
           {obs.map((o, i) => (
             <div key={i} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3">
@@ -307,7 +357,7 @@ export function QuadroPrePedido({
             type="button"
             onClick={enviar}
             disabled={!podeGravar}
-            title={bloqueio ?? (planoAtual === null ? "Escolha o plano de pagamento" : undefined)}
+            title={bloqueio ?? motivoSemPlano}
             className={BOTAO_PRIMARIO}
           >
             {enviando ? "Gravando…" : alteracaoFixa ? `Gravar alteração do ${alteracaoFixa.numero}` : rotuloDoBotao(base)}

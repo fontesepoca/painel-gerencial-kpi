@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/cn";
 import { formatarValor } from "@/lib/formato";
-import { nomeDaPosicao } from "@/lib/prePedido";
+import { nomeDaPosicao, prazosDaLinha } from "@/lib/prePedido";
 import type { FuncionarioEData, LinhaDaLista } from "@/types/pre-pedido";
 
 /**
@@ -102,8 +102,18 @@ export function ListaDePrePedidos({
               <td className={cn(TD, "max-w-[22rem] truncate")} title={l.obs.length > 0 ? l.obs.join("\n") : undefined}>
                 <span className="tabular">{l.codFornec}</span> {l.fornecedor}
               </td>
-              <td className={TD_NUM}>{l.codPlPag}</td>
-              <td className={TD}>{l.prazo}</td>
+              {(() => {
+                // Prazo por filial (spec 2026-12-16): com 2 filiais ou mais, "7: 156 · 27: 91" e o detalhe no hover.
+                const p = prazosDaLinha(l);
+                return (
+                  <>
+                    <td className={TD_NUM}>{p.plano}</td>
+                    <td className={TD} title={p.titulo ?? undefined}>
+                      {p.prazo}
+                    </td>
+                  </>
+                );
+              })()}
               <td className={TD_NUM}>{formatarValor(l.total)}</td>
               <td className={TD}>
                 <Evento evento={l.lancado} />

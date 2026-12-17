@@ -30,21 +30,24 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // nome"). A Identificação fica com a Curva ABC, a PRIMEIRA; o Estoque, com o disponível.
   { id: "identificacao", primeira: 2, colunas: 5, fica: "primeira" },
   { id: "estoque", primeira: 7, colunas: 4, fica: "ultima" },
-  { id: "vendas", primeira: 11, colunas: 4, fica: "ultima" },
+  // Vendas com 7 desde 17/12/2026 (spec 2026-12-17-simulador-giro-e-cobertura): os 4 meses, o GMês e
+  // as duas coberturas. Encolhido continua só com o mês corrente, agora no meio do grupo (14). Tudo
+  // depois andou 3 posições.
+  { id: "vendas", primeira: 11, colunas: 7, fica: 14 },
   // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
   // comprador mais digita; somem as quantidades e a verba.
   // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
   // 7 desde o 🛒 da linha (03/12/2026), a última da Compra: tudo depois andou 1 posição.
   // 9 desde 10/12/2026: o NET (sem ST) e o ST entrada depois do custo. Tudo depois andou mais 2.
-  { id: "compra", primeira: 15, colunas: 9, fica: "primeira" },
-  { id: "entrada", primeira: 24, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 30, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 33, colunas: 6, fica: "ultima" },
-  { id: "preco", primeira: 39, colunas: 2, fica: "ultima" },
+  { id: "compra", primeira: 18, colunas: 9, fica: "primeira" },
+  { id: "entrada", primeira: 27, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 33, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 36, colunas: 6, fica: "ultima" },
+  { id: "preco", primeira: 42, colunas: 2, fica: "ultima" },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
-  // foi da 45 para a 47.
-  { id: "reforma", primeira: 41, colunas: 9, fica: 47 },
+  // foi da 45 para a 47; com o GMês e as coberturas nas Vendas (17/12/2026), para a 50.
+  { id: "reforma", primeira: 44, colunas: 9, fica: 50 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

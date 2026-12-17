@@ -1,8 +1,13 @@
 # Relatório Pré-Compra — o que cada campo do papel quer dizer
 
 O relatório sai em **Exportar ▸ Imprimir** no Simulador de Preço. Ele leva todos os produtos da consulta,
-de todas as páginas: até 4 produtos por folha A4 deitada, uma **linha dupla por filial** e uma linha de
-**TOTAL** por produto. Spec: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
+de todas as páginas: até 3 produtos por folha A4 deitada (2 quando o produto tem 6 filiais ou mais).
+Cada produto traz o seu título, o **seu cabeçalho das colunas** (repetido em todo produto, para ninguém
+se perder), uma **linha dupla por filial** e uma linha de **TOTAL**. Os números saem em 8pt. A sobra de
+altura de cada folha (Gabriel, 17/12/2026, rascunho com 3 retângulos) vai primeiro para um vão
+pequeno e igual acima de cada produto (até 3mm), e o resto para as linhas das filiais (até 15mm por
+filial; era 2,5): cada produto ocupa o seu pedaço da folha. Uma folga de 6mm fica sempre embaixo,
+para nada encostar na margem. Spec: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
 
 **De onde vem cada número.** O que a grade do simulador já mostra sai no papel com o **mesmo valor da
 tela** (regra do Gabriel, 15/12/2026). O que a grade não tem vem do SQL da 9815 (tracer de 15/12/2026).
@@ -41,7 +46,8 @@ Nas tabelas abaixo, **"da grade"** e **"da 9815"** dizem qual é qual.
 | Pick | Capacidade do picking | Quanto cabe no endereço de separação. Filial com WMS: a soma das capacidades em `PCPRODUTPICKING`; sem WMS: `PCPRODUT.CAPACIDADEPICKING`. Da 9815. |
 | Pis/Cof | Situação do PIS e da COFINS na entrada | RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada (`PCTABTRIBENT.PISCOFINSRETIDO`). Da 9815. |
 
-Os campos do título saem da primeira filial do produto que tiver esses dados.
+Os campos do título saem logo depois do nome, na mesma linha, e vêm da primeira filial do produto que
+tiver esses dados.
 
 ## 3. As colunas de cada filial
 
@@ -53,24 +59,24 @@ leitura (ver a seção 5).
 | **Fil** | Filial | Código da filial. **#2, #3…** ao lado marca a repetição da mesma tributação na mesma filial, como na grade. |
 | **ICMS** (linha 1) | Situação do ICMS | A chave natural do produto na filial (`PCPRODFILIAL.CHAVENATURAL`), por exemplo ST. Da 9815. |
 | **%CKT** (linha 2) | Percentual CKT | `PCPRODFILIAL.PERC_CKT`, o mesmo percentual que a 9815 mostra. Da 9815. |
-| **Cla** | Classe do produto | A classe do produto na filial; se a filial não tiver, a classe geral do produto (`NVL(PCPRODFILIAL.CLASSE, PCPRODUT.CLASSE)`). Da 9815. |
+| **Cla** (grupo "Últ. compra") | Classe do produto | A classe do produto na filial; se a filial não tiver, a classe geral do produto (`NVL(PCPRODFILIAL.CLASSE, PCPRODUT.CLASSE)`). Da 9815. |
 | **Ult.Pr** | Último preço de compra | O último preço de compra da filial (`PCEST.VLULTPCOMPRA`). Da grade. |
 | **Valor** (linha 1) | Valor da última entrada | Preço unitário da última nota de entrada (`PCEST.VALORULTENT`). Da 9815. |
 | **Data** (linha 2) | Data da última entrada | Data da última nota de entrada (`PCEST.DTULTENT`). Da 9815. |
 | **Qde** (linha 1) | Quantidade da última entrada | Quantas unidades entraram na última nota (`PCEST.QTULTENT`). Da 9815. |
 | **C.Méd.F** (linha 2) | Custo médio financeiro | O custo financeiro do estoque (`PCEST.CUSTOFIN`). É a base da margem (MC). Da 9815. |
-| **Atual** (linha 1) | Quantidade vendida no mês atual | Vendido no mês corrente, até hoje (`PCEST.QTVENDMES`). Da grade. |
-| **P:** (linha 2) | Pedido pendente | Quantidade já pedida ao fornecedor e ainda não entregue (`PCEST.QTPEDIDA`). Da 9815. |
-| **(mês −1)** (linha 1) | Quantidade vendida no mês anterior | Sai com o nome do mês, por exemplo "Nov" (`PCEST.QTVENDMES1`). Da grade. |
+| **Atual** (linha 1) | Quantidade vendida no mês atual | Venda líquida do mês corrente, até ontem (data mart da 9815, desde 17/12/2026). Da grade. |
+| **P.Pend** (linha 2) | Pedido pendente | Quantidade já pedida ao fornecedor e ainda não entregue (`PCEST.QTPEDIDA`). Da 9815. |
+| **(mês −1)** (linha 1) | Quantidade vendida no mês anterior | Sai com o nome do mês, por exemplo "Nov". Venda líquida (venda − devolução) pela data da nota, do data mart da 9815. Da grade. |
 | **Tr:** (linha 2) | Em trânsito | Quantidade em trânsito (`PCEST.QTTRANSITO`). Da 9815. |
-| **(mês −2)** (linha 1) | Quantidade vendida dois meses atrás | Por exemplo "Out" (`PCEST.QTVENDMES2`). Da grade. |
-| **GMês** (linha 2) | Giro do mês | Média vendida por mês nos três meses anteriores: (mês −1 + mês −2 + mês −3) ÷ 3. Da grade. A 9815 tira essa conta de outra tabela; a diferença está no [DIVERGENCIAS.md nº 16](DIVERGENCIAS.md#16-a-venda-do-mês-vem-do-pcest--15122026). |
-| **(mês −3)** | Quantidade vendida três meses atrás | Por exemplo "Set" (`PCEST.QTVENDMES3`). Da grade. |
+| **(mês −2)** (linha 1) | Quantidade vendida dois meses atrás | Por exemplo "Out". Venda líquida, do data mart. Da grade. |
+| **GMês** (linha 2) | Giro do mês | Média vendida por mês nos três meses fechados: (mês −1 + mês −2 + mês −3) ÷ 3. Da grade. Igual à da 9815, sem o filtro de comprador ([DIVERGENCIAS.md nº 16](DIVERGENCIAS.md#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). |
+| **(mês −3)** | Quantidade vendida três meses atrás | Por exemplo "Set". Venda líquida, do data mart. Da grade. |
 | **Res** (linha 1) | Estoque reservado | Quantidade reservada (`PCEST.QTRESERV`). Da grade. |
-| **Furo** (linha 2) | Furo de estoque | Sempre 0: na 9815 a conta do furo também dá sempre zero (ver o comentário no SQL). |
+| **Cob.R** (linha 2) | Cobertura no ritmo do mês | Disp ÷ (venda até ontem ÷ dias úteis passados × dias úteis do mês), em meses ("4,3 m"). "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Fica no lugar do Furo, que na 9815 dá sempre 0 ([DIVERGENCIAS.md nº 19](DIVERGENCIAS.md#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026)). Conta do simulador; ver a seção 6. |
 | **Disp** (linha 1) | Estoque disponível | Estoque gerencial − reservado − bloqueado (`PCEST`). Pode ser negativo. Da grade. |
 | **Avar** (linha 2) | Avaria | Quantidade avariada / indenizada (`PCEST.QTINDENIZ`). Da 9815. |
-| **Cob.** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro: Disp ÷ GMês, em meses ("1,8 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (nova, não existe na 9815). |
+| **Cob.** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro dos 3 meses fechados: Disp ÷ GMês, em meses ("6,5 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (não existe na 9815); ver a seção 6. A cobertura no ritmo fica na Cob.R. |
 | **Venc** (linha 2) | Estoque vencido | Unidades com validade vencida nos endereços do WMS (`PCESTENDERECO`, validade dos últimos 10 anos). Da 9815. |
 | **PV** (linha 1) | Preço de venda | Preço de venda 1 da tabela de preço da região da filial (`PCTABPR.PVENDA1`). Da 9815. |
 | **MC** (linha 2) | Margem de contribuição | (1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero. Da 9815. |
@@ -88,8 +94,8 @@ leitura (ver a seção 5).
 | **CBS R$** (linha 2) | Valor da Contribuição sobre Bens e Serviços | A CBS em reais por unidade. Da grade. |
 | **IBS %** (linha 1) | Percentual do Imposto sobre Bens e Serviços | A alíquota efetiva do IBS no cenário. Da grade. |
 | **IBS R$** (linha 2) | Valor do Imposto sobre Bens e Serviços | O IBS em reais por unidade. Da grade. |
-| **NET dep.** | Preço líquido depois da reforma | A base de saída depois da reforma, sem a CBS e o IBS. Da grade. |
-| **GROSS dep.** | Preço bruto depois da reforma | O preço novo depois da reforma, com a CBS e o IBS. Da grade. |
+| **NET / dep.** | Preço líquido depois da reforma | A base de saída depois da reforma, sem a CBS e o IBS. Da grade. |
+| **GROSS / dep.** | Preço bruto depois da reforma | O preço novo depois da reforma, com a CBS e o IBS. Da grade. |
 | **Dif %** (linha 1) | Diferença percentual | (Preço depois da reforma − preço antes) ÷ preço antes. Da grade. |
 | **Dif R$** (linha 2) | Diferença em reais | Preço depois da reforma − preço antes. Da grade. |
 | **— (motivo)** | Por que a reforma não foi calculada | Quando a linha não tem cálculo, as colunas da Reforma dão lugar a um motivo curto: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora, Inconsistência. |
@@ -98,9 +104,9 @@ leitura (ver a seção 5).
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| Vendas (Atual e os três meses), P:, Tr:, GMês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
-| Res, Disp, Furo, Avar, Venc | Soma das filiais | Idem: uma vez por filial. |
-| Cob. | Cobertura de estoque do produto | Disp total ÷ GMês total. |
+| Vendas (Atual e os três meses), P.Pend, Tr:, GMês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
+| Res, Disp, Avar, Venc | Soma das filiais | Idem: uma vez por filial. |
+| Cob. e Cob.R | As duas coberturas do produto | Cob. = Σ Disp ÷ Σ GMês; Cob.R = Σ Disp ÷ Σ Ritmo, só das filiais que já têm ritmo ("—" se nenhuma tem). Cada filial uma vez. |
 | Qde e Bonif (Compra) | Soma do que foi negociado | Somam **todas** as linhas, inclusive as #2. |
 
 ## 5. As cores
@@ -119,11 +125,57 @@ leitura (ver a seção 5).
 
 | Onde | Cor | Quando |
 |---|---|---|
-| Cob. | vermelho | menos de 1 mês de estoque (risco de faltar) |
-| Cob. | âmbar | mais de 3 meses, ou "s/giro" (estoque parado) |
+| Cob. e Cob.R | vermelho | menos de 1 mês de estoque (risco de faltar) |
+| Cob. e Cob.R | âmbar | mais de 3 meses, ou "s/giro" (estoque parado). Cada uma com a sua cor. |
 | Fut e Fin | verde / vermelho | abaixo / acima do PV de hoje |
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
 
 **Linhas.** Fio fino entre as colunas. Fio mais grosso entre uma etapa e outra. Fio preto em cima de cada
 produto. Nenhum fio entre as duas linhas da mesma filial.
+
+## 6. Giro e cobertura: as contas e por que são as certas
+
+Explicação pedida pelo Gabriel em 17/12/2026. Vale para a grade e para o papel a partir da implementação da
+spec [2026-12-17-simulador-giro-e-cobertura-design.md](../../superpowers/specs/2026-12-17-simulador-giro-e-cobertura-design.md).
+Exemplo: produto 65118 na filial 7, produção, 17/12/2026 (sp75).
+
+**Venda do mês.** Soma o que saiu na filial no mês, pela data da nota, menos o que o cliente devolveu.
+Vem do data mart da 9815 (`TAB_GER_DM_FAT_PROD`).
+Está correta porque bate unidade por unidade com o `PCMOV`. O `PCEST` jogou 216 unidades de
+setembro em agosto e não descontava a devolução (sp74).
+
+**Disponível (Disp).** Estoque gerencial − reservado − bloqueado: é o que dá para vender hoje. No exemplo,
+11.355.
+Vem do `PCEST`, em tempo real, que é a foto certa do estoque. O reservado já tem dono e o bloqueado não
+sai, então os dois ficam de fora.
+
+**Giro do mês (GMês).** Média da venda líquida dos 3 últimos meses fechados: (Set 876 + Out 1.392 +
+Nov 2.988) ÷ 3 = 1.752.
+O mês atual fica de fora porque ainda está pela metade. Se entrasse, puxaria a média para baixo e faria o
+estoque parecer durar mais.
+
+**Cobertura (Cob.).** Disp ÷ GMês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
+11.355 ÷ 1.752 = **6,5 meses**.
+É a medida estável, que não oscila com um dia bom ou ruim. Com a fonte antiga, o mesmo produto mostrava 6,7.
+
+**Ritmo do mês.** Venda do mês até ontem ÷ dias úteis já passados × dias úteis do mês, contando os dias
+úteis da `PCDIASUTEIS` (o mesmo calendário da 9815). 1.524 ÷ 12 × 21 = 2.667 por mês.
+Conta dias úteis, não corridos, para o fim de semana não derrubar a projeção. Só aparece a partir do 5º
+dia útil, para dois dias bons no começo do mês não dispararem a conta.
+
+**Cobertura no ritmo (Cob. ritmo na grade, Cob.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
+vendendo como está. 11.355 ÷ 2.667 = **4,3 meses**.
+Mostra o "agora" que a média esconde. Aqui, o produto vende acima da média, e o estoque acaba antes do que
+a Cob. sugere.
+
+**Linha TOTAL do produto.** Soma os Disp, soma os GMês (ou os ritmos) das filiais, e só então divide.
+Não é a média das coberturas, para uma filial pequena com 30 meses não distorcer o total. Cada filial conta
+uma vez, mesmo com duas tributações (#2).
+
+**Por que, no conjunto, é o jeito certo.**
+- As vendas são as mesmas da 9815 e do movimento real, conferidas em produção pela sp74.
+- O estoque é o de agora.
+- As duas coberturas respondem as duas perguntas do comprador: quanto o estoque dura no normal e quanto
+  dura no ritmo atual.
+

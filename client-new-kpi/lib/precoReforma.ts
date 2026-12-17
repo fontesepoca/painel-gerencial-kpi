@@ -52,6 +52,19 @@ export const CST_IBS_CBS: Readonly<Record<string, { geraCredito: boolean; tribut
 
 const CST_PADRAO = { geraCredito: true, tributaSaida: true } as const;
 
+/**
+ * O hover do ICMS sobre a CBS quando o CST não tributa a saída (decisão do Gabriel, 17/12/2026):
+ * sem CBS cobrada do comprador, a CBS não entra na base do ICMS nem do ST (Φ = 0).
+ */
+export function dicaSemCbsNaBase(cst: string | null): string {
+  return (
+    `CST ${cst ?? "—"}: a venda sai sem CBS cobrada do comprador, então a CBS não entra na base do ICMS nem do ST, e o preço fica igual ao sem a lei MG. ` +
+    "Decisão do Gabriel, 17/12/2026: a SEF/MG (Consulta nº 020/2026) põe a CBS na base porque ela passa a ser cobrada do adquirente; " +
+    "sem cobrança nem destaque não há o que somar, e nenhuma norma manda usar uma alíquota cheia fictícia. " +
+    "Não há norma escrita para o caso isento ou imune (a NT 2025.002 não trata da base do ICMS)."
+  );
+}
+
 /** A regra do CST de IBS/CBS (gera crédito? tributa a saída?), para quem precisa MOSTRAR a regra
  *  usada na conta (o quadro do produto, 30/11/2026). Busca só nas chaves próprias da tabela. */
 export function regraDoCst(cst: string | null): { geraCredito: boolean; tributaSaida: boolean } {
@@ -74,6 +87,11 @@ export interface EntradaReforma {
   cenario: ParametrosDoCenario;
   /** % de crédito do fornecedor do Simples (20 = 20%), um valor só para os 5 cenários. */
   creditoSimples: number;
+  /**
+   * A flag "ICMS sobre a CBS (lei MG)" JÁ resolvida: ligada pelo comprador E valendo no cenário
+   * (`icmsSobreCbsVale`). Ausente (testes antigos) conta como desligada (spec 2026-12-17-simulador-icms-sobre-cbs).
+   */
+  icmsSobreCbs?: boolean;
 }
 
 /**
@@ -132,12 +150,32 @@ export interface ResultadoReforma {
   ibs: number | null;
   /** (AR), 6 casas (era 3 até 01/12/2026). */
   precoNovo: number | null;
+  /**
+   * A flag do ICMS sobre a CBS valeu nesta conta (spec 2026-12-17). Com ela, o {@link precoBase} é
+   * o valor do produto na nota (vProd) do modo 2 do memorial, e o {@link baseSaida} é o AK.
+   */
+  icmsSobreCbs: boolean;
+  /** D = 1 − (M ÷ (1 − T)) × (1 + T × Φ); sem a flag, o índice ÷ (1 − T). Nulo sem alíquota. */
+  denominador: number | null;
+  /** Margem base, sem o efeito MG: AD ÷ (1 − M ÷ (1 − T)) − AD. */
+  margemBase: number | null;
+  /** Ajuste SEF/MG da margem: AD ÷ D − AD ÷ (1 − M ÷ (1 − T)); zero sem a flag. */
+  ajusteMg: number | null;
+  /** Base do ICMS próprio: AK × (1 + Φ) ÷ (1 − T). */
+  baseIcms: number | null;
+  /** ICMS próprio de saída: base do ICMS × ICMS% × fator. */
+  icmsSaida: number | null;
+  /** PIS + COFINS de saída: base do ICMS × (PIS + COFINS)% × ativo. */
+  pisCofinsSaida: number | null;
+  /** O ST do preço novo: ST × fator ICMS/ST × (1 + Φ). */
+  stAjustado: number | null;
   /** D12: regime nulo (ou fora de S/N), calculado como Regime Regular — a linha avisa. */
   regimeNaoInformado: boolean;
   /** Há qtd. bonificada mas não a comprada: sem rateio, e o quadro pede a comprada. */
   faltaQtdComprada: boolean;
   /**
    * Por que o preço novo é nulo, quando há alíquota: "indice" = impostos + margem ≥ 100%;
+   * "indiceMg" = o índice de hoje é > 0, mas com o ICMS sobre a CBS o denominador D ficou ≤ 0;
    * "semCusto" = custo líquido ≤ 0 SEM verba — o produto não tem custo de compra (sem última compra
    * e nada digitado; 04/12/2026). A verba que passa do custo NÃO tira o preço desde 04/12/2026: vai
    * ao piso de R$ 0,01, com o aviso `verbaPassaDoCusto`; "baseVerba" = há verba % e nenhuma base
@@ -147,8 +185,14 @@ export interface ResultadoReforma {
   semPrecoPor: MotivoSemPreco | null;
 }
 
+/** O que o papel (termo e relatório) diz sobre a conta usada (spec 2026-12-17). */
+export const TEXTO_ICMS_SOBRE_CBS = {
+  com: "Com ICMS sobre a CBS (lei MG)",
+  sem: "Sem ICMS sobre a CBS",
+} as const;
+
 /** Por que não há preço novo. */
-export type MotivoSemPreco = "indice" | "semCusto" | "baseVerba";
+export type MotivoSemPreco = "indice" | "indiceMg" | "semCusto" | "baseVerba";
 
 /** O texto de cada motivo de não haver preço novo (grade e quadro usam o mesmo). */
 /**
@@ -160,6 +204,8 @@ export const AVISO_VERBA_PASSA_DO_CUSTO =
 
 export const MOTIVO_SEM_PRECO: Readonly<Record<MotivoSemPreco, string>> = {
   indice: "impostos + margem ≥ 100% no cenário",
+  // 17/12/2026: o índice de hoje ainda é > 0; quem tira o preço é a CBS na base do ICMS (D ≤ 0).
+  indiceMg: "com o ICMS sobre a CBS, impostos + margem passam de 100% no cenário (baixe a margem ou desmarque a caixinha)",
   semCusto: "sem custo de compra (o produto não tem última compra; digite o custo)",
   baseVerba: "escolha NET ou GROSS para a verba",
 };
@@ -305,6 +351,14 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     cbs: null,
     ibs: null,
     precoNovo: null,
+    icmsSobreCbs: false,
+    denominador: null,
+    margemBase: null,
+    ajusteMg: null,
+    baseIcms: null,
+    icmsSaida: null,
+    pisCofinsSaida: null,
+    stAjustado: null,
   };
   const inicio = {
     rateio: exibir(rateio),
@@ -370,8 +424,30 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const verbaPassaDoCusto = custoLiquidoDaConta.n <= 0n && verba.n > 0n;
   const custoLiquido = verbaPassaDoCusto ? PISO_DO_CUSTO_LIQUIDO : custoLiquidoDaConta;
 
+  // Φ (spec 2026-12-17): a CBS efetiva quando a flag vale e há CBS na nota; senão 0, e a conta
+  // abaixo vira a de hoje. O IBS não entra na base do ICMS (Flag_IBS = 0 em MG).
+  const icmsSobreCbs = e.icmsSobreCbs === true;
+  const phi = icmsSobreCbs && cst.tributaSaida ? aliqCbs : NADA;
+  const tT = pct(tributosSaida);
+  const umMenosT = menos(UM, tT);
+  // r = M ÷ (1 − T); D = 1 − r × (1 + T × Φ). Com 1 − T ≤ 0 o índice já é ≤ 0 (sem preço).
+  const razao = umMenosT.n > 0n ? dividido(pct(deNumero(pc.margem)), umMenosT) : null;
+  const denominador = razao === null ? null : menos(UM, vezes(razao, mais(UM, vezes(tT, phi))));
+
+  // O ST do preço novo: ST × fator ICMS/ST × (1 + Φ) (Consulta SEF/MG nº 020/2026). Não depende do
+  // preço: fica à vista mesmo quando não há preço novo (17/12/2026; era "—").
+  const stAjustado = vezes(vezes(deNumero(e.st), fatorIcmsSt), mais(UM, phi));
+
   const meio = {
     ...inicio,
+    icmsSobreCbs,
+    denominador: denominador === null ? null : exibir(denominador),
+    margemBase: null,
+    ajusteMg: null,
+    baseIcms: null,
+    icmsSaida: null,
+    pisCofinsSaida: null,
+    stAjustado: exibir(stAjustado),
     efetivaCbs: paraNumero(efetivaCbs),
     efetivaIbs: paraNumero(efetivaIbs),
       efetivaIbsUf: paraNumero(efetivaIbsUf),
@@ -388,7 +464,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
 
   // Índice ≤ 0: o preço base em diante é "—", como o preço de hoje. Custo líquido ≤ 0 SEM verba
   // (sem custo de compra) também. Com verba, o piso acima já deixou o custo líquido positivo.
-  if (indice.n <= 0n || custoLiquido.n <= 0n) {
+  if (indice.n <= 0n || denominador === null || denominador.n <= 0n || razao === null || custoLiquido.n <= 0n) {
     return {
       ...meio,
       precoBase: null,
@@ -397,14 +473,23 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
       ibs: null,
       precoNovo: null,
       // Custo líquido ≤ 0 aqui é só SEM verba: falta de custo (04/12/2026).
-      semPrecoPor: indice.n <= 0n ? "indice" : "semCusto",
+      semPrecoPor:
+        indice.n <= 0n || denominador === null ? "indice" : denominador.n <= 0n ? "indiceMg" : "semCusto",
     };
   }
 
-  // (AJ) Preço base: AD ÷ AI, exato.
-  const precoBase = dividido(custoLiquido, indice);
-  // (AK) Base de saída: AJ × (1 − ICMS saída × fator − (PIS + COFINS) × ativo).
-  const baseSaida = vezes(precoBase, menos(UM, pct(tributosSaida)));
+  // (AK) Base de saída: AD ÷ D. Sem a flag (Φ = 0) é o AJ × (1 − T) de sempre, exato.
+  const baseSaida = dividido(custoLiquido, denominador);
+  // Margem base (sem o efeito MG) e o ajuste SEF/MG: AD ÷ I − AD e AK − AD ÷ I, I = 1 − r.
+  const semEfeitoMg = dividido(custoLiquido, menos(UM, razao));
+  const margemBase = menos(semEfeitoMg, custoLiquido);
+  const ajusteMg = menos(baseSaida, semEfeitoMg);
+  // Base do ICMS = AK × (1 + Φ) ÷ (1 − T); ICMS e PIS/COFINS de saída "por dentro", sobre ela.
+  const baseIcms = dividido(vezes(baseSaida, mais(UM, phi)), umMenosT);
+  const icmsSaida = vezes(baseIcms, pct(vezes(deNumero(pc.percIcmsSaid), fatorIcmsSt)));
+  const pisCofinsSaida = vezes(baseIcms, pct(vezes(mais(deNumero(pc.perPis), deNumero(pc.perCofins)), pisCofinsAtivo)));
+  // (AJ) Preço base = o valor do produto (vProd): AK + ICMS + PIS/COFINS. Sem a flag, AD ÷ AI.
+  const precoBase = mais(mais(baseSaida, icmsSaida), pisCofinsSaida);
 
   // (AM) e (AO) CBS e IBS por fora: AK × efetiva, se o CST tributa a saída; 4 casas (07/12/2026).
   const cbs = cst.tributaSaida ? arredondarFracao(vezes(baseSaida, aliqCbs), CASAS_CBS_IBS) : arredondar(ZERO, CASAS_CBS_IBS);
@@ -412,7 +497,7 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
 
   // (AR) Preço novo: AJ (exato) + AM + AO + ST × fator ICMS/ST; 6 casas (era 3 até 01/12/2026).
   const precoNovo = arredondarFracao(
-    mais(mais(mais(precoBase, fr(cbs)), fr(ibs)), vezes(deNumero(e.st), fatorIcmsSt)),
+    mais(mais(mais(precoBase, fr(cbs)), fr(ibs)), stAjustado),
     CASAS_DO_CALCULO,
   );
 
@@ -423,6 +508,12 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     cbs: paraNumero(cbs),
     ibs: paraNumero(ibs),
     precoNovo: paraNumero(precoNovo),
+    margemBase: exibir(margemBase),
+    ajusteMg: exibir(ajusteMg),
+    baseIcms: exibir(baseIcms),
+    icmsSaida: exibir(icmsSaida),
+    pisCofinsSaida: exibir(pisCofinsSaida),
+    stAjustado: exibir(stAjustado),
     semPrecoPor: null,
   };
 }

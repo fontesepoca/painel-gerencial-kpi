@@ -53,6 +53,18 @@ eq(somarFiliais([filial({ estoqueDisponivel: -5 }), filial({ estoqueDisponivel: 
   "disponível negativo soma como número (a tela pinta de vermelho)");
 eq(somarFiliais([filial({ qtdComprada: 0 }), filial({})]).qtdComprada, 0, "zero digitado é zero, não branco");
 
+// ── 3b. Linha "#2" (mesma filial, outra tributação; revisão final de 17/12/2026) ──
+// O estoque e as vendas são da FILIAL: contam uma vez. A compra é da LINHA: soma todas.
+const d2 = somarFiliais([
+  { ...filial({ qtEstGer: 100, estoqueDisponivel: 90, qtVendMes1: 30, qtdComprada: 10 }), codFilial: "7" },
+  { ...filial({ qtEstGer: 100, estoqueDisponivel: 90, qtVendMes1: 30, qtdComprada: 5 }), codFilial: "7" },
+  { ...filial({ qtEstGer: 150, estoqueDisponivel: 150, qtVendMes1: 20, qtdComprada: 1 }), codFilial: "27" },
+]);
+eq(d2.qtEstGer, 250, "#2: o estoque da filial 7 conta uma vez");
+eq(d2.estoqueDisponivel, 240, "#2: o disponível da filial 7 conta uma vez");
+eq(d2.qtVendMes1, 50, "#2: a venda da filial 7 conta uma vez");
+eq(d2.qtdComprada, 16, "#2: a compra soma as três linhas");
+
 // ── 4. A quantidade NA TELA: a travada pelos totais vence a digitada ──
 eq(quantidadeNaTela(12, undefined), 12, "sem trava: a digitada");
 eq(quantidadeNaTela(12, { valor: 40, dica: "" }), 40, "com trava: o valor travado (o que a célula mostra)");
@@ -63,6 +75,24 @@ eq(quantidadeNaTela(null, undefined), null, "sem nada: nulo");
 const entrada = [filial({ qtEstGer: 1 }), filial({ qtEstGer: 2 })];
 somarFiliais(entrada);
 eq(entrada[0].qtEstGer, 1, "as filiais de entrada não mudam");
+
+// ── O GMês e as duas coberturas no TOTAL (spec 2026-12-17-simulador-giro-e-cobertura) ──
+// Cada FILIAL conta uma vez: a linha "#2" (mesma filial, outra tributação) repete o estoque e as vendas.
+const ok = (c, d, x = "") => eq(Boolean(c), true, d + (x ? ` (${x})` : ""));
+const tot = await import("@/lib/totalDoProduto.ts");
+ok(typeof tot.coberturaDoProduto === "function", "totalDoProduto exporta coberturaDoProduto");
+if (typeof tot.coberturaDoProduto === "function") {
+  const f7 = { codFilial: "7", disp: 11355, m1: 2988, m2: 1392, m3: 876, vendaAteOntem: 1524, diasPassados: 12, diasDoMes: 21 };
+  const f7b = { ...f7 }; // a #2 da filial 7
+  const f27 = { codFilial: "27", disp: 30, m1: 1, m2: 1, m3: 1, vendaAteOntem: 0, diasPassados: 2, diasDoMes: 21 };
+  const c = tot.coberturaDoProduto([f7, f7b, f27]);
+  eq(c.giroMes, 1753, "GMês do total = 1.752 + 1 (a #2 não conta de novo)");
+  ok(Math.abs(c.cobertura - 11385 / 1753) < 1e-9, "Cob do total = Σ Disp ÷ Σ GMês, a #2 uma vez", String(c.cobertura));
+  ok(Math.abs(c.coberturaRitmo - 11355 / (1524 / 12 * 21)) < 1e-9,
+    "Cob ritmo do total: só a filial 7 tem ritmo (a 27 está cedo), contada uma vez", String(c.coberturaRitmo));
+  const so27 = tot.coberturaDoProduto([f27]);
+  eq(so27.coberturaRitmo, null, "nenhuma filial com ritmo: sem cobertura no ritmo");
+}
 
 console.log(`sp33: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

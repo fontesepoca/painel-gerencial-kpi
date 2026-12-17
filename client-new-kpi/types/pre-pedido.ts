@@ -17,11 +17,23 @@ export interface ItemDoPrePedido {
   esperado: { custo: number; net: number; stEntrada: number; vlIpi: number };
 }
 
+/** O plano de pagamento de uma filial (prazo por filial, spec 2026-12-16). Espelha `PrazoDaFilialDto`. */
+export interface PrazoDaFilial {
+  codFilial: string;
+  codPlPag: number;
+}
+
+/** O plano de uma filial, lido da TAB_PRE_PEDIDO_PRAZO. `descricao` como a `prazo` da lista ("… dias"); "" fora da PCPARCELASC. */
+export interface PrazoDaFilialLido extends PrazoDaFilial {
+  descricao: string;
+}
+
 export interface PedidoDeGravacao {
   /** O id da base do carrinho: a API recusa se a sessão estiver em outra (trocada em outra aba). */
   base: string;
   codFornec: number;
-  codPlPag: number;
+  /** Um plano por filial dos itens (16/12/2026); a API põe no cabeçalho o da menor filial (P3). */
+  prazos: PrazoDaFilial[];
   /** OBS1..OBS3, até 100 caracteres cada; vazia vira nula na API. */
   obs: string[];
   itens: ItemDoPrePedido[];
@@ -84,6 +96,8 @@ export interface LinhaDaLista {
   cancelado: FuncionarioEData | null;
   liberado: FuncionarioEData | null;
   obs: string[];
+  /** Os planos por filial; vazio no pré-pedido sem linhas na TAB_PRE_PEDIDO_PRAZO: vale o `codPlPag` (P5). */
+  prazos: PrazoDaFilialLido[];
 }
 
 /** A página da lista, como o `PagedResult` da API. */
@@ -142,10 +156,58 @@ export interface PrePedidoCompleto {
   itens: ItemDaLista[];
   /** D6, D17, D18, calculados pela API; vazio = pode alterar. */
   impedimentosDeAlterar: string[];
+  /** Os planos por filial; vazio = todas no `codPlPag` (P5). */
+  prazos: PrazoDaFilialLido[];
 }
 
 /** A resposta do cancelamento (etapa 4, spec 7.2). */
 export interface RespostaDoCancelamento {
   codPrePedido: number;
   posicao: "C";
+}
+
+// ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido). Espelham os DTOs da rota
+// `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. ──
+
+/** Um item da folha. `pesoBruto` e `volume` já multiplicados pela quantidade, como no tracer da 9815. */
+export interface ItemDaImpressao {
+  nroItem: number;
+  codProd: number;
+  descricao: string | null;
+  codFilial: string;
+  razaoFilial: string | null;
+  cnpjFilial: string | null;
+  codFornec: number | null;
+  fornecedor: string | null;
+  qtPedida: number;
+  prNet: number;
+  prCompra: number;
+  pesoBruto: number;
+  volume: number;
+  bnfDin: number;
+  bnfMerc: number;
+  prFinal: number;
+}
+
+/** Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML. */
+export interface ContatoDaFilial {
+  codFilial: string;
+  fantasia: string | null;
+  contato: string | null;
+  emailAgendamento: string | null;
+  emailXml: string | null;
+}
+
+/** Tudo o que a folha precisa. `comprador`, `prazo` e `fornecedorDoCabecalho` já vêm prontos para mostrar. */
+export interface ImpressaoDoPrePedido {
+  codPrePedido: number;
+  posicao: string;
+  dtLanc: string | null;
+  comprador: string;
+  fornecedorDoCabecalho: string;
+  prazo: string;
+  obs: string[];
+  prazos: PrazoDaFilialLido[];
+  itens: ItemDaImpressao[];
+  contatos: ContatoDaFilial[];
 }

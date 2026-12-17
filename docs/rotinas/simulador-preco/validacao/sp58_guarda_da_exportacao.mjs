@@ -124,7 +124,8 @@ function metodo(nome) {
   // 3a. Escrita no arquivo inteiro: lista fechada, sem DELETE, sem DDL.
   const sqls = [...queries.matchAll(/public const string (\w+) = """([\s\S]*?)"""/g)]
     .map((m) => ({ nome: m[1], sql: m[2].replace(/--[^\n]*/g, "") }));
-  const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM", "PCSUGESTAOCOMPRAC", "PCSUGESTAOCOMPRAI"]);
+  // TAB_PRE_PEDIDO_PRAZO: o prazo por filial (16/12/2026), só INSERT — a sp70 guarda o P9.
+  const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM", "TAB_PRE_PEDIDO_PRAZO", "PCSUGESTAOCOMPRAC", "PCSUGESTAOCOMPRAI"]);
   for (const { nome, sql } of sqls) {
     for (const m of sql.matchAll(/\b(INSERT\s+INTO|UPDATE|MERGE\s+INTO)\s+([A-Z0-9_$.]+)/gi)) {
       ok(PERMITIDAS.has(m[2].toUpperCase()), `${nome}: escrita só nas tabelas permitidas`, `${m[1]} ${m[2]}`);

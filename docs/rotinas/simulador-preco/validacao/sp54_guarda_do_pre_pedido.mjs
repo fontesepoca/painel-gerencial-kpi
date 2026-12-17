@@ -48,7 +48,7 @@ const csEtapa2 = cs.split("// ── Etapa 3")[0];
 ok(csEtapa2.length < cs.length, "o PrePedidoQueries.cs separa a etapa 3 com o marcador (o sp58 guarda o resto)");
 const sqls = [...csEtapa2.matchAll(/"""([\s\S]*?)"""/g)].map((m) => m[1].replace(/--[^\n]*/g, ""));
 ok(sqls.length > 0, "há SQL no PrePedidoQueries.cs");
-const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM"]);
+const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM", "TAB_PRE_PEDIDO_PRAZO"]); // PRAZO: 16/12/2026
 for (const sql of sqls) {
   for (const m of sql.matchAll(/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO)\s+([A-Z0-9_$.]+)/gi)) {
     ok(PERMITIDAS.has(m[2].toUpperCase()), `escrita só nas TAB_PRE_PEDIDO_*`, `${m[1]} ${m[2]}`);
@@ -86,9 +86,9 @@ ok(!/\bPC[A-Z0-9_]*\b/i.test(sqls.join("\n").replace(/\b(FROM|JOIN)\s+PC[A-Z0-9_
   ok(/catch[\s\S]*?Desfazer\(transacao/.test(gravar), "Rollback no catch");
   ok(/OracleException[\s\S]{0,80}Number == ChaveDuplicada/.test(gravar) && /ChaveDuplicada = 1;/.test(repo), "trata o ORA-00001");
   ok(/MaxTentativas = 3;/.test(repo) && /tentativa < MaxTentativas/.test(gravar), "no máximo 3 tentativas");
-  const inserts = [...gravar.matchAll(/PrePedidoQueries\.Inserir(Cabecalho|Item)/g)].length;
+  const inserts = [...gravar.matchAll(/PrePedidoQueries\.Inserir(Cabecalho|Item|Prazo)/g)].length;
   const conferidos = [...gravar.matchAll(/!= 1\)/g)].length;
-  ok(inserts === 2 && conferidos >= 2, "cada INSERT confere 1 linha gravada", `${inserts} inserts, ${conferidos} conferências`);
+  ok(inserts === 3 && conferidos >= 3, "cada INSERT confere 1 linha gravada", `${inserts} inserts, ${conferidos} conferências`);
   ok(/PrePedidoQueries\.ChamarStp/.test(gravar) && /PrePedidoQueries\.PosicaoDoCabecalho/.test(gravar), "chama a STP e relê a POSICAO");
   ok(/ConnectionString/.test(repo) === false, "o repositório não toca a string de conexão");
 

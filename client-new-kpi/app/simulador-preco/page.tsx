@@ -25,6 +25,8 @@ import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
 import { RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
 import { QuadroDoRelatorio } from "@/components/simulador-preco/relatorio/QuadroDoRelatorio";
 import { RelatorioPreCompra } from "@/components/simulador-preco/relatorio/RelatorioPreCompra";
+import type { CenarioNoPapel } from "@/components/simulador-preco/relatorio/CabecalhoDoRelatorio";
+import { TEXTO_ICMS_SOBRE_CBS } from "@/lib/precoReforma";
 import { TEXTO_DO_SELO } from "@/components/simulador-preco/SeloDoCenario";
 import { useRelatorioPreCompra } from "@/hooks/useRelatorioPreCompra";
 import {
@@ -54,10 +56,9 @@ import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
-import { chaveDaConsulta, useSimulacaoGuardada, type SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
-import { CENARIOS } from "@/lib/cenariosReforma";
+import { CENARIOS, icmsSobreCbsValeNoCenario } from "@/lib/cenariosReforma";
 import { MENSAGEM_INDISPONIVEL, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { QuadroDeCenarios } from "@/components/simulador-preco/QuadroDeCenarios";
 import { useValorComAtraso } from "@/hooks/useValorComAtraso";
@@ -82,13 +83,12 @@ import {
   type TotaisPorConsulta,
   achatarNaTela,
   ajustesDasConsultas,
+  apagarSimulacoesAntigas,
+  chaveDaConsulta,
   chaveNaTela,
   consultaDaLinha,
   lerChaveNaTela,
   contarPendencias,
-  contarPendenciasDeNovos,
-  limparSimulacao,
-  salvarRascunhos,
   trocarAjuste,
 } from "@/lib/rascunhoSimulacao";
 import { pedirAvisoDeSaida } from "@/lib/avisoDeSaida";
@@ -113,10 +113,10 @@ import type {
  *
  * O fluxo: a pessoa escolhe a filial e (se quiser) fornecedores, consulta uma vez, e a
  * partir daí só digita — na célula de preço ou no quadro do produto. Nenhuma tecla volta ao banco
- * (D1). A simulação (só os ajustes) vai ao localStorage (D22, revista em 23/11/2026 — spec
- * 2026-11-23-simulador-salvar-limpar): as edições dos produtos da consulta ficam num rascunho
- * na memória da aba e só são guardadas no "Salvar simulação" — e, desde 24/11/2026, os
- * produtos novos também. "Limpar simulações" apaga, com confirmação, o que a pessoa marcar.
+ * (D1). A simulação (só os ajustes) fica num rascunho na memória da aba: desde 17/12/2026 nada
+ * vai ao navegador (spec 2026-12-17-simulador-sem-salvar-simulacao, que tirou o botão de salvar).
+ * Para guardar, a pessoa passa ao modo Compra e põe no carrinho. O F5 perde o rascunho, com o aviso
+ * antes; "Descartar edições" o apaga, com confirmação.
  *
  * <b>O dado fica no back-end</b> (orientação do Dev, spec de 24/11/2026): cada página é uma
  * consulta ao Oracle que traz só as suas 100 linhas, já filtradas (busca, classes, "só
@@ -160,10 +160,12 @@ const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
 /** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
 const SEM_REGIOES: readonly RegiaoDaFilial[] = [];
 
-/** Na alteração do pré-pedido (D15), a simulação salva não é carregada nem gravada. */
-const SEM_SIMULACAO: SimulacaoGuardada = { consultas: {}, novos: [] };
-const NAO_GRAVA = () => {};
-const MOTIVO_SEM_SALVAR = "Na alteração, nada é salvo no navegador: grave a alteração ou desista";
+/**
+ * O rascunho é comparado com o nada para o aviso ao sair: desde 17/12/2026 não existe simulação
+ * salva (spec 2026-12-17-simulador-sem-salvar-simulacao). Constantes, para os `useMemo` não mudarem.
+ */
+const NADA: Record<string, never> = {};
+const SEM_NOVOS: ProdutoNovo[] = [];
 
 export default function SimuladorPrecoPage() {
   // useSearchParams (o `?alterar=` da etapa 4) pede um Suspense em volta.
@@ -215,11 +217,11 @@ function Simulador() {
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [expandida]);
   const [quadro, setQuadro] = useState<Quadro>(null);
-  /** As edições da tabela ainda não salvas, por consulta (spec salvar-limpar). Somem no F5. */
+  /** As edições da tabela, por consulta: só na memória da aba, somem no F5. */
   const [rascunhos, setRascunhos] = useState<AjustesPorConsulta>({});
   /**
-   * Os totais da negociação ainda não salvos, por consulta e família de fornecedor (spec
-   * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só o Salvar os guarda.
+   * Os totais da negociação, por consulta e família de fornecedor (spec
+   * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só na memória da aba.
    */
   const [rascunhoTotais, setRascunhoTotais] = useState<TotaisPorConsulta>({});
   const [limpando, setLimpando] = useState(false);
@@ -245,9 +247,11 @@ function Simulador() {
   /** O aviso depois de gravar a alteração: fica até a pessoa fechar. */
   const [avisoDaAlteracao, setAvisoDaAlteracao] = useState<{ texto: string; link: string } | null>(null);
 
-  const guardada = useSimulacaoGuardada(usuario?.base.id ?? null, usuario?.matricula ?? null);
-  const simulacao = modoAlteracao ? SEM_SIMULACAO : guardada.simulacao;
-  const alterar = modoAlteracao ? NAO_GRAVA : guardada.alterar;
+  // As simulações que o botão de salvar gravou no navegador até 17/12/2026 não servem a mais
+  // ninguém: saem ao abrir a tela (Gabriel, 17/12/2026). O carrinho fica.
+  useEffect(() => {
+    apagarSimulacoesAntigas();
+  }, []);
   // O carrinho da pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo): no navegador, por base e matrícula.
   // Na alteração, o carrinho dela, em memória.
   const carrinhoNormal = useCarrinho(usuario?.base.id ?? null, usuario?.matricula ?? null);
@@ -260,7 +264,7 @@ function Simulador() {
    * O MODO (spec 2026-12-03-simulador-modo-compra-design): todo acesso começa em COMPRA (Gabriel,
    * 14/12/2026; antes começava em Simulação). O modo continua não lembrado.
    * UMA EDIÇÃO SÓ (Gabriel, 04/12/2026: "sincronize as edições da simulação com o modo compra"): os
-   * dois modos mostram e mudam as MESMAS edições — o salvo e o rascunho —, e o Salvar grava nos dois.
+   * dois modos mostram e mudam as MESMAS edições (o rascunho, desde 17/12/2026 sem o Salvar).
    * Antes a Compra abria limpa, com edições só dela, e trazia a simulação pelo "Importar simulação".
    * O que o modo muda: na Compra, o carrinho e sem produtos novos; na Simulação, os produtos novos.
    */
@@ -396,14 +400,14 @@ function Simulador() {
   /** As edições de cada consulta da tela, e todas juntas pela chave na tela (`7|90@49555|10`). */
   // As mesmas nos dois modos (04/12/2026).
   const ajustesPorConsulta = useMemo(
-    () => ajustesDasConsultas(simulacao.consultas, rascunhos, consultasDaTela),
-    [simulacao.consultas, rascunhos, consultasDaTela],
+    () => ajustesDasConsultas(rascunhos, consultasDaTela),
+    [rascunhos, consultasDaTela],
   );
   const ajustes = useMemo(() => achatarNaTela(ajustesPorConsulta), [ajustesPorConsulta]);
 
   /**
-   * Troca o ajuste de uma linha da consulta atual — NO RASCUNHO, na memória da aba. Só o
-   * "Salvar simulação" leva ao navegador. `undefined` apaga: a linha volta ao SQL.
+   * Troca o ajuste de uma linha da consulta atual — no rascunho, só na memória da aba (o F5 o perde,
+   * com o aviso antes). `undefined` apaga: a linha volta ao SQL.
    */
   const ajustar = useCallback(
     (chave: string, mudar: (atual: AjusteDaLinha | undefined) => AjusteDaLinha | undefined) => {
@@ -411,22 +415,20 @@ function Simulador() {
       const alvo = lerChaveNaTela(chave);
       if (!alvo) return;
       setRascunhos((r) => {
-        // O rascunho nasce do que estava salvo: a primeira edição parte do que a pessoa já via.
-        const daConsulta = r[alvo.consulta] ?? simulacao.consultas[alvo.consulta] ?? {};
+        const daConsulta = r[alvo.consulta] ?? {};
         return { ...r, [alvo.consulta]: trocarAjuste(daConsulta, alvo.linha, mudar(daConsulta[alvo.linha])) };
       });
     },
-    [simulacao.consultas],
+    [],
   );
 
   /**
-   * Os totais da negociação de cada consulta (rascunho ou salvo), por família. Por FILIAL: a
-   * mesma família em duas filiais não se soma (spec das várias filiais).
+   * Os totais da negociação de cada consulta (o rascunho), por família. Por FILIAL: a mesma família
+   * em duas filiais não se soma (spec das várias filiais).
    */
-  const totaisSalvos = simulacao.totais;
   const totaisPorConsulta = useMemo(
-    () => ajustesDasConsultas(totaisSalvos ?? {}, rascunhoTotais, consultasDaTela),
-    [totaisSalvos, rascunhoTotais, consultasDaTela],
+    () => ajustesDasConsultas(rascunhoTotais, consultasDaTela),
+    [rascunhoTotais, consultasDaTela],
   );
 
   /** Os campos da Reforma que valem em cada linha: os digitados com a parte dos totais por cima. */
@@ -444,19 +446,18 @@ function Simulador() {
   const ajustarTotais = useCallback(
     (consulta: string, familia: number, novo: TotaisDaFamilia) => {
       setRascunhoTotais((r) => {
-        const daConsulta = r[consulta] ?? totaisSalvos?.[consulta] ?? {};
+        const daConsulta = r[consulta] ?? {};
         return { ...r, [consulta]: trocarTotais(daConsulta, familia, novo) };
       });
     },
-    [totaisSalvos],
+    [],
   );
 
   /**
-   * Os produtos novos em rascunho (Gabriel, 24/11/2026): como as edições da tabela, só vão ao
-   * navegador no "Salvar simulação". `null` = sem rascunho, valem os salvos.
+   * Os produtos novos, no rascunho como as edições da tabela (24/11/2026). Desde 17/12/2026 somem no
+   * F5 (Gabriel): não entram no carrinho, e nada da simulação vai ao navegador.
    */
-  const [novosRascunho, setNovosRascunho] = useState<ProdutoNovo[] | null>(null);
-  const novosNaTela = novosRascunho ?? simulacao.novos;
+  const [novosNaTela, setNovosNaTela] = useState<ProdutoNovo[]>(SEM_NOVOS);
 
   // A alteração entra e sai da tela DURANTE o render (o padrão do React para "derivar de uma mudança",
   // como a página da busca): num efeito, a grade chegaria a consultar com os filtros de antes.
@@ -470,7 +471,7 @@ function Simulador() {
     setAplicado(null);
     setRascunhos({});
     setRascunhoTotais({});
-    setNovosRascunho(null);
+    setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setForaDeLinha(false);
     setQuadro(null);
@@ -488,10 +489,10 @@ function Simulador() {
       numRegiao: null,
     });
     setAplicado({ filiais: doPre, fornecedores: [p.codFornec], numRegiao: null });
-    // D15: as qtd. gravadas entram na grade como qtd. negociada; nada da simulação salva.
+    // D15: as qtd. gravadas entram na grade como qtd. negociada; o rascunho de antes sai.
     setRascunhos(alteracao.ajustesIniciais);
     setRascunhoTotais({});
-    setNovosRascunho(null);
+    setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setClasses(CLASSES);
     setForaDeLinha(true);
@@ -537,32 +538,18 @@ function Simulador() {
 
   const pendencias = useMemo(
     () =>
-      contarPendencias(simulacao.consultas, rascunhos) +
-      contarPendencias(totaisSalvos ?? {}, rascunhoTotais) +
-      contarPendenciasDeNovos(simulacao.novos, novosRascunho),
-    [simulacao.consultas, simulacao.novos, totaisSalvos, rascunhos, rascunhoTotais, novosRascunho],
+      contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + novosNaTela.length,
+    [rascunhos, rascunhoTotais, novosNaTela],
   );
 
-  const salvar = useCallback(() => {
-    alterar((s) => ({
-      consultas: salvarRascunhos(s.consultas, rascunhos),
-      novos: novosRascunho ?? s.novos,
-      totais: salvarRascunhos(s.totais ?? {}, rascunhoTotais),
-    }));
-    setRascunhos({});
-    setRascunhoTotais({});
-    setNovosRascunho(null);
-  }, [alterar, rascunhos, rascunhoTotais, novosRascunho]);
-
-  /** Troca a lista de produtos novos — no rascunho, partindo do salvo na primeira mudança. */
+  /** Troca a lista de produtos novos, no rascunho. */
   const mudarNovos = useCallback(
-    (mudar: (atual: ProdutoNovo[]) => ProdutoNovo[]) =>
-      setNovosRascunho((r) => mudar(r ?? simulacao.novos)),
-    [simulacao.novos],
+    (mudar: (atual: ProdutoNovo[]) => ProdutoNovo[]) => setNovosNaTela((r) => mudar(r)),
+    [],
   );
 
-  // Com alteração não salva, recarregar ou fechar a aba pergunta antes (o texto é do navegador).
-  // Na alteração do pré-pedido, quem pergunta é o efeito dela (D12): nada aqui é salvo.
+  // Com edição na simulação, recarregar ou fechar a aba pergunta antes (o texto é do navegador):
+  // o rascunho só vive na aba. Na alteração do pré-pedido, quem pergunta é o efeito dela (D12).
   useEffect(() => {
     if (pendencias === 0 || modoAlteracao) return;
     // Ir a outra tela pela barra lateral não recarrega a página (é um `next/link`): o
@@ -574,8 +561,8 @@ function Simulador() {
       if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
       const destino = new URL(link.href, window.location.href);
       if (destino.origin !== window.location.origin || destino.pathname === window.location.pathname) return;
-      const texto = `${pendencias} ${pendencias === 1 ? "alteração não salva" : "alterações não salvas"}`;
-      if (!window.confirm(`Há ${texto} na simulação. Sair sem salvar?`)) {
+      const texto = `${pendencias} ${pendencias === 1 ? "edição na simulação" : "edições na simulação"}`;
+      if (!window.confirm(`Há ${texto}, e ela${pendencias === 1 ? "" : "s"} se perde${pendencias === 1 ? "" : "m"} ao sair. Sair mesmo assim?`)) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -653,13 +640,14 @@ function Simulador() {
             cenario: cenarios.cenario,
             mudancas: cenarios.mudancas,
             creditoSimples: cenarios.creditoSimples,
+            icmsSobreCbs: cenarios.icmsSobreCbs,
             porChave: a.porChave,
             carregando: a.carregando,
             disponivel: a.disponivel,
           },
         ]),
       ),
-    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas],
+    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs, aliquotas],
   );
   /** O contexto sem filial (produtos novos, Parâmetros): o da 1ª filial, ou sem alíquotas. */
   const contextoReforma = useMemo<ContextoReforma>(
@@ -668,11 +656,12 @@ function Simulador() {
         cenario: cenarios.cenario,
         mudancas: cenarios.mudancas,
         creditoSimples: cenarios.creditoSimples,
+        icmsSobreCbs: cenarios.icmsSobreCbs,
         porChave: new Map(),
         carregando: false,
         disponivel: false,
       },
-    [filiaisDaResposta, reformaPorFilial, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples],
+    [filiaisDaResposta, reformaPorFilial, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs],
   );
   // A faixa só quando a rota foi de fato chamada (há combinação completa nas linhas da filial) e
   // falhou: sem combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
@@ -716,9 +705,8 @@ function Simulador() {
   const temConsulta = aplicado !== null && dados !== undefined;
   const totalItens = dados?.totalItens ?? 0;
   const totalPaginas = dados?.totalPaginas ?? 0;
-  const temEdicoes =
-    Object.keys(simulacao.consultas).length > 0 || Object.keys(totaisSalvos ?? {}).length > 0 || pendencias > 0;
-  const temNovos = simulacao.novos.length > 0 || novosNaTela.length > 0;
+  const temEdicoes = contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) > 0;
+  const temNovos = novosNaTela.length > 0;
   const temAlgoParaLimpar = !modoAlteracao && (temEdicoes || temNovos);
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
   // As células da Compra bloqueadas pelos totais da negociação, linha a linha (02/12/2026).
@@ -821,7 +809,7 @@ function Simulador() {
   const [erroDoPapel, setErroDoPapel] = useState<string | null>(null);
   const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<{
     folhas: Folha[];
-    cenario: { rotulo: string; selo: string };
+    cenario: CenarioNoPapel;
     emissao: Date;
     regiao: string;
   } | null>(null);
@@ -886,6 +874,7 @@ function Simulador() {
         cenario: cenarios.cenario,
         mudancas: cenarios.mudancas,
         creditoSimples: cenarios.creditoSimples,
+        icmsSobreCbs: cenarios.icmsSobreCbs,
         porChave: a?.porChave ?? new Map(),
         carregando: false,
         disponivel: a?.disponivel ?? false,
@@ -895,7 +884,15 @@ function Simulador() {
     });
     return {
       folhas: montarFolhas(agruparProdutos(linhasDoPapel), r.fornecedores),
-      cenario: { rotulo: definicaoDoCenario.rotulo, selo: TEXTO_DO_SELO[definicaoDoCenario.natureza] },
+      cenario: {
+        rotulo: definicaoDoCenario.rotulo,
+        selo: TEXTO_DO_SELO[definicaoDoCenario.natureza],
+        // A flag é da tela inteira: vale se ligada E o cenário a aceita (spec 2026-12-17).
+        icms:
+          cenarios.icmsSobreCbs && icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)
+            ? TEXTO_ICMS_SOBRE_CBS.com
+            : TEXTO_ICMS_SOBRE_CBS.sem,
+      },
       emissao: new Date(),
       regiao: regiaoNoPapel(regioesDaConsulta),
     };
@@ -989,6 +986,9 @@ function Simulador() {
             // campo, no cartão que não rola com a tabela: sempre visível (D17).
             cenario={cenarios.cenario}
             onEscolherCenario={cenarios.escolher}
+            icmsSobreCbs={cenarios.icmsSobreCbs}
+            icmsSobreCbsVale={icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)}
+            onIcmsSobreCbs={cenarios.escolherIcmsSobreCbs}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
             fornecedorTravado={
@@ -1015,8 +1015,8 @@ function Simulador() {
             <p className="mx-auto mt-2 max-w-3xl text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
               A região é a do seu vínculo com a filial, como na rotina em operação. Depois, digite o custo
               de compra de qualquer produto, ou clique nele para ajustar também os impostos: custo e preço
-              futuro mudam na hora, sem consultar de novo. Clique em Salvar simulação para guardá-la neste
-              navegador.
+              futuro mudam na hora, sem consultar de novo. A simulação vive só nesta aba: para guardá-la,
+              passe ao modo Compra e ponha os itens no carrinho.
             </p>
           </div>
         )}
@@ -1063,8 +1063,8 @@ function Simulador() {
         {/* O CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado),
             como o da "Visão gerencial" do DRE: o cabeçalho (título, selo inteiro, busca, ações e o
             resumo com a paginação) e a grade num cartão só. A TELA CHEIA leva o cartão inteiro — a
-            busca, o Salvar e a paginação continuam à mão; os filtros da consulta ficam atrás. Sem
-            consulta, aparece com produto novo ou alteração não salva, para o Salvar seguir ao alcance.
+            busca, o Desfazer e a paginação continuam à mão; os filtros da consulta ficam atrás. Sem
+            consulta, aparece com produto novo ou edição na simulação, para o "⋯" seguir ao alcance.
             Os produtos novos vivem DENTRO da tabela, no topo (D26 revista em 23/11/2026). */}
         {/* Com item no carrinho o cartão aparece mesmo sem consulta: o "Ver carrinho" fica à mão (spec pré-compra 5.2). */}
         {(temConsulta || pendencias > 0 || (emCompra ? resumoCarrinho.itens > 0 : temNovos || novos.length > 0)) && (
@@ -1128,8 +1128,6 @@ function Simulador() {
                   temAlgoParaLimpar={temAlgoParaLimpar}
                   onLimpar={() => setLimpando(true)}
                   pendencias={pendencias}
-                  onSalvar={salvar}
-                  motivoSemSalvar={modoAlteracao ? MOTIVO_SEM_SALVAR : undefined}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
                   // IMPRIMIR E PDF: o menu da DRE, sem o Excel. Desde 15/12/2026 abre o quadro do Relatório
@@ -1139,7 +1137,7 @@ function Simulador() {
                     temConsulta ? (
                       <MenuExportar
                         onImprimir={abrirRelatorio}
-                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 4 por folha"
+                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 3 por folha"
                       />
                     ) : undefined
                   }
@@ -1338,6 +1336,7 @@ function Simulador() {
                   numero: numeroAlteracao,
                   codFornec: alteracao.prePedido.codFornec,
                   codPlPag: alteracao.prePedido.codPlPag,
+                  prazos: alteracao.prePedido.prazos,
                   obs: alteracao.prePedido.obs,
                   onQuadroMexido: alteracao.marcarQuadroMexido,
                   onGravada: (r) => {
@@ -1384,7 +1383,7 @@ function Simulador() {
           inicial={novoDoQuadro}
           filiais={filiaisDaResposta}
           onConfirmar={(produto: ProdutoNovo) => {
-            // No rascunho: só o "Salvar simulação" leva ao navegador (24/11/2026).
+            // No rascunho, só na memória da aba (17/12/2026: some no F5).
             mudarNovos((lista) =>
               lista.some((n) => n.id === produto.id)
                 ? lista.map((n) => (n.id === produto.id ? produto : n))
@@ -1413,12 +1412,11 @@ function Simulador() {
           temEdicoes={temEdicoes}
           temNovos={temNovos}
           onLimpar={(o) => {
-            alterar((s) => limparSimulacao(s, o));
             if (o.edicoes) {
               setRascunhos({});
               setRascunhoTotais({});
             }
-            if (o.novos) setNovosRascunho(null);
+            if (o.novos) setNovosNaTela(SEM_NOVOS);
             setQuadro(null);
             setLimpando(false);
           }}

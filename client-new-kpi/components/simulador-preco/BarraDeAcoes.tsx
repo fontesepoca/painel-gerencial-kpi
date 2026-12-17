@@ -10,9 +10,10 @@ import type { Classe } from "@/types/simulador-preco";
 
 /**
  * As ações da simulação (Gabriel, 30/11/2026: "não está tão visual"): o "Giro", o "Só simulados"
- * (liga/desliga, com a contagem dentro), "Desfazer", o menu "⋯" com o "Limpar simulações" — ação
- * que apaga, fora da vista e com a confirmação de sempre —, o selo inteiro do cenário e o "Salvar
- * simulação", o único botão cheio, com o aviso de alterações não salvas ao lado.
+ * (liga/desliga, com a contagem dentro), "Desfazer", o menu "⋯" com o "Descartar edições" — ação
+ * que apaga, fora da vista e com a confirmação de sempre —, o selo inteiro do cenário e o aviso
+ * "N edições na simulação". O botão de salvar no navegador saiu em 17/12/2026 (spec
+ * 2026-12-17-simulador-sem-salvar-simulacao): para guardar, a pessoa põe no carrinho.
  *
  * <b>O CARTÃO DO RESULTADO (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado)</b>:
  * as ações saíram da linha dos filtros e foram para o cabeçalho do cartão da grade
@@ -30,8 +31,8 @@ import type { Classe } from "@/types/simulador-preco";
  * como `components/layout/Icones.tsx`). Cada botão tem a sua dica no `title`, como no DRE.
  *
  * A página só monta as ações depois de uma consulta — ou, sem consulta, com produto novo ou
- * alteração não salva, para o "Salvar simulação" seguir ao alcance —, e então sem o Giro, o "Só
- * simulados" e o selo, que dependem da consulta.
+ * edição na simulação, para o "⋯" seguir ao alcance —, e então sem o Giro, o "Só simulados" e o
+ * selo, que dependem da consulta.
  */
 
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
@@ -64,7 +65,7 @@ const BOTAO_AZUL = cn(
 );
 
 export interface PropsDasAcoes {
-  /** Com consulta na tela. Sem ela, só o "⋯" e o Salvar. */
+  /** Com consulta na tela. Sem ela, só o "⋯" e o aviso de edições. */
   temConsulta: boolean;
   classes: readonly Classe[];
   onClasses: (novas: Classe[]) => void;
@@ -83,10 +84,8 @@ export interface PropsDasAcoes {
   onDesfazerTodas: () => void;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
+  /** Edições na simulação (linhas, totais e produtos novos): só vivem na aba. */
   pendencias: number;
-  onSalvar: () => void;
-  /** Etapa 4: o motivo de o Salvar estar desligado (modo alteração, D15). Ausente = pela pendência. */
-  motivoSemSalvar?: string;
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
   expandida: boolean;
   onAlternarTelaCheia: () => void;
@@ -177,11 +176,11 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
           {p.expandida ? "Voltar ao normal" : "Tela cheia"}
         </button>
       )}
-      {/* O "⋯" com o "Limpar simulações", a ação que apaga, fora da vista (03/12/2026). Nos dois
+      {/* O "⋯" com o "Descartar edições", a ação que apaga, fora da vista (03/12/2026). Nos dois
           modos desde que eles têm uma edição só (04/12/2026). */}
       <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
 
-      {/* DESFAZER, VISÍVEL (Gabriel, 04/12/2026): saiu do "⋯" e fica antes do Salvar (o "Importar
+      {/* DESFAZER, VISÍVEL (Gabriel, 04/12/2026): saiu do "⋯" e fica antes do aviso (o "Importar
           simulação", depois do qual ele ficava, saiu). Só acende com produto simulado. */}
       {p.temConsulta && (
       <button
@@ -203,38 +202,16 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
       {/* O "Ver carrinho" e o "Adicionar selecionados" saíram daqui (Gabriel, 04/12/2026): o "Ver
           carrinho" foi para o rodapé da grade (`RodapeDaSelecao`), à esquerda do adicionar, que ficou só lá. */}
 
-      {/* Salvar, com o aviso logo à esquerda; sem `ml-auto` (Gabriel, 30/11/2026: tudo numa linha
-          à esquerda). Nos dois modos desde 04/12/2026: a Compra edita a mesma simulação. */}
-      <div className="flex items-center gap-2">
-        {/* Sempre montado, vazio sem pendências: o `aria-live` só anuncia se já existir. */}
-        <span aria-live="polite" className="tabular text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)] empty:hidden">
-          {p.pendencias > 0 &&
-            `${p.pendencias} ${p.pendencias === 1 ? "alteração não salva" : "alterações não salvas"}`}
-        </span>
-        <button
-          type="button"
-          onClick={p.onSalvar}
-          disabled={p.pendencias === 0 || p.motivoSemSalvar !== undefined}
-          title={
-            p.motivoSemSalvar ?? (p.pendencias === 0 ? "Nada a salvar" : "Guarda as edições e os produtos novos neste navegador")
-          }
-          className={cn(
-            // Cheio (a única ação que grava), mas na FORMA dos botões do DRE: mesmo canto, altura e texto.
-            BOTAO_FORMA,
-            "relative border-[var(--primary)] bg-[var(--primary)] font-semibold text-white",
-            "enabled:hover:brightness-110",
-          )}
-        >
-          <IconeSalvar className="size-4" />
-          Salvar simulação
-          {p.pendencias > 0 && (
-            <span
-              aria-hidden
-              className="absolute -top-1 -right-1 size-3 rounded-full border-2 border-[var(--surface-1)] bg-[var(--warning)]"
-            />
-          )}
-        </button>
-      </div>
+      {/* O AVISO DE EDIÇÕES, no lugar do botão de salvar (17/12/2026): o rascunho só vive na aba, e o
+          F5 o perde (o navegador pergunta antes). Sempre montado, vazio sem edições: o `aria-live` só
+          anuncia se já existir. */}
+      <span
+        aria-live="polite"
+        title="As edições vivem só nesta aba e se perdem ao recarregar. Para guardar, ponha os itens no carrinho (modo Compra)."
+        className="tabular text-[length:var(--fs-apoio)] font-medium whitespace-nowrap text-[var(--warning)] empty:hidden"
+      >
+        {p.pendencias > 0 && `${p.pendencias} ${p.pendencias === 1 ? "edição na simulação" : "edições na simulação"}`}
+      </span>
     </>
   );
 }
@@ -394,7 +371,7 @@ export function CabecalhoDoResultado({
 const Ponto = () => <span aria-hidden>·</span>;
 
 /**
- * O "⋯": o "Limpar simulações" (o "Desfazer" esteve aqui de 03/12 a 04/12/2026, quando o Gabriel o tirou) — as ações que apagam, fora
+ * O "⋯": o "Descartar edições" (o "Desfazer" esteve aqui de 03/12 a 04/12/2026, quando o Gabriel o tirou) — as ações que apagam, fora
  * da vista, cada uma com a confirmação de sempre. O painel abre ALINHADO À DIREITA do botão
  * (`right-0`): no cabeçalho do cartão do resultado o "⋯" fica perto da borda direita.
  */
@@ -430,7 +407,7 @@ function MenuMais({
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Mais ações"
-        title="Mais ações: limpar as simulações salvas"
+        title="Mais ações: descartar as edições da simulação"
         className={cn(BOTAO_FORMA, aberto ? COR_ABERTA : COR_NEUTRA)}
       >
         <IconeReticencias className="size-4" />
@@ -448,7 +425,7 @@ function MenuMais({
               setAberto(false);
               onLimpar();
             }}
-            title={temAlgoParaLimpar ? "Apaga o que estiver salvo, com confirmação" : "Nada salvo para limpar"}
+            title={temAlgoParaLimpar ? "Apaga as edições e os produtos novos desta aba, com confirmação" : "Nenhuma edição para descartar"}
             className={cn(
               "flex w-full items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--negative)]",
               "hover:bg-[var(--negative-glow)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
@@ -457,9 +434,9 @@ function MenuMais({
           >
             <IconeLixeira className="mt-0.5 size-4 shrink-0" />
             <span className="flex flex-col">
-              <span className="font-medium">Limpar simulações</span>
+              <span className="font-medium">Descartar edições</span>
               <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                Apaga o que estiver salvo, com confirmação
+                Apaga as edições e os produtos novos, com confirmação
               </span>
             </span>
           </button>
@@ -499,13 +476,6 @@ const IconeDesfazer = ({ className }: { className?: string }) => (
   <Traco className={className}>
     <path d="M7 5 3.5 8.5 7 12" />
     <path d="M3.5 8.5H12a4.5 4.5 0 0 1 0 9H8" />
-  </Traco>
-);
-
-const IconeSalvar = ({ className }: { className?: string }) => (
-  <Traco className={className}>
-    <path d="M4 3.5h9.5L16.5 6.5V16a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5Z" />
-    <path d="M6.5 3.5v4h6v-4M6.5 16.5v-5h7v5" />
   </Traco>
 );
 

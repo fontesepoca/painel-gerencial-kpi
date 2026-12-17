@@ -2207,7 +2207,9 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    próprio no `style` (linha simulada) fica com o dela. 
    Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra. Desde 03/12/2026 a
    Compra tem 6 (verba % e base) e, no mesmo dia, 7 (o 🛒 da linha): Compra 15–21, Entrada 22–27,
-   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
+   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31).
+   Desde 17/12/2026 as Vendas têm 7 (GMês, Cob. e Cob. ritmo, 11–17; spec 2026-12-17-simulador-
+   giro-e-cobertura): Compra 18–26, Entrada 27–32, Custo 33–35, Saída 36–41, Preço 42–43, Reforma 44–52. */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2219,30 +2221,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 41) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 32) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 35) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 41) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 41) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 32) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 35) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 41) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2765,6 +2767,223 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   }
 }
 
+/* ── A FOLHA DO PRÉ-PEDIDO (spec 2026-12-17-simulador-imprimir-pre-pedido) ──
+   O desenho da 9815 (foto do 44272): título com faixa, cabeçalho em caixas, barras "Fornec:" e "FIL:"
+   em cinza, tabela de 13 colunas com grupos COMPRA / BONIFIC / FINAL e totais em negrito. Na tela,
+   as cores do tema; no papel, sempre preto no branco (o bloco @media print logo abaixo). */
+.folha-pp-area {
+  padding: 1.25rem;
+}
+.folha-pp {
+  max-width: 290mm;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.folha-pp-titulo {
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+  padding: 0.25rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-3);
+}
+.folha-pp-cabecalho {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0.5rem;
+  align-items: stretch;
+  margin: 0.5rem 0;
+}
+.folha-pp-cabecalho > * {
+  border: 1px solid var(--border-strong);
+  padding: 0.25rem 0.5rem;
+}
+.folha-pp-nro {
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+}
+.folha-pp-partes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.5rem;
+}
+.folha-pp-partes dt {
+  font-weight: 600;
+}
+.folha-pp-prazo,
+.folha-pp-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.folha-pp-total b {
+  font-size: 0.9375rem;
+}
+.folha-pp-cancelado {
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.25rem;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--negative);
+  border: 2px solid var(--negative);
+}
+.folha-pp-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  margin-top: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+}
+.folha-pp-rotulo {
+  font-weight: 700;
+}
+.folha-pp-nome {
+  font-weight: 600;
+  color: var(--negative);
+}
+.folha-pp-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+}
+.folha-pp-tabela th,
+.folha-pp-tabela td {
+  border: 1px solid var(--border-strong);
+  padding: 0.125rem 0.25rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.folha-pp-tabela th {
+  text-align: center;
+  font-weight: 600;
+  background: var(--surface-2);
+}
+.folha-pp-tabela .folha-pp-texto {
+  text-align: left;
+  white-space: normal;
+}
+.folha-pp-grupos th:empty {
+  border-top-color: transparent;
+  border-left-color: transparent;
+  border-right-color: transparent;
+  background: transparent;
+}
+.folha-pp-tabela tfoot td {
+  font-weight: 700;
+  background: var(--surface-2);
+}
+.folha-pp-rotulo-total {
+  text-align: left !important;
+}
+.folha-pp-final {
+  margin-top: 0.375rem;
+}
+.folha-pp-obs,
+.folha-pp-agendamento {
+  margin-top: 0.75rem;
+  break-inside: avoid;
+}
+.folha-pp-obs h2,
+.folha-pp-agendamento h2 {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.folha-pp-agendamento table {
+  border-collapse: collapse;
+  font-size: 0.6875rem;
+}
+.folha-pp-agendamento th,
+.folha-pp-agendamento td {
+  border: 1px solid var(--border-strong);
+  padding: 0.125rem 0.5rem;
+  text-align: left;
+}
+.folha-pp-agendamento th {
+  background: var(--surface-2);
+}
+.folha-pp-tabela tr,
+.folha-pp-barra {
+  break-inside: avoid;
+}
+.folha-pp-barra {
+  break-after: avoid;
+}
+
+@media print {
+  /* Sempre preto no branco, em qualquer tema: a folha vai para o fornecedor. */
+  body:has(.pagina-folha-pp),
+  .pagina-folha-pp {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .folha-pp-area {
+    padding: 0;
+  }
+  .folha-pp {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 8pt;
+  }
+  .folha-pp * {
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .folha-pp .folha-pp-nome,
+  .folha-pp .folha-pp-cancelado {
+    color: #c00000 !important;
+  }
+  .folha-pp-cancelado {
+    border-color: #c00000;
+  }
+  .folha-pp-titulo,
+  .folha-pp-barra {
+    background: #d9d9d9 !important;
+  }
+  .folha-pp-tabela th,
+  .folha-pp-tabela tfoot td,
+  .folha-pp-agendamento th {
+    background: #eeeeee !important;
+  }
+  .folha-pp-tabela,
+  .folha-pp-agendamento table {
+    font-size: 7pt;
+  }
+  .folha-pp-titulo,
+  .folha-pp-cabecalho > *,
+  .folha-pp-barra,
+  .folha-pp-tabela th,
+  .folha-pp-tabela td,
+  .folha-pp-agendamento th,
+  .folha-pp-agendamento td {
+    border-color: #000;
+  }
+  .folha-pp-grupos th:empty {
+    background: transparent !important;
+    border-top-color: transparent;
+    border-left-color: transparent;
+    border-right-color: transparent;
+  }
+}
+
 /* ── A GRADE DO SIMULADOR NO PAPEL (spec 2026-12-07-simulador-impressao-da-grade-design) ──
    As regras gerais da `.tabela-rolagem` no papel (sem rolagem, sem sticky, o cabeçalho repetido a
    cada folha) já valem para a grade; aqui fica só o que é dela. A folha e a fonte vêm do
@@ -2840,7 +3059,7 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* ═══════════════════════════════════════════════════════════════
    O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15-simulador-relatorio-pre-compra)
-   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": 4 produtos por folha A4
+   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": até 3 produtos por folha A4
    deitada, uma linha dupla por filial e o TOTAL. Desenhado num portal no fim do <body>
    (`RelatorioPreCompra`); só vai ao papel com `html.imprimindo-relatorio`, e então vai SÓ ele.
    Nunca aparece na tela. Sempre preto no branco: o papel não tem tema, por isso as cores daqui
@@ -2862,10 +3081,11 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 .relatorio-pre-compra {
   color: #000;
   background: #fff;
-  /* 7pt: o piso dos números do projeto (`PISO_DOS_NUMEROS`, lib/escalaDeImpressao.ts). Com muitas
-     filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
-  font-size: 7pt;
-  line-height: 1.12;
+  /* 8pt (Gabriel, 16/12/2026: com 3 produtos por folha, a letra usa o espaço; eram 7pt, o piso do
+     projeto). A largura é o limite: cada coluna cabe o seu maior número a 8pt (`LARGURAS_MM`). Com
+     muitas filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
+  font-size: 8pt;
+  line-height: 1.15;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -2880,7 +3100,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 .rpc-produto {
   break-inside: avoid;
-  margin-top: 1.4mm;
+  /* O vão (Gabriel, 17/12/2026): a sobra da folha depois do respiro, acima de cada produto. */
+  margin-top: calc(1.4mm + var(--rpc-vao, 0mm));
   /* Entre produtos, um fio preto: cada produto vira uma caixa (Gabriel, 15/12/2026). */
   border-top: 0.5mm solid #000;
 }
@@ -2913,6 +3134,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* O título da coluna quebra linha em vez de cortar ("Cla · Ult.Pr Compra", "GROSS dep."). */
 .relatorio-pre-compra .rpc-colunas th {
+  /* Os títulos ficam em 7pt: "%CKT" e "Cla" não cabem a 8pt nas colunas estreitas. */
+  font-size: 7pt;
   white-space: normal;
   vertical-align: bottom;
 }
@@ -2986,7 +3209,7 @@ col.rpc-inicio-etapa {
 .rpc-cab-titulo,
 .rpc-cab-fornecedor {
   font-weight: 700;
-  font-size: 8pt;
+  font-size: 9pt;
 }
 
 .rpc-caixa {
@@ -3005,15 +3228,32 @@ col.rpc-inicio-etapa {
   border-bottom: 0.3mm solid #000;
 }
 
+/* O título do produto: o nome e, logo depois, PesoBr, Repos… (Gabriel, 16/12/2026: perto do nome,
+   não na ponta direita). Em seguida vem o cabeçalho das colunas do próprio produto. */
 .rpc-titulo {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 4mm;
   padding-top: 0.3mm;
 }
 
 .rpc-titulo strong {
-  font-size: 8.5pt;
+  font-size: 9.5pt;
+}
+
+/* O RESPIRO (Gabriel, 16/12/2026): a sobra de altura de cada folha (`--rpc-respiro`, por linha dupla,
+   calculada em `montarFolhas`) vira espaço em cima e embaixo de cada linha de número, para os produtos
+   ocuparem a folha. Uma linha dupla tem 2 linhas × 2 lados: um quarto do respiro em cada. */
+.rpc-produto tbody td {
+  padding-top: calc(var(--rpc-respiro, 0mm) / 4);
+  padding-bottom: calc(var(--rpc-respiro, 0mm) / 4);
+}
+
+/* AS FILIAIS EM FAIXAS (Gabriel, 16/12/2026): branco e cinza claro alternados, as duas linhas da mesma
+   filial com a mesma cor. Cinza SEMITRANSPARENTE: por cima do fundo da etapa (Simulado, Compra,
+   Reforma…), que só escurece um pouco e continua visível. */
+.rpc-produto tr.rpc-cinza td {
+  background: rgb(0 0 0 / 0.06);
 }
 
 /* Entre filiais, o fio fino; entre as duas linhas da MESMA filial, nenhum. */

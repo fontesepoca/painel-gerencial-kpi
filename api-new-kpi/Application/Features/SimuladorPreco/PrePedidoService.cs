@@ -84,6 +84,21 @@ public sealed class PrePedidoService
                 $"Você não tem acesso à filial {string.Join(", ", foraDoToken)}.");
         }
 
+        // 3b. prazos (spec 2026-12-16, seção 6): um plano para cada filial dos itens, e só para elas.
+        var prazos = pedido.Prazos!.Select(p => p with { CodFilial = p.CodFilial!.Trim() }).ToList();
+        var filiaisDosItens = itens.Select(i => i.CodFilial!).ToHashSet();
+        var filiaisDosPrazos = prazos.Select(p => p.CodFilial!).ToHashSet();
+        var semPlano = EmOrdemDeFilial(filiaisDosItens.Except(filiaisDosPrazos)).FirstOrDefault();
+        if (semPlano is not null)
+        {
+            return Result<RespostaDaGravacaoDto>.Invalido($"Escolha o plano de pagamento da filial {semPlano}.");
+        }
+        var semItens = EmOrdemDeFilial(filiaisDosPrazos.Except(filiaisDosItens)).FirstOrDefault();
+        if (semItens is not null)
+        {
+            return Result<RespostaDaGravacaoDto>.Invalido($"A filial {semItens} tem plano de pagamento mas não tem itens.");
+        }
+
         // 4. repetidos (D2)
         var repetidos = itens
             .GroupBy(i => (i.CodProd, i.CodFilial))
@@ -96,9 +111,12 @@ public sealed class PrePedidoService
         }
 
         // 5. cadastro: o plano, e cada produto do fornecedor com PCEST na filial
-        if (!await _repositorio.PlanoExisteAsync(pedido.CodPlPag, cancellationToken))
+        foreach (var plano in prazos.Select(p => p.CodPlPag).Distinct())
         {
-            return Result<RespostaDaGravacaoDto>.Invalido($"Plano de pagamento {pedido.CodPlPag} não encontrado.");
+            if (!await _repositorio.PlanoExisteAsync(plano, cancellationToken))
+            {
+                return Result<RespostaDaGravacaoDto>.Invalido($"Plano de pagamento {plano} não encontrado.");
+            }
         }
 
         var contas = await _repositorio.ContasAsync(
@@ -170,14 +188,21 @@ public sealed class PrePedidoService
         var obs = (pedido.Obs ?? []).Select(o => string.IsNullOrWhiteSpace(o) ? null : o.Trim()).ToList();
         var cabecalho = new CabecalhoPrePedidoNovo(
             pedido.CodFornec,
-            pedido.CodPlPag,
+            PlanoDoCabecalho(prazos),
             matricula,
             obs.ElementAtOrDefault(0),
             obs.ElementAtOrDefault(1),
             obs.ElementAtOrDefault(2),
             pedido.Substitui);
 
-        var gravado = await _repositorio.GravarAsync(cabecalho, novos, cancellationToken);
+        // P4: sempre uma linha por filial, na ordem das filiais.
+        var prazosNovos = prazos
+            .OrderBy(p => int.TryParse(p.CodFilial, out var f) ? f : int.MaxValue)
+            .ThenBy(p => p.CodFilial, StringComparer.Ordinal)
+            .Select(p => new PrazoPrePedidoNovo(p.CodFilial!, p.CodPlPag))
+            .ToList();
+
+        var gravado = await _repositorio.GravarAsync(cabecalho, novos, prazosNovos, cancellationToken);
         if (gravado is null)
         {
             return Result<RespostaDaGravacaoDto>.Conflito(
@@ -194,10 +219,34 @@ public sealed class PrePedidoService
             "gravado", gravado.CodPrePedido, gravado.Posicao, Substituido: pedido.Substitui));
     }
 
+    /// <summary>As filiais em ordem numérica ("7" antes de "27"); as não numéricas no fim, em ordem de texto.</summary>
+    private static IEnumerable<string> EmOrdemDeFilial(IEnumerable<string> filiais) =>
+        filiais.OrderBy(f => int.TryParse(f, out var n) ? n : int.MaxValue).ThenBy(f => f, StringComparer.Ordinal);
+
+    /// <summary>
+    /// O plano do cabeçalho (P3): o da menor filial, em ordem numérica (<c>"7"</c> antes de <c>"27"</c>).
+    /// O cabeçalho existe para a 9815 e o job <c>ATUALIZA_VENC_PED_COMPRA</c>; o plano de cada filial
+    /// está na <c>TAB_PRE_PEDIDO_PRAZO</c>.
+    /// </summary>
+    private static int PlanoDoCabecalho(IReadOnlyList<PrazoDaFilialDto> prazos) =>
+        prazos
+            .OrderBy(p => int.TryParse(p.CodFilial, out var n) ? n : int.MaxValue)
+            .ThenBy(p => p.CodFilial, StringComparer.Ordinal)
+            .First()
+            .CodPlPag;
+
     private static string? ErroDeFormato(GravarPrePedidoRequest pedido)
     {
         if (pedido.CodFornec <= 0) return "Informe o fornecedor.";
-        if (pedido.CodPlPag <= 0) return "Escolha o plano de pagamento.";
+        if (pedido.Prazos is null || pedido.Prazos.Count == 0) return "Escolha o plano de pagamento.";
+        var filiaisComPlano = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in pedido.Prazos)
+        {
+            var filial = p?.CodFilial?.Trim();
+            if (p is null || string.IsNullOrEmpty(filial) || filial.Length > 3) return "Plano de pagamento com filial inválida.";
+            if (p.CodPlPag <= 0) return $"Escolha o plano de pagamento da filial {filial}.";
+            if (!filiaisComPlano.Add(filial)) return $"A filial {filial} tem mais de um plano de pagamento.";
+        }
         if (pedido.Itens is null || pedido.Itens.Count == 0) return "O pré-pedido não tem itens.";
         if (pedido.Itens.Count > MaxItens) return $"O pré-pedido aceita até {MaxItens} itens.";
         if (pedido.Obs is { Count: > MaxObs }) return $"São no máximo {MaxObs} observações.";
@@ -271,9 +320,13 @@ public sealed class PrePedidoService
         var (linhas, total) = await _repositorio.ListaAsync(
             de.Value, ate.Value, numero, filiaisDoToken, pagina, TamanhoDaPagina, cancellationToken);
 
+        // Prazo por filial (spec 2026-12-16): uma consulta para a página inteira.
+        var prazos = (await _repositorio.PrazosAsync(linhas.Select(l => l.CodPrePedido).ToList(), cancellationToken))
+            .ToLookup(p => p.CodPrePedido);
+
         return Result<PagedResult<LinhaDaListaDto>>.Ok(new PagedResult<LinhaDaListaDto>
         {
-            Itens = linhas.Select(ParaDto).ToList(),
+            Itens = linhas.Select(l => ParaDto(l, PrazosLidos(prazos[l.CodPrePedido]))).ToList(),
             Pagina = pagina,
             TamanhoPagina = TamanhoDaPagina,
             TotalItens = total,
@@ -317,6 +370,7 @@ public sealed class PrePedidoService
 
         var itens = await ItensAsync(numero, filiaisDoToken, cancellationToken);
         var impedimentos = await ImpedimentosDeAlterarAsync(numero, matricula, filiaisDoToken, cancellationToken);
+        var prazos = await _repositorio.PrazosAsync([numero], cancellationToken);
 
         return Result<PrePedidoCompletoDto>.Ok(new PrePedidoCompletoDto(
             cab.CodPrePedido,
@@ -326,7 +380,8 @@ public sealed class PrePedidoService
             cab.CodPlPag,
             [cab.Obs1 ?? string.Empty, cab.Obs2 ?? string.Empty, cab.Obs3 ?? string.Empty],
             itens.Valor ?? [],
-            impedimentos));
+            impedimentos,
+            PrazosLidos(prazos)));
     }
 
     /// <summary>
@@ -496,7 +551,73 @@ public sealed class PrePedidoService
         };
     }
 
-    private static LinhaDaListaDto ParaDto(LinhaDaListaPrePedido l) => new(
+    /// <summary>
+    /// A folha do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido), se ele tiver item numa filial
+    /// do JWT; senão 404, sem dizer que existe (como o <see cref="ItensAsync"/>). Só leitura.
+    /// </summary>
+    public async Task<Result<ImpressaoDoPrePedidoDto>> ImpressaoAsync(
+        long numero,
+        IReadOnlyList<string> filiaisDoToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (numero <= 0 || !await _repositorio.VisivelAsync(numero, filiaisDoToken, cancellationToken))
+        {
+            return Result<ImpressaoDoPrePedidoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var dados = await _repositorio.ImpressaoAsync(numero, cancellationToken);
+        if (dados is null)
+        {
+            return Result<ImpressaoDoPrePedidoDto>.NaoEncontrado($"Pré-pedido {numero} não encontrado nas suas filiais.");
+        }
+
+        var prazos = await _repositorio.PrazosAsync([numero], cancellationToken);
+        var c = dados.Cabecalho;
+
+        // O "Fornecedor:" do cabeçalho, como o CASE do tracer: <VARIOS> com mais de um fornecedor nos produtos
+        // (o COUNT(DISTINCT) do Oracle ignora o nulo: produto sem cadastro não conta como outro fornecedor).
+        var fornecedores = dados.Itens.Where(i => i.CodFornec is not null).Select(i => i.CodFornec).Distinct().ToList();
+        var primeiro = dados.Itens.FirstOrDefault(i => i.CodFornec is not null);
+        var fornecedorDoCabecalho = fornecedores.Count > 1
+            ? "<VARIOS>"
+            : primeiro is null || primeiro.CodFornec is null
+                ? string.Empty
+                : $"{primeiro.CodFornec}-{primeiro.Fornecedor?.Trim()}";
+
+        return Result<ImpressaoDoPrePedidoDto>.Ok(new ImpressaoDoPrePedidoDto(
+            c.CodPrePedido,
+            c.Posicao.Trim(),
+            c.DtLanc,
+            c.CodComprador is null ? string.Empty : $"{c.CodComprador} - {c.NomeComprador?.Trim()}",
+            fornecedorDoCabecalho,
+            string.IsNullOrWhiteSpace(c.DescricaoDoPlano) ? string.Empty : $"{c.DescricaoDoPlano.Trim()} dias",
+            new[] { c.Obs1, c.Obs2, c.Obs3, c.Obs4 }
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .Select(o => o!.Trim())
+                .ToList(),
+            PrazosLidos(prazos),
+            dados.Itens
+                .Select(i => new ItemDaImpressaoDto(
+                    i.NroItem, i.CodProd, i.Descricao?.Trim(), i.CodFilial.Trim(), i.RazaoFilial?.Trim(), i.CnpjFilial?.Trim(),
+                    i.CodFornec, i.Fornecedor?.Trim(), i.QtPedida, i.PrNet, i.PrCompra, i.PesoBruto, i.Volume,
+                    i.BnfDin, i.BnfMerc, i.PrFinal))
+                .ToList(),
+            dados.Contatos
+                .Select(k => new ContatoDaFilialDto(
+                    k.CodFilial.Trim(), k.Fantasia?.Trim(), k.Contato?.Trim(), k.EmailAgendamento?.Trim(), k.EmailXml?.Trim()))
+                .ToList()));
+    }
+
+    /// <summary>Os prazos lidos, na ordem da consulta; a descrição como a <c>Prazo</c> da lista ("… dias").</summary>
+    private static IReadOnlyList<PrazoDaFilialLidoDto> PrazosLidos(IEnumerable<PrazoDoPrePedido> prazos) =>
+        prazos
+            .Select(p => new PrazoDaFilialLidoDto(
+                p.CodFilial.Trim(),
+                p.CodPlPag,
+                string.IsNullOrWhiteSpace(p.Descricao) ? string.Empty : $"{p.Descricao.Trim()} dias"))
+            .ToList();
+
+    private static LinhaDaListaDto ParaDto(LinhaDaListaPrePedido l, IReadOnlyList<PrazoDaFilialLidoDto> prazos) => new(
         l.CodPrePedido,
         l.Posicao.Trim(),
         string.IsNullOrWhiteSpace(l.MotivoPos) ? null : l.MotivoPos.Trim(),
@@ -514,7 +635,8 @@ public sealed class PrePedidoService
         new[] { l.Obs1, l.Obs2, l.Obs3, l.Obs4 }
             .Where(o => !string.IsNullOrWhiteSpace(o))
             .Select(o => o!.Trim())
-            .ToList());
+            .ToList(),
+        prazos);
 
     private static FuncionarioEDataDto? Evento(int? matricula, string? nome, DateTime? data) =>
         data is null ? null : new FuncionarioEDataDto(matricula, nome?.Trim(), data.Value);

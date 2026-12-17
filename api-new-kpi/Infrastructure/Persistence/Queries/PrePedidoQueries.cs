@@ -144,6 +144,16 @@ public static class PrePedidoQueries
         """;
 
     /// <summary>
+    /// O plano de uma filial (prazo por filial, spec 2026-12-16, P2 e P4): uma linha por filial, sempre,
+    /// na transação da gravação. Só INSERT: nada a altera nem apaga (P9).
+    /// Binds, nesta ordem: <c>:pNum, :pFilial, :pPlPag</c>.
+    /// </summary>
+    public const string InserirPrazo = """
+        INSERT INTO TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL, CODPLPAG)
+        VALUES (:pNum, :pFilial, :pPlPag)
+        """;
+
+    /// <summary>
     /// A STP que a 9815 chama ao gravar (D9). Hoje só conta itens acima da sugestão; o UPDATE da
     /// posição e o COMMIT dela estão comentados (sp52, bloco 5). Bind: <c>:pNum</c>.
     /// </summary>
@@ -431,5 +441,95 @@ public static class PrePedidoQueries
         SELECT DISTINCT TRIM(I.CODFILIAL) AS CodFilial
           FROM TAB_PRE_PEDIDO_ITEM I
          WHERE I.CODPREPEDIDO = :pNum
+        """;
+
+    /// <summary>
+    /// Os planos por filial dos pré-pedidos de uma página da lista ou do pré-pedido aberto na alteração
+    /// (prazo por filial, spec 2026-12-16, 5.3). Só lê. O <c>{0}</c> recebe <c>:num0, :num1…</c>, um bind
+    /// por número. Pré-pedido sem linhas (da 9815, ou gravado antes desta etapa) não volta: quem lê usa
+    /// o plano do cabeçalho (P5). O plano fora da <c>PCPARCELASC</c> volta com a descrição nula.
+    /// </summary>
+    public const string PrazosDosPrePedidos = """
+        SELECT P.CODPREPEDIDO     AS CodPrePedido,
+               TRIM(P.CODFILIAL)  AS CodFilial,
+               P.CODPLPAG         AS CodPlPag,
+               PL.DESCRICAO       AS Descricao
+          FROM TAB_PRE_PEDIDO_PRAZO P, PCPARCELASC PL
+         WHERE P.CODPLPAG = PL.CODPARCELA(+)
+           AND P.CODPREPEDIDO IN ({0})
+         ORDER BY P.CODPREPEDIDO, TO_NUMBER(P.CODFILIAL)
+        """;
+
+    // ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido). Só leitura: as
+    // consultas do tracer da 9815 de 17/12/2026, com junções externas para a folha sair mesmo com um
+    // cadastro faltando (Review Focus 2). ──
+
+    /// <summary>
+    /// O cabeçalho da folha: o <c>SELECT</c> da <see cref="Lista"/> para um número só, com o comprador,
+    /// o plano e o fornecedor em <c>(+)</c>. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string ImpressaoCabecalho = """
+        SELECT cab.codprepedido  AS CodPrePedido,
+               cab.posicao       AS Posicao,
+               cab.dtlanc        AS DtLanc,
+               forn.codcomprador AS CodComprador,
+               com.nome          AS NomeComprador,
+               pl.descricao      AS DescricaoDoPlano,
+               cab.OBS1          AS Obs1,
+               cab.OBS2          AS Obs2,
+               cab.OBS3          AS Obs3,
+               cab.OBS4          AS Obs4
+          FROM tab_pre_pedido_cab cab, pcfornec forn, pcempr com, pcparcelasc pl
+         WHERE cab.codfornec      = forn.codfornec (+)
+           AND forn.codcomprador  = com.matricula (+)
+           AND cab.codplpag       = pl.codparcela (+)
+           AND cab.codprepedido   = :pNum
+        """;
+
+    /// <summary>
+    /// Os itens da folha, a consulta de itens do tracer: o peso bruto e o volume já multiplicados pela
+    /// quantidade, a razão social e o CNPJ da filial (<c>FILIAIS</c>) e o fornecedor do produto. A ordem é a
+    /// do tracer: fornecedor, filial numérica, descrição. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string ImpressaoItens = """
+        SELECT it.nroitem                         AS NroItem,
+               it.codprod                         AS CodProd,
+               pr.descricao                       AS Descricao,
+               it.codfilial                       AS CodFilial,
+               fil.razao                          AS RazaoFilial,
+               fil.cnpj                           AS CnpjFilial,
+               forn.codfornec                     AS CodFornec,
+               forn.fornecedor                    AS Fornecedor,
+               it.qtpedida                        AS QtPedida,
+               it.prnet                           AS PrNet,
+               it.prcompra                        AS PrCompra,
+               (it.qtpedida * NVL(pr.pesobruto, 0)) AS PesoBruto,
+               (it.qtpedida * NVL(pr.volume, 0))    AS Volume,
+               NVL(it.bnfdin, 0)                  AS BnfDin,
+               NVL(it.bnfmerc, 0)                 AS BnfMerc,
+               it.prfinal                         AS PrFinal
+          FROM tab_pre_pedido_item it, pcprodut pr, pcfornec forn, filiais fil
+         WHERE it.codprod     = pr.codprod (+)
+           AND it.codfilial   = fil.codfil (+)
+           AND pr.codfornec   = forn.codfornec (+)
+           AND it.codprepedido = :pNum
+         ORDER BY forn.fornecedor, TO_NUMBER(it.codfilial), pr.descricao
+        """;
+
+    /// <summary>
+    /// Os contatos do quadro "agendamento no departamento de RM", a última consulta do tracer (conferida
+    /// com a sp72 bloco 1): Fil = <c>FANTASIA</c>, Contato = <c>NOMEREMETENTE</c>, Email Agendamento =
+    /// <c>EMAILREMETENTE</c>, Email XML = <c>EMAIL</c>. Bind: <c>:pNum</c>.
+    /// </summary>
+    public const string ImpressaoContatos = """
+        SELECT DISTINCT fil.codigo         AS CodFilial,
+               fil.fantasia                AS Fantasia,
+               fil.nomeremetente           AS Contato,
+               fil.emailremetente          AS EmailAgendamento,
+               fil.email                   AS EmailXml
+          FROM pcfilial fil, tab_pre_pedido_item it
+         WHERE it.codfilial    = fil.codigo
+           AND it.codprepedido = :pNum
+         ORDER BY TO_NUMBER(fil.codigo)
         """;
 }

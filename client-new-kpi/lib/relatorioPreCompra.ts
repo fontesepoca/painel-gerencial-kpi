@@ -8,6 +8,13 @@ import type {
 import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
 import { compraDaLinha } from "@/lib/stEntrada";
+import {
+  coberturaDoTotal,
+  coberturaNoRitmoDoTotal,
+  giroDoMes,
+  ritmoDoMes,
+  type RitmoDoMes,
+} from "@/lib/coberturaDoEstoque";
 
 /**
  * O Relatório Pré-Compra (spec 2026-12-15-simulador-relatorio-pre-compra): a linha do papel e as
@@ -19,15 +26,43 @@ import { compraDaLinha } from "@/lib/stEntrada";
  * vêm do `extra` (o SQL da 9815).
  */
 
-/**
- * Linhas duplas de uma folha A4 deitada na fonte da impressão (7pt). Um produto custa as filiais + 2
- * (o título e o TOTAL). A conta (revisão final, 15/12/2026): 194mm úteis (210 − 2×8), menos ~20mm dos
- * cabeçalhos da folha e das colunas, a ~5,6mm a linha dupla → 30 com folga. Com 32, 4 produtos de 6
- * filiais davam ~198mm e o 4º saltava para uma página em branco. 4 filiais (o caso da 9815): 4 por folha.
+/*
+ * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (16/12/2026). A folha A4 deitada tem
+ * 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada produto leva o título (4,2), o SEU
+ * cabeçalho das colunas (8,9; Gabriel, 16/12/2026: acima de cada produto, para ninguém se perder) e o
+ * fio com a margem (1,9), mais uma linha dupla (6,62) por filial e uma pelo TOTAL. Com as folgas:
+ * 3 produtos de até 5 filiais por folha; de 6 a 10 filiais, 2. (A 7pt e sem o cabeçalho por produto
+ * eram 30 linhas duplas; com 32 o último produto saltava para uma página em branco.)
  */
-export const CAPACIDADE_DA_FOLHA = 30;
-/** O padrão da 9815 (D1): até 4 produtos por folha. */
-export const PRODUTOS_POR_FOLHA = 4;
+/** O que sobra para os produtos: 194 − 12 do cabeçalho da folha − 2 de folga. */
+export const ALTURA_UTIL_DA_FOLHA_MM = 180;
+/** Uma filial (ou o TOTAL): duas linhas de 8pt × 1,15 e o fio. Medido: 6,62. */
+export const ALTURA_DA_LINHA_DUPLA_MM = 6.7;
+/** O que todo produto leva além das linhas: título 4,2 + cabeçalho das colunas 8,9 + fio e margem 1,9. */
+export const ALTURA_FIXA_DO_PRODUTO_MM = 15.5;
+/**
+ * O respiro (Gabriel, 16/12/2026: os 3 produtos têm de ocupar a folha, sem o branco embaixo). A letra
+ * não cresce mais (a largura das colunas é o limite), então a sobra de altura da folha vira espaço em
+ * cada linha dupla, até este máximo: uma folha com um produto só não estica as linhas sem fim.
+ */
+export const RESPIRO_MAXIMO_MM = 15;
+/**
+ * A folga da folha (Gabriel, 17/12/2026: "não beirar muito as margens"): o respiro e o vão esticam
+ * os produtos só até 180 − 6 = 174mm. A conta de quantos cabem continua nos 180: a folga só limita
+ * o quanto a folha estica, nunca tira um produto dela.
+ */
+export const FOLGA_DA_FOLHA_MM = 6;
+/** A altura até onde o respiro e o vão esticam os produtos. */
+const ALTURA_PARA_ESTICAR_MM = ALTURA_UTIL_DA_FOLHA_MM - FOLGA_DA_FOLHA_MM;
+/**
+ * O vão acima de cada produto (Gabriel, 17/12/2026, rascunho com 3 retângulos: cada produto ocupa o
+ * seu terço da folha, com só um espaço pequeno entre eles). Sai PRIMEIRO, até este máximo; o resto
+ * da altura vai para as linhas ({@link RESPIRO_MAXIMO_MM}). O mesmo vão em todos: o quadro fica
+ * distribuído por igual.
+ */
+export const VAO_MAXIMO_MM = 3;
+/** Até 3 produtos por folha (Gabriel, 16/12/2026; a 9815 põe 4). Com muitas filiais, menos. */
+export const PRODUTOS_POR_FOLHA = 3;
 
 /** A faixa da Reforma no papel: os números, ou o motivo de não haver número. */
 export type ReformaNoPapel =
@@ -52,8 +87,10 @@ export interface LinhaDoRelatorio {
   verba: { pct: number | null; valor: number | null };
   /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
   simulado: { futuro: number | null; final: number | null };
-  /** O GMês da 9815 — média dos 3 meses anteriores, 2 casas — sobre as vendas da grade. */
+  /** O GMês da 9815 — média dos 3 meses fechados, 2 casas — sobre as vendas da grade (data mart, 17/12/2026). */
   giroMes: number;
+  /** O ritmo do mês atual pelos dias úteis, ou o motivo de não haver (spec 2026-12-17-simulador-giro-e-cobertura). */
+  ritmo: RitmoDoMes;
   reforma: ReformaNoPapel;
 }
 
@@ -72,6 +109,10 @@ export interface TotalDoProduto {
   qtVencido: number;
   compraQde: number;
   compraBonif: number;
+  /** Σ Disp ÷ Σ GMês das filiais (cada uma uma vez); `Infinity` = s/giro; `null` = nada. */
+  cobertura: number | null;
+  /** Σ Disp ÷ Σ Ritmo, só das filiais com ritmo; `null` quando nenhuma tem. */
+  coberturaRitmo: number | null;
 }
 
 export interface ProdutoDoRelatorio {
@@ -89,6 +130,10 @@ export interface Folha {
   numero: number;
   /** …de Y. */
   total: number;
+  /** Os mm a mais em cada linha dupla desta folha, para os produtos ocuparem a altura (até 15). */
+  respiro: number;
+  /** Os mm a mais acima de cada produto, com a sobra depois do respiro (até 3), antes do respiro. */
+  vao: number;
 }
 
 const positivo = (v: number | null | undefined): number | null => (v !== null && v !== undefined && v > 0 ? v : null);
@@ -151,13 +196,14 @@ export function linhaDoRelatorio(
     compra: { qde: positivo(campos?.qtdComprada), bonif: positivo(campos?.qtdBonificada), preco },
     verba: { pct: positivo(campos?.verbaPct), valor: positivo(campos?.verbaFixa) },
     simulado: { futuro: conta.prFuturo, final: conta.prFinal },
-    giroMes: duasCasas((nvl0(p.qtVendMes1) + nvl0(p.qtVendMes2) + nvl0(p.qtVendMes3)) / 3),
+    giroMes: giroDoMes(p.qtVendMes1, p.qtVendMes2, p.qtVendMes3),
+    ritmo: ritmoDoMes(p.qtVendMes, p.diasUteisPassados ?? 0, p.diasUteisMes ?? 0),
     reforma,
   };
 }
 
 /**
- * O TOTAL de um produto. As quantidades da FILIAL (vendas, estoque, P:, Tr:) contam uma vez por
+ * O TOTAL de um produto. As quantidades da FILIAL (vendas, estoque, P.Pend, Tr:) contam uma vez por
  * filial: a linha "#2" é a mesma filial com outra tributação, e repetir o estoque dela dobraria o
  * total. A quantidade comprada é de cada linha, e soma todas.
  */
@@ -165,8 +211,12 @@ export function totalDoProduto(linhas: LinhaDoRelatorio[]): TotalDoProduto {
   const t: TotalDoProduto = {
     qtVendMes: 0, qtVendMes1: 0, qtVendMes2: 0, qtVendMes3: 0, giroMes: 0, pendente: 0, transito: 0,
     qtReserv: 0, qtDisp: 0, qtAvaria: 0, qtFuro: 0, qtVencido: 0, compraQde: 0, compraBonif: 0,
+    cobertura: null, coberturaRitmo: null,
   };
   const filiais = new Set<string>();
+  // As coberturas do TOTAL: soma antes de dividir, uma vez por filial (17/12/2026).
+  const giros: { disp: number; giro: number }[] = [];
+  const ritmos: { disp: number; ritmo: RitmoDoMes }[] = [];
   for (const l of linhas) {
     t.compraQde += nvl0(l.compra.qde);
     t.compraBonif += nvl0(l.compra.bonif);
@@ -186,7 +236,11 @@ export function totalDoProduto(linhas: LinhaDoRelatorio[]): TotalDoProduto {
     t.qtAvaria += nvl0(l.extra?.qtAvaria);
     t.qtFuro += nvl0(l.extra?.qtFuro);
     t.qtVencido += nvl0(l.extra?.qtVencido);
+    giros.push({ disp: nvl0(p.estoqueDisponivel), giro: l.giroMes });
+    ritmos.push({ disp: nvl0(p.estoqueDisponivel), ritmo: l.ritmo });
   }
+  t.cobertura = coberturaDoTotal(giros);
+  t.coberturaRitmo = coberturaNoRitmoDoTotal(ritmos);
   return t;
 }
 
@@ -213,11 +267,38 @@ export function agruparProdutos(linhas: LinhaDoRelatorio[]): ProdutoDoRelatorio[
   return saida;
 }
 
-const custo = (p: ProdutoDoRelatorio): number => p.linhas.length + 2;
+/** A altura de um produto com `filiais` linhas, em mm: o fixo + uma linha dupla por filial e o TOTAL. */
+const alturaDoProduto = (filiais: number): number =>
+  ALTURA_FIXA_DO_PRODUTO_MM + (filiais + 1) * ALTURA_DA_LINHA_DUPLA_MM;
 
 /**
- * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 4 produtos ou quando o
- * próximo não cabe nas 32 linhas. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
+ * A sobra de altura da folha (174 = 180 − a folga, menos o que os produtos e os vãos usam) repartida
+ * pelas linhas duplas (as filiais e os TOTAIS), em décimos de mm para baixo e no máximo
+ * {@link RESPIRO_MAXIMO_MM}. Para baixo: o produto nunca passa da folha. Sem sobra, zero.
+ */
+function respiroDaFolha(produtos: ProdutoDoRelatorio[], vao: number): number {
+  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length) + vao, 0);
+  const linhas = produtos.reduce((s, p) => s + p.linhas.length + 1, 0);
+  const sobra = ALTURA_PARA_ESTICAR_MM - usada;
+  if (sobra <= 0 || linhas === 0) return 0;
+  return Math.min(RESPIRO_MAXIMO_MM, Math.floor((sobra / linhas) * 10 + 1e-9) / 10);
+}
+
+/**
+ * O vão acima de cada produto, antes do respiro: a sobra da folha repartida pelos produtos, em
+ * décimos de mm para baixo e no máximo {@link VAO_MAXIMO_MM}. Para baixo: a folha nunca passa da altura.
+ */
+function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
+  if (produtos.length === 0) return 0;
+  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length), 0);
+  const sobra = ALTURA_PARA_ESTICAR_MM - usada;
+  if (sobra <= 0) return 0;
+  return Math.min(VAO_MAXIMO_MM, Math.floor((sobra / produtos.length) * 10 + 1e-9) / 10);
+}
+
+/**
+ * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 3 produtos ou quando o
+ * próximo não cabe na altura da folha. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
  * produtos por folha com muitas filiais — a fonte não diminui (D1).
  */
 export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: FornecedorDoRelatorio[]): Folha[] {
@@ -234,16 +315,19 @@ export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: Forne
       atual !== null &&
       atual.fornecedor.codFornec === p.codFornec &&
       atual.produtos.length < PRODUTOS_POR_FOLHA &&
-      usadas + custo(p) <= CAPACIDADE_DA_FOLHA;
+      usadas + alturaDoProduto(p.linhas.length) <= ALTURA_UTIL_DA_FOLHA_MM;
     if (!cabe || atual === null) {
       atual = { fornecedor: cabecalho(p.codFornec), produtos: [] };
       grupos.push(atual);
       usadas = 0;
     }
     atual.produtos.push(p);
-    usadas += custo(p);
+    usadas += alturaDoProduto(p.linhas.length);
   }
-  return grupos.map((g, i) => ({ ...g, numero: i + 1, total: grupos.length }));
+  return grupos.map((g, i) => {
+    const vao = vaoDaFolha(g.produtos);
+    return { ...g, numero: i + 1, total: grupos.length, respiro: respiroDaFolha(g.produtos, vao), vao };
+  });
 }
 
 /**
@@ -262,27 +346,15 @@ export function regiaoNoPapel(regioes: ReadonlyArray<{ codFilial: string; numReg
 // ── A cor no número (Gabriel, 15/12/2026): só o que pede ação do comprador ──
 
 /** A cobertura de estoque abaixo disto (em meses) é risco de faltar; acima de MAXIMA, estoque parado. */
-export const COBERTURA_MINIMA = 1;
-export const COBERTURA_MAXIMA = 3;
-
-/**
- * Quantos meses o disponível dura no giro do mês (Disp ÷ GMês, a GMês da PCEST). Com estoque e sem
- * giro, `Infinity` (parado). Sem estoque e sem giro, ou sem o disponível, `null`: nada a dizer.
- */
-export function coberturaEmMeses(disponivel: number | null | undefined, giroMes: number | null | undefined): number | null {
-  if (disponivel === null || disponivel === undefined || Number.isNaN(disponivel)) return null;
-  const giro = giroMes ?? 0;
-  if (giro <= 0) return disponivel > 0 ? Infinity : null;
-  return Math.max(0, disponivel) / giro;
-}
-
-export type SinalDaCobertura = "falta" | "parado";
-export function sinalDaCobertura(meses: number | null): SinalDaCobertura | null {
-  if (meses === null) return null;
-  if (meses < COBERTURA_MINIMA) return "falta";
-  if (meses > COBERTURA_MAXIMA) return "parado";
-  return null;
-}
+// A cobertura saiu para lib/coberturaDoEstoque.ts (17/12/2026, spec 2026-12-17-simulador-giro-e-
+// cobertura): as mesmas contas na grade e no papel. Reexportadas aqui para quem já importava daqui.
+export {
+  COBERTURA_MAXIMA,
+  COBERTURA_MINIMA,
+  coberturaEmMeses,
+  sinalDaCobertura,
+  type SinalDaCobertura,
+} from "@/lib/coberturaDoEstoque";
 
 /** O preço simulado contra o PV de hoje: desce (verde) ou sobe (vermelho). Sem um dos dois, nada. */
 export function sinalDoPreco(simulado: number | null | undefined, pv: number | null | undefined): "desce" | "sobe" | null {
@@ -301,6 +373,6 @@ export function sinalDaDiferenca(dif: number | null | undefined): "barateia" | "
 /** Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). */
 export function estimarFolhas(totalProdutos: number, filiais: number): number {
   if (totalProdutos <= 0) return 0;
-  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(CAPACIDADE_DA_FOLHA / (filiais + 2))));
+  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(ALTURA_UTIL_DA_FOLHA_MM / alturaDoProduto(filiais))));
   return Math.ceil(totalProdutos / porFolha);
 }

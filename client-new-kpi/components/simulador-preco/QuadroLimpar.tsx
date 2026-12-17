@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * O quadro "Limpar simulações" (spec 2026-11-23-simulador-salvar-limpar).
+ * O quadro "Descartar edições" (spec 2026-11-23-simulador-salvar-limpar). Até 17/12/2026 ele também
+ * apagava a simulação guardada no navegador; desde então só existe o rascunho da aba (spec
+ * 2026-12-17-simulador-sem-salvar-simulacao).
  *
- * Dois passos no mesmo `<dialog>`: primeiro a pessoa marca o que quer limpar; depois confirma,
- * porque apagar do navegador não tem volta. Limpa de TODAS as filiais, regiões e fornecedores
- * deste usuário nesta base — a chave do localStorage já é por base e matrícula.
+ * Dois passos no mesmo `<dialog>`: primeiro a pessoa marca o que quer descartar; depois confirma,
+ * porque o rascunho não tem volta. Descarta de TODAS as filiais, regiões e fornecedores da aba.
  *
  * `<dialog>` com `showModal`, como o `QuadroSimulacao`: o navegador prende o foco e cuida do Esc.
  */
@@ -78,19 +79,19 @@ export function QuadroLimpar({
     >
       <header className="border-b border-[var(--border)] px-5 py-4">
         <h2 id={idTitulo} className="text-[length:var(--fs-base)] font-semibold">
-          Limpar simulações
+          Descartar edições
         </h2>
       </header>
 
       {!confirmando ? (
         <div className="flex flex-col gap-3 px-5 py-4 text-[length:var(--fs-base)]">
-          <p className="text-[var(--text-secondary)]">Marque o que deseja apagar deste navegador:</p>
+          <p className="text-[var(--text-secondary)]">Marque o que deseja descartar:</p>
           <Opcao
             marcado={edicoes}
             desabilitado={!temEdicoes}
             onMudar={setEdicoes}
             texto="Edições dos produtos da consulta"
-            apoio="De todas as filiais, regiões e fornecedores, inclusive as ainda não salvas."
+            apoio="De todas as filiais, regiões e fornecedores desta aba."
           />
           <Opcao
             marcado={novos}
@@ -102,7 +103,7 @@ export function QuadroLimpar({
       ) : (
         <div className="px-5 py-4 text-[length:var(--fs-base)]">
           <p role="alert" className="rounded-[var(--radius-md)] border border-[var(--negative)] bg-[var(--negative-glow)] px-3 py-2 text-[var(--text-primary)]">
-            Tem certeza? Isto apaga {oQue} deste navegador e <b>não dá para desfazer</b>.
+            Tem certeza? Isto apaga {oQue} desta aba e <b>não dá para desfazer</b>.
           </p>
         </div>
       )}
@@ -126,7 +127,7 @@ export function QuadroLimpar({
                   : "cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]",
               )}
             >
-              Limpar
+              Descartar
             </button>
           </>
         ) : (
@@ -150,7 +151,7 @@ export function QuadroLimpar({
               onClick={() => onLimpar({ edicoes, novos })}
               className={cn(FOCO, "h-[var(--altura-controle)] rounded-[var(--radius-md)] bg-[var(--negative)] px-5 font-medium text-[var(--sobre-negative)] hover:brightness-110 disabled:cursor-wait disabled:opacity-60")}
             >
-              Sim, limpar
+              Sim, descartar
             </button>
           </>
         )}
@@ -183,7 +184,7 @@ function Opcao({
       />
       <span>
         <span className="font-medium">{texto}</span>
-        {desabilitado && <span className="text-[var(--text-muted)]"> — nada guardado</span>}
+        {desabilitado && <span className="text-[var(--text-muted)]"> — nada para descartar</span>}
         {apoio && !desabilitado && (
           <span className="block text-[length:var(--fs-apoio)] text-[var(--text-muted)]">{apoio}</span>
         )}

@@ -68,7 +68,7 @@ export function QuadroDoRelatorio({
         </p>
         <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
           Cenário da reforma: <span className="font-medium text-[var(--text-primary)]">{cenario}</span>. Saem todos os
-          produtos da consulta, de todas as páginas, com os filtros e o que foi digitado na tela. A4 deitada, até 4
+          produtos da consulta, de todas as páginas, com os filtros e o que foi digitado na tela. A4 deitada, até 3
           produtos por folha.
         </p>
         {gerando && (

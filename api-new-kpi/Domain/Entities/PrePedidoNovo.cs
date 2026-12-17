@@ -20,6 +20,9 @@ public sealed record ResultadoDaGravacao(string Tipo, long CodPrePedido, string 
     public const string SubstituidoMudou = "substituidoMudou";
 }
 
+/// <summary>O plano de uma filial, a gravar na <c>TAB_PRE_PEDIDO_PRAZO</c> (spec 2026-12-16, P2).</summary>
+public sealed record PrazoPrePedidoNovo(string CodFilial, int CodPlPag);
+
 /// <summary>Um item a gravar na <c>TAB_PRE_PEDIDO_ITEM</c>, já com os valores das colunas.</summary>
 public sealed record ItemPrePedidoNovo(
     int NroItem,
