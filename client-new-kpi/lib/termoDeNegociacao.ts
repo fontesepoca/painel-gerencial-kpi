@@ -1,5 +1,6 @@
 import { agruparEmTermos, numeroProvisorio, prazoDoCadastro, totalBrutoDoItem, totaisDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
 import { percentualStEntrada } from "@/lib/stEntrada";
+import { TEXTO_ICMS_SOBRE_CBS } from "@/lib/precoReforma";
 import { arredondar, de, paraNumero } from "@/lib/decimalExato";
 import type { ParteDoTermo, PartesDoTermo } from "@/types/termo";
 
@@ -72,6 +73,8 @@ export interface TermoMontado {
   /** Filial só com o código ("7"): a entrega do frete e o rodapé. */
   codFilial: string;
   cenario: string;
+  /** Qual conta da Reforma foi usada (spec 2026-12-17): `TEXTO_ICMS_SOBRE_CBS`. */
+  icmsSobreCbs: string;
   validade: string;
   comprador: ParteDoComprador;
   fornecedor: ParteDoFornecedor;
@@ -233,6 +236,7 @@ export function montarTermos(c: Carrinho, partes: PartesDoTermo | null, comprado
       filialRegiao: regiao ? `Filial ${i0.codFilial} – ${regiao}` : `Filial ${i0.codFilial}`,
       codFilial: i0.codFilial,
       cenario: i0.cenario.rotulo,
+      icmsSobreCbs: i0.cenario.icmsSobreCbs ? TEXTO_ICMS_SOBRE_CBS.com : TEXTO_ICMS_SOBRE_CBS.sem,
       validade: `${dataIsoCurta(cond.validadeInicio)} a ${dataIsoCurta(cond.validadeFim)}`,
       comprador: {
         razaoSocial: ouBranco(filial?.razaoSocial),

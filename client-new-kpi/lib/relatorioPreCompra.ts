@@ -38,7 +38,22 @@ export const ALTURA_FIXA_DO_PRODUTO_MM = 15.5;
  * não cresce mais (a largura das colunas é o limite), então a sobra de altura da folha vira espaço em
  * cada linha dupla, até este máximo: uma folha com um produto só não estica as linhas sem fim.
  */
-export const RESPIRO_MAXIMO_MM = 2.5;
+export const RESPIRO_MAXIMO_MM = 15;
+/**
+ * A folga da folha (Gabriel, 17/12/2026: "não beirar muito as margens"): o respiro e o vão esticam
+ * os produtos só até 180 − 6 = 174mm. A conta de quantos cabem continua nos 180: a folga só limita
+ * o quanto a folha estica, nunca tira um produto dela.
+ */
+export const FOLGA_DA_FOLHA_MM = 6;
+/** A altura até onde o respiro e o vão esticam os produtos. */
+const ALTURA_PARA_ESTICAR_MM = ALTURA_UTIL_DA_FOLHA_MM - FOLGA_DA_FOLHA_MM;
+/**
+ * O vão acima de cada produto (Gabriel, 17/12/2026, rascunho com 3 retângulos: cada produto ocupa o
+ * seu terço da folha, com só um espaço pequeno entre eles). Sai PRIMEIRO, até este máximo; o resto
+ * da altura vai para as linhas ({@link RESPIRO_MAXIMO_MM}). O mesmo vão em todos: o quadro fica
+ * distribuído por igual.
+ */
+export const VAO_MAXIMO_MM = 3;
 /** Até 3 produtos por folha (Gabriel, 16/12/2026; a 9815 põe 4). Com muitas filiais, menos. */
 export const PRODUTOS_POR_FOLHA = 3;
 
@@ -102,8 +117,10 @@ export interface Folha {
   numero: number;
   /** …de Y. */
   total: number;
-  /** Os mm a mais em cada linha dupla desta folha, para os produtos ocuparem a altura (até 2,5). */
+  /** Os mm a mais em cada linha dupla desta folha, para os produtos ocuparem a altura (até 15). */
   respiro: number;
+  /** Os mm a mais acima de cada produto, com a sobra depois do respiro (até 3), antes do respiro. */
+  vao: number;
 }
 
 const positivo = (v: number | null | undefined): number | null => (v !== null && v !== undefined && v > 0 ? v : null);
@@ -233,16 +250,28 @@ const alturaDoProduto = (filiais: number): number =>
   ALTURA_FIXA_DO_PRODUTO_MM + (filiais + 1) * ALTURA_DA_LINHA_DUPLA_MM;
 
 /**
- * A sobra de altura da folha (180 − o que os produtos usam) repartida pelas linhas duplas (as filiais e
- * os TOTAIS), em décimos de mm para baixo e no máximo {@link RESPIRO_MAXIMO_MM}. Para baixo: o
- * produto nunca passa da folha. Sem sobra (o produto maior que a folha), zero.
+ * A sobra de altura da folha (174 = 180 − a folga, menos o que os produtos e os vãos usam) repartida
+ * pelas linhas duplas (as filiais e os TOTAIS), em décimos de mm para baixo e no máximo
+ * {@link RESPIRO_MAXIMO_MM}. Para baixo: o produto nunca passa da folha. Sem sobra, zero.
  */
-function respiroDaFolha(produtos: ProdutoDoRelatorio[]): number {
-  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length), 0);
+function respiroDaFolha(produtos: ProdutoDoRelatorio[], vao: number): number {
+  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length) + vao, 0);
   const linhas = produtos.reduce((s, p) => s + p.linhas.length + 1, 0);
-  const sobra = ALTURA_UTIL_DA_FOLHA_MM - usada;
+  const sobra = ALTURA_PARA_ESTICAR_MM - usada;
   if (sobra <= 0 || linhas === 0) return 0;
   return Math.min(RESPIRO_MAXIMO_MM, Math.floor((sobra / linhas) * 10 + 1e-9) / 10);
+}
+
+/**
+ * O vão acima de cada produto, antes do respiro: a sobra da folha repartida pelos produtos, em
+ * décimos de mm para baixo e no máximo {@link VAO_MAXIMO_MM}. Para baixo: a folha nunca passa da altura.
+ */
+function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
+  if (produtos.length === 0) return 0;
+  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length), 0);
+  const sobra = ALTURA_PARA_ESTICAR_MM - usada;
+  if (sobra <= 0) return 0;
+  return Math.min(VAO_MAXIMO_MM, Math.floor((sobra / produtos.length) * 10 + 1e-9) / 10);
 }
 
 /**
@@ -273,7 +302,10 @@ export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: Forne
     atual.produtos.push(p);
     usadas += alturaDoProduto(p.linhas.length);
   }
-  return grupos.map((g, i) => ({ ...g, numero: i + 1, total: grupos.length, respiro: respiroDaFolha(g.produtos) }));
+  return grupos.map((g, i) => {
+    const vao = vaoDaFolha(g.produtos);
+    return { ...g, numero: i + 1, total: grupos.length, respiro: respiroDaFolha(g.produtos, vao), vao };
+  });
 }
 
 /**

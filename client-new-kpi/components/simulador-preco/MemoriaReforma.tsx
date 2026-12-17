@@ -8,7 +8,7 @@ import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { StEntradaDaCascata } from "@/lib/cascataDoPreco";
-import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
+import { MOTIVO_SEM_PRECO, dicaSemCbsNaBase, regraDoCst } from "@/lib/precoReforma";
 
 /**
  * A memória de cálculo do preço novo no cenário escolhido (spec 2026-11-27-simulador-calculadora-
@@ -200,7 +200,16 @@ function Corpo({
     {
       titulo: "Saída",
       cor: "azul",
-      itens: [
+      // Com o ICMS sobre a CBS (lei MG, spec 2026-12-17): o modo 2 do memorial, em subitens.
+      itens: r.icmsSobreCbs ? [
+        { rotulo: "+ Margem base", dica: "+ Margem base, sem o efeito MG: AD ÷ (1 − M ÷ (1 − T)) − AD", aliquota: pctTexto(n(pc.margem)), valor: r.margemBase },
+        { rotulo: "+ Ajuste SEF/MG", dica: "+ Ajuste SEF/MG: o que a margem precisa a mais para seguir exata em % do valor do produto com o ICMS sobre a CBS", valor: r.ajusteMg },
+        { rotulo: "= Base de saída (AK)", dica: "= Base de saída (AK): custo líquido ÷ D; a base da CBS e do IBS", aliquota: `D ${pctTexto(Math.round(n(r.denominador) * 1000000) / 10000)}`, valor: r.baseSaida, forte: true },
+        { rotulo: "Base do ICMS (com CBS)", dica: cst.tributaSaida ? "Base do ICMS: AK × (1 + CBS) ÷ (1 − ICMS − PIS/COFINS) — a CBS entra na base (lei MG)" : dicaSemCbsNaBase(a.cst), valor: r.baseIcms, apagado: true, semPeso: true },
+        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída sobre a base do ICMS (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: r.icmsSaida },
+        { rotulo: "+ PIS/COFINS saída", dica: `+ PIS e COFINS de saída sobre a base do ICMS${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida + cofinsSaida), valor: r.pisCofinsSaida },
+        { rotulo: "= Valor do produto", dica: "= Valor do produto na nota (vProd): AK + ICMS + PIS/COFINS; a margem é exata em % dele", valor: r.precoBase, forte: true },
+      ] : [
         { rotulo: "+ Margem", aliquota: pctTexto(n(pc.margem)), valor: saida(n(pc.margem)) },
         { rotulo: "+ ICMS saída", dica: `+ ICMS de saída (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: saida(n(pc.percIcmsSaid) * fator) },
         { rotulo: "+ PIS saída", dica: `+ PIS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida), valor: saida(pisSaida) },
@@ -232,7 +241,9 @@ function Corpo({
         },
         { rotulo: "+ IBS por fora (AO)", dica: "+ IBS por fora (AO), estadual + municipal", aliquota: pctTexto(r.efetivaIbs), valor: r.ibs },
         // O "×" e o fator presos por espaço inseparável: a alíquota quebra só entre as partes.
-        { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor4(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
+        r.icmsSobreCbs
+          ? { rotulo: "+ ST × fator × (1 + CBS)", dica: cst.tributaSaida ? `+ ST (${formatarValor4(reforma.st)}) × fator ICMS/ST × (1 + CBS): a CBS entra na base do ST (lei MG)` : dicaSemCbsNaBase(a.cst), aliquota: `× ${String(fator).replace(".", ",")} × ${pctTexto(100 + (cst.tributaSaida ? n(r.efetivaCbs) : 0))}`, valor: r.stAjustado }
+          : { rotulo: "+ ST × fator", dica: `+ ST (${formatarValor4(reforma.st)}) × fator ICMS/ST`, aliquota: `× ${String(fator).replace(".", ",")}`, valor: reforma.st * fator },
       ],
     },
   ];

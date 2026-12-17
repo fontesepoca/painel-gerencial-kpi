@@ -147,6 +147,11 @@ const doisCenarios = adicionarItens(carrinho, [item({ chave: "7|1@65118#c", cena
 const nums = montarTermos(doisCenarios, null, "", agora).map((x) => x.numero);
 eq(new Set(nums).size, nums.length, "números distintos mesmo com fornecedor e filial iguais");
 
+// ICMS sobre a CBS (spec 2026-12-17): o termo diz qual conta foi usada.
+eq(t.icmsSobreCbs, "Sem ICMS sobre a CBS", "item sem o campo: sem ICMS sobre a CBS");
+const [lei] = montarTermos(adicionarItens(CARRINHO_VAZIO, [item({ cenario: { id: "2027", rotulo: "2027", icmsSobreCbs: true } })]).carrinho, null, "", agora);
+eq(lei.icmsSobreCbs, "Com ICMS sobre a CBS (lei MG)", "item com a lei: com ICMS sobre a CBS");
+
 // ── 8. Documentos e endereço ──
 eq(formatarDocumento("12345678901"), "123.456.789-01", "CPF");
 eq(formatarDocumento("12.345.678/0001-90"), "12.345.678/0001-90", "já formatado");

@@ -41,7 +41,7 @@ const { percentuaisEfetivos, stEfetivo } = await import("@/lib/simuladorPreco.ts
 if (rel) {
   const {
     ALTURA_UTIL_DA_FOLHA_MM, ALTURA_DA_LINHA_DUPLA_MM, ALTURA_FIXA_DO_PRODUTO_MM, PRODUTOS_POR_FOLHA, linhaDoRelatorio, agruparProdutos, totalDoProduto,
-    montarFolhas, estimarFolhas, RESPIRO_MAXIMO_MM,
+    montarFolhas, estimarFolhas, RESPIRO_MAXIMO_MM, VAO_MAXIMO_MM, FOLGA_DA_FOLHA_MM,
   } = rel;
 
   // ── Constantes ──
@@ -155,11 +155,27 @@ if (rel) {
   eq(f9.map((f) => [f.numero, f.total]), [[1, 3], [2, 3], [3, 3]], "numeração: Página X de 3");
   // Gabriel, 16/12/2026: os 3 produtos ocupam a folha. A sobra de altura (180 − o que os produtos
   // usam) vira respiro em cada linha dupla, em décimos de mm para baixo, até RESPIRO_MAXIMO_MM.
-  eq(RESPIRO_MAXIMO_MM, 2.5, "o respiro de uma linha dupla vai até 2,5mm");
-  eq(f9.map((f) => f.respiro), [2.2, 2.2, 2.2], "3 produtos de 4 filiais: (180 − 3 × 49) ÷ 15 linhas = 2,2mm por linha dupla");
-  eq(montarFolhas(Array.from({ length: 3 }, (_, i) => prod(i + 1, 234, 5)), fornecedores).map((f) => f.respiro), [0.7],
-    "3 produtos de 5 filiais: (180 − 3 × 55,7) ÷ 18 = 0,7mm");
-  eq(montarFolhas([prod(1, 234, 4)], fornecedores).map((f) => f.respiro), [2.5], "um produto sozinho: o respiro para no máximo");
+  // Gabriel, 17/12/2026: com 3 produtos de uma filial a folha ainda sobrava; o respiro vai até 5mm.
+  // Gabriel, 17/12/2026: "expande mais e distribua uniformemente, sem beirar as margens". A conta
+  // estica até 180 − a folga de 6mm; o respiro vai até 8mm e o vão até 25mm.
+  // Gabriel, 17/12/2026 (rascunho com 3 retângulos): cada produto ocupa o seu terço, com só um vão
+  // pequeno entre eles. Primeiro o vão (até 3mm), depois o resto vai para as linhas (até 15mm).
+  eq([RESPIRO_MAXIMO_MM, VAO_MAXIMO_MM, FOLGA_DA_FOLHA_MM], [15, 3, 6], "respiro até 15mm, vão até 3mm, folga de 6mm embaixo");
+  eq(f9.map((f) => f.respiro), [1.2, 1.2, 1.2], "3 produtos de 4 filiais: (174 − 3 × 49 − 3 × 3) ÷ 15 linhas = 1,2mm por linha dupla");
+  eq(montarFolhas(Array.from({ length: 3 }, (_, i) => prod(i + 1, 234, 5)), fornecedores).map((f) => f.respiro), [0],
+    "3 produtos de 5 filiais: o vão leva os 6,9mm que sobram, sem respiro");
+  eq(montarFolhas([prod(1, 234, 4)], fornecedores).map((f) => f.respiro), [15], "um produto sozinho: o respiro para no máximo");
+  // O VÃO (Gabriel, 17/12/2026: "dividir melhor o espaçamento entre os itens"): o que ainda sobra
+  // depois do respiro vira espaço acima de cada produto, em décimos de mm para baixo, até VAO_MAXIMO_MM.
+  // (o mesmo vão acima de cada produto: o quadro distribuído por igual)
+  const tresDeUma = montarFolhas(Array.from({ length: 3 }, (_, i) => prod(i + 1, 234, 1)), fornecedores);
+  eq(tresDeUma.map((f) => [f.respiro, f.vao]), [[13, 3]],
+    "3 produtos de 1 filial: vão 3mm e respiro 13mm ((174 − 3 × 28,9 − 3 × 3) ÷ 6)");
+  eq(f9.map((f) => f.vao), [3, 3, 3], "3 produtos de 4 filiais: o vão pequeno de sempre");
+  eq(montarFolhas(Array.from({ length: 3 }, (_, i) => prod(i + 1, 234, 5)), fornecedores).map((f) => f.vao), [2.3],
+    "3 produtos de 5 filiais: sobram 6,9mm, 2,3 por produto");
+  eq(montarFolhas([prod(1, 234, 40)], fornecedores).map((f) => f.vao), [0], "maior que a folha: sem vão");
+  eq(montarFolhas([prod(1, 234, 4)], fornecedores).map((f) => f.vao), [3], "um produto sozinho: o vão para no máximo");
   eq(montarFolhas([prod(1, 234, 40)], fornecedores).map((f) => f.respiro), [0], "maior que a folha: sem respiro");
   eq(f9[0].fornecedor.contato, "JOSE EUCLIDES", "a folha leva o cabeçalho do fornecedor");
   eq(f9.flatMap((f) => f.produtos.map((x) => x.codProd)), [1, 2, 3, 4, 5, 6, 7, 8, 9], "a ordem é a de entrada");
@@ -326,6 +342,8 @@ if (rel) {
   const rel = readFileSync("client-new-kpi/components/simulador-preco/relatorio/RelatorioPreCompra.tsx", "utf8");
   ok(rel.includes("MARGEM_LATERAL_MM"), "a margem lateral do @page vem da mesma constante das larguras");
   ok(/"--rpc-respiro": `\$\{folha\.respiro\}mm`/.test(rel), "cada folha passa o seu respiro ao CSS");
+  ok(/"--rpc-vao": `\$\{folha\.vao\}mm`/.test(rel), "cada folha passa o seu vão ao CSS");
+  ok(/\.rpc-produto \{[^}]*margin-top: calc\(1\.4mm \+ var\(--rpc-vao/.test(cssDoPapel), "o vão abre acima de cada produto");
   // Gabriel, 16/12/2026: as filiais alternam branco e cinza claro, as duas linhas da mesma filial juntas.
   const blocoZebra = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
   ok(/<LinhasDaFilial[^>]*cinza=\{i % 2 === 1\}/.test(blocoZebra), "a 1ª filial branca, a 2ª cinza, a 3ª branca…");

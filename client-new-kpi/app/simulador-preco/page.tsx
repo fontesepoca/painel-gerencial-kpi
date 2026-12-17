@@ -25,6 +25,8 @@ import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
 import { RodapeDaSelecao } from "@/components/simulador-preco/RodapeDaSelecao";
 import { QuadroDoRelatorio } from "@/components/simulador-preco/relatorio/QuadroDoRelatorio";
 import { RelatorioPreCompra } from "@/components/simulador-preco/relatorio/RelatorioPreCompra";
+import type { CenarioNoPapel } from "@/components/simulador-preco/relatorio/CabecalhoDoRelatorio";
+import { TEXTO_ICMS_SOBRE_CBS } from "@/lib/precoReforma";
 import { TEXTO_DO_SELO } from "@/components/simulador-preco/SeloDoCenario";
 import { useRelatorioPreCompra } from "@/hooks/useRelatorioPreCompra";
 import {
@@ -57,7 +59,7 @@ import { useSessao } from "@/hooks/useSessao";
 import { chaveDaConsulta, useSimulacaoGuardada, type SimulacaoGuardada } from "@/hooks/useSimulacaoGuardada";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
-import { CENARIOS } from "@/lib/cenariosReforma";
+import { CENARIOS, icmsSobreCbsValeNoCenario } from "@/lib/cenariosReforma";
 import { MENSAGEM_INDISPONIVEL, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { QuadroDeCenarios } from "@/components/simulador-preco/QuadroDeCenarios";
 import { useValorComAtraso } from "@/hooks/useValorComAtraso";
@@ -653,13 +655,14 @@ function Simulador() {
             cenario: cenarios.cenario,
             mudancas: cenarios.mudancas,
             creditoSimples: cenarios.creditoSimples,
+            icmsSobreCbs: cenarios.icmsSobreCbs,
             porChave: a.porChave,
             carregando: a.carregando,
             disponivel: a.disponivel,
           },
         ]),
       ),
-    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, aliquotas],
+    [cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs, aliquotas],
   );
   /** O contexto sem filial (produtos novos, Parâmetros): o da 1ª filial, ou sem alíquotas. */
   const contextoReforma = useMemo<ContextoReforma>(
@@ -668,11 +671,12 @@ function Simulador() {
         cenario: cenarios.cenario,
         mudancas: cenarios.mudancas,
         creditoSimples: cenarios.creditoSimples,
+        icmsSobreCbs: cenarios.icmsSobreCbs,
         porChave: new Map(),
         carregando: false,
         disponivel: false,
       },
-    [filiaisDaResposta, reformaPorFilial, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples],
+    [filiaisDaResposta, reformaPorFilial, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs],
   );
   // A faixa só quando a rota foi de fato chamada (há combinação completa nas linhas da filial) e
   // falhou: sem combinação, o hook nem chama, e `disponivel` falso ali não quer dizer nada.
@@ -821,7 +825,7 @@ function Simulador() {
   const [erroDoPapel, setErroDoPapel] = useState<string | null>(null);
   const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<{
     folhas: Folha[];
-    cenario: { rotulo: string; selo: string };
+    cenario: CenarioNoPapel;
     emissao: Date;
     regiao: string;
   } | null>(null);
@@ -886,6 +890,7 @@ function Simulador() {
         cenario: cenarios.cenario,
         mudancas: cenarios.mudancas,
         creditoSimples: cenarios.creditoSimples,
+        icmsSobreCbs: cenarios.icmsSobreCbs,
         porChave: a?.porChave ?? new Map(),
         carregando: false,
         disponivel: a?.disponivel ?? false,
@@ -895,7 +900,15 @@ function Simulador() {
     });
     return {
       folhas: montarFolhas(agruparProdutos(linhasDoPapel), r.fornecedores),
-      cenario: { rotulo: definicaoDoCenario.rotulo, selo: TEXTO_DO_SELO[definicaoDoCenario.natureza] },
+      cenario: {
+        rotulo: definicaoDoCenario.rotulo,
+        selo: TEXTO_DO_SELO[definicaoDoCenario.natureza],
+        // A flag é da tela inteira: vale se ligada E o cenário a aceita (spec 2026-12-17).
+        icms:
+          cenarios.icmsSobreCbs && icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)
+            ? TEXTO_ICMS_SOBRE_CBS.com
+            : TEXTO_ICMS_SOBRE_CBS.sem,
+      },
       emissao: new Date(),
       regiao: regiaoNoPapel(regioesDaConsulta),
     };
@@ -989,6 +1002,9 @@ function Simulador() {
             // campo, no cartão que não rola com a tabela: sempre visível (D17).
             cenario={cenarios.cenario}
             onEscolherCenario={cenarios.escolher}
+            icmsSobreCbs={cenarios.icmsSobreCbs}
+            icmsSobreCbsVale={icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)}
+            onIcmsSobreCbs={cenarios.escolherIcmsSobreCbs}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
             fornecedorTravado={

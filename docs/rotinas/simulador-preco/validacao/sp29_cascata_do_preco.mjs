@@ -46,10 +46,10 @@ const aliquotaDe = (p, reducao = 0) => ({
   fundamento: null, erro: null, ...(p.cst !== "000" ? { cst: p.cst } : {}),
 });
 /** O ReformaDaLinha calculado, pela mesma porta da tela (`reformaDaLinha`). */
-function reforma({ pc = PC, preco = 10, st = 0, campos = {}, cenario = "2027", prod = produto(), reducao = 0, netDigitado } = {}) {
+function reforma({ pc = PC, preco = 10, st = 0, campos = {}, cenario = "2027", prod = produto(), reducao = 0, netDigitado, icmsSobreCbs = false } = {}) {
   const p = prod;
   const ctx = {
-    cenario, mudancas: {}, creditoSimples: 0,
+    cenario, mudancas: {}, creditoSimples: 0, icmsSobreCbs,
     porChave: new Map([[chaveRtcDoProduto(p), aliquotaDe(p, reducao)]]),
     carregando: false, disponivel: true,
   };
@@ -228,6 +228,64 @@ function confereQueFecha(r, nome) {
   const rb = reforma({ pc: pcIpi, preco: 10, netDigitado: 8, campos: { qtdComprada: 100, qtdBonificada: 20 } });
   confereAConta(cascataDoPreco(rb), 'D19 NET digitado com bonificada');
   confereQueFecha(rb, 'D19 NET digitado com bonificada');
+}
+
+// ── ICMS sobre a CBS (lei MG, spec 2026-12-17): a formação pelo modo 2 ─────────
+{
+  const ids = (c, etapa) => c.linhas.filter((l) => l.etapa === etapa).map((l) => l.id);
+  const r = reforma({ st: 2, icmsSobreCbs: true });
+  const x = r.resultado;
+  eq(x.icmsSobreCbs, true, "lei: a flag valeu no 2027");
+  const c = cascataDoPreco(r);
+  eq(ids(c, "formacao"), ["margemBase", "ajusteMg", "baseSaida", "icmsSaida", "precoBase"], "lei: as linhas da formação, em ordem");
+  for (const id of ["margemBase", "ajusteMg", "baseSaida", "icmsSaida", "precoBase"]) {
+    perto(v(c, id), x[id], `lei: ${id} = o do resultado`);
+  }
+  eq(porId(c).cbs.base, x.baseSaida, "lei: a CBS parte do AK");
+  eq(porId(c).cbs.taxas.length, 1, "lei: a CBS tem só a alíquota (sem a taxa \"sem os tributos\")");
+  eq(porId(c).ibs.base, x.baseSaida, "lei: o IBS parte do AK");
+  perto(v(c, "st"), x.stAjustado, "lei: o ST é o ajustado");
+  confereAConta(c, "lei");
+  perto(v(c, "custoLiquido") + v(c, "margemBase") + v(c, "ajusteMg"), v(c, "baseSaida"), "lei: custo líquido + margem base + ajuste = AK");
+  perto(v(c, "baseSaida") + v(c, "icmsSaida") + v(c, "pisCofinsSaida"), v(c, "precoBase"), "lei: AK + ICMS + PIS/COFINS = valor do produto");
+  perto(v(c, "precoBase") + v(c, "cbs") + v(c, "ibs") + v(c, "st"), v(c, "precoVenda"), "lei: por fora fecha no preço de venda");
+  for (const l of c.linhas) {
+    if (l.valor !== null && l.id !== "custoCompra") eq(typeof l.conta, "string", `lei: ${l.id} — a conta no hover do valor`);
+    eq(l.descricao.length > 0, true, `lei: ${l.id} — a descrição no hover do item`);
+  }
+
+  const comPis = reforma({ st: 2, icmsSobreCbs: true, pc: { ...PC, perPis: 1.65, perCofins: 7.6 }, cenario: "personalizado" });
+  const cp = cascataDoPreco(comPis);
+  eq(comPis.resultado.icmsSobreCbs, true, "lei com PIS/COFINS: valeu no Personalizado");
+  confereAConta(cp, "lei com PIS/COFINS");
+  // O Personalizado tem PIS/COFINS desligado por padrão: a linha só entra quando o valor existe.
+  eq(ids(cp, "formacao").includes("pisCofinsSaida"), (comPis.resultado.pisCofinsSaida ?? 0) !== 0, "lei: PIS/COFINS só quando há valor");
+
+  // Sem a flag, a cascata é a de hoje.
+  const hoje = cascataDoPreco(reforma({ st: 2 }));
+  eq(ids(hoje, "formacao"), ["margem", "icmsSaida", "precoBase"], "sem a flag: a formação de hoje");
+
+  // CST 400/410 com a lei (decisão do Gabriel, 17/12/2026): sem CBS cobrada, a CBS não entra na base
+  // do ICMS nem do ST, e o hover explica por quê.
+  for (const codigo of ["400", "410"]) {
+    const rc = reforma({ st: 2, icmsSobreCbs: true, prod: produto({ cst: codigo }) });
+    const cc = porId(cascataDoPreco(rc));
+    const taxaIcms = cc.icmsSaida.taxas.find((x) => String(x.nota).includes("CBS"));
+    eq(taxaIcms?.valor, 100, `CST ${codigo}: a base do ICMS leva CBS 0%`);
+    eq(String(taxaIcms?.nota).includes(`CST ${codigo}`), true, `CST ${codigo}: a nota da taxa diz o CST`);
+    eq(/Decisão do Gabriel, 17\/12\/2026/.test(taxaIcms?.dica ?? "") && /020\/2026/.test(taxaIcms?.dica ?? ""), true,
+      `CST ${codigo}: o hover da base do ICMS explica a decisão`);
+    const taxaSt = cc.st.taxas.find((x) => String(x.nota).includes("CBS"));
+    eq(taxaSt?.dica, taxaIcms?.dica, `CST ${codigo}: o ST traz a mesma explicação`);
+    perto(v(cascataDoPreco(rc), "st"), 2, `CST ${codigo}: o ST fica sem o (1 + CBS)`);
+  }
+
+  // As dicas (17/12/2026): com a lei, a CBS e o IBS somam ao VALOR DO PRODUTO, não ao "preço base".
+  for (const id of ["cbs", "ibs", "precoVenda"]) {
+    eq(porId(c)[id].descricao.includes("valor do produto") && !porId(c)[id].descricao.includes("preço base"), true,
+      `lei: a dica de ${id} fala do valor do produto`);
+    eq(porId(hoje)[id].descricao.includes("preço base"), true, `sem a flag: a dica de ${id} continua com o preço base`);
+  }
 }
 
 console.log(falhas === 0

@@ -73,5 +73,16 @@ const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, impor
   eq(CAMPOS_PERCENTUAIS.some((c) => /ibs/i.test(c.campo)), false, "o IBS não entra nos percentuais editáveis");
 }
 
+// ── 4. A CBS do quadro é a do cenário (Gabriel, 17/12/2026) ──
+// Mostrava a do SQL (0,9, a do preço atual) ao lado do IBS do cenário: parecia divergir da conta.
+{
+  const quadro = ler("components/simulador-preco/QuadroSimulacao.tsx");
+  eq(/const cbsDaReforma = resultadoReforma\?\.efetivaCbs \?\? null;/.test(quadro), true, "a CBS do quadro é a efetiva do cenário (a da coluna CBS % da grade)");
+  eq(/value=\{c === "percCbs" && p !== null \? \(cbsDaReforma === null \? "" : formatarPercentualLivre\(cbsDaReforma\)\) : percentuais\[c\]\}/.test(quadro), true,
+    "no produto do cadastro o campo mostra a CBS do cenário; no produto novo continua o percentual digitado");
+  eq(/dicaCbs/.test(quadro) && /referencia\.percentuais\.percCbs/.test(quadro.slice(quadro.indexOf("const dicaCbs"), quadro.indexOf("const campoIbs"))), true,
+    "a dica guarda a % CBS do SQL, a do preço atual");
+}
+
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);
 process.exit(falhas ? 1 : 0);

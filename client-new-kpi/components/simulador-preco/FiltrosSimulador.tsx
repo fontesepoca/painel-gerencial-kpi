@@ -48,6 +48,12 @@ import type { Fornecedor } from "@/types/dre-gerencial";
 /** Foco de teclado visível nos botões — o mesmo anel da barra de ações. */
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 
+/** As dicas da flag "ICMS sobre a CBS (lei MG)", palavra por palavra (spec 2026-12-17). */
+const DICA_ICMS_SOBRE_CBS =
+  "Lei MG a partir de 2027: a CBS entra na base do ICMS e do ST. Desmarque para calcular sem o ICMS sobre a CBS (como se o PLP 16/2025 fosse aprovado).";
+const DICA_ICMS_SOBRE_CBS_NAO_VALE =
+  "Não vale neste cenário: a lei MG começa em 2027, e sem ICMS no cenário não há ICMS sobre a CBS.";
+
 /** `whitespace-nowrap`: o rótulo nunca quebra palavras (Gabriel, 30/11/2026). */
 export const ROTULO =
   "whitespace-nowrap text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]";
@@ -79,6 +85,9 @@ export function FiltrosSimulador({
   onConsultar,
   cenario,
   onEscolherCenario,
+  icmsSobreCbs,
+  icmsSobreCbsVale,
+  onIcmsSobreCbs,
   onParametros,
   onNovoProduto,
   fornecedorTravado,
@@ -97,6 +106,11 @@ export function FiltrosSimulador({
   /** O cenário da Reforma (D10). Trocar não chama a rede: a grade recalcula na hora. */
   cenario: IdCenario;
   onEscolherCenario: (id: IdCenario) => void;
+  /** A flag "ICMS sobre a CBS (lei MG)" (spec 2026-12-17): marcada = a lei. */
+  icmsSobreCbs: boolean;
+  /** A flag vale no cenário escolhido? Senão a caixinha fica desabilitada (2026 e sem ICMS). */
+  icmsSobreCbsVale: boolean;
+  onIcmsSobreCbs: (ligada: boolean) => void;
   /** Abre o quadro "Parâmetros" dos cenários. */
   onParametros: () => void;
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
@@ -238,6 +252,23 @@ export function FiltrosSimulador({
               <IconeEngrenagem className="size-4" />
               Parâmetros
             </button>
+        {/* A flag da lei (spec 2026-12-17), logo abaixo do seletor do cenário, na mesma coluna. */}
+        <label
+          title={icmsSobreCbsVale ? DICA_ICMS_SOBRE_CBS : DICA_ICMS_SOBRE_CBS_NAO_VALE}
+          className={cn(
+            "flex items-center gap-2 text-[length:var(--fs-sm)] whitespace-nowrap",
+            icmsSobreCbsVale ? "cursor-pointer text-[var(--text-secondary)]" : "cursor-not-allowed text-[var(--text-muted)]",
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={icmsSobreCbs}
+            disabled={!icmsSobreCbsVale}
+            onChange={(e) => onIcmsSobreCbs(e.target.checked)}
+            className="size-4 accent-[var(--primary)]"
+          />
+          ICMS sobre a CBS (lei MG)
+        </label>
       </div>
 
       </div>

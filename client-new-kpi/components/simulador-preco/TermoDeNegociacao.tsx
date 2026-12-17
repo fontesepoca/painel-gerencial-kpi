@@ -30,7 +30,7 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
             <b>Filial / Região:</b> {t.filialRegiao}
           </span>
           <span>
-            <b>Cenário Tributário:</b> {t.cenario}
+            <b>Cenário Tributário:</b> {t.cenario} · {t.icmsSobreCbs}
           </span>
         </p>
         <p>

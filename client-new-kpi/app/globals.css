@@ -2799,7 +2799,8 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 .rpc-produto {
   break-inside: avoid;
-  margin-top: 1.4mm;
+  /* O vão (Gabriel, 17/12/2026): a sobra da folha depois do respiro, acima de cada produto. */
+  margin-top: calc(1.4mm + var(--rpc-vao, 0mm));
   /* Entre produtos, um fio preto: cada produto vira uma caixa (Gabriel, 15/12/2026). */
   border-top: 0.5mm solid #000;
 }

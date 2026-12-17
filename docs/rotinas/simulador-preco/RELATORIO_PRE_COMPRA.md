@@ -4,8 +4,10 @@ O relatório sai em **Exportar ▸ Imprimir** no Simulador de Preço. Ele leva t
 de todas as páginas: até 3 produtos por folha A4 deitada (2 quando o produto tem 6 filiais ou mais).
 Cada produto traz o seu título, o **seu cabeçalho das colunas** (repetido em todo produto, para ninguém
 se perder), uma **linha dupla por filial** e uma linha de **TOTAL**. Os números saem em 8pt. A sobra de
-altura de cada folha vira espaço entre as linhas das filiais (até 2,5mm por filial), para os produtos
-ocuparem a folha inteira. Spec: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
+altura de cada folha (Gabriel, 17/12/2026, rascunho com 3 retângulos) vai primeiro para um vão
+pequeno e igual acima de cada produto (até 3mm), e o resto para as linhas das filiais (até 15mm por
+filial; era 2,5): cada produto ocupa o seu pedaço da folha. Uma folga de 6mm fica sempre embaixo,
+para nada encostar na margem. Spec: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
 
 **De onde vem cada número.** O que a grade do simulador já mostra sai no papel com o **mesmo valor da
 tela** (regra do Gabriel, 15/12/2026). O que a grade não tem vem do SQL da 9815 (tracer de 15/12/2026).

@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import {
   agruparEmTermos,
   esvaziar,
+  cenarioDoTermo,
   impostosDoTermo,
   percentualDe,
   removerItem,
@@ -396,7 +397,7 @@ function BlocoDoTermo({
         </span>
         <span className="text-[var(--text-secondary)]">
           {regiao && `${regiao} · `}
-          {i0.cenario.rotulo} · {totais.skus === 1 ? "1 item" : `${totais.skus} itens`} · a pagar{" "}
+          {cenarioDoTermo(i0)} · {totais.skus === 1 ? "1 item" : `${totais.skus} itens`} · a pagar{" "}
           <span className="tabular font-semibold text-[var(--text-primary)]">{reais(totais.totalNfe)}</span>
         </span>
         <button type="button" onClick={onRemoverTermo} className={cn(BOTAO, "ml-auto")} title="Tira este termo inteiro do carrinho">

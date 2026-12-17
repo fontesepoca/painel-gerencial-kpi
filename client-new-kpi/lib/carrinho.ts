@@ -32,7 +32,11 @@ export interface ItemDoCarrinho {
   fornecedor: string;
   /** `simplesNacional === "S"` na linha: o regime do fornecedor no termo. */
   regimeSimples: boolean;
-  cenario: { id: string; rotulo: string };
+  /**
+   * O cenário da linha, e se a conta usou o ICMS sobre a CBS (spec 2026-12-17). Item de antes da
+   * flag não tem o campo: conta como sem.
+   */
+  cenario: { id: string; rotulo: string; icmsSobreCbs?: boolean };
   /** ISO: quando entrou no carrinho. */
   adicionadoEm: string;
   qtdComprada: number;
@@ -175,7 +179,8 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     codFornec: p.codFornec,
     fornecedor: p.fornecedor ?? "",
     regimeSimples: p.simplesNacional === "S",
-    cenario: e.cenario,
+    // A flag que a conta da linha usou (já resolvida pelo cenário): o termo diz qual foi.
+    cenario: { ...e.cenario, icmsSobreCbs: r.icmsSobreCbs === true },
     adicionadoEm: e.agora.toISOString(),
     qtdComprada: n0(c?.qtdComprada),
     qtdBonificada: n0(c?.qtdBonificada),
@@ -295,9 +300,19 @@ export function esvaziar(): Carrinho {
   return { versao: 1, itens: [], condicoes: {} };
 }
 
+/**
+ * O cenário no cabeçalho do termo, no carrinho: com o ICMS sobre a CBS diz, para os dois termos
+ * (com e sem a lei) do mesmo fornecedor e filial não parecerem iguais (revisão final, 17/12/2026).
+ */
+export function cenarioDoTermo(i: ItemDoCarrinho): string {
+  return i.cenario.icmsSobreCbs ? `${i.cenario.rotulo} · com ICMS sobre a CBS` : i.cenario.rotulo;
+}
+
 /** Um termo por fornecedor + filial + região + cenário (o cabeçalho do termo tem um de cada). */
 export function chaveDoTermo(i: ItemDoCarrinho): string {
-  return `${i.codFornec ?? ""}|${i.codFilial}|${i.numRegiao ?? ""}|${i.cenario.id}`;
+  // Com o ICMS sobre a CBS, outro termo (spec 2026-12-17); sem ele, a chave de sempre — as
+  // condições guardadas dos termos de antes continuam valendo.
+  return `${i.codFornec ?? ""}|${i.codFilial}|${i.numRegiao ?? ""}|${i.cenario.id}${i.cenario.icmsSobreCbs ? "|icms-cbs" : ""}`;
 }
 
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
@@ -560,12 +575,13 @@ const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "forne
 function itemValido(x: unknown): x is ItemDoCarrinho {
   if (typeof x !== "object" || x === null) return false;
   const i = x as Record<string, unknown>;
-  const cenario = i.cenario as { id?: unknown; rotulo?: unknown } | null | undefined;
+  const cenario = i.cenario as { id?: unknown; rotulo?: unknown; icmsSobreCbs?: unknown } | null | undefined;
   return (
     CAMPOS_NUMERICOS.every((k) => typeof i[k] === "number" && Number.isFinite(i[k])) &&
     CAMPOS_NUMERICOS_OPCIONAIS.every((k) => i[k] === undefined || (typeof i[k] === "number" && Number.isFinite(i[k]))) &&
     CAMPOS_DE_TEXTO.every((k) => typeof i[k] === "string") &&
     typeof cenario === "object" && cenario !== null && typeof cenario.id === "string" && typeof cenario.rotulo === "string" &&
+    (cenario.icmsSobreCbs === undefined || typeof cenario.icmsSobreCbs === "boolean") &&
     (i.netDigitado === undefined || typeof i.netDigitado === "boolean") &&
     (i.codFornec === null || typeof i.codFornec === "number") &&
     (i.numRegiao === null || typeof i.numRegiao === "number")

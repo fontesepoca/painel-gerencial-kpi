@@ -62,6 +62,15 @@ export const CREDITO_SIMPLES_PADRAO = 20;
 /** A tela abre sempre no 2026; o cenário escolhido não é guardado. */
 export const CENARIO_PADRAO: IdCenario = "2026";
 
+/**
+ * A flag "ICMS sobre a CBS (lei MG)" vale neste cenário? (spec 2026-12-17-simulador-icms-sobre-cbs,
+ * D4): a lei MG começa em 2027, então o 2026 nunca; e sem ICMS no cenário (fator ICMS/ST 0, o 2033)
+ * não há ICMS sobre a CBS.
+ */
+export function icmsSobreCbsVale(cenario: IdCenario, p: ParametrosDoCenario): boolean {
+  return cenario !== "2026" && p.fatorIcmsSt > 0;
+}
+
 export type MudancasDoCenario = Partial<ParametrosDoCenario>;
 export type MudancasDosCenarios = {
   [id in IdCenarioEditavel]?: MudancasDoCenario;
@@ -148,6 +157,14 @@ export function parametrosDoCenario(
     };
   }
   return { ...padraoDe(id), ...mudancas[id] };
+}
+
+/**
+ * {@link icmsSobreCbsVale} para quem não tem uma alíquota na mão (a caixinha dos filtros, o
+ * cabeçalho do relatório): o cenário escolhido com as mudanças do comprador. O 2026 nunca vale.
+ */
+export function icmsSobreCbsValeNoCenario(id: IdCenario, mudancas: MudancasDosCenarios): boolean {
+  return id !== "2026" && icmsSobreCbsVale(id, { ...padraoDe(id), ...mudancas[id] });
 }
 
 /**

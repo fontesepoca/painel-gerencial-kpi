@@ -1,4 +1,4 @@
-import { parametrosDoCenario, type IdCenario, type MudancasDosCenarios } from "@/lib/cenariosReforma";
+import { icmsSobreCbsVale, parametrosDoCenario, type IdCenario, type MudancasDosCenarios } from "@/lib/cenariosReforma";
 import { calcularReforma, diferencas, type ResultadoReforma } from "@/lib/precoReforma";
 import {
   chaveRtc,
@@ -24,6 +24,11 @@ export interface ContextoReforma {
   cenario: IdCenario;
   mudancas: MudancasDosCenarios;
   creditoSimples: number;
+  /**
+   * A flag "ICMS sobre a CBS (lei MG)" como o comprador deixou nos filtros (spec 2026-12-17). Se
+   * ela vale no cenário quem decide é o {@link reformaDaLinha}, por `icmsSobreCbsVale`.
+   */
+  icmsSobreCbs: boolean;
   /** As alíquotas da página, por {@link chaveRtc}. */
   porChave: ReadonlyMap<string, AliquotaRtc>;
   /** As alíquotas estão a caminho (`useAliquotasRtc().carregando`). */
@@ -119,6 +124,7 @@ export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): Reforma
     aliquota,
     cenario: parametros,
     creditoSimples: ctx.creditoSimples,
+    icmsSobreCbs: ctx.icmsSobreCbs && icmsSobreCbsVale(ctx.cenario, parametros),
   });
   const dif = diferencas(resultado.precoNovo, e.linha.prFinal);
 
