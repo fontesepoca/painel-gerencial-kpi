@@ -25,7 +25,18 @@ import { compraDaLinha, percentualStEntrada, textoDoNet } from "@/lib/stEntrada"
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
 import { SeletorDeColunas } from "@/components/simulador-preco/SeletorDeColunas";
-import { quantidadeNaTela, somarFiliais, type ValoresDaFilial } from "@/lib/totalDoProduto";
+import { coberturaDoProduto, quantidadeNaTela, somarFiliais, type ValoresDaFilial } from "@/lib/totalDoProduto";
+import {
+  coberturaEmMeses,
+  coberturaNoRitmo,
+  dicaDaCobertura,
+  dicaDoRitmo,
+  giroDoMes,
+  ritmoDoMes,
+  sinalDaCobertura,
+  textoDaCobertura,
+  textoDoRitmo,
+} from "@/lib/coberturaDoEstoque";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -87,7 +98,7 @@ const TH_GRUPO =
 // Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
-// Vendas 4 desde 02/12/2026 (PCEST.QTVENDMES a QTVENDMES3), entre o Estoque e a Compra.
+// Vendas 4 desde 02/12/2026, entre o Estoque e a Compra; 7 desde 17/12/2026 (data mart, GMês e as duas coberturas).
 // Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (44 depois da do
 // produto — eram 41 até a verba % e a base e 43 até o 🛒 da linha, 03/12/2026 —, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
 // desconta as escondidas. Coluna nova no cabeçalho muda o catálogo junto.
@@ -209,7 +220,7 @@ export function TabelaSimulador({
   // por índice da ÚLTIMA linha do produto, a soma e quantas filiais. As filiais de um produto vêm
   // juntas e na mesma página (a página conta produtos desde 01/12/2026).
   const totais = useMemo(() => {
-    const porIndice = new Map<number, { valores: ValoresDaFilial; filiais: number }>();
+    const porIndice = new Map<number, { valores: ValoresDaFilial; filiais: number; coberturas: ReturnType<typeof coberturaDoProduto> }>();
     let inicio = 0;
     for (let i = 0; i < linhas.length; i++) {
       const atual = linhas[i]!;
@@ -219,8 +230,22 @@ export function TabelaSimulador({
       if (grupo.length < 2) continue;
       porIndice.set(i, {
         filiais: grupo.length,
+        // O GMês e as duas coberturas (17/12/2026): soma antes de dividir, uma vez por filial.
+        coberturas: coberturaDoProduto(
+          grupo.map(({ produto: p }) => ({
+            codFilial: p.codFilial,
+            disp: p.estoqueDisponivel,
+            m1: p.qtVendMes1,
+            m2: p.qtVendMes2,
+            m3: p.qtVendMes3,
+            vendaAteOntem: p.qtVendMes,
+            diasPassados: p.diasUteisPassados,
+            diasDoMes: p.diasUteisMes,
+          })),
+        ),
         valores: somarFiliais(
           grupo.map(({ produto: p, chave }) => ({
+            codFilial: p.codFilial,
             qtEstGer: p.qtEstGer,
             qtReserv: p.qtReserv,
             qtBloqueada: p.qtBloqueada,
@@ -358,14 +383,14 @@ export function TabelaSimulador({
                 />
               </th>
             )}
-            {/* As vendas da filial (PCEST, 02/12/2026): grupo neutro, como o Estoque; encolhe até o mês corrente. */}
+            {/* As vendas da filial (02/12/2026; data mart desde 17/12/2026): grupo neutro, como o Estoque; encolhe até o mês corrente. */}
             {aVista("vendas") > 0 && (
               <th colSpan={aVista("vendas")} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
                 <TituloRecolhivel
                   texto="Vendas (un.)"
                   recolhido={recolhidos.has("vendas")}
                   onAlternar={() => alternar("vendas")}
-                  dicas={["Expandir Vendas: mostrar os quatro meses", "Encolher Vendas: ficar só com o mês corrente (o último)"]}
+                  dicas={["Expandir Vendas: mostrar os quatro meses, o GMês e as coberturas", "Encolher Vendas: ficar só com o mês corrente"]}
                 />
               </th>
             )}
@@ -463,13 +488,29 @@ export function TabelaSimulador({
               Estoque disp.
             </th>
             {/* Vendas (02/12/2026): do mês MAIS ANTIGO ao corrente (Gabriel, 03/12/2026: Set / Out /
-                Nov / Dez) — QTVENDMES3, 2, 1 e QTVENDMES (o corrente, até hoje), na ordem do calendário. */}
-            <th className={cn(TH_NUM, "col-bloco")} title="Vendido na filial três meses atrás (PCEST.QTVENDMES3).">{meses[3]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial dois meses atrás (PCEST.QTVENDMES2).">{meses[2]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial no mês passado (PCEST.QTVENDMES1).">{meses[1]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title="Vendido na filial no mês corrente, até hoje (PCEST.QTVENDMES).">
+                Nov / Dez). Desde 17/12/2026 do data mart da 9815, líquidas, e o corrente vai até ONTEM;
+                depois o GMês e as duas coberturas (spec 2026-12-17-simulador-giro-e-cobertura). */}
+            <th className={cn(TH_NUM, "col-bloco")} title={TITULO_DO_MES}>{meses[3]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>{meses[2]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>{meses[1]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>
               {meses[0]}
-              <span className="block font-normal normal-case tracking-normal">até hoje</span>
+              <span className="block font-normal normal-case tracking-normal">até ontem</span>
+            </th>
+            <th className={cn(TH_NUM, "col-interna")} title="Giro do mês: média da venda líquida dos 3 meses fechados (sem o mês atual).">
+              GMês
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              title="Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ GMês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado."
+            >
+              Cob.
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              title="Cobertura no ritmo deste mês: a venda do mês até ontem projetada pelos dias úteis (PCDIASUTEIS). Disponível ÷ ritmo. Aparece a partir do 5º dia útil."
+            >
+              Cob. ritmo
             </th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
@@ -633,7 +674,9 @@ export function TabelaSimulador({
               ordem={ordemDaLinha(pagina, i, false)}
               noCarrinho={noCarrinho?.has(chave) ?? false}
             />
-            {totais.has(i) && <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} />}
+            {totais.has(i) && (
+              <LinhaDeTotal valores={totais.get(i)!.valores} filiais={totais.get(i)!.filiais} coberturas={totais.get(i)!.coberturas} />
+            )}
             </Fragment>
           ))}
         </tbody>
@@ -930,12 +973,13 @@ const Linha = memo(function Linha({
         {quantidade(p.estoqueDisponivel)}
       </td>
 
-      {/* ── Vendas da filial (PCEST, 02/12/2026). Nulo e produto novo: em branco. ── */}
+      {/* ── Vendas da filial (02/12/2026; data mart, líquidas, desde 17/12/2026). Produto novo: em branco. ── */}
       {/* Do mais antigo ao corrente (03/12/2026), como os títulos. */}
       <td className={cn(TD_NUM, "col-bloco text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes3)}</td>
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes2)}</td>
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(p.qtVendMes1)}</td>
       <td className={cn(TD_NUM, "col-interna text-[var(--text-primary)]")}>{quantidade(p.qtVendMes)}</td>
+      <CelulasDaCobertura produto={p} />
 
       {/* ── Compra: o custo com ST (só leitura desde 10/12/2026) e o ↺ da linha ── */}
       <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
@@ -1324,6 +1368,62 @@ function CheckVerde() {
   );
 }
 
+/** O hover dos títulos dos meses (17/12/2026): de onde vem e o que conta. */
+const TITULO_DO_MES =
+  "Venda líquida da filial no mês (venda − devolução), pela data da nota. Mesma fonte da 9815 (data mart). O mês atual vai até ontem.";
+
+/** A cor da cobertura, nos dois temas: vermelho = risco de faltar; âmbar = parado. */
+const COR_DA_COBERTURA = {
+  falta: "font-semibold text-[var(--negative)]",
+  parado: "font-semibold text-[var(--warning)]",
+  ok: "text-[var(--text-primary)]",
+} as const;
+
+/**
+ * O GMês e as duas coberturas da linha (spec 2026-12-17-simulador-giro-e-cobertura). O hover de cada
+ * célula é a conta com os números da linha (Gabriel, 17/12/2026: "faz com hover as explicações").
+ * Produto novo (sem dias úteis lidos do banco): em branco.
+ */
+function CelulasDaCobertura({ produto: p }: { produto: ProdutoSimulado }) {
+  if (p.diasUteisMes === null) {
+    return (
+      <>
+        <td className={cn(TD_NUM, "col-interna")} />
+        <td className={cn(TD_NUM, "col-interna")} />
+        <td className={cn(TD_NUM, "col-interna")} />
+      </>
+    );
+  }
+  const meses = rotulosDasVendas(new Date());
+  const giro = giroDoMes(p.qtVendMes1, p.qtVendMes2, p.qtVendMes3);
+  const cobertura = coberturaEmMeses(p.estoqueDisponivel, giro);
+  const ritmo = ritmoDoMes(p.qtVendMes, p.diasUteisPassados ?? 0, p.diasUteisMes);
+  const noRitmo = coberturaNoRitmo(p.estoqueDisponivel, ritmo);
+  return (
+    <>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(giro)}</td>
+      <td
+        className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(cobertura) ?? "ok"])}
+        title={dicaDaCobertura({
+          disp: p.estoqueDisponivel,
+          m1: p.qtVendMes1,
+          m2: p.qtVendMes2,
+          m3: p.qtVendMes3,
+          rotulos: [meses[3], meses[2], meses[1]],
+        })}
+      >
+        {textoDaCobertura(cobertura)}
+      </td>
+      <td
+        className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(noRitmo) ?? "ok"])}
+        title={dicaDoRitmo({ disp: p.estoqueDisponivel, ritmo })}
+      >
+        {textoDoRitmo(ritmo, noRitmo)}
+      </td>
+    </>
+  );
+}
+
 /**
  * A LINHA "TOTAL" do produto (spec 2026-12-03-simulador-total-por-produto; Gabriel, 03/12/2026):
  * soma o Estoque, as Vendas e as Qtd. negociada e bonificada das filiais; o resto fica VAZIO, sem
@@ -1331,7 +1431,15 @@ function CheckVerde() {
  * no globals.css). As MESMAS 45 células da linha de produto (42 até a verba % e a base, 44 até o 🛒, 03/12/2026), com as mesmas divisórias e fundos: o CSS
  * das colunas escondidas e as faixas de cor valem para ela. Só leitura: nada de campo nem de F2.
  */
-function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filiais: number }) {
+function LinhaDeTotal({
+  valores: t,
+  filiais,
+  coberturas,
+}: {
+  valores: ValoresDaFilial;
+  filiais: number;
+  coberturas: ReturnType<typeof coberturaDoProduto>;
+}) {
   const vazia = (bloco: boolean, style?: React.CSSProperties) => (
     <td className={bloco ? "col-bloco" : "col-interna"} style={style} />
   );
@@ -1361,11 +1469,25 @@ function LinhaDeTotal({ valores: t, filiais }: { valores: ValoresDaFilial; filia
       {soma(t.qtReserv)}
       {soma(t.qtBloqueada)}
       {soma(t.estoqueDisponivel)}
-      {/* Vendas (4), do mais antigo ao corrente */}
+      {/* Vendas (7): os 4 meses do mais antigo ao corrente, o GMês e as duas coberturas */}
       {soma(t.qtVendMes3, true)}
       {soma(t.qtVendMes2)}
       {soma(t.qtVendMes1)}
       {soma(t.qtVendMes)}
+      {/* GMês e as duas coberturas do produto: soma antes de dividir, uma vez por filial (17/12/2026). */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--primary)]")}>{quantidade(coberturas.giroMes)}</td>
+      <td
+        className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(coberturas.cobertura) ?? "ok"])}
+        title="Cobertura do produto: soma dos disponíveis ÷ soma dos GMês das filiais (cada filial uma vez)."
+      >
+        {textoDaCobertura(coberturas.cobertura)}
+      </td>
+      <td
+        className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(coberturas.coberturaRitmo) ?? "ok"])}
+        title="Cobertura no ritmo do produto: soma dos disponíveis ÷ soma dos ritmos, só das filiais que já têm ritmo."
+      >
+        {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
+      </td>
       {/* Compra (9): custo, NET e ST entrada vazios (10/12/2026), negociada, bonificada; verba %, base,
           verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}

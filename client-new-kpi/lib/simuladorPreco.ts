@@ -477,6 +477,8 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     qtVendMes1: null,
     qtVendMes2: null,
     qtVendMes3: null,
+    diasUteisPassados: null,
+    diasUteisMes: null,
     foraDeLinha: null,
     motivoForaDeLinha: null,
     descricao: n.descricao,

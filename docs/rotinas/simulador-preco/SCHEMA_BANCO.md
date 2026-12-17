@@ -110,13 +110,20 @@ O simulador reaproveita os dois endpoints do DRE.
 ### A consulta — `POST /api/simulador-preco/consulta`
 
 O SQL da rotina ([referencia/sql-v3.sql](referencia/sql-v3.sql)) mais o que a API junta por
-fora (fornecedor, estoque, fora de linha, CST).
+fora (fornecedor, estoque, fora de linha, CST, as vendas dos meses e os dias úteis). O Relatório
+Pré-Compra lê as mesmas linhas por esta consulta.
+
+**Bifurcação (17/12/2026):** a base Minas Rural ainda não foi conferida. Antes de ligar lá, rodar os
+blocos 1 e 2 da sp75: o data mart e a `PCDIASUTEIS` precisam existir com as mesmas colunas. Se faltarem,
+a diferença vira configuração em `Bases`, nunca `if` no código.
 
 | Objeto | Para quê |
 |---|---|
 | `PCPRODUT` | produto: descrição, NCM, classe, PIS/COFINS, fornecedor |
 | `PCPRODFILIAL` | produto na filial: ICMS de entrada e saída, redução, fora de linha |
-| `PCEST` | última compra, estoque, vendas dos últimos meses |
+| `PCEST` | última compra, estoque (as vendas dos meses saíram daqui em 17/12/2026) |
+| `TAB_GER_DM_FAT_PROD` (EPCTI) | as vendas dos meses: o data mart da 9815, líquido (`QDE − QDE_DEV`, `CONDVENDA IN (1,3,5,6,8)`), por `OUTER APPLY` só nas linhas da página; mês atual até ontem (17/12/2026) |
+| `PCDIASUTEIS` | dias úteis da filial no mês (`NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'`), para o ritmo do mês (17/12/2026) |
 | `PCTABTRIBENT` | tributação de entrada: IPI, ST, PIS/COFINS, frete FOB |
 | `PCTABPR` | preço por região: margem, ST da saída |
 | `PCTRIBUT` | figura tributária da tabela de preço |

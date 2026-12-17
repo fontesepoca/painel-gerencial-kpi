@@ -24,8 +24,9 @@ não estiver aqui é defeito, não escolha.
 | [9](#9-a-exportação-trava-o-pré-pedido--11122026) | Trava e posição conferida na exportação | nada; impede a exportação dupla | — | spec da etapa 3, 11/12/2026 (D12) |
 | [10](#10-número-da-sugestão-com-nova-tentativa--11122026) | `ORA-00001` no número da sugestão | nada | — | spec da etapa 3, 11/12/2026 (D13) |
 | [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
-| [16](#16-a-venda-do-mês-vem-do-pcest--15122026) | Venda do mês e GMês no Relatório Pré-Compra | só o papel (a grade já usava o `PCEST`) | 66632 F27 setembro: 59 na 9815, 20 aqui (homologação) | Gabriel, 15/12/2026 |
+| [16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026) | Venda do mês e GMês: o data mart da 9815, sem o filtro de comprador; Disp desconta o bloqueado | a grade e o papel | 65118 F7: Cob 6,48 (era 6,71 pelo `PCEST`) | Gabriel, 15/12 e 17/12/2026 |
 | [17](#17-um-plano-de-pagamento-por-filial--16122026) | Plano de pagamento por filial | a 9815 mostra só o plano do cabeçalho (o da menor filial) | nenhum número muda | Gabriel, 16/12/2026 (spec P1–P9) |
+| [19](#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026) | Furo no Relatório Pré-Compra | só o papel: a linha 2 da coluna Res troca o Furo pela Cob.R | nenhum: o Furo dá sempre 0 na 9815 | Gabriel, 17/12/2026 |
 
 ---
 
@@ -257,24 +258,53 @@ cancelar e gravar de novo. Cancelar continua valendo (D13).
 
 ---
 
-## 16. A venda do mês vem do PCEST — 15/12/2026
+## 16. A venda do mês vem do data mart, como na 9815 — 15/12/2026, refeita em 17/12/2026
 
 **A 9815:** soma a `tab_ger_dm_fat_prod` por mês da data (`CONDVENDA IN (1,3,5,6,8)`), descontando a
 devolução (`qde − qde_dev`) e filtrando `cod_comprador` = o comprador da sessão. GMês =
-`round((mês−1 + mês−2 + mês−3) / 3, 2)`. As colunas levam o nome do mês da data.
+`round((mês−1 + mês−2 + mês−3) / 3, 2)`. Disponível = `QTESTGER − QTRESERV − QTINDENIZ`.
 
-**O simulador:** a grade e o Relatório Pré-Compra leem `PCEST.QTVENDMES` (mês atual) a
-`QTVENDMES3`, que o próprio Winthor mantém; GMês = média de `QTVENDMES1..3`. No papel as colunas
-são "Atual" e o nome dos três meses anteriores à emissão (Gabriel, 15/12/2026). Os nomes supõem que o
-Winthor virou o mês do `PCEST` no dia 1; numa base que não virou (a homologação), não batem.
+**O simulador (desde 17/12/2026, spec `2026-12-17-simulador-giro-e-cobertura-design.md`):** a grade e o
+Relatório Pré-Compra somam o MESMO data mart, com a mesma regra (líquido, `CONDVENDA IN (1,3,5,6,8)`,
+pela data da nota). Os números da venda e do GMês passam a ser os da 9815, com duas diferenças medidas
+e aprovadas:
 
-**Medido (sp68, homologação, 66632):** a homologação é uma cópia que parou em outubro — o data mart
-não tem novembro nem dezembro, e o mês atual do `PCEST` é outubro (F24 30 e F27 42, iguais ao
-outubro do data mart). Setembro difere: data mart 102 / 46 / 59 (F7 / F24 / F27) × `PCEST` 48 / 40 / 20.
-O filtro do comprador não pesou (um só comprador). A medir em produção.
+- **Sem o filtro de comprador (D6):** a venda do produto é do produto, venda quem vender. Na sp68 o
+  filtro não pesou (um só comprador); com dois compradores no mesmo fornecedor, a 9815 mostra só a
+  parte de quem emitiu.
+- **O disponível desconta o bloqueado, não o indenizado (D4):** `QTESTGER − QTRESERV − QTBLOQUEADA`.
+  O bloqueado não sai; o indenizado (avaria) já aparece à parte, na coluna Avar.
 
-**Por que fica assim:** o papel segue a grade (regra do Gabriel de 15/12/2026: nossos cálculos têm
-prioridade), e a tela e o papel nunca divergem entre si.
+O mês atual vai **até ontem** (o data mart é carregado de noite), e o título da grade diz "até ontem".
+O simulador também mostra duas coberturas que a 9815 não tem (a dos 3 meses fechados e a do ritmo do
+mês pelos dias úteis da `PCDIASUTEIS`); as contas estão no
+[RELATORIO_PRE_COMPRA.md, seção 6](RELATORIO_PRE_COMPRA.md#6-giro-e-cobertura-as-contas-e-por-que-são-as-certas).
+
+**Em poucas palavras, por que trocamos:**
+- **Por que usávamos o `PCEST`:** o próprio Winthor guarda nele a venda de cada mês pronta, em quatro
+  colunas (`QTVENDMES` a `QTVENDMES3`). Bastava ler, sem somar nota nenhuma, e a grade já usava essas
+  colunas.
+- **O que deu errado:** essas colunas funcionam como uma fila que o Winthor empurra uma casa na virada do
+  mês: o atual vira "mês passado", e assim por diante. Quando a virada roda atrasada, as vendas dos
+  primeiros dias do mês novo ainda caem na casa do mês velho. Foi assim que 216 unidades do começo de
+  setembro ficaram em agosto, e setembro saiu 25% menor no 65118/7. Além disso, as colunas não descontam
+  a devolução.
+- **Por que o data mart está certo:** soma nota por nota pela data da própria nota, como um
+  `SUM(...) GROUP BY` mês da data, já descontando a devolução. Não depende de virada de mês. É a mesma
+  fonte da 9815, e bateu exato com o `PCMOV` nos três meses fechados.
+- **Na prática:** a cobertura do 65118/7 aparecia como 6,7 meses; a certa é 6,5.
+
+**Antes (15/12 a 17/12/2026) era o `PCEST.QTVENDMESn`, e por que saiu:**
+- **Homologação (sp68, 66632):** setembro deu 102 / 46 / 59 no data mart (F7 / F24 / F27) contra
+  48 / 40 / 20 no `PCEST`.
+- **Produção (sp74, 65118 na filial 7):** o `PCMOV` e o data mart batem entre si nos meses fechados
+  (Nov 2.988, Out 1.392, Set 876, líquidos). O `PCEST` deu 3.012 / 1.404 / 660: setembro com 216 a menos
+  (−25%).
+- **A causa, vista na homologação:** Ago + Set somam 1.728 nas duas fontes, mas o `PCEST` põe 216 do
+  começo de setembro em agosto. É a virada do mês do Winthor que rodou atrasada.
+- O `QTVENDMES` também era bruto, com a devolução à parte em `QTDEVOLMESn`.
+- **Efeito na cobertura do 65118/7:** 6,71 meses pelo `PCEST`; 6,48 pelo data mart, o mesmo número que
+  o banco calcula (sp75).
 
 **Efeito no WinThor:** nenhum: é leitura, só na tela e no papel.
 
@@ -315,3 +345,21 @@ as outras filiais.
 
 **Efeito nos números:** nenhum. Quantidades, preços e totais são os da 9815 (conferidos pela sp73 com a
 foto do 44272).
+
+---
+
+## 19. O Furo sai do papel, e a cobertura no ritmo entra no lugar — 17/12/2026
+
+**A 9815:** o Relatório Pré-Compra imprime o Furo na linha 2 da coluna Res. A conta do furo dá sempre
+zero (ver o comentário no SQL).
+
+**O simulador:** a linha 2 da coluna Res mostra a **Cob.R**, a cobertura no ritmo do mês
+([entrada 16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). A
+Cob. (linha 1) fica só com a cobertura dos 3 meses fechados. "6,5 m · 4,3 m" na mesma célula media
+16,4mm, e a coluna Cob. tem 9,8mm: a segunda conta sairia cortada. A folha já usa os 285mm, sem sobra.
+No papel, "s/venda no mês" vira "s/vnd" (a coluna tem 10,5mm).
+
+**Por que fica assim:** decisão do Gabriel, 17/12/2026. O Furo é uma coluna que sempre imprime 0; a
+cobertura no ritmo é informação nova para a compra. Nenhuma largura muda.
+
+**Efeito nos números:** nenhum. A grade não tem coluna de Furo; só o papel muda.

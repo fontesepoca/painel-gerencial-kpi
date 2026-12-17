@@ -8,6 +8,13 @@ import type {
 import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
 import { compraDaLinha } from "@/lib/stEntrada";
+import {
+  coberturaDoTotal,
+  coberturaNoRitmoDoTotal,
+  giroDoMes,
+  ritmoDoMes,
+  type RitmoDoMes,
+} from "@/lib/coberturaDoEstoque";
 
 /**
  * O Relatório Pré-Compra (spec 2026-12-15-simulador-relatorio-pre-compra): a linha do papel e as
@@ -80,8 +87,10 @@ export interface LinhaDoRelatorio {
   verba: { pct: number | null; valor: number | null };
   /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
   simulado: { futuro: number | null; final: number | null };
-  /** O GMês da 9815 — média dos 3 meses anteriores, 2 casas — sobre as vendas da grade. */
+  /** O GMês da 9815 — média dos 3 meses fechados, 2 casas — sobre as vendas da grade (data mart, 17/12/2026). */
   giroMes: number;
+  /** O ritmo do mês atual pelos dias úteis, ou o motivo de não haver (spec 2026-12-17-simulador-giro-e-cobertura). */
+  ritmo: RitmoDoMes;
   reforma: ReformaNoPapel;
 }
 
@@ -100,6 +109,10 @@ export interface TotalDoProduto {
   qtVencido: number;
   compraQde: number;
   compraBonif: number;
+  /** Σ Disp ÷ Σ GMês das filiais (cada uma uma vez); `Infinity` = s/giro; `null` = nada. */
+  cobertura: number | null;
+  /** Σ Disp ÷ Σ Ritmo, só das filiais com ritmo; `null` quando nenhuma tem. */
+  coberturaRitmo: number | null;
 }
 
 export interface ProdutoDoRelatorio {
@@ -183,7 +196,8 @@ export function linhaDoRelatorio(
     compra: { qde: positivo(campos?.qtdComprada), bonif: positivo(campos?.qtdBonificada), preco },
     verba: { pct: positivo(campos?.verbaPct), valor: positivo(campos?.verbaFixa) },
     simulado: { futuro: conta.prFuturo, final: conta.prFinal },
-    giroMes: duasCasas((nvl0(p.qtVendMes1) + nvl0(p.qtVendMes2) + nvl0(p.qtVendMes3)) / 3),
+    giroMes: giroDoMes(p.qtVendMes1, p.qtVendMes2, p.qtVendMes3),
+    ritmo: ritmoDoMes(p.qtVendMes, p.diasUteisPassados ?? 0, p.diasUteisMes ?? 0),
     reforma,
   };
 }
@@ -197,8 +211,12 @@ export function totalDoProduto(linhas: LinhaDoRelatorio[]): TotalDoProduto {
   const t: TotalDoProduto = {
     qtVendMes: 0, qtVendMes1: 0, qtVendMes2: 0, qtVendMes3: 0, giroMes: 0, pendente: 0, transito: 0,
     qtReserv: 0, qtDisp: 0, qtAvaria: 0, qtFuro: 0, qtVencido: 0, compraQde: 0, compraBonif: 0,
+    cobertura: null, coberturaRitmo: null,
   };
   const filiais = new Set<string>();
+  // As coberturas do TOTAL: soma antes de dividir, uma vez por filial (17/12/2026).
+  const giros: { disp: number; giro: number }[] = [];
+  const ritmos: { disp: number; ritmo: RitmoDoMes }[] = [];
   for (const l of linhas) {
     t.compraQde += nvl0(l.compra.qde);
     t.compraBonif += nvl0(l.compra.bonif);
@@ -218,7 +236,11 @@ export function totalDoProduto(linhas: LinhaDoRelatorio[]): TotalDoProduto {
     t.qtAvaria += nvl0(l.extra?.qtAvaria);
     t.qtFuro += nvl0(l.extra?.qtFuro);
     t.qtVencido += nvl0(l.extra?.qtVencido);
+    giros.push({ disp: nvl0(p.estoqueDisponivel), giro: l.giroMes });
+    ritmos.push({ disp: nvl0(p.estoqueDisponivel), ritmo: l.ritmo });
   }
+  t.cobertura = coberturaDoTotal(giros);
+  t.coberturaRitmo = coberturaNoRitmoDoTotal(ritmos);
   return t;
 }
 
@@ -324,27 +346,15 @@ export function regiaoNoPapel(regioes: ReadonlyArray<{ codFilial: string; numReg
 // ── A cor no número (Gabriel, 15/12/2026): só o que pede ação do comprador ──
 
 /** A cobertura de estoque abaixo disto (em meses) é risco de faltar; acima de MAXIMA, estoque parado. */
-export const COBERTURA_MINIMA = 1;
-export const COBERTURA_MAXIMA = 3;
-
-/**
- * Quantos meses o disponível dura no giro do mês (Disp ÷ GMês, a GMês da PCEST). Com estoque e sem
- * giro, `Infinity` (parado). Sem estoque e sem giro, ou sem o disponível, `null`: nada a dizer.
- */
-export function coberturaEmMeses(disponivel: number | null | undefined, giroMes: number | null | undefined): number | null {
-  if (disponivel === null || disponivel === undefined || Number.isNaN(disponivel)) return null;
-  const giro = giroMes ?? 0;
-  if (giro <= 0) return disponivel > 0 ? Infinity : null;
-  return Math.max(0, disponivel) / giro;
-}
-
-export type SinalDaCobertura = "falta" | "parado";
-export function sinalDaCobertura(meses: number | null): SinalDaCobertura | null {
-  if (meses === null) return null;
-  if (meses < COBERTURA_MINIMA) return "falta";
-  if (meses > COBERTURA_MAXIMA) return "parado";
-  return null;
-}
+// A cobertura saiu para lib/coberturaDoEstoque.ts (17/12/2026, spec 2026-12-17-simulador-giro-e-
+// cobertura): as mesmas contas na grade e no papel. Reexportadas aqui para quem já importava daqui.
+export {
+  COBERTURA_MAXIMA,
+  COBERTURA_MINIMA,
+  coberturaEmMeses,
+  sinalDaCobertura,
+  type SinalDaCobertura,
+} from "@/lib/coberturaDoEstoque";
 
 /** O preço simulado contra o PV de hoje: desce (verde) ou sobe (vermelho). Sem um dos dois, nada. */
 export function sinalDoPreco(simulado: number | null | undefined, pv: number | null | undefined): "desce" | "sobe" | null {

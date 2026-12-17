@@ -2125,7 +2125,9 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    próprio no `style` (linha simulada) fica com o dela. 
    Desde 02/12/2026 entram as VENDAS (11–14, QTVENDMES a 3) antes da Compra. Desde 03/12/2026 a
    Compra tem 6 (verba % e base) e, no mesmo dia, 7 (o 🛒 da linha): Compra 15–21, Entrada 22–27,
-   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31). */
+   Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31).
+   Desde 17/12/2026 as Vendas têm 7 (GMês, Cob. e Cob. ritmo, 11–17; spec 2026-12-17-simulador-
+   giro-e-cobertura): Compra 18–26, Entrada 27–32, Custo 33–35, Saída 36–41, Preço 42–43, Reforma 44–52. */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2137,30 +2139,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 41) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 24):nth-child(-n + 29) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 32) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 35) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 41) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 27):nth-child(-n + 32) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 32) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 33):nth-child(-n + 38) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 41) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 24):nth-child(-n + 29) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 32) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 38) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 27):nth-child(-n + 32) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 33):nth-child(-n + 35) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 41) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──

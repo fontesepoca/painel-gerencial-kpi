@@ -7,6 +7,7 @@ import {
   type ProdutoDoRelatorio,
 } from "@/lib/relatorioPreCompra";
 import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
+import { coberturaNoRitmo, textoDaCobertura, textoDoRitmo } from "@/lib/coberturaDoEstoque";
 import { textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { cn } from "@/lib/cn";
 import { ETAPAS_DAS_COLUNAS, LARGURAS_MM, dataCurta, num, qtd } from "@/components/simulador-preco/relatorio/formatoDoPapel";
@@ -90,7 +91,7 @@ function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: str
         <th>Tr:</th>
         <th>GMês</th>
         <th />
-        <th>Furo</th>
+        <th>Cob.R</th>
         <th>Avar</th>
         <th>Venc</th>
         <th>MC</th>
@@ -127,14 +128,19 @@ const COR = {
 const cor = (sinal: keyof typeof COR | null) => (sinal === null ? undefined : COR[sinal]);
 const DIGITADO = "rpc-digitado";
 
-/** "1,8 m"; sem giro, "s/giro". */
-function textoDaCobertura(meses: number | null): string {
-  if (meses === null) return "";
-  return meses === Infinity ? "s/giro" : `${num(meses, 1)} m`;
-}
-
+/**
+ * As DUAS coberturas no papel (spec 2026-12-17-simulador-giro-e-cobertura; Gabriel, 17/12/2026): a
+ * dos 3 meses fechados na Cob. (linha 1), a do ritmo do mês na linha 2 da coluna Res, no lugar do
+ * Furo, que na 9815 dá sempre 0 ("6,5 m · 4,3 m" não cabia nos 9,8mm da Cob.). Cada uma com a sua
+ * cor. O papel não tem hover: a explicação está no RELATORIO_PRE_COMPRA.md, seção 6.
+ */
 function CelulaDaCobertura({ meses }: { meses: number | null }) {
   return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{textoDaCobertura(meses)}</td>;
+}
+
+/** A Cob.R: a cobertura no ritmo do mês. Produto novo (sem calendário nem venda): em branco. */
+function CelulaDoRitmo({ texto, meses }: { texto: string; meses: number | null }) {
+  return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{texto}</td>;
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${formatarPercentualLivre(v)}%`);
@@ -147,6 +153,7 @@ function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
   const x = l.extra;
   const r = l.reforma;
   const cobertura = coberturaEmMeses(p.estoqueDisponivel, l.giroMes);
+  const noRitmo = coberturaNoRitmo(p.estoqueDisponivel, l.ritmo);
   return (
     <>
       <tr className={cn("rpc-l1", cinza && "rpc-cinza")}>
@@ -201,7 +208,7 @@ function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
         <td className="rpc-num">{qtd(x?.transito)}</td>
         <td className="rpc-num">{qtd(l.giroMes)}</td>
         <td />
-        <td className="rpc-num">{qtd(x?.qtFuro)}</td>
+        <CelulaDoRitmo texto={p.diasUteisMes === null ? "" : textoDoRitmo(l.ritmo, noRitmo, "papel")} meses={noRitmo} />
         <td className="rpc-num">{qtd(x?.qtAvaria)}</td>
         <td className="rpc-num">{qtd(x?.qtVencido)}</td>
         <td className="rpc-num">{num(x?.margem, 2)}</td>
@@ -271,7 +278,7 @@ export function BlocoDoProduto({
             <td className="rpc-num">{qtd(t.qtVendMes3)}</td>
             <td className="rpc-num">{qtd(t.qtReserv)}</td>
             <td className="rpc-num">{qtd(t.qtDisp)}</td>
-            <CelulaDaCobertura meses={coberturaEmMeses(t.qtDisp, t.giroMes)} />
+            <CelulaDaCobertura meses={t.cobertura} />
             <td colSpan={4} />
             <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde || null)}</td>
             <td colSpan={8} />
@@ -282,7 +289,7 @@ export function BlocoDoProduto({
             <td className="rpc-num">{qtd(t.transito)}</td>
             <td className="rpc-num">{qtd(t.giroMes)}</td>
             <td />
-            <td className="rpc-num">{qtd(t.qtFuro)}</td>
+            <CelulaDoRitmo texto={t.coberturaRitmo === null ? "—" : textoDaCobertura(t.coberturaRitmo)} meses={t.coberturaRitmo} />
             <td className="rpc-num">{qtd(t.qtAvaria)}</td>
             <td className="rpc-num">{qtd(t.qtVencido)}</td>
             <td colSpan={4} />

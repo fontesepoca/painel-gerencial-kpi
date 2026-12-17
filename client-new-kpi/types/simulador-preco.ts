@@ -122,13 +122,20 @@ export interface ProdutoSimulado {
   qtBloqueada: number | null;
   estoqueDisponivel: number | null;
   /**
-   * As vendas da filial, da `PCEST` (02/12/2026): mês corrente (`QTVENDMES`) e os três anteriores
-   * (`QTVENDMES1` a `3`). Nulas sem linha na `PCEST` e no produto novo.
+   * As vendas da filial (02/12/2026), LÍQUIDAS e do data mart da 9815 desde 17/12/2026 (antes o
+   * `PCEST`, que errava o mês): `qtVendMes` = mês atual ATÉ ONTEM; `qtVendMes1` a `3` = os três
+   * meses fechados, pelo calendário. 0 sem venda; nulas só no produto novo.
    */
   qtVendMes: number | null;
   qtVendMes1: number | null;
   qtVendMes2: number | null;
   qtVendMes3: number | null;
+  /**
+   * Os dias úteis da filial no mês atual (`PCDIASUTEIS`, 17/12/2026), para o ritmo do mês: os já
+   * passados (até ontem) e os do mês inteiro. 0 sem calendário; nulos só no produto novo.
+   */
+  diasUteisPassados: number | null;
+  diasUteisMes: number | null;
   /**
    * Fora de linha (02/12/2026): "S" no cadastro (OBS2 = FL) ou na filial (PCPRODFILIAL), senão
    * "N". Nulo no produto novo.

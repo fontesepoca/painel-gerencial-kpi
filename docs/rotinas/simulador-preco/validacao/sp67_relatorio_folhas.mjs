@@ -124,6 +124,26 @@ if (rel) {
   eq([t.qtVendMes1, t.pendente, t.qtReserv, t.qtDisp, t.compraQde],
     [60, 862, 8, 200, 126], "TOTAL: a linha #2 não repete o estoque; a Qde comprada soma");
 
+  // ── As duas coberturas no papel (spec 2026-12-17-simulador-giro-e-cobertura): o 65118/7 de produção ──
+  const real = linhaDoRelatorio(
+    produto({ qtVendMes: 1524, qtVendMes1: 2988, qtVendMes2: 1392, qtVendMes3: 876, estoqueDisponivel: 11355,
+      diasUteisPassados: 12, diasUteisMes: 21 }),
+    undefined, undefined, ctx(), extra(),
+  );
+  eq(real.giroMes, 1752, "papel: GMês do 65118/7 = 1.752 (data mart)");
+  eq(real.ritmo.tipo, "ritmo", "papel: com 12 de 21 dias úteis, a linha tem ritmo");
+  eq(Math.round(real.ritmo.porMes), 2667, "papel: Ritmo = 2.667, igual ao banco (sp75)");
+  const cedo = linhaDoRelatorio(produto({ diasUteisPassados: 3, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
+  eq(cedo.ritmo.tipo, "cedo", "papel: antes do 5º dia útil, sem ritmo");
+  const r27 = linhaDoRelatorio(produto({ codFilial: "27", diasUteisPassados: 12, diasUteisMes: 21 }), undefined, undefined, ctx(), extra({ codFilial: "27" }));
+  const r7b = linhaDoRelatorio(produto({ ocorrencia: 2, diasUteisPassados: 12, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
+  const r7 = linhaDoRelatorio(produto({ diasUteisPassados: 12, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
+  const tr = totalDoProduto([r7, r7b, r27]);
+  // Cada filial: Disp 100, GMês 34, ritmo 5 ÷ 12 × 21 = 8,75. A #2 da filial 7 não conta de novo.
+  ok(Math.abs(tr.cobertura - 200 / 68) < 1e-9, "TOTAL: Cob = Σ Disp ÷ Σ GMês, a #2 uma vez", String(tr.cobertura));
+  ok(Math.abs(tr.coberturaRitmo - 200 / 17.5) < 1e-9, "TOTAL: Cob ritmo = Σ Disp ÷ Σ Ritmo, a #2 uma vez", String(tr.coberturaRitmo));
+  eq(totalDoProduto([cedo]).coberturaRitmo, null, "TOTAL sem filial com ritmo: sem Cob ritmo");
+
   // ── Agrupar: por fornecedor (ordem de chegada), depois por produto ──
   const grupos = agruparProdutos([
     linhaDoRelatorio(produto({ codProd: 1, codFornec: 500 }), undefined, undefined, ctx(), null),
@@ -396,7 +416,21 @@ if (rel) {
     ok(css.includes(`.${classe}`) && bloco.includes(classe.replace("rpc-", "")), `a cor ${classe} existe e é usada`);
   }
   ok(bloco.includes(">Cob.<"), "a coluna Estoque ganha o rótulo Cob.");
-  ok(bloco.includes("coberturaEmMeses(t.qtDisp, t.giroMes)"), "o TOTAL também tem cobertura");
+  // As duas coberturas (Gabriel, 17/12/2026): a dos 3 meses na Cob. (linha 1); a do ritmo na linha 2
+  // da coluna Res, no lugar do Furo (sempre 0 na 9815). "6,5 m · 4,3 m" não cabia nos 9,8mm da Cob.
+  ok(!bloco.includes(">Furo<") && bloco.includes(">Cob.R<"), "a linha 2 da coluna Res troca Furo por Cob.R");
+  ok(!/qtFuro/.test(bloco), "o Furo não sai mais no papel");
+  ok(!bloco.includes('{" · "}'), "nenhuma célula junta duas contas com ' · '");
+  ok(/textoDoRitmo\(l\.ritmo, noRitmo, "papel"\)/.test(bloco), "a linha mostra a cobertura no ritmo com o texto curto do papel");
+  ok(/t\.coberturaRitmo/.test(bloco), "o TOTAL também tem a cobertura no ritmo");
+  ok((bloco.match(/cor\(sinalDaCobertura\(/g) ?? []).length >= 2, "cada cobertura com a sua cor");
+  {
+    const l2 = (bloco.match(/<tr className=\{cn\("rpc-l2"[\s\S]*?<\/tr>/) ?? [""])[0];
+    const celulas = l2.match(/<td\b|<CelulaDoRitmo\b/g) ?? [];
+    ok(celulas[10] === "<CelulaDoRitmo", "na linha 2 da filial, a Cob.R é a 11ª célula (a coluna Res)", String(celulas[10]));
+    const t2 = (bloco.match(/<tr className="rpc-total rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
+    ok(/<CelulaDoRitmo/.test(t2), "na linha 2 do TOTAL também");
+  }
 }
 
 console.log(`sp67: ${conferencias - falhas}/${conferencias} conferências OK`);

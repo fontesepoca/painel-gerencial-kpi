@@ -412,9 +412,20 @@ public static class SimuladorPrecoQueries
     /// base; a query vai no relatório de 01/12/2026). Sem linha na <c>PCEST</c>, as quatro colunas
     /// vêm nulas — o <c>CASE</c> impede o disponível de virar zero. Na prática o SQL v3 já exige a
     /// linha (join interno com <c>PCEST E</c>); o LEFT é por segurança. Nenhum bind novo.
-    /// Desde 02/12/2026 a mesma junção traz as VENDAS dos últimos meses (<c>QTVENDMES</c> = mês
-    /// corrente, <c>QTVENDMES1</c> = mês passado, até <c>QTVENDMES3</c>; spec 2026-12-02-simulador-
-    /// vendas-por-mes), também fora do <c>ROW_NUMBER</c>.</para>
+    /// De 02/12 a 17/12/2026 a mesma junção trazia as VENDAS dos meses (PCEST.QTVENDMESn).</para>
+    /// <para><b>As vendas dos meses e os dias úteis</b> (spec 2026-12-17-simulador-giro-e-cobertura;
+    /// Gabriel, 17/12/2026) saíram do <c>PCEST</c>, que erra o mês quando a virada do Winthor atrasa
+    /// (sp74: setembro −25% no 65118/7) e não desconta a devolução. Agora vêm do data mart da 9815
+    /// (<c>TAB_GER_DM_FAT_PROD</c>): venda líquida (<c>QDE − QDE_DEV</c>, <c>CONDVENDA IN
+    /// (1,3,5,6,8)</c>), pela data da nota, sem o filtro de comprador (D6). <c>QTVENDMES</c> = mês
+    /// atual ATÉ ONTEM (o data mart é carregado de noite); <c>QTVENDMES1..3</c> = os três meses
+    /// fechados anteriores, pelo calendário. Nunca nulos. Os dias úteis do mês da filial
+    /// (<c>NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'</c>, como a 9815) vêm da <c>PCDIASUTEIS</c>: os já
+    /// passados (até ontem) e os do mês inteiro, para o ritmo. Os dois <c>OUTER APPLY</c> ficam POR
+    /// FORA do <c>G</c>, depois do recorte da página: a soma é só das linhas que a tela mostra. O
+    /// <c>CODFILIAL</c> é <c>VARCHAR2</c> nas duas tabelas e na grade (sp75): comparação direta, que
+    /// usa o índice por <c>CODPROD</c> do data mart e a PK (CODFILIAL, DATA) da <c>PCDIASUTEIS</c>.
+    /// Nenhum bind novo.</para>
     /// <para><b>Fora de linha</b> (spec 2026-12-02-simulador-fora-de-linha; Gabriel, 02/12/2026): a
     /// REGRA de quem aparece é uma linha só, na <see cref="Consulta"/> (A12, bind
     /// <c>:incluirForaDeLinha</c>, olhando a filial e o <c>OBS2 = 'FL'</c>). Aqui só se MOSTRA:
@@ -423,7 +434,13 @@ public static class SimuladorPrecoQueries
     /// Gabriel em 02/12/2026). Fora do <c>ROW_NUMBER</c>.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
-        SELECT G.*
+        SELECT G.*,
+               NVL(V.QTVENDMES,0) AS QTVENDMES,
+               NVL(V.QTVENDMES1,0) AS QTVENDMES1,
+               NVL(V.QTVENDMES2,0) AS QTVENDMES2,
+               NVL(V.QTVENDMES3,0) AS QTVENDMES3,
+               D.DIASUTEISPASSADOS AS DIASUTEISPASSADOS,
+               D.DIASUTEISMES AS DIASUTEISMES
           FROM (SELECT F.*,
                        DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO,
                        COUNT(DISTINCT F.CODPROD) OVER () AS TOTALPRODUTOS
@@ -441,10 +458,6 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
-                               ES.QTVENDMES AS QTVENDMES,
-                               ES.QTVENDMES1 AS QTVENDMES1,
-                               ES.QTVENDMES2 AS QTVENDMES2,
-                               ES.QTVENDMES3 AS QTVENDMES3,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' OR NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'S' ELSE 'N'
                                END AS FORALINHA,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' AND NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'CADASTRO E FILIAL'
@@ -474,6 +487,28 @@ public static class SimuladorPrecoQueries
                         OR INSTR(',' || :classes || ',', ',' || N.CLASSEVENDA || ',') > 0)
                    AND (:codigosNulo IS NULL
                         OR INSTR(',' || :codigos || ',', ',' || TO_CHAR(N.CODPROD) || ',') > 0)) F) G
+         OUTER APPLY (SELECT SUM(CASE WHEN DM.DATA >= TRUNC(SYSDATE,'MM')
+                                      THEN DM.QDE - NVL(DM.QDE_DEV,0) END) AS QTVENDMES,
+                             SUM(CASE WHEN DM.DATA < TRUNC(SYSDATE,'MM')
+                                       AND DM.DATA >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -1)
+                                      THEN DM.QDE - NVL(DM.QDE_DEV,0) END) AS QTVENDMES1,
+                             SUM(CASE WHEN DM.DATA < ADD_MONTHS(TRUNC(SYSDATE,'MM'), -1)
+                                       AND DM.DATA >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -2)
+                                      THEN DM.QDE - NVL(DM.QDE_DEV,0) END) AS QTVENDMES2,
+                             SUM(CASE WHEN DM.DATA < ADD_MONTHS(TRUNC(SYSDATE,'MM'), -2)
+                                      THEN DM.QDE - NVL(DM.QDE_DEV,0) END) AS QTVENDMES3
+                        FROM TAB_GER_DM_FAT_PROD DM
+                       WHERE DM.CODPROD = G.CODPROD AND DM.CODFILIAL = G.CODFILIAL
+                         AND DM.CONDVENDA IN (1,3,5,6,8)
+                         AND DM.DATA >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -3)
+                         AND DM.DATA < TRUNC(SYSDATE)) V
+         OUTER APPLY (SELECT COUNT(CASE WHEN DU.DATA < TRUNC(SYSDATE) THEN 1 END) AS DIASUTEISPASSADOS,
+                             COUNT(*) AS DIASUTEISMES
+                        FROM PCDIASUTEIS DU
+                       WHERE DU.CODFILIAL = G.CODFILIAL
+                         AND NVL(DU.DIAVENDAS, DU.DIAFINANCEIRO) = 'S'
+                         AND DU.DATA >= TRUNC(SYSDATE,'MM')
+                         AND DU.DATA < ADD_MONTHS(TRUNC(SYSDATE,'MM'), 1)) D
          WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
          ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
         """;

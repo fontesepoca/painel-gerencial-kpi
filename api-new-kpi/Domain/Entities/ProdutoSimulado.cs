@@ -127,21 +127,28 @@ public class ProdutoSimulado
     /// </summary>
     public decimal? EstoqueDisponivel { get; init; }
 
-    // ── Vendas (Gabriel, 02/12/2026) ──
-    // Da mesma PCEST da filial da linha: a quantidade vendida no mês corrente (QTVENDMES) e nos três
-    // anteriores (QTVENDMES1 a 3). Nulas sem linha na PCEST.
+    // ── Vendas (Gabriel, 02/12/2026; fonte trocada em 17/12/2026) ──
+    // Do data mart da 9815 (TAB_GER_DM_FAT_PROD), na filial da linha: venda LÍQUIDA (venda −
+    // devolução), pela data da nota. Nunca nulas: sem venda, 0. Spec 2026-12-17-simulador-giro-e-
+    // cobertura. Até 17/12/2026 vinham do PCEST.QTVENDMESn, que errava o mês (sp74).
 
-    /// <summary>Vendido no mês corrente, até hoje (<c>PCEST.QTVENDMES</c>).</summary>
+    /// <summary>Venda líquida no mês atual, até ONTEM (o data mart é carregado de noite).</summary>
     public decimal? QtVendMes { get; init; }
 
-    /// <summary>Vendido no mês passado (<c>PCEST.QTVENDMES1</c>).</summary>
+    /// <summary>Venda líquida no mês passado (o último mês fechado).</summary>
     public decimal? QtVendMes1 { get; init; }
 
-    /// <summary>Vendido dois meses atrás (<c>PCEST.QTVENDMES2</c>).</summary>
+    /// <summary>Venda líquida dois meses atrás.</summary>
     public decimal? QtVendMes2 { get; init; }
 
-    /// <summary>Vendido três meses atrás (<c>PCEST.QTVENDMES3</c>).</summary>
+    /// <summary>Venda líquida três meses atrás.</summary>
     public decimal? QtVendMes3 { get; init; }
+
+    /// <summary>Dias úteis da filial no mês atual já passados, até ontem (<c>PCDIASUTEIS</c>). 0 sem calendário.</summary>
+    public int DiasUteisPassados { get; init; }
+
+    /// <summary>Dias úteis da filial no mês atual inteiro (<c>PCDIASUTEIS</c>). 0 sem calendário.</summary>
+    public int DiasUteisMes { get; init; }
 
     /// <summary>'S' se está fora de linha no cadastro (OBS2 = 'FL') ou na filial (PCPRODFILIAL); senão 'N' (02/12/2026).</summary>
     public string? ForaLinha { get; init; }
