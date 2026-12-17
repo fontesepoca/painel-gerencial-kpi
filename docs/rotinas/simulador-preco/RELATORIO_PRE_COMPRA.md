@@ -16,6 +16,13 @@ Nas tabelas abaixo, **"da grade"** e **"da 9815"** dizem qual é qual.
 **Linha dupla.** Cada coluna da linha da filial tem dois campos: o de cima (linha 1) e o de baixo
 (linha 2). Na tabela das colunas, cada um tem a sua linha, com o nome que sai no papel.
 
+**Para o comprador (17/12/2026).** Este documento é a versão técnica. A mesma explicação, sem nome de
+tabela, está no simulador: **⋯ ▸ Tabela gabarito**, com busca por campo. O texto mora em
+`client-new-kpi/lib/gabaritoDoRelatorio.ts`, e a sp78 garante que toda coluna que o papel imprime tem a
+sua linha lá. Coluna nova no papel: explicar aqui e no gabarito. O **Imprimir** do painel abre o gabarito
+inteiro em `/simulador-preco/gabarito`: folhas A4 em pé, preto no branco, com a amostra de cada cor do
+papel (os tons são os do `globals.css`, e a sp78 confere).
+
 ---
 
 ## 1. O cabeçalho da folha

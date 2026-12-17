@@ -15,6 +15,7 @@ import {
 } from "@/components/simulador-preco/FiltrosSimulador";
 import { QuadroSimulacao } from "@/components/simulador-preco/QuadroSimulacao";
 import { Carrinho } from "@/components/simulador-preco/Carrinho";
+import { PainelDoGabarito } from "@/components/simulador-preco/PainelDoGabarito";
 import { useCarrinho } from "@/hooks/useCarrinho";
 import { useAlteracaoDoPrePedido } from "@/hooks/useAlteracaoDoPrePedido";
 import { FaixaDaAlteracao, FaixaSemAlteracao } from "@/components/simulador-preco/FaixaDaAlteracao";
@@ -294,6 +295,9 @@ function Simulador() {
   const marcadas = useMemo(() => new Set(selecao.keys()), [selecao]);
   /** A tela do carrinho (tela cheia, spec 5.3). */
   const [vendoCarrinho, setVendoCarrinho] = useState(false);
+  // A Tabela gabarito (spec 2026-12-17-simulador-tabela-gabarito): painel lateral aberto pelo "⋯".
+  const [vendoGabarito, setVendoGabarito] = useState(false);
+  const fecharGabarito = useCallback(() => setVendoGabarito(false), []);
   const resumoCarrinho = useMemo(() => resumoDoCarrinho(carrinho), [carrinho]);
   /** As linhas que já estão no carrinho (a chave do item é a chave da linha na tela): o check verde. */
   const chavesNoCarrinho = useMemo(() => new Set(carrinho.itens.map((i) => i.chave)), [carrinho]);
@@ -1127,6 +1131,7 @@ function Simulador() {
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
                   onLimpar={() => setLimpando(true)}
+                  onAbrirGabarito={() => setVendoGabarito(true)}
                   pendencias={pendencias}
                   expandida={expandida && temConsulta}
                   onAlternarTelaCheia={() => setExpandida((e) => !e)}
@@ -1322,6 +1327,7 @@ function Simulador() {
           onVoltar={() => setConfirmandoSelecao(false)}
         />
       )}
+      {vendoGabarito && <PainelDoGabarito onFechar={fecharGabarito} />}
       {vendoCarrinho && (
         <Carrinho
           carrinho={carrinho}

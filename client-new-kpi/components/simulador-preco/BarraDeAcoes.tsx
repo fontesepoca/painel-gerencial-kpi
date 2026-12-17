@@ -84,6 +84,8 @@ export interface PropsDasAcoes {
   onDesfazerTodas: () => void;
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
+  /** Abre a Tabela gabarito do Relatório Pré-Compra (spec 2026-12-17-simulador-tabela-gabarito). */
+  onAbrirGabarito: () => void;
   /** Edições na simulação (linhas, totais e produtos novos): só vivem na aba. */
   pendencias: number;
   /** A tela cheia do cartão do resultado (03/12/2026), como no DRE: o mesmo botão liga e desliga. */
@@ -178,7 +180,7 @@ export function AcoesDaSimulacao(p: PropsDasAcoes) {
       )}
       {/* O "⋯" com o "Descartar edições", a ação que apaga, fora da vista (03/12/2026). Nos dois
           modos desde que eles têm uma edição só (04/12/2026). */}
-      <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} />
+      <MenuMais temAlgoParaLimpar={p.temAlgoParaLimpar} onLimpar={p.onLimpar} onAbrirGabarito={p.onAbrirGabarito} />
 
       {/* DESFAZER, VISÍVEL (Gabriel, 04/12/2026): saiu do "⋯" e fica antes do aviso (o "Importar
           simulação", depois do qual ele ficava, saiu). Só acende com produto simulado. */}
@@ -378,9 +380,11 @@ const Ponto = () => <span aria-hidden>·</span>;
 function MenuMais({
   temAlgoParaLimpar,
   onLimpar,
+  onAbrirGabarito,
 }: {
   temAlgoParaLimpar: boolean;
   onLimpar: () => void;
+  onAbrirGabarito: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -407,7 +411,7 @@ function MenuMais({
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Mais ações"
-        title="Mais ações: descartar as edições da simulação"
+        title="Mais ações: a Tabela gabarito e descartar as edições"
         className={cn(BOTAO_FORMA, aberto ? COR_ABERTA : COR_NEUTRA)}
       >
         <IconeReticencias className="size-4" />
@@ -417,6 +421,29 @@ function MenuMais({
           role="menu"
           className="absolute top-full right-0 z-30 mt-1 w-72 max-w-[90vw] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1.5 shadow-[var(--shadow-float)]"
         >
+          {/* A TABELA GABARITO (17/12/2026): sempre habilitada, com ou sem consulta na tela. */}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAberto(false);
+              onAbrirGabarito();
+            }}
+            title="Abre a explicação de cada campo e de cada conta do Relatório Pré-Compra"
+            className={cn(
+              "flex w-full items-start gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-left text-[var(--text-primary)]",
+              "hover:bg-[var(--surface-3)]",
+              FOCO,
+            )}
+          >
+            <IconeLivro className="mt-0.5 size-4 shrink-0" />
+            <span className="flex flex-col">
+              <span className="font-medium">Tabela gabarito</span>
+              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                O que é cada campo do Relatório Pré-Compra e como se calcula
+              </span>
+            </span>
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -482,6 +509,13 @@ const IconeDesfazer = ({ className }: { className?: string }) => (
 const IconeReticencias = ({ className }: { className?: string }) => (
   <Traco className={className}>
     <path d="M4.5 10h.01M10 10h.01M15.5 10h.01" strokeWidth={2.6} />
+  </Traco>
+);
+
+const IconeLivro = ({ className }: { className?: string }) => (
+  <Traco className={className}>
+    <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v12H5.5A1.5 1.5 0 0 0 4 16.5z" />
+    <path d="M4 16.5A1.5 1.5 0 0 0 5.5 18H16v-3M7.5 6.5h5M7.5 9h5" />
   </Traco>
 );
 

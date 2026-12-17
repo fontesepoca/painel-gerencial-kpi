@@ -36,6 +36,10 @@ import {
   sinalDaCobertura,
   textoDaCobertura,
   textoDoRitmo,
+  TEXTO_DA_COBERTURA,
+  TEXTO_DA_COBERTURA_NO_RITMO,
+  TEXTO_DO_GMES,
+  TEXTO_DO_MES,
 } from "@/lib/coberturaDoEstoque";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
@@ -490,25 +494,25 @@ export function TabelaSimulador({
             {/* Vendas (02/12/2026): do mês MAIS ANTIGO ao corrente (Gabriel, 03/12/2026: Set / Out /
                 Nov / Dez). Desde 17/12/2026 do data mart da 9815, líquidas, e o corrente vai até ONTEM;
                 depois o GMês e as duas coberturas (spec 2026-12-17-simulador-giro-e-cobertura). */}
-            <th className={cn(TH_NUM, "col-bloco")} title={TITULO_DO_MES}>{meses[3]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>{meses[2]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>{meses[1]}</th>
-            <th className={cn(TH_NUM, "col-interna")} title={TITULO_DO_MES}>
+            <th className={cn(TH_NUM, "col-bloco")} title={TEXTO_DO_MES}>{meses[3]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_MES}>{meses[2]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_MES}>{meses[1]}</th>
+            <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_MES}>
               {meses[0]}
               <span className="block font-normal normal-case tracking-normal">até ontem</span>
             </th>
-            <th className={cn(TH_NUM, "col-interna")} title="Giro do mês: média da venda líquida dos 3 meses fechados (sem o mês atual).">
+            <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_GMES}>
               GMês
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
-              title="Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ GMês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado."
+              title={TEXTO_DA_COBERTURA}
             >
               Cob.
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
-              title="Cobertura no ritmo deste mês: a venda do mês até ontem projetada pelos dias úteis (PCDIASUTEIS). Disponível ÷ ritmo. Aparece a partir do 5º dia útil."
+              title={TEXTO_DA_COBERTURA_NO_RITMO}
             >
               Cob. ritmo
             </th>
@@ -1368,9 +1372,6 @@ function CheckVerde() {
   );
 }
 
-/** O hover dos títulos dos meses (17/12/2026): de onde vem e o que conta. */
-const TITULO_DO_MES =
-  "Venda líquida da filial no mês (venda − devolução), pela data da nota. Mesma fonte da 9815 (data mart). O mês atual vai até ontem.";
 
 /** A cor da cobertura, nos dois temas: vermelho = risco de faltar; âmbar = parado. */
 const COR_DA_COBERTURA = {

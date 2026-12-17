@@ -151,3 +151,16 @@ export function dicaDoRitmo(a: { disp: number | null | undefined; ritmo: RitmoDo
     `${qtd(Math.max(0, nvl0(a.disp)))} ÷ ${ritmo} = ${UMA.format(meses)} meses`
   );
 }
+
+/**
+ * Os textos dos títulos da grade, em linguagem de comprador (sem nome de tabela). A grade usa nos
+ * hovers e a Tabela gabarito repete, para os dois nunca contarem histórias diferentes (spec
+ * 2026-12-17-simulador-tabela-gabarito; teste: sp78).
+ */
+export const TEXTO_DO_MES =
+  "Venda líquida da filial no mês (venda − devolução), pela data da nota. O mês atual vai até ontem.";
+export const TEXTO_DO_GMES = "Giro do mês: média da venda líquida dos 3 meses fechados (sem o mês atual).";
+export const TEXTO_DA_COBERTURA =
+  "Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ GMês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado.";
+export const TEXTO_DA_COBERTURA_NO_RITMO =
+  "Cobertura no ritmo deste mês: a venda do mês até ontem projetada pelos dias úteis da filial. Disponível ÷ ritmo. Aparece a partir do 5º dia útil.";
