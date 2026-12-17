@@ -1,0 +1,208 @@
+/**
+ * A TABELA GABARITO do Relatório Pré-Compra (spec 2026-12-17-simulador-tabela-gabarito): o que é cada
+ * campo do papel e como se calcula, em linguagem de COMPRADOR. Nenhum nome de tabela do banco aqui: a
+ * versão técnica é o docs/rotinas/simulador-preco/RELATORIO_PRE_COMPRA.md. Os dois convivem, e a sp78
+ * garante que toda coluna que o papel imprime tem a sua linha aqui (e que o Furo não volta).
+ *
+ * O exemplo das contas é o produto 65118 na filial 7, em produção, 17/12/2026 (sp75).
+ */
+
+import { TEXTO_DA_COBERTURA, TEXTO_DA_COBERTURA_NO_RITMO, TEXTO_DO_GMES, TEXTO_DO_MES } from "@/lib/coberturaDoEstoque";
+
+export type AbaDoGabarito = "cabecalho" | "colunas" | "contas" | "cores";
+
+export const ABAS_DO_GABARITO: readonly { id: AbaDoGabarito; rotulo: string }[] = [
+  { id: "cabecalho", rotulo: "Cabeçalho e produto" },
+  { id: "colunas", rotulo: "Colunas" },
+  { id: "contas", rotulo: "As contas" },
+  { id: "cores", rotulo: "As cores" },
+];
+
+export interface CampoDoGabarito {
+  /** A sigla como sai no papel. */
+  campo: string;
+  /** Quando a coluna tem dois campos, um em cima do outro. */
+  linha: 1 | 2 | null;
+  /** O nome sem abreviação. */
+  significado: string;
+  /** Como se lê ou como se calcula. */
+  explicacao: string;
+  aba: "cabecalho" | "colunas";
+  /** Palavras a mais que a busca acha: o papel imprime o NOME do mês ("Nov"), não "(mês −1)". */
+  apelidos?: string;
+}
+
+const cab = (campo: string, significado: string, explicacao: string): CampoDoGabarito => ({
+  campo,
+  linha: null,
+  significado,
+  explicacao,
+  aba: "cabecalho",
+});
+const col = (campo: string, linha: 1 | 2 | null, significado: string, explicacao: string): CampoDoGabarito => ({
+  campo,
+  linha,
+  significado,
+  explicacao,
+  aba: "colunas",
+});
+
+/** Os nomes que o papel imprime nas colunas dos meses passados (formatoDoPapel.rotulosDosMeses). */
+const MESES = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez";
+
+/** Na ordem do papel: o cabeçalho da folha, o título do produto, as colunas e a linha TOTAL. */
+export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
+  // ── O cabeçalho da folha ──
+  cab("Contato", "Contato do fornecedor", "O representante do fornecedor, com os telefones do representante e do fabricante."),
+  cab("Emissão", "Data e hora da emissão", "Quando o relatório foi gerado."),
+  cab("Página", "Número da folha", "Página X de Y, contando o relatório inteiro. Cada fornecedor começa numa folha nova."),
+  cab("Forn", "Fornecedor", "Código e nome do fornecedor dos produtos da folha."),
+  cab("Pz Pgto", "Prazo de pagamento", "O plano de pagamento padrão do fornecedor."),
+  cab("Frete", "Tipo de frete (CIF ou FOB)", "Duas caixas em branco para marcar à mão na negociação: CIF, o fornecedor paga o frete; FOB, nós pagamos."),
+  cab("Cenário da reforma", "Cenário da Reforma Tributária", "O cenário escolhido no simulador, por exemplo 2026 Oficial RFB. Vale para toda a faixa Reforma da folha."),
+  cab("Região", "Região de preço", "A região de preço da consulta. Uma só quando todas as filiais usam a mesma; senão, uma por filial (\"F7: 1 · F27: 83\")."),
+  // ── O título de cada produto ──
+  cab("PesoBr", "Peso bruto", "Peso bruto da unidade, em quilos."),
+  cab("Repos", "Tempo de reposição", "Quantos dias o fornecedor leva para repor."),
+  cab("Cx", "Unidades por caixa", "Quantas unidades vêm na caixa de compra."),
+  cab("Palet", "Caixas por palete", "Total de caixas num palete."),
+  cab("Alt", "Altura do palete", "Quantas camadas o palete tem."),
+  cab("Las", "Lastro do palete", "Quantas caixas cabem numa camada."),
+  cab("Pick", "Capacidade do picking", "Quanto cabe no endereço de separação do produto."),
+  cab("Pis/Cof", "PIS e COFINS na entrada", "RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada."),
+
+  // ── As colunas de cada filial ──
+  col("Fil", null, "Filial", "Código da filial. \"#2\" ao lado marca a mesma filial de novo, com outra tributação, como na grade."),
+  col("ICMS", 1, "Situação do ICMS", "Como o ICMS do produto é tratado na filial, por exemplo ST."),
+  col("%CKT", 2, "Percentual CKT", "O percentual CKT do produto na filial."),
+  col("Cla", null, "Classe do produto", "A classe do produto na filial (ou a do produto, se a filial não tiver)."),
+  col("Ult.Pr", null, "Último preço de compra", "O último preço de compra da filial."),
+  col("Valor", 1, "Valor da última entrada", "O preço unitário da última nota de entrada."),
+  col("Data", 2, "Data da última entrada", "A data da última nota de entrada."),
+  col("Qde", 1, "Quantidade da última entrada", "Quantas unidades entraram na última nota."),
+  col("C.Méd.F", 2, "Custo médio financeiro", "O custo médio financeiro do estoque. É a base da margem (MC)."),
+  col("Atual", 1, "Venda do mês atual", `Quanto a filial vendeu neste mês, até ontem. ${TEXTO_DO_MES}`),
+  col("P.Pend", 2, "Pedido pendente", "Quantidade já pedida ao fornecedor e ainda não entregue."),
+  { ...col("(mês −1)", 1, "Venda do mês passado", `Sai com o nome do mês, por exemplo "Nov". ${TEXTO_DO_MES}`), apelidos: MESES },
+  col("Tr:", 2, "Em trânsito", "Quantidade a caminho da filial."),
+  { ...col("(mês −2)", 1, "Venda de dois meses atrás", `Sai com o nome do mês, por exemplo "Out". ${TEXTO_DO_MES}`), apelidos: MESES },
+  col("GMês", 2, "Giro do mês", `${TEXTO_DO_GMES} Ver "As contas".`),
+  { ...col("(mês −3)", null, "Venda de três meses atrás", `Sai com o nome do mês, por exemplo "Set". ${TEXTO_DO_MES}`), apelidos: MESES },
+  col("Res", 1, "Estoque reservado", "Quantidade já reservada para pedidos de clientes."),
+  col("Cob.R", 2, "Cobertura no ritmo do mês", `${TEXTO_DA_COBERTURA_NO_RITMO} "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Ver "As contas".`),
+  col("Disp", 1, "Estoque disponível", "O que dá para vender hoje: estoque − reservado − bloqueado. Pode ser negativo."),
+  col("Avar", 2, "Avaria", "Quantidade avariada ou indenizada."),
+  col("Cob.", 1, "Cobertura de estoque", `${TEXTO_DA_COBERTURA} "s/giro" = tem estoque e não vendeu nada nos três meses. Ver "As contas".`),
+  col("Venc", 2, "Estoque vencido", "Unidades com validade vencida nos endereços do depósito."),
+  col("PV", 1, "Preço de venda", "O preço de venda da tabela da região da filial."),
+  col("MC", 2, "Margem de contribuição", "(1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero."),
+  col("Fut", 1, "Preço futuro simulado", "O preço de venda que o simulador calcula com o que foi digitado na tela."),
+  col("Fin", 2, "Preço final simulado", "O preço futuro mais o ST."),
+  col("%IPI", 1, "Percentual do IPI", "A alíquota do IPI na entrada."),
+  col("%ST", 2, "Percentual do ST", "O percentual da substituição tributária na entrada."),
+  col("%IVA", null, "Percentual do IVA", "A margem de valor agregado do ST da última entrada."),
+  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade digitada na tela. Em branco quando não há, para escrever à mão."),
+  col("Bonif", 2, "Quantidade bonificada (Compra)", "A bonificação digitada, se houver."),
+  col("Preço", null, "Custo de compra negociado (Compra)", "O custo de compra digitado na grade, sem o ST."),
+  col("%", null, "Verba em percentual", "A verba % digitada."),
+  col("R$", null, "Verba em reais", "A verba fixa digitada, em reais por unidade."),
+  col("CBS %", 1, "Percentual da CBS", "A alíquota da Contribuição sobre Bens e Serviços no cenário da reforma."),
+  col("CBS R$", 2, "Valor da CBS", "A CBS em reais por unidade."),
+  col("IBS %", 1, "Percentual do IBS", "A alíquota do Imposto sobre Bens e Serviços no cenário da reforma."),
+  col("IBS R$", 2, "Valor do IBS", "O IBS em reais por unidade."),
+  col("NET", 1, "Preço líquido depois da reforma", "Com \"dep.\" embaixo: o preço sem a CBS e o IBS, depois da reforma."),
+  col("GROSS", 1, "Preço bruto depois da reforma", "Com \"dep.\" embaixo: o preço novo com a CBS e o IBS."),
+  col("dep.", 2, "Depois da reforma", "Embaixo de NET e GROSS: os dois preços são os de depois da reforma."),
+  col("Dif %", 1, "Diferença percentual", "(Preço depois da reforma − preço antes) ÷ preço antes. Negativa: a reforma barateia."),
+  col("Dif R$", 2, "Diferença em reais", "Preço depois da reforma − preço antes."),
+  col("— (motivo)", null, "Por que a reforma não foi calculada", "No lugar das colunas da Reforma: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora ou Inconsistência."),
+  col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, GMês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. Cob. e Cob.R: ver \"As contas\"."),
+];
+
+export interface ContaDoGabarito {
+  nome: string;
+  conta: string;
+  exemplo: string;
+  porque: string;
+}
+
+export const CONTAS_DO_GABARITO: readonly ContaDoGabarito[] = [
+  {
+    nome: "Venda do mês",
+    conta: "O que saiu na filial no mês, pela data da nota, menos o que o cliente devolveu.",
+    exemplo: "Set 876 · Out 1.392 · Nov 2.988 · Dez até ontem 1.524.",
+    porque: "É a mesma fonte da rotina antiga e bate unidade por unidade com o movimento do estoque.",
+  },
+  {
+    nome: "Disp",
+    conta: "Estoque − reservado − bloqueado.",
+    exemplo: "11.355.",
+    porque: "É o que dá para vender hoje: o reservado já tem dono e o bloqueado não sai.",
+  },
+  {
+    nome: "GMês",
+    conta: "(mês −1 + mês −2 + mês −3) ÷ 3, só meses fechados.",
+    exemplo: "(876 + 1.392 + 2.988) ÷ 3 = 1.752 por mês.",
+    porque: "O mês atual fica de fora porque ainda está pela metade: puxaria a média para baixo.",
+  },
+  {
+    nome: "Cob.",
+    conta: "Disp ÷ GMês, em meses.",
+    exemplo: "11.355 ÷ 1.752 = 6,5 meses.",
+    porque: "A medida estável: quanto o estoque dura no ritmo normal dos últimos 3 meses.",
+  },
+  {
+    nome: "Ritmo",
+    conta: "Venda do mês até ontem ÷ dias úteis passados × dias úteis do mês.",
+    exemplo: "1.524 ÷ 12 × 21 = 2.667 por mês.",
+    porque: "Conta dias úteis, para o fim de semana não derrubar a projeção. Só a partir do 5º dia útil, para dois dias bons no começo do mês não dispararem a conta.",
+  },
+  {
+    nome: "Cob.R",
+    conta: "Disp ÷ Ritmo, em meses.",
+    exemplo: "11.355 ÷ 2.667 = 4,3 meses.",
+    porque: "Mostra o agora que a média esconde: aqui o produto vende acima da média, e o estoque acaba antes do que a Cob. sugere.",
+  },
+  {
+    nome: "TOTAL",
+    conta: "Cob.: soma dos Disp ÷ soma dos GMês. Cob.R: soma dos Disp ÷ soma dos ritmos, só as filiais que já têm ritmo (\"—\" se nenhuma tem). Primeiro soma, depois divide. Disp negativo conta como zero nas duas coberturas (a coluna Disp do TOTAL soma o número como está).",
+    exemplo: "Filiais com Disp 300 e 100, GMês 100 e 100: 400 ÷ 200 = 2,0 meses.",
+    porque: "Não é a média das coberturas: assim uma filial pequena com 30 meses não distorce o total. Cada filial conta uma vez.",
+  },
+];
+
+export interface CorDoGabarito {
+  onde: string;
+  cor: string;
+  quando: string;
+  /** Os tons do papel (globals.css, .rpc-*), para a amostra da impressão. Vazio = sem cor. A sp78 confere. */
+  tons: readonly string[];
+}
+
+export const CORES_DO_GABARITO: readonly CorDoGabarito[] = [
+  { onde: "Fundo: Fil até PV · MC", cor: "sem cor", quando: "Hoje: como o produto está agora.", tons: [] },
+  { onde: "Fundo: Fut / Fin", cor: "verde claro", quando: "Simulado: o preço que o simulador calculou.", tons: ["#e8f6ef"] },
+  { onde: "Fundo: %IPI, %ST, %IVA", cor: "cinza claro", quando: "Tributação da entrada.", tons: ["#f1f3f5"] },
+  { onde: "Fundo: Compra e Verba", cor: "azul claro", quando: "Negociação: o que o comprador digitou.", tons: ["#e9f0fd"] },
+  { onde: "Fundo: CBS até Dif", cor: "lilás claro", quando: "Reforma: o preço depois da Reforma Tributária.", tons: ["#f1ecfb"] },
+  { onde: "Cob. e Cob.R", cor: "vermelho", quando: "Menos de 1 mês de estoque: risco de faltar.", tons: ["#b42318"] },
+  { onde: "Cob. e Cob.R", cor: "âmbar", quando: "Mais de 3 meses, ou \"s/giro\": estoque parado. Cada cobertura com a sua cor.", tons: ["#a15c07"] },
+  { onde: "Fut e Fin", cor: "verde / vermelho", quando: "Abaixo / acima do PV de hoje.", tons: ["#18794e", "#b42318"] },
+  { onde: "Dif % e Dif R$", cor: "verde / vermelho", quando: "A reforma barateia / encarece.", tons: ["#18794e", "#b42318"] },
+  { onde: "Compra e Verba", cor: "azul", quando: "O número que o comprador digitou.", tons: ["#1d4ed8"] },
+];
+
+/** Minúscula e sem acento, para a busca achar "disponivel" em "disponível". */
+export function normalizar(texto: string): string {
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/**
+ * A busca do painel: procura no campo e no significado, em TODAS as abas de campos (o comprador pode
+ * estar numa aba e buscar o campo de outra). Vazia: nada, e a tela volta à aba escolhida.
+ */
+export function buscarCampos(busca: string): readonly CampoDoGabarito[] {
+  const b = normalizar(busca.trim());
+  if (b === "") return [];
+  return CAMPOS_DO_GABARITO.filter((c) => normalizar(`${c.campo} ${c.significado} ${c.apelidos ?? ""}`).includes(b));
+}

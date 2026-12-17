@@ -1,0 +1,187 @@
+/**
+ * sp78: a Tabela gabarito do Relatório Pré-Compra (plano 2026-12-17-simulador-tabela-gabarito).
+ * Sem banco e sem rede. Guarda principal: toda coluna que o papel imprime tem a sua explicação no
+ * gabarito, e o gabarito não fala de campo que o papel não tem mais (o Furo). Também confere a
+ * linguagem (nada de nome de tabela do banco), a busca e os números do exemplo (65118/7, sp75).
+ *
+ *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
+ *     docs/rotinas/simulador-preco/validacao/sp78_tabela_gabarito.mjs
+ */
+import { readFileSync, existsSync } from "node:fs";
+
+let conferencias = 0;
+let falhas = 0;
+function ok(condicao, descricao, detalhe = "") {
+  conferencias++;
+  if (!condicao) {
+    falhas++;
+    console.log(`FALHOU: ${descricao}${detalhe ? ` — ${detalhe}` : ""}`);
+  }
+}
+const eq = (a, b, descricao) => ok(JSON.stringify(a) === JSON.stringify(b), descricao, `${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+
+const ler = (caminho) => (existsSync(caminho) ? readFileSync(caminho, "utf8").replace(/\r\n/g, "\n") : "");
+const bloco = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx");
+const grade = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx");
+
+// Os rótulos das colunas do papel: as duas linhas de rótulos do cabeçalho (tr.rpc-rotulos), sem os
+// meses, que são dinâmicos ({m}) e entram no gabarito como "Atual" e "(mês −1..3)".
+// Fecha por falta (revisão final, 17/12/2026): qualquer <th> com atributos entra, e o total de <th>
+// das duas linhas tem de ser = rótulos lidos + células vazias + os meses dinâmicos. O que o leitor não
+// entender quebra o teste, em vez de passar calado.
+function rotulosDoPapel(fonte) {
+  const cab = (fonte.match(/function CabecalhoDasColunas[\s\S]*?<\/thead>/) ?? [""])[0];
+  const linhas = cab.split(/<tr className="rpc-rotulos/).slice(1).map((l) => l.split("</tr>")[0]);
+  const rotulos = [];
+  let vazias = 0;
+  let dinamicas = 0;
+  let total = 0;
+  for (const l of linhas) {
+    total += (l.match(/<th\b/g) ?? []).length;
+    vazias += (l.match(/<th\s*\/>/g) ?? []).length;
+    for (const m of l.matchAll(/<th\b[^>]*?(?<!\/)>([\s\S]*?)<\/th>/g)) {
+      const texto = m[1].trim();
+      if (/^\{m\}$/.test(texto)) dinamicas++;
+      else if (texto !== "") rotulos.push(texto);
+      else vazias++;
+    }
+  }
+  return { rotulos, fecha: rotulos.length + vazias + dinamicas === total, total };
+}
+{
+  const falso = `function CabecalhoDasColunas() { return (<thead><tr className="rpc-rotulos"><th />
+    <th title="x">Furo</th><th className={cn("a")}>Emb</th><th className="rpc-reforma" title="y">ICBS</th>
+    <th key={m}>{m}</th></tr></thead>`;
+  const r = rotulosDoPapel(falso);
+  eq(r.rotulos, ["Furo", "Emb", "ICBS"], "o leitor acha rótulo com title= e com className={cn(...)}");
+  ok(r.fecha, "o leitor fecha a conta dos <th> no exemplo");
+}
+const MESES = ["Atual", "(mês −1)", "(mês −2)", "(mês −3)"];
+const TITULO = ["PesoBr", "Repos", "Cx", "Palet", "Alt", "Las", "Pick", "Pis/Cof"];
+
+let g = null;
+try {
+  g = await import("@/lib/gabaritoDoRelatorio.ts");
+} catch (e) {
+  ok(false, "importa @/lib/gabaritoDoRelatorio.ts", e.message.split("\n")[0]);
+}
+
+if (g) {
+  const { ABAS_DO_GABARITO, CAMPOS_DO_GABARITO, CONTAS_DO_GABARITO, CORES_DO_GABARITO, buscarCampos } = g;
+  const campos = new Set(CAMPOS_DO_GABARITO.map((c) => c.campo));
+  const lidos = rotulosDoPapel(bloco);
+  const rotulos = lidos.rotulos;
+  ok(lidos.fecha, "todo <th> das linhas de rótulos do papel foi lido (nada passa calado)", String(lidos.total));
+
+  // ── 1. Toda coluna do papel tem explicação ──
+  ok(rotulos.length >= 30, "achou os rótulos do cabeçalho do papel", String(rotulos.length));
+  for (const r of rotulos) ok(campos.has(r), `o gabarito explica a coluna "${r}" do papel`);
+  for (const m of MESES) ok(campos.has(m), `o gabarito explica a coluna de venda "${m}"`);
+  for (const t of TITULO) {
+    ok(bloco.includes(`${t} `) || bloco.includes(`${t}{`), `o título do produto no papel tem "${t}"`);
+    ok(campos.has(t), `o gabarito explica "${t}" do título do produto`);
+  }
+
+  // ── 2. E nada além do papel ──
+  ok(!campos.has("Furo"), "o Furo saiu do papel e não está no gabarito");
+  const extras = new Set([...MESES, "Fil", "TOTAL", "— (motivo)"]); // Fil fica na linha dos grupos
+  for (const c of CAMPOS_DO_GABARITO.filter((c) => c.aba === "colunas")) {
+    ok(rotulos.includes(c.campo) || extras.has(c.campo), `"${c.campo}" da aba Colunas existe no papel`);
+  }
+
+  // ── 3. Linguagem de comprador ──
+  const PROIBIDO = /\bPC[A-Z]{3,}|TAB_|Da 9815|Da grade|DIVERGENCIAS/;
+  const textos = [
+    ...CAMPOS_DO_GABARITO.flatMap((c) => [c.campo, c.significado, c.explicacao]),
+    ...CONTAS_DO_GABARITO.flatMap((c) => [c.nome, c.conta, c.exemplo, c.porque]),
+    ...CORES_DO_GABARITO.flatMap((c) => [c.onde, c.cor, c.quando]),
+  ];
+  for (const t of textos) ok(!PROIBIDO.test(t), "sem nome de tabela nem jargão interno", t.slice(0, 60));
+  for (const t of textos) ok(t.trim() !== "", "nenhum texto vazio");
+
+  // ── 4. As abas ──
+  eq(ABAS_DO_GABARITO.map((a) => a.rotulo), ["Cabeçalho e produto", "Colunas", "As contas", "As cores"], "as quatro abas, na ordem do papel");
+
+  // ── 5. A busca: todas as abas de campos, sem acento nem maiúscula ──
+  const achou = (busca) => buscarCampos(busca).map((c) => c.campo);
+  ok(achou("cob").includes("Cob.") && achou("cob").includes("Cob.R"), "'cob' acha Cob. e Cob.R", JSON.stringify(achou("cob")));
+  ok(achou("DISPONIVEL").includes("Disp"), "'DISPONIVEL' acha Disp", JSON.stringify(achou("DISPONIVEL")));
+  ok(achou("medio").includes("C.Méd.F"), "'medio' acha C.Méd.F", JSON.stringify(achou("medio")));
+  ok(achou("palete").includes("Palet"), "a busca acha campo da aba Cabeçalho e produto");
+  eq(buscarCampos(""), [], "busca vazia: nada (a tela mostra a aba)");
+  eq(buscarCampos("   "), [], "busca só de espaços: nada");
+  eq(buscarCampos("xyz"), [], "busca sem resultado: lista vazia");
+  // O papel imprime o NOME do mês ("Nov"): quem busca pelo que vê tem de achar (revisão final).
+  for (const mes of ["nov", "Dez", "set"]) ok(achou(mes).includes("(mês −1)"), `'${mes}' acha as colunas de venda dos meses`, JSON.stringify(achou(mes)));
+
+  // ── 6. O exemplo das contas: o 65118/7 medido em produção (sp75 bloco 3) ──
+  const conta = (nome) => CONTAS_DO_GABARITO.find((c) => c.nome === nome);
+  ok(conta("Cob.")?.exemplo.includes("11.355 ÷ 1.752") && conta("Cob.")?.exemplo.includes("6,5"), "Cob.: 11.355 ÷ 1.752 = 6,5");
+  ok(conta("Cob.R")?.exemplo.includes("2.667") && conta("Cob.R")?.exemplo.includes("4,3"), "Cob.R: 11.355 ÷ 2.667 = 4,3");
+  ok(conta("Ritmo")?.exemplo.includes("1.524 ÷ 12 × 21"), "Ritmo: 1.524 ÷ 12 × 21");
+  ok(conta("GMês")?.exemplo.includes("1.752"), "GMês: 1.752");
+  ok(conta("TOTAL") !== undefined, "a conta do TOTAL do produto");
+  // A regra inteira do TOTAL (revisão final): Cob.R só com as filiais que têm ritmo; Disp negativo = 0.
+  ok(/só as filiais que já têm ritmo/.test(conta("TOTAL")?.conta ?? ""), "TOTAL: a Cob.R usa só as filiais com ritmo");
+  ok(/negativo conta como zero/.test(conta("TOTAL")?.conta ?? ""), "TOTAL: Disp negativo conta como zero nas coberturas");
+  const cobR = CAMPOS_DO_GABARITO.find((c) => c.campo === "Cob.R");
+  ok(/sem calendário/.test(cobR?.explicacao ?? ""), "Cob.R: '—' também é filial sem calendário");
+}
+
+// ── 7. A grade usa os mesmos textos ──
+for (const nome of ["TEXTO_DO_MES", "TEXTO_DO_GMES", "TEXTO_DA_COBERTURA", "TEXTO_DA_COBERTURA_NO_RITMO"]) {
+  ok(grade.includes(nome), `a grade usa ${nome} nos títulos`);
+}
+ok(!/const TITULO_DO_MES/.test(grade), "a grade não tem mais o texto do mês solto");
+
+// ── 8. O painel e o item do ⋯ (Task 2) ──
+const painel = ler("client-new-kpi/components/simulador-preco/PainelDoGabarito.tsx");
+const barra = ler("client-new-kpi/components/simulador-preco/BarraDeAcoes.tsx");
+const pagina = ler("client-new-kpi/app/simulador-preco/page.tsx");
+ok(painel.includes("export function PainelDoGabarito"), "existe o PainelDoGabarito");
+ok(painel.includes("<ControlesDeExibicao"), "o painel tem os controles de exibição");
+ok(painel.includes('aria-modal="true"'), "o painel é modal para o leitor de tela");
+ok(painel.includes("Voltar à simulação"), "o painel tem o 'Voltar à simulação'");
+ok(painel.includes('"Escape"'), "o Esc fecha o painel");
+ok(/useState<AbaDoGabarito>\("colunas"\)/.test(painel), "abre na aba Colunas");
+ok(!/localStorage|sessionStorage/.test(painel), "nada guardado no navegador");
+ok(painel.includes("Nenhum campo com"), "a mensagem da busca sem resultado");
+ok(painel.includes("buscarCampos("), "a busca usa buscarCampos");
+const iGab = barra.indexOf('<span className="font-medium">Tabela gabarito</span>');
+const iDesc = barra.indexOf("<span className=\"font-medium\">Descartar edições</span>");
+ok(iGab > 0 && iDesc > 0 && iGab < iDesc, "o item Tabela gabarito vem antes do Descartar edições");
+ok(barra.includes("O que é cada campo do Relatório Pré-Compra e como se calcula"), "a linha de apoio do item");
+const antes = barra.slice(0, iGab);
+const item = iGab > 0 ? antes.slice(antes.lastIndexOf("<button")) : "";
+ok(item !== "" && !/disabled/.test(item), "o item do gabarito nunca fica desabilitado (abre sem consulta)");
+ok(barra.includes("onAbrirGabarito"), "a barra recebe onAbrirGabarito");
+ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o painel quando vendoGabarito");
+
+// ── 9. A impressão do gabarito (17/12/2026): página própria, A4 em pé, preto no branco ──
+{
+  const impressa = ler("client-new-kpi/app/simulador-preco/gabarito/page.tsx");
+  const css = ler("client-new-kpi/app/globals.css");
+  const { CORES_DO_GABARITO: cores } = await import("@/lib/gabaritoDoRelatorio");
+  ok(impressa !== "", "a página de impressão existe em /simulador-preco/gabarito");
+  ok(/export default function/.test(impressa), "a página exporta o componente padrão");
+  ok(impressa.includes("<ControlesDeExibicao"), "a página de impressão leva os ControlesDeExibicao");
+  ok(/size: 210mm 297mm/.test(impressa), "A4 em pé, em milímetros (o @page da página)");
+  ok(/window\.print\(\)/.test(impressa), "a caixa de impressão abre (e o botão imprime de novo)");
+  for (const nome of ["CAMPOS_DO_GABARITO", "CONTAS_DO_GABARITO", "CORES_DO_GABARITO", "ABAS_DO_GABARITO"])
+    ok(impressa.includes(nome), `a impressão lê ${nome} (o mesmo texto do painel)`);
+  ok(!/localStorage|sessionStorage|useCarrinho/.test(impressa), "a impressão não depende do navegador nem da consulta");
+  ok(painel.includes('"/simulador-preco/gabarito"') && /window\.open\(/.test(painel), "o painel abre a impressão numa aba nova");
+  ok(/>\s*Imprimir\s*</.test(painel), "o botão Imprimir no painel");
+  ok(/@media print[\s\S]*\.pagina-gabarito[\s\S]*#fff/.test(css), "no papel, preto no branco");
+  ok(/\.gabarito-impresso thead\s*\{[^}]*table-header-group/.test(css), "o cabeçalho da tabela se repete em cada folha");
+  ok(/\.gabarito-impresso tr\s*\{[^}]*break-inside: avoid/.test(css), "nenhuma linha partida entre duas folhas");
+  // A amostra de cor é a cor DO PAPEL: cada tom tem de existir no CSS do relatório.
+  for (const c of cores) {
+    ok(Array.isArray(c.tons), `a cor "${c.onde} · ${c.cor}" tem os tons da amostra`);
+    for (const tom of c.tons ?? []) ok(css.toLowerCase().includes(tom.toLowerCase()), `o tom ${tom} (${c.cor}) é o do papel`);
+    ok((c.cor === "sem cor") === ((c.tons ?? []).length === 0), `"${c.cor}": amostra só quando há cor`);
+  }
+}
+
+console.log(`sp78: ${conferencias - falhas}/${conferencias} conferências OK`);
+process.exit(falhas === 0 ? 0 : 1);

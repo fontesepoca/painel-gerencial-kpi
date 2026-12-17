@@ -3275,3 +3275,123 @@ col.rpc-inicio-etapa {
   color: #444;
   vertical-align: middle;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   A TABELA GABARITO IMPRESSA (Gabriel, 17/12/2026) — `/simulador-preco/gabarito`
+   Na TELA, uma folha sobre o fundo, nas cores do tema; no PAPEL, A4 em pé (o `@page` vem da
+   página), sempre preto no branco. A única cor no papel é a amostra da parte "As cores".
+   ═══════════════════════════════════════════════════════════════ */
+.gabarito-impresso {
+  max-width: 210mm;
+  margin: 1.5rem auto 3rem;
+  padding: 15mm;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.gabarito-cabecalho {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.375rem;
+  border-bottom: 2px solid var(--text-primary);
+}
+.gabarito-cabecalho h1 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.gabarito-cabecalho p {
+  color: var(--text-secondary);
+}
+.gabarito-impresso h2 {
+  font-size: 0.875rem;
+  font-weight: 700;
+  margin: 1rem 0 0.375rem;
+  break-after: avoid;
+}
+.gabarito-impresso h2 span {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.gabarito-impresso table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.gabarito-impresso th,
+.gabarito-impresso td {
+  border: 1px solid var(--border-strong);
+  padding: 0.25rem 0.375rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.gabarito-impresso th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+/* O cabeçalho da tabela se repete em cada folha; nenhuma linha se parte entre duas folhas. */
+.gabarito-impresso thead {
+  display: table-header-group;
+}
+.gabarito-impresso tr {
+  break-inside: avoid;
+}
+.gabarito-sigla {
+  font-weight: 700;
+}
+.gabarito-sigla small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.gabarito-cor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.gabarito-amostra {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid #000;
+  background: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+@media print {
+  body:has(.pagina-gabarito),
+  .pagina-gabarito {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+  .gabarito-impresso {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff !important;
+    font-size: 8.5pt;
+  }
+  .gabarito-impresso *:not(.gabarito-amostra) {
+    color: #000 !important;
+  }
+  .gabarito-cabecalho {
+    border-bottom-color: #000;
+  }
+  .gabarito-impresso th,
+  .gabarito-impresso td {
+    border-color: #000;
+  }
+  .gabarito-impresso th {
+    background: #e6e6e6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
