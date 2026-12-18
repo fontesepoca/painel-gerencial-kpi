@@ -225,7 +225,7 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
 
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
-        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
+        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, bool tresEntradas = false, CancellationToken cancellationToken = default)
     {
         foreach (var par in pares)
         {
@@ -241,6 +241,10 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
 
     public Task<IReadOnlyList<ExtraDoRelatorio>> ObterExtrasDoRelatorioAsync(
         IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int> fornecedores, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp23 não usa.");
+
+    public Task<ResumoLido> ObterResumoDoFornecedorAsync(
+        int codFornec, IReadOnlyList<FilialRegiao> pares, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp23 não usa.");
 
     public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(

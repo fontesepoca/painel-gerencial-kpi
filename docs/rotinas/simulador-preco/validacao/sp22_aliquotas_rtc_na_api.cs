@@ -553,6 +553,10 @@ sealed class RepositorioFalso(IReadOnlyList<MunicipioDaFilial> municipios) : ISi
         IReadOnlyList<FilialRegiao> pares, IReadOnlyList<int> fornecedores, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
 
+    public Task<ResumoLido> ObterResumoDoFornecedorAsync(
+        int codFornec, IReadOnlyList<FilialRegiao> pares, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("A sp22 não usa.");
+
     public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
         IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
@@ -567,7 +571,7 @@ sealed class RepositorioFalso(IReadOnlyList<MunicipioDaFilial> municipios) : ISi
 
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
-        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default) =>
+        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, bool tresEntradas = false, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("A sp22 não usa.");
 }
 

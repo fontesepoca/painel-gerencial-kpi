@@ -4,7 +4,9 @@ import type {
   ExtraDaLinha,
   FornecedorDoRelatorio,
   ProdutoSimulado,
+  ResumoDoFornecedor,
 } from "@/types/simulador-preco";
+import { linhasDoResumoEstoque, linhasDoResumoImpostos, totalDoFornecedor } from "@/lib/resumoDoFornecedor";
 import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
 import { compraDaLinha } from "@/lib/stEntrada";
@@ -63,6 +65,24 @@ const ALTURA_PARA_ESTICAR_MM = ALTURA_UTIL_DA_FOLHA_MM - FOLGA_DA_FOLHA_MM;
 export const VAO_MAXIMO_MM = 3;
 /** Até 3 produtos por folha (Gabriel, 16/12/2026; a 9815 põe 4). Com muitas filiais, menos. */
 export const PRODUTOS_POR_FOLHA = 3;
+
+/*
+ * O RESUMO DO FORNECEDOR (spec 2026-12-18): as alturas, em mm, a 7pt. Medidas no navegador em
+ * 18/12/2026 (234, 6 filiais): título 7, cabeçalho 6,1 (o do Estoque, de uma linha, 3), linha 3,4,
+ * pé 4. O cabeçalho de 6 sobra no Estoque: a conta erra para o lado seguro.
+ */
+/** O título do bloco ("RESUMO FATURAMENTO"). */
+export const ALTURA_DO_TITULO_DO_BLOCO_MM = 7;
+/** O cabeçalho das colunas do bloco (duas linhas: o mês e as colunas). */
+export const ALTURA_DO_CABECALHO_DO_BLOCO_MM = 6;
+/** Uma linha de um bloco do resumo. */
+export const ALTURA_DA_LINHA_DO_RESUMO_MM = 3.4;
+/** O espaço antes de cada bloco. */
+export const ESPACO_ENTRE_BLOCOS_MM = 5;
+/** O pé do bloco de verbas: "(*) São consideradas as verbas do grupo…". */
+const ALTURA_DO_PE_MM = 4;
+/** Acima da linha TOTAL FORNECEDOR: a margem (1,4) e o fio preto (0,5) da caixa do produto. Medido 18/12. */
+const ACIMA_DO_TOTAL_DO_FORNECEDOR_MM = 2;
 
 /** A faixa da Reforma no papel: os números, ou o motivo de não haver número. */
 export type ReformaNoPapel =
@@ -123,9 +143,31 @@ export interface ProdutoDoRelatorio {
   total: TotalDoProduto;
 }
 
+/** Os blocos do resumo, na ordem da 9815. */
+export type BlocoDoResumo = "total" | "faturamento" | "verbas" | "estoque" | "impostos";
+
+/**
+ * Um pedaço de um bloco do resumo numa folha: as linhas [inicio, fim) do bloco. Só o Resumo Estoque e
+ * o Resumo Impostos se partem, e só entre filiais; a parte seguinte repete o cabeçalho com
+ * "(continuação)".
+ */
+export interface PedacoDoResumo {
+  bloco: BlocoDoResumo;
+  codFornec: number;
+  inicio: number;
+  fim: number;
+  continuacao: boolean;
+  /** Só no bloco "total": a soma dos produtos impressos do fornecedor. */
+  totalDoFornecedor?: TotalDoProduto;
+}
+
 export interface Folha {
   fornecedor: FornecedorDoRelatorio;
   produtos: ProdutoDoRelatorio[];
+  /** Os pedaços do resumo nesta folha, depois dos produtos (vazio nas folhas só de produtos). */
+  pedacosDoResumo: PedacoDoResumo[];
+  /** Os mm que a folha usa (produtos + resumo), sem respiro e vão. */
+  alturaUsada: number;
   /** Página X… */
   numero: number;
   /** …de Y. */
@@ -301,14 +343,19 @@ function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
  * próximo não cabe na altura da folha. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
  * produtos por folha com muitas filiais — a fonte não diminui (D1).
  */
-export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: FornecedorDoRelatorio[]): Folha[] {
+export function montarFolhas(
+  produtos: ProdutoDoRelatorio[],
+  fornecedores: FornecedorDoRelatorio[],
+  resumos: readonly ResumoDoFornecedor[] = [],
+): Folha[] {
   const cabecalho = (codFornec: number): FornecedorDoRelatorio =>
     fornecedores.find((f) => f.codFornec === codFornec) ?? {
       codFornec, fornecedor: "", contato: null, telRep: null, telFab: null, prazoPagamento: null,
     };
 
-  const grupos: { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[] }[] = [];
-  let atual: { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[] } | null = null;
+  type Grupo = { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[]; pedacosDoResumo: PedacoDoResumo[]; usadas: number };
+  const grupos: Grupo[] = [];
+  let atual: Grupo | null = null;
   let usadas = 0;
   for (const p of produtos) {
     const cabe =
@@ -317,17 +364,138 @@ export function montarFolhas(produtos: ProdutoDoRelatorio[], fornecedores: Forne
       atual.produtos.length < PRODUTOS_POR_FOLHA &&
       usadas + alturaDoProduto(p.linhas.length) <= ALTURA_UTIL_DA_FOLHA_MM;
     if (!cabe || atual === null) {
-      atual = { fornecedor: cabecalho(p.codFornec), produtos: [] };
+      atual = { fornecedor: cabecalho(p.codFornec), produtos: [], pedacosDoResumo: [], usadas: 0 };
       grupos.push(atual);
       usadas = 0;
     }
     atual.produtos.push(p);
     usadas += alturaDoProduto(p.linhas.length);
+    atual.usadas = usadas;
   }
-  return grupos.map((g, i) => {
-    const vao = vaoDaFolha(g.produtos);
-    return { ...g, numero: i + 1, total: grupos.length, respiro: respiroDaFolha(g.produtos, vao), vao };
+
+  // O resumo de cada fornecedor, logo depois da ÚLTIMA folha dos produtos dele.
+  const comResumo: Grupo[] = [];
+  grupos.forEach((g, i) => {
+    comResumo.push(g);
+    const ultimaDoFornecedor = grupos[i + 1]?.fornecedor.codFornec !== g.fornecedor.codFornec;
+    const resumo = resumos.find((r) => r.codFornec === g.fornecedor.codFornec);
+    if (!ultimaDoFornecedor || !resumo) return;
+    const dosProdutos = grupos.filter((x) => x.fornecedor.codFornec === g.fornecedor.codFornec).flatMap((x) => x.produtos);
+    let folha = g;
+    const novaFolha = (): Grupo => {
+      folha = { fornecedor: g.fornecedor, produtos: [], pedacosDoResumo: [], usadas: 0 };
+      comResumo.push(folha);
+      return folha;
+    };
+    for (const bloco of blocosDoResumo(resumo, dosProdutos)) {
+      encaixarBloco(bloco, () => folha, novaFolha);
+    }
   });
+
+  return comResumo.map((g, i) => {
+    const temResumo = g.pedacosDoResumo.length > 0;
+    const vao = temResumo ? 0 : vaoDaFolha(g.produtos);
+    return {
+      fornecedor: g.fornecedor,
+      produtos: g.produtos,
+      pedacosDoResumo: g.pedacosDoResumo,
+      alturaUsada: g.usadas,
+      numero: i + 1,
+      total: comResumo.length,
+      respiro: temResumo ? 0 : respiroDaFolha(g.produtos, vao),
+      vao,
+    };
+  });
+}
+
+/** Um bloco do resumo pronto para encaixar: as alturas de cada linha e onde ele pode partir. */
+interface BlocoParaEncaixar {
+  bloco: BlocoDoResumo;
+  codFornec: number;
+  /** O que vai acima das linhas (espaço, título e cabeçalho), repetido em cada continuação. */
+  cabeca: number;
+  /** O que vai abaixo da última linha (o pé das verbas). */
+  pe: number;
+  linhas: number;
+  alturaDaLinha: number;
+  /** Os fins permitidos de um pedaço que não é o último (depois do subtotal de uma filial). */
+  cortes: number[] | null;
+  totalDoFornecedor?: TotalDoProduto;
+}
+
+const CABECA_DO_BLOCO_MM = ESPACO_ENTRE_BLOCOS_MM + ALTURA_DO_TITULO_DO_BLOCO_MM + ALTURA_DO_CABECALHO_DO_BLOCO_MM;
+
+/** Os cinco blocos de um fornecedor, na ordem da 9815. Faturamento e verbas vazios levam uma linha ("Sem movimento"). */
+function blocosDoResumo(r: ResumoDoFornecedor, produtos: ProdutoDoRelatorio[]): BlocoParaEncaixar[] {
+  const cortesDe = (linhas: { tipo: string }[]): number[] =>
+    linhas.flatMap((l, i) => (l.tipo === "subtotal" && linhas[i + 1]?.tipo !== "total" ? [i + 1] : []));
+  const estoque = linhasDoResumoEstoque(r.estoque);
+  const impostos = linhasDoResumoImpostos(r.impostos);
+  const porFilial = Math.max(1, r.faturamento.length) + (r.faturamento.length > 0 ? 1 : 0);
+  return [
+    {
+      bloco: "total", codFornec: r.codFornec, cabeca: ACIMA_DO_TOTAL_DO_FORNECEDOR_MM, pe: 0, linhas: 1, alturaDaLinha: ALTURA_DA_LINHA_DUPLA_MM,
+      cortes: null, totalDoFornecedor: totalDoFornecedor(produtos),
+    },
+    { bloco: "faturamento", codFornec: r.codFornec, cabeca: CABECA_DO_BLOCO_MM, pe: 0, linhas: porFilial, alturaDaLinha: ALTURA_DA_LINHA_DO_RESUMO_MM, cortes: null },
+    { bloco: "verbas", codFornec: r.codFornec, cabeca: CABECA_DO_BLOCO_MM, pe: ALTURA_DO_PE_MM, linhas: porFilial, alturaDaLinha: ALTURA_DA_LINHA_DO_RESUMO_MM, cortes: null },
+    { bloco: "estoque", codFornec: r.codFornec, cabeca: CABECA_DO_BLOCO_MM, pe: 0, linhas: estoque.length, alturaDaLinha: ALTURA_DA_LINHA_DO_RESUMO_MM, cortes: cortesDe(estoque) },
+    { bloco: "impostos", codFornec: r.codFornec, cabeca: CABECA_DO_BLOCO_MM, pe: 0, linhas: impostos.length, alturaDaLinha: ALTURA_DA_LINHA_DO_RESUMO_MM, cortes: cortesDe(impostos) },
+  ];
+}
+
+/**
+ * Põe um bloco nas folhas: inteiro na sobra da folha atual, se cabe; senão, os blocos que não partem
+ * vão para uma folha nova, e o Estoque e o Impostos enchem a sobra até o fim da última filial inteira
+ * que cabe e seguem na folha seguinte (com o cabeçalho de novo). Uma filial maior que a folha inteira
+ * parte onde a folha acaba: nunca transborda.
+ */
+function encaixarBloco(
+  b: BlocoParaEncaixar,
+  folhaAtual: () => { pedacosDoResumo: PedacoDoResumo[]; usadas: number },
+  novaFolha: () => { pedacosDoResumo: PedacoDoResumo[]; usadas: number },
+): void {
+  const altura = (de: number, ate: number, ultimo: boolean): number =>
+    b.cabeca + (ate - de) * b.alturaDaLinha + (ultimo ? b.pe : 0);
+  const por = (folha: { pedacosDoResumo: PedacoDoResumo[]; usadas: number }, de: number, ate: number) => {
+    folha.pedacosDoResumo.push({
+      bloco: b.bloco, codFornec: b.codFornec, inicio: de, fim: ate, continuacao: de > 0,
+      ...(b.totalDoFornecedor ? { totalDoFornecedor: b.totalDoFornecedor } : {}),
+    });
+    folha.usadas += altura(de, ate, ate === b.linhas);
+  };
+
+  let inicio = 0;
+  let folha = folhaAtual();
+  while (inicio < b.linhas || (b.linhas === 0 && inicio === 0)) {
+    const sobra = ALTURA_UTIL_DA_FOLHA_MM - folha.usadas;
+    if (altura(inicio, b.linhas, true) <= sobra + 1e-9) {
+      por(folha, inicio, b.linhas);
+      return;
+    }
+    if (b.cortes) {
+      const cabe = b.cortes.filter((c) => c > inicio && altura(inicio, c, false) <= sobra + 1e-9);
+      const corte = cabe.at(-1);
+      if (corte !== undefined) {
+        por(folha, inicio, corte);
+        inicio = corte;
+        folha = novaFolha();
+        continue;
+      }
+      if (folha.usadas === 0) {
+        // Nem uma filial inteira cabe numa folha vazia: parte onde a folha acaba.
+        const max = Math.max(inicio + 1, inicio + Math.floor((sobra - b.cabeca) / b.alturaDaLinha));
+        por(folha, inicio, Math.min(max, b.linhas));
+        inicio = Math.min(max, b.linhas);
+        if (inicio < b.linhas) folha = novaFolha();
+        continue;
+      }
+    } else if (folha.usadas === 0) {
+      por(folha, inicio, b.linhas);
+      return;
+    }
+    folha = novaFolha();
+  }
 }
 
 /**
@@ -370,9 +538,16 @@ export function sinalDaDiferenca(dif: number | null | undefined): "barateia" | "
   return dif > 0 ? "encarece" : "barateia";
 }
 
-/** Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). */
-export function estimarFolhas(totalProdutos: number, filiais: number): number {
+/**
+ * Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). Com
+ * `fornecedores`, soma as folhas do resumo de cada um, estimando 3 combinações de tributação por filial
+ * no Estoque e no Impostos.
+ */
+export function estimarFolhas(totalProdutos: number, filiais: number, fornecedores = 0): number {
   if (totalProdutos <= 0) return 0;
   const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(ALTURA_UTIL_DA_FOLHA_MM / alturaDoProduto(filiais))));
-  return Math.ceil(totalProdutos / porFolha);
+  const f = Math.max(1, filiais);
+  const linhas = 2 * (f + 1) + 2 * (3 * f + f + 1);
+  const resumo = ALTURA_DA_LINHA_DUPLA_MM + 4 * CABECA_DO_BLOCO_MM + ALTURA_DO_PE_MM + linhas * ALTURA_DA_LINHA_DO_RESUMO_MM;
+  return Math.ceil(totalProdutos / porFolha) + Math.max(0, fornecedores) * Math.ceil(resumo / ALTURA_UTIL_DA_FOLHA_MM);
 }

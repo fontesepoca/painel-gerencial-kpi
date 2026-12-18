@@ -2,7 +2,9 @@
 
 import { createPortal } from "react-dom";
 import type { Folha } from "@/lib/relatorioPreCompra";
+import type { ResumoDoFornecedor as Resumo } from "@/types/simulador-preco";
 import { BlocoDoProduto } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
+import { ResumoDoFornecedor } from "@/components/simulador-preco/relatorio/ResumoDoFornecedor";
 import { CabecalhoDoRelatorio, type CenarioNoPapel } from "@/components/simulador-preco/relatorio/CabecalhoDoRelatorio";
 import { MARGEM_LATERAL_MM, rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
 
@@ -18,11 +20,14 @@ import { MARGEM_LATERAL_MM, rotulosDosMeses } from "@/components/simulador-preco
  */
 export function RelatorioPreCompra({
   folhas,
+  resumos,
   cenario,
   emissao,
   regiao,
 }: {
   folhas: Folha[];
+  /** O resumo de cada fornecedor (spec 2026-12-18); os pedaços de cada folha apontam para ele. */
+  resumos: Resumo[];
   cenario: CenarioNoPapel;
   emissao: Date;
   regiao: string;
@@ -46,6 +51,14 @@ export function RelatorioPreCompra({
               produto={produto}
               meses={rotulosDosMeses(emissao)}
               cenario={cenario.rotulo}
+            />
+          ))}
+          {folha.pedacosDoResumo.map((pedaco) => (
+            <ResumoDoFornecedor
+              key={`${pedaco.codFornec}-${pedaco.bloco}-${pedaco.inicio}`}
+              pedaco={pedaco}
+              resumo={resumos.find((r) => r.codFornec === pedaco.codFornec)}
+              emissao={emissao}
             />
           ))}
         </section>

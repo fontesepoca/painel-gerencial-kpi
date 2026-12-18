@@ -63,7 +63,7 @@ export default function PaginaDoGabarito() {
           <p>O que é cada campo do relatório e como se calcula · emitido em {agora.toLocaleDateString("pt-BR")}</p>
         </header>
 
-        {(["cabecalho", "colunas"] as const).map((aba) => (
+        {(["cabecalho", "colunas", "resumo"] as const).map((aba) => (
           <section key={aba}>
             <h2>
               {++parte}. {titulo(aba)}

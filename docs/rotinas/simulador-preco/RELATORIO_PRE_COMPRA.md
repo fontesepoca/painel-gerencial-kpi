@@ -192,3 +192,25 @@ uma vez, mesmo com duas tributações (#2).
 - As duas coberturas respondem as duas perguntas do comprador: quanto o estoque dura no normal e quanto
   dura no ritmo atual.
 
+
+## 7. O resumo do fornecedor
+
+Depois do último produto de cada fornecedor, o papel traz o resumo da 9815 (spec
+`2026-12-18-simulador-resumo-do-fornecedor-design.md`). Os blocos, na ordem:
+
+| Bloco | O que mostra | De onde |
+|---|---|---|
+| **TOTAL FORNECEDOR:** | a soma dos produtos impressos, nas colunas da linha TOTAL | as linhas do papel |
+| **RESUMO FATURAMENTO** | por filial, o mês atual e os três anteriores: RL(Fat) sem CKT, CMV, %LB, Peso, RL/Kg e %CKT | data mart da pré-compra |
+| **RESUMO DE VERBAS / ESTOQUE** | verbas vencidas e a vencer, estoque a custo e a preço de venda, e os meses de estoque em R$ e em quantidade | data mart da pré-compra; o disponível e a venda em unidades, como a Cobe |
+| **RESUMO ESTOQUE** | o estoque por filial × ICMS (ST ou D/C) × PIS/COFINS (D/C ou RETIDO), com o subtotal da filial e o TOTAL FORNECEDOR => | estoque e preço da região da sessão |
+| **RESUMO IMPOSTOS** | por filial × tipo de operação × PIS/COFINS, o mês atual e os dois anteriores: Faturado, CMV, %LB, ST, %ST, PIS/COF e %P/C | faturamento menos devoluções |
+
+- **O fornecedor inteiro (R1):** os quatro blocos de baixo olham todos os produtos do fornecedor nas
+  filiais da consulta, não só os produtos impressos. Só a linha TOTAL FORNECEDOR segue o filtro.
+- **As folhas:** o resumo começa na folha do último produto, se cabe. O Resumo Estoque e o Resumo
+  Impostos podem continuar na folha seguinte, sempre entre filiais, com o cabeçalho de novo e
+  "(continuação)". Os outros blocos não se partem. Cada fornecedor começa numa folha nova.
+- **Os meses de estoque** são novidade nossa: DIVERGENCIAS nº 21. As contas da 9815 copiadas de
+  propósito (o CKT nas contas, o DPK do mês anterior): nº 22.
+- **Sem dados:** o bloco mostra "Sem movimento no período".

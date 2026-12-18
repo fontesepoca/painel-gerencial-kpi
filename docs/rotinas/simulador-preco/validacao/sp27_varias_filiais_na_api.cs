@@ -174,7 +174,7 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
 
     public Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares, bool incluirForaDeLinha, IReadOnlyList<int>? fornecedores, int matricula, int pagina, int produtosPorPagina,
-        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, CancellationToken cancellationToken = default)
+        string? busca, IReadOnlyList<string>? classes, IReadOnlyList<string>? codigos, bool tresEntradas = false, CancellationToken cancellationToken = default)
     {
         Pedidos.Add(pares);
         Inclusoes.Add(incluirForaDeLinha);
@@ -199,6 +199,10 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
             .ToList();
         return Task.FromResult(extras);
     }
+
+    public Task<ResumoLido> ObterResumoDoFornecedorAsync(
+        int codFornec, IReadOnlyList<FilialRegiao> pares, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ResumoLido([], [], [], []));
 
     public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
         IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default)

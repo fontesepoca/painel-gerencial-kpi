@@ -3299,6 +3299,89 @@ col.rpc-inicio-etapa {
   vertical-align: middle;
 }
 
+/* O RESUMO DO FORNECEDOR (spec 2026-12-18): os cinco blocos da 9815 depois dos produtos, a 7pt
+   (são 25 colunas no Faturamento e no Impostos). As alturas batem com as constantes de
+   `montarFolhas` (ALTURA_DO_TITULO_DO_BLOCO_MM etc.). Sempre preto no branco, como o resto do papel. */
+.rpc-total-fornecedor {
+  break-inside: avoid;
+  margin-top: 1.4mm;
+}
+
+.rpc-resumo {
+  break-inside: avoid;
+  margin-top: 5mm;
+  font-size: 7pt;
+}
+
+.rpc-resumo-titulo {
+  height: 7mm;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 0.8mm;
+  font-size: 8pt;
+  font-weight: 700;
+  border-bottom: 0.5mm solid #000;
+}
+
+.rpc-resumo-continuacao {
+  font-weight: 400;
+  font-style: italic;
+}
+
+.relatorio-pre-compra .rpc-resumo th {
+  height: 3mm;
+  font-size: 7pt;
+  border-bottom: 0.2mm solid #b8bec6;
+}
+
+.relatorio-pre-compra .rpc-resumo td {
+  height: 3.4mm;
+  border-bottom: 0.1mm solid #e2e5e9;
+}
+
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-fil {
+  width: 8mm;
+}
+
+/* O mês começa com um fio preto: os quatro meses do Faturamento e os três do Impostos se leem
+   como blocos. */
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-mes,
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-inicio-do-mes {
+  border-left: 0.3mm solid #000;
+}
+
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-subtotal td {
+  font-weight: 600;
+  background: #f1f3f5;
+}
+
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-total td {
+  font-weight: 700;
+  border-top: 0.2mm solid #000;
+}
+
+.relatorio-pre-compra .rpc-resumo .rpc-resumo-vazio {
+  text-align: center;
+  color: #555;
+  font-style: italic;
+}
+
+.rpc-resumo-pe {
+  height: 4mm;
+  padding-top: 0.6mm;
+  font-size: 6.5pt;
+  color: #333;
+}
+
+/* Os blocos curtos não ocupam a largura toda: Verbas/Estoque e Estoque têm 5 a 7 colunas. */
+.rpc-resumo-verbas table {
+  width: 60%;
+}
+
+.rpc-resumo-estoque table {
+  width: 45%;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    A TABELA GABARITO IMPRESSA (Gabriel, 17/12/2026) — `/simulador-preco/gabarito`
    Na TELA, uma folha sobre o fundo, nas cores do tema; no PAPEL, A4 em pé (o `@page` vem da

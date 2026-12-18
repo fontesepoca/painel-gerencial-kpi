@@ -190,6 +190,58 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         return lidos;
     }
 
+    public async Task<ResumoLido> ObterResumoDoFornecedorAsync(
+        int codFornec,
+        IReadOnlyList<FilialRegiao> pares,
+        CancellationToken cancellationToken = default)
+    {
+        if (pares.Count == 0)
+        {
+            return new ResumoLido([], [], [], []);
+        }
+
+        var filiais = ParesFilialRegiao.Filiais(pares);
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        // As quatro consultas na mesma conexão, em sequência. A ORDEM DOS Add É A ORDEM DOS :binds de
+        // cada uma (a sp88 confere). Filiais como texto: CODFILIAL é VARCHAR2(2) (sp87).
+        var pFaturamento = new DynamicParameters();
+        pFaturamento.Add("fornecedorPrazo", codFornec, DbType.Int32);
+        pFaturamento.Add("filiais", filiais, DbType.String);
+        pFaturamento.Add("fornecedor", codFornec, DbType.Int32);
+        var faturamento = await conexao.QueryAsync<FaturamentoDoResumo>(new CommandDefinition(
+            ResumoDoFornecedorQueries.Faturamento, pFaturamento,
+            commandTimeout: TempoLimiteDoRelatorio, cancellationToken: cancellationToken));
+
+        var pEstoque = new DynamicParameters();
+        pEstoque.Add("pares", ParesFilialRegiao.Pares(pares), DbType.String);
+        pEstoque.Add("filiais", filiais, DbType.String);
+        pEstoque.Add("fornecedor", codFornec, DbType.Int32);
+        var estoque = await conexao.QueryAsync<EstoqueDoResumo>(new CommandDefinition(
+            ResumoDoFornecedorQueries.Estoque, pEstoque,
+            commandTimeout: TempoLimiteDoRelatorio, cancellationToken: cancellationToken));
+
+        var pImpostos = new DynamicParameters();
+        pImpostos.Add("filiaisFat", filiais, DbType.String);
+        pImpostos.Add("fornecedorFat", codFornec, DbType.Int32);
+        pImpostos.Add("filiaisDev", filiais, DbType.String);
+        pImpostos.Add("fornecedorDev", codFornec, DbType.Int32);
+        var impostos = await conexao.QueryAsync<ImpostoDoResumo>(new CommandDefinition(
+            ResumoDoFornecedorQueries.Impostos, pImpostos,
+            commandTimeout: TempoLimiteDoRelatorio, cancellationToken: cancellationToken));
+
+        var pGiro = new DynamicParameters();
+        pGiro.Add("filiaisEst", filiais, DbType.String);
+        pGiro.Add("fornecedorEst", codFornec, DbType.Int32);
+        pGiro.Add("filiaisVenda", filiais, DbType.String);
+        pGiro.Add("fornecedorVenda", codFornec, DbType.Int32);
+        var giro = await conexao.QueryAsync<GiroDoResumo>(new CommandDefinition(
+            ResumoDoFornecedorQueries.Giro, pGiro,
+            commandTimeout: TempoLimiteDoRelatorio, cancellationToken: cancellationToken));
+
+        return new ResumoLido(faturamento.ToList(), estoque.ToList(), impostos.ToList(), giro.ToList());
+    }
+
     public async Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
         IReadOnlyList<int> fornecedores,
         CancellationToken cancellationToken = default)

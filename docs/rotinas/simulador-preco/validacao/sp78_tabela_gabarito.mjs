@@ -100,7 +100,7 @@ if (g) {
   for (const t of textos) ok(t.trim() !== "", "nenhum texto vazio");
 
   // ── 4. As abas ──
-  eq(ABAS_DO_GABARITO.map((a) => a.rotulo), ["Cabeçalho e produto", "Colunas", "As contas", "As cores"], "as quatro abas, na ordem do papel");
+  eq(ABAS_DO_GABARITO.map((a) => a.rotulo), ["Cabeçalho e produto", "Colunas", "Resumo do fornecedor", "As contas", "As cores"], "as cinco abas, na ordem do papel");
 
   // ── 5. A busca: todas as abas de campos, sem acento nem maiúscula ──
   const achou = (busca) => buscarCampos(busca).map((c) => c.campo);

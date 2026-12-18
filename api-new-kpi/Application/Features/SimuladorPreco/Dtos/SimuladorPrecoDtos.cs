@@ -155,7 +155,51 @@ public record RelatorioPreCompraDto(
     IReadOnlyList<RegiaoDaFilialDto> Regioes,
     IReadOnlyList<ExtraDaLinhaDto> Extras,
     IReadOnlyList<FornecedorDoRelatorioDto> Fornecedores,
+    IReadOnlyList<ResumoDoFornecedorDto> Resumos,
     BaseDto? Base = null);
+
+/// <summary>
+/// O resumo de UM fornecedor no papel (spec 2026-12-18-simulador-resumo-do-fornecedor): os números já
+/// vêm calculados pelo Oracle, como na 9815; o papel só soma os subtotais e divide o Meses Qtd.
+/// Os meses vão do atual para trás: Faturamento [atual, ant1, ant2, ant3], Impostos [atual, ant1, ant2].
+/// </summary>
+public record ResumoDoFornecedorDto(
+    int CodFornec,
+    string? PrazoEstoqueMaximo,
+    IReadOnlyList<FaturamentoDoResumoDto> Faturamento,
+    IReadOnlyList<EstoqueDoResumoDto> Estoque,
+    IReadOnlyList<ImpostoDoResumoDto> Impostos,
+    IReadOnlyList<GiroDoResumoDto> Giro);
+
+public record FaturamentoDoResumoDto(
+    string CodFilial,
+    decimal VlRecebVenc,
+    decimal VlRecebAberto,
+    decimal VlCustoRep,
+    decimal VlPrVenda,
+    decimal MesesEst,
+    decimal MesesEstGer,
+    IReadOnlyList<MesDoFaturamentoDto> Meses);
+
+/// <summary>Um mês do Resumo Faturamento: VlVend e PercLb sem CKT; os "Ger" são o total do fornecedor.</summary>
+public record MesDoFaturamentoDto(
+    decimal VlVend, decimal Cmv, decimal PercLb, decimal PercLbGer,
+    decimal Peso, decimal Agregado, decimal AgregadoGer, decimal PercCkt);
+
+public record EstoqueDoResumoDto(string CodFilial, string Icms, string PisCofins, decimal VlCustoRep, decimal VlPrVenda);
+
+public record ImpostoDoResumoDto(
+    string CodFilial,
+    string? TipoOp,
+    string? CstPisCof,
+    decimal? LbIdeal,
+    IReadOnlyList<MesDoImpostoDto> Meses);
+
+/// <summary>Um mês do Resumo Impostos; os % vêm nulos quando o faturamento do mês é 0 (o nullif da 9815).</summary>
+public record MesDoImpostoDto(
+    decimal VlFat, decimal VlCustoFin, decimal? PLb, decimal St, decimal? PSt, decimal VlPisCof, decimal? PPisCof);
+
+public record GiroDoResumoDto(string CodFilial, decimal Disp, decimal Venda3m);
 
 /// <summary>
 /// Os campos da 9815 de UMA linha (produto × filial). Pendente = "P:", Transito = "Tr:",

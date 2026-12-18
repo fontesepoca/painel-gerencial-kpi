@@ -9,11 +9,12 @@
 
 import { TEXTO_DA_COBERTURA, TEXTO_DA_COBERTURA_NO_RITMO, TEXTO_DO_GMES, TEXTO_DO_MES } from "@/lib/coberturaDoEstoque";
 
-export type AbaDoGabarito = "cabecalho" | "colunas" | "contas" | "cores";
+export type AbaDoGabarito = "cabecalho" | "colunas" | "resumo" | "contas" | "cores";
 
 export const ABAS_DO_GABARITO: readonly { id: AbaDoGabarito; rotulo: string }[] = [
   { id: "cabecalho", rotulo: "Cabeçalho e produto" },
   { id: "colunas", rotulo: "Colunas" },
+  { id: "resumo", rotulo: "Resumo do fornecedor" },
   { id: "contas", rotulo: "As contas" },
   { id: "cores", rotulo: "As cores" },
 ];
@@ -27,7 +28,7 @@ export interface CampoDoGabarito {
   significado: string;
   /** Como se lê ou como se calcula. */
   explicacao: string;
-  aba: "cabecalho" | "colunas";
+  aba: "cabecalho" | "colunas" | "resumo";
   /** Palavras a mais que a busca acha: o papel imprime o NOME do mês ("Nov"), não "(mês −1)". */
   apelidos?: string;
 }
@@ -45,6 +46,15 @@ const col = (campo: string, linha: 1 | 2 | null, significado: string, explicacao
   significado,
   explicacao,
   aba: "colunas",
+});
+
+const res = (campo: string, significado: string, explicacao: string, apelidos?: string): CampoDoGabarito => ({
+  campo,
+  linha: null,
+  significado,
+  explicacao,
+  aba: "resumo",
+  ...(apelidos ? { apelidos } : {}),
 });
 
 /** Os nomes que o papel imprime nas colunas dos meses passados (formatoDoPapel.rotulosDosMeses). */
@@ -117,6 +127,35 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("Dif R$", 2, "Diferença em reais", "Preço depois da reforma − preço antes."),
   col("— (motivo)", null, "Por que a reforma não foi calculada", "No lugar das colunas da Reforma: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora ou Inconsistência."),
   col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, G. Mês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. Cobe e Cobe.R: ver \"As contas\"."),
+
+  // ── O resumo do fornecedor: depois do último produto de cada fornecedor ──
+  res("TOTAL FORNECEDOR:", "A soma dos produtos impressos", "Logo depois do último produto: as mesmas colunas da linha TOTAL, somando todos os produtos do fornecedor que saíram no relatório. Sem Cobe e Cobe.R."),
+  res("FIL", "Filial", "Em todos os blocos do resumo, uma linha por filial da consulta. O resumo olha o fornecedor INTEIRO nessas filiais, não só os produtos impressos."),
+  res("RL(Fat)", "Receita líquida faturada", "Resumo Faturamento: o faturamento do fornecedor no mês, sem o checkout (CKT). Um bloco de colunas por mês: o atual e os três anteriores.", "faturamento receita"),
+  res("CMV", "Custo da mercadoria vendida", "Resumo Faturamento e Resumo Impostos: o custo do que foi vendido no mês."),
+  res("%LB", "Percentual de lucro bruto", "(Faturado − CMV) ÷ Faturado. Na linha de total, o lucro bruto do fornecedor inteiro.", "margem"),
+  res("Peso", "Peso vendido, em kg", "Resumo Faturamento: o peso de tudo o que foi vendido no mês."),
+  res("RL/Kg", "Receita por quilo", "Resumo Faturamento: a receita do mês ÷ o peso vendido."),
+  res("%CKT", "Percentual do checkout", "Resumo Faturamento: quanto o custo do checkout pesa sobre a venda do mês. Na linha de total fica em branco, como no relatório antigo."),
+  res("VENCIDO", "Verbas vencidas", "Resumo de Verbas / Estoque: as verbas a receber do fornecedor que já venceram. (*) São as verbas do grupo, conforme o fornecedor principal.", "verba"),
+  res("A Vencer", "Verbas a vencer", "Resumo de Verbas / Estoque: as verbas a receber que ainda não venceram.", "verba"),
+  res("Custo Rep", "Estoque a custo de reposição", "Resumo de Verbas / Estoque: o estoque do fornecedor na filial, a custo de reposição."),
+  res("Pr.Venda", "Estoque a preço de venda", "Resumo de Verbas / Estoque: o mesmo estoque, a preço de venda."),
+  res("Meses R$", "Meses de estoque, em reais", "Estoque a preço de venda ÷ média da venda (com checkout) dos 3 meses fechados. É o número do relatório antigo, com 1 casa. Sem venda: s/venda.", "cobertura estoque"),
+  res("Meses Qtd", "Meses de estoque, em quantidade", "Disponível ÷ (venda em unidades dos 3 meses fechados ÷ 3): a mesma conta da Cobe, para o fornecedor inteiro. No total, soma o disponível e a venda de todas as filiais antes de dividir. Soma unidades de embalagens diferentes, como a linha TOTAL FORNECEDOR. Sem venda: s/venda.", "cobertura estoque"),
+  res("ICMS", "Tributação de ICMS", "Resumo Estoque e Resumo Impostos: o tipo de tributação dos produtos (por exemplo, ST ou D/C). Uma linha por combinação, com o subtotal da filial embaixo."),
+  res("PIS/COFINS", "Tributação de PIS e Cofins", "Resumo Estoque: D/C quando os produtos têm débito e crédito de PIS e Cofins; RETIDO quando não."),
+  res("EST (Custo)", "Estoque a custo", "Resumo Estoque: o estoque daquela tributação, a custo de reposição."),
+  res("EST (PVenda)", "Estoque a preço de venda", "Resumo Estoque: o estoque daquela tributação, a preço de venda."),
+  res("TOTAL FORNECEDOR =>", "O total do bloco", "No fim do Resumo Estoque e do Resumo Impostos: a soma de todas as filiais."),
+  res("%LB Min", "Lucro bruto mínimo", "Resumo Impostos: a margem mínima cadastrada para aquela tributação; sem cadastro, 12."),
+  res("Faturado", "Valor faturado", "Resumo Impostos: o faturamento do mês naquela tributação, menos as devoluções. Um bloco por mês: o atual e os dois anteriores."),
+  res("ST", "Substituição tributária", "Resumo Impostos: o ST faturado no mês."),
+  res("%ST", "Percentual do ST", "Resumo Impostos: ST ÷ Faturado."),
+  res("PIS/COF", "PIS do mês", "Resumo Impostos: apesar do nome, só o PIS do mês, sem o Cofins, como no relatório antigo; nos produtos isentos, zero."),
+  res("%P/C", "Percentual do PIS", "Resumo Impostos: PIS/COF ÷ Faturado (só o PIS, como a coluna PIS/COF)."),
+  res("(continuação)", "Bloco partido entre folhas", "Quando o Resumo Estoque ou o Resumo Impostos não cabe numa folha, ele segue na próxima com o cabeçalho de novo. A quebra cai sempre entre filiais."),
+  res("Sem movimento no período", "Bloco sem dados", "O fornecedor não teve faturamento, verba ou estoque naquele bloco nas filiais da consulta."),
 ];
 
 export interface ContaDoGabarito {

@@ -398,7 +398,79 @@ export interface RelatorioPreCompra {
   regioes: RegiaoDaFilial[];
   extras: ExtraDaLinha[];
   fornecedores: FornecedorDoRelatorio[];
+  /** O resumo de cada fornecedor impresso (spec 2026-12-18): o fornecedor inteiro nas filiais da consulta. */
+  resumos: ResumoDoFornecedor[];
   base: { id: string; rotulo: string } | null;
+}
+
+// ── O resumo do fornecedor (espelho dos DTOs ResumoDoFornecedorDto e cia.) ──
+
+/** Um mês do Resumo Faturamento. vlVend e percLb SEM CKT; os "Ger" são do fornecedor inteiro. */
+export interface MesDoFaturamento {
+  vlVend: number;
+  cmv: number;
+  percLb: number;
+  percLbGer: number;
+  peso: number;
+  agregado: number;
+  agregadoGer: number;
+  percCkt: number;
+}
+
+export interface FaturamentoDoResumo {
+  codFilial: string;
+  vlRecebVenc: number;
+  vlRecebAberto: number;
+  vlCustoRep: number;
+  vlPrVenda: number;
+  /** Os meses de estoque em R$ da 9815 (com CKT); o "Ger" é o do total. */
+  mesesEst: number;
+  mesesEstGer: number;
+  /** [atual, ant1, ant2, ant3] */
+  meses: MesDoFaturamento[];
+}
+
+export interface EstoqueDoResumo {
+  codFilial: string;
+  icms: string;
+  pisCofins: string;
+  vlCustoRep: number;
+  vlPrVenda: number;
+}
+
+/** Um mês do Resumo Impostos; os % nulos quando o faturado do mês é 0. */
+export interface MesDoImposto {
+  vlFat: number;
+  vlCustoFin: number;
+  pLb: number | null;
+  st: number;
+  pSt: number | null;
+  vlPisCof: number;
+  pPisCof: number | null;
+}
+
+export interface ImpostoDoResumo {
+  codFilial: string;
+  tipoOp: string | null;
+  cstPisCof: string | null;
+  lbIdeal: number | null;
+  /** [atual, ant1, ant2] */
+  meses: MesDoImposto[];
+}
+
+export interface GiroDoResumo {
+  codFilial: string;
+  disp: number;
+  venda3m: number;
+}
+
+export interface ResumoDoFornecedor {
+  codFornec: number;
+  prazoEstoqueMaximo: string | null;
+  faturamento: FaturamentoDoResumo[];
+  estoque: EstoqueDoResumo[];
+  impostos: ImpostoDoResumo[];
+  giro: GiroDoResumo[];
 }
 
 /** Uma filial em que o comprador tem região vinculada (`GET /api/simulador-preco/vinculos`). */
