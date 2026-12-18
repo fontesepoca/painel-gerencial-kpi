@@ -105,6 +105,7 @@ import type {
   FiltroSimulador,
   PedidoDePagina,
   ProdutoNovo,
+  ResumoDoFornecedor,
   TotaisDaFamilia,
 } from "@/types/simulador-preco";
 
@@ -818,6 +819,8 @@ function Simulador() {
   const [erroDoPapel, setErroDoPapel] = useState<string | null>(null);
   const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<{
     folhas: Folha[];
+    /** Os resumos de cada fornecedor (spec 2026-12-18): os pedaços das folhas apontam para eles. */
+    resumos: ResumoDoFornecedor[];
     cenario: CenarioNoPapel;
     emissao: Date;
     regiao: string;
@@ -892,7 +895,8 @@ function Simulador() {
       return linhaDoRelatorio(produto, ajustes[chave], camposReforma[chave], contexto, extra);
     });
     return {
-      folhas: montarFolhas(agruparProdutos(linhasDoPapel), r.fornecedores),
+      folhas: montarFolhas(agruparProdutos(linhasDoPapel), r.fornecedores, r.resumos ?? []),
+      resumos: r.resumos ?? [],
       cenario: {
         rotulo: definicaoDoCenario.rotulo,
         selo: TEXTO_DO_SELO[definicaoDoCenario.natureza],
@@ -1261,7 +1265,8 @@ function Simulador() {
       {quadroDoRelatorio && (
         <QuadroDoRelatorio
           produtos={dados?.totalItens ?? 0}
-          folhas={estimarFolhas(dados?.totalItens ?? 0, regioesDaResposta.length)}
+          // O resumo de cada fornecedor soma folhas; "todos os fornecedores" conta como um.
+          folhas={estimarFolhas(dados?.totalItens ?? 0, regioesDaResposta.length, Math.max(1, aplicado?.fornecedores.length ?? 0))}
           cenario={definicaoDoCenario.rotulo}
           gerando={relatorio.gerando}
           erro={relatorio.erro ?? erroDoPapel}
@@ -1272,6 +1277,7 @@ function Simulador() {
       {folhasDoRelatorio && (
         <RelatorioPreCompra
           folhas={folhasDoRelatorio.folhas}
+          resumos={folhasDoRelatorio.resumos}
           cenario={folhasDoRelatorio.cenario}
           emissao={folhasDoRelatorio.emissao}
           regiao={folhasDoRelatorio.regiao}

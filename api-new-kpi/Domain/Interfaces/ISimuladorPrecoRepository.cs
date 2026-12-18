@@ -54,6 +54,16 @@ public interface ISimuladorPrecoRepository
         IReadOnlyList<decimal> produtos,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// O resumo de UM fornecedor no Relatório Pré-Compra (spec 2026-12-18): faturamento e verbas do data
+    /// mart, estoque por tributação, impostos dos 3 meses e o giro para os meses de estoque em
+    /// quantidade. Fornecedor inteiro nas filiais dos pares (R1). Só leitura.
+    /// </summary>
+    Task<ResumoLido> ObterResumoDoFornecedorAsync(
+        int codFornec,
+        IReadOnlyList<FilialRegiao> pares,
+        CancellationToken cancellationToken = default);
+
     /// <summary>O cabeçalho de cada fornecedor no Relatório Pré-Compra. Só leitura.</summary>
     Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(
         IReadOnlyList<int> fornecedores,

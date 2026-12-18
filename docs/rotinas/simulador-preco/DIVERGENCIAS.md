@@ -5,7 +5,7 @@ Toda diferença numérica entre o que o simulador mostra ou grava e o que a roti
 na pré-compra tem de estar aqui, com três coisas: a medida, o motivo e a decisão registrada. O que
 não estiver aqui é defeito, não escolha.
 
-**Última revisão:** 17/12/2026.
+**Última revisão:** 18/12/2026.
 
 ---
 
@@ -26,8 +26,11 @@ não estiver aqui é defeito, não escolha.
 | [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
 | [16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026) | Venda do mês e G. Mês: o data mart da 9815, sem o filtro de comprador; Disp desconta o bloqueado | a grade e o papel | 65118 F7: Cob 6,48 (era 6,71 pelo `PCEST`) | Gabriel, 15/12 e 17/12/2026 |
 | [17](#17-um-plano-de-pagamento-por-filial--16122026) | Plano de pagamento por filial | a 9815 mostra só o plano do cabeçalho (o da menor filial) | nenhum número muda | Gabriel, 16/12/2026 (spec P1–P9) |
+| [18](#18-prazo-por-filial-na-impressão-do-pré-pedido--17122026) | Prazo na folha do pré-pedido | a barra "FIL:" de cada filial mostra o prazo dela, quando as filiais têm planos diferentes | nenhum número muda | Gabriel, 17/12/2026 |
 | [19](#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026) | Furo no Relatório Pré-Compra | só o papel: a linha 2 da coluna Res troca o Furo pela Cobe.R | nenhum: o Furo dá sempre 0 na 9815 | Gabriel, 17/12/2026 |
 | [20](#20-o-custo-médio-das-3-últimas-entradas--18122026) | Custo médio na grade, opção das 3 últimas entradas | só uma coluna da grade, se o comprador escolher; nenhuma conta | 31960 F7: 75,05 (Winthor) e 81,05 (3 entradas) | decisão do Gabriel, 18/12/2026 |
+| [21](#21-os-meses-de-estoque-no-resumo-do-fornecedor--18122026) | Meses de estoque (R$ e quantidade) no resumo do fornecedor | só o papel: duas colunas a mais no Resumo de Verbas / Estoque | a 9815 calcula os meses em R$ e não imprime; os meses em quantidade não existem nela | Gabriel, 18/12/2026 (R2) |
+| [22](#22-as-contas-da-9815-copiadas-no-resumo-do-fornecedor--18122026) | Contas da 9815 que parecem defeito, no resumo do fornecedor | nenhuma: copiadas de propósito | F7 out/26 em produção: 459.224,19 com CKT nas contas, 457.862,68 sem CKT no RL(Fat) | regra de 27/08/2026; spec de 18/12/2026 |
 
 ---
 
@@ -387,3 +390,50 @@ de compra de agora. Ex.: 31960 F7, `CUSTOFIN` 75,05 e as 3 últimas notas a 81,0
 **Efeito nos números:** nenhum. A coluna só se mostra: preço, margem, Reforma, totais e o papel (o C.Méd.F
 continua o `CUSTOFIN`) não usam o custo médio. Com a opção das 3 entradas, a página leva 0,24 s a mais
 (sp81, bloco 5).
+
+## 21. Os meses de estoque no resumo do fornecedor — 18/12/2026
+
+**A 9815:** o resumo do fornecedor (depois do último produto do Relatório Pré-Compra) calcula os meses de
+estoque em reais (`Meses_Est`, e `Meses_Est_Ger` no total) mas **não imprime**: o número só serve às contas
+de estoque máximo.
+
+**O simulador:** o Resumo de Verbas / Estoque ganha duas colunas depois de Pr.Venda, por filial e no total
+(spec `2026-12-18-simulador-resumo-do-fornecedor-design.md`, R2):
+- **Meses R$:** o `Meses_Est` da 9815, igual, com 1 casa: estoque a preço de venda ÷ média do
+  faturamento **com CKT** dos 3 meses fechados (ver nº 22).
+- **Meses Qtd:** disponível ÷ (venda dos 3 meses fechados ÷ 3), a conta da Cobe da grade, somada sobre
+  todos os produtos do fornecedor na filial. O disponível vem do `PCEST`; a venda, do data mart
+  `TAB_GER_DM_FAT_PROD`, com as condições de venda 1, 3, 5, 6 e 8. No total, Σ disponível ÷ (Σ venda ÷ 3).
+- Sem venda nos 3 meses fechados: "s/venda", como a Cobe.
+
+**Por que fica assim:** decisão do Gabriel, 18/12/2026: o comprador quer as duas leituras, "estoque e
+R$". O número em reais diz quanto dinheiro está parado; o em quantidade, quanto tempo o estoque dura.
+
+**Efeito nos números:** nenhum fora das duas colunas. A quantidade soma unidades de embalagens
+diferentes, como a linha TOTAL FORNECEDOR da 9815 já faz; o gabarito avisa.
+
+## 22. As contas da 9815 copiadas no resumo do fornecedor — 18/12/2026
+
+**Regra:** a web produz os mesmos números da 9815, inclusive nos pontos que parecem defeito (27/08/2026).
+O resumo do fornecedor copia estes, de propósito:
+
+1. **O faturamento das contas é com CKT; o impresso é sem.** No SQL da 9815, `vlvendmes1` dentro dos
+   `CASE` é a coluna da tabela (`VLVENDMES1`, com CKT), e não o apelido do `SELECT`
+   (`VLVENDMES1_SEM_CKT AS vlvendmes1`): o Oracle não deixa usar o apelido na mesma lista. Por isso
+   Meses R$, RL/Kg geral e %CKT dividem pelo faturamento com CKT, enquanto a coluna RL(Fat) mostra o sem
+   CKT. Em produção, filial 7, outubro: 459.224,19 com CKT contra 457.862,68 sem.
+2. **O %CKT do mês atual usa o DPK do mês anterior** (`peso_atual × DPK_ANT1`). DPK vazio vira 0,0000,
+   como no PDF da homologação.
+3. **O mês do Resumo Impostos sai do número do mês, sem o ano** (`TO_CHAR(DATA, 'MM')` comparado com o
+   mês de hoje e os dois anteriores). Com a janela de 3 meses, nunca mistura anos.
+4. **A junção com o cadastro de usuários** no Resumo Impostos deixa de fora as notas de RCA sem cadastro.
+5. **%LB Min é 12 quando a margem está vazia.**
+6. **A coluna PIS/COF do Resumo Impostos é só o PIS.** O SQL da 9815 calcula o PIS, o Cofins e a soma,
+   mas o papel imprime o campo do PIS sob o rótulo "PIS/COF", e o %P/C é o do PIS. No PDF do 234, F7 ST
+   outubro: 789 e 0,38% (o PIS + Cofins seria 4.423 e 2,13%). Copiamos o que o papel mostra.
+
+**O que é relativo:** os meses do resumo são sempre o atual e os anteriores à data da emissão, como na
+9815. Na homologação, cópia parada em outubro, novembro e dezembro saem zerados.
+
+**Efeito nos números:** nenhum: é a 9815. Conferido contra o PDF do comprador 34 (fornecedor 234),
+`referencia/9815-relatorio-pre-compra-234-2026-12-18.pdf`.

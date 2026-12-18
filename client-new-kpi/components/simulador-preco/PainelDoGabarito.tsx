@@ -28,6 +28,7 @@ const TD = "border-t border-[var(--border)] px-3 py-2 align-top";
 const ROTULO_DA_ABA: Record<CampoDoGabarito["aba"], string> = {
   cabecalho: "Cabeçalho e produto",
   colunas: "Colunas",
+  resumo: "Resumo do fornecedor",
 };
 
 export function PainelDoGabarito({ onFechar }: { onFechar: () => void }) {

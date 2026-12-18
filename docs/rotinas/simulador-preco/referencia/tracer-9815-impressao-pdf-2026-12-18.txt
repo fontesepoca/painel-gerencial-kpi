@@ -1,0 +1,2962 @@
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCFORNEC') ORDER BY 7
+
+
+
+
+
+:BAS=\['PCFORNEC']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+ select FORNECEDOR as nome  from pcfornec 
+
+ where CODFORNEC = 2
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+ select CODFORNEC, FORNECEDOR, BLOQUEIO, DTBLOQUEIO,  TO_CHAR(TRUNC(SYSDATE)-TRUNC(DTBLOQUEIO)) DIAS_BLOQ, OBS, OBS2, ESTADO 
+
+   from PCFORNEC where CODFORNEC = 2
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+ select FORNECEDOR as nome  from pcfornec 
+
+ where CODFORNEC = 23
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+ select CODFORNEC, FORNECEDOR, BLOQUEIO, DTBLOQUEIO,  TO_CHAR(TRUNC(SYSDATE)-TRUNC(DTBLOQUEIO)) DIAS_BLOQ, OBS, OBS2, ESTADO 
+
+   from PCFORNEC where CODFORNEC = 23
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:09
+
+
+
+ select FORNECEDOR as nome  from pcfornec 
+
+ where CODFORNEC = 234
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:10
+
+
+
+ select CODFORNEC, FORNECEDOR, BLOQUEIO, DTBLOQUEIO,  TO_CHAR(TRUNC(SYSDATE)-TRUNC(DTBLOQUEIO)) DIAS_BLOQ, OBS, OBS2, ESTADO 
+
+   from PCFORNEC where CODFORNEC = 234
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:11
+
+
+
+ select nome from pcempr 
+
+ where matricula = 3
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:11
+
+
+
+ select nome from pcempr 
+
+ where matricula = 34
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+ select e.empresa, f.codfil, f.label, e.descricao || ' - ' || f.descricao as UNIDADE, nvl(fw.UF,'MG') as UF, f.dblepcti  
+
+  from filiais f, empresa e, pcfilial fw 
+
+  where f.empresa = e.empresa 
+
+    and f.codfil  = fw.codigo (+) 
+
+    AND f.codfil IN ('7','12','24','25','27','34','35','1','28')
+
+ order by  f.ordem_processa 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCCONSUM') ORDER BY 7
+
+
+
+
+
+:BAS=\['PCCONSUM']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCDIASUTEIS') ORDER BY 7
+
+
+
+
+
+:BAS=\['PCDIASUTEIS']
+
+
+
+
+
+Elapsed time: 0.297
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:14
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:15
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:15
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:15
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:16
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:16
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:16
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:16
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:17
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:17
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:19
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:19
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:20
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:20
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:22
+
+
+
+SELECT NVL(USATRIBENTPORUF,'N') as USATRIBENTPORUF FROM PCCONSUM
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:22
+
+
+
+ SELECT count(\*) as Qde_Dias_Uteis from PCDIASUTEIS 
+
+  WHERE NVL(DIAVENDAS,DIAFINANCEIRO) = 'S' AND CODFILIAL = 7 
+
+    AND DATA between To_Date('01/09/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:24
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCPRODUT') ORDER BY 7
+
+
+
+
+
+:BAS=\['PCPRODUT']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:25
+
+
+
+ select 
+
+        '' as Rank 
+
+ , to_char(CODFILIAL) as CODFILIAL, Filial, CODFAB, CODPROD, DESCRICAO, PERCFRETEFOB, EMBALAGEM, UNIDADE, QTUNIT, UNIDADEMASTER, QTUNITCX,CLASSE, PESOBRUTO, 
+
+ QTTOTPAL, ALTURAPAL, LASTROPAL, CAPACIDADEPICKING, TEMREPOS, qdecompra, prcompra, percbonific, valorbonific, percbonific_merc, valorbonific_merc, CODST, tipoimposto, dtVenc,  
+
+ CODFORNEC, FORNECEDOR, codcomp, comprador, REPRES, TELREP, TELFAB, UF_FORNEC,  UF_FILIAL, PRAZOENTREGA, PRAZO1, PRAZO2, PRAZO3, PRAZO4, PRAZO5, PRAZO6,  CODPARCELA , DESC_PARCELA, 
+
+ PERCDESCFIN, ULT_FRETE, MARGEM, PERDESCCUSTO, perciva, PERCIPI, CUSTO_REALICMS, CUSTOREP, CUSTOREAL, CUSTOFIN, CUSTODOLAR, 
+
+ QTMINSUGCOMPRA, CODPRINCIPATIVO, Desc_Principio_Ativo, 
+
+ Margem_de_Custo, QTPEDIDA, QTTRANSITO, QTTRANSF, ULTPCOMPRA, CAST(QTULTENT as number(10,2)) as QTULTENT, CUSTOULTENT,  VALORULTENT, DTULTENT, QTVENDSEMANA, QTVENDSEMANA1, 
+
+ QTVENDSEMANA2, QTVENDSEMANA3, QTVENDMES, QTVENDMES1, QTVENDMES2, QTVENDMES3, QTVENDMES4,  
+
+ QTVENDMES5, QTVENDMES6, QTVENDMES7, QTVENDMES8, QTVENDMES9, QTVENDMES10, QTVENDMES11,  
+
+ VLVENDMES, VLVENDMES1, VLVENDMES2, VLVENDMES3, QTGIRODIA, GIRO_MES, DTULTSAIDA, TABPRPVENDA1, TABPRPTABELA1, TABPRPVENDA, BCALC_ST, VL_ST_SAIDA, PrecoSugFornec, PRECOFIXO, pofertaaux, Oferta, QTDEVOLMES, 
+
+ PrFut_Aba1, PrFut_Aba2, PrFut_Aba3, PrFut_Aba4, 
+
+ PrVenda_Aba1, MC_Aba1, PrVenda_Aba2, MC_Aba2, PrVenda_Aba3, MC_Aba3, PrVenda_Aba4, MC_Aba4, CUSTOFIN as Custo_Med_Final, 
+
+ Aliq_ICMS_Aba1, Aliq_ICMS_Aba2, 
+
+ QTDEVOLMES1, QTDEVOLMES2, QTDEVOLMES3, QDE_TOTAL, QTBLOQUEADA, (QTRESERV - QT_ARecuperar - QT_FuroEstoque - QT_Vencido) as QTReserv, 
+
+ QT_ARecuperar, QT_FuroEstoque, QT_Vencido, QTPENDENTE, QTAVARIA, QDE_DISP, QDE_EST_IDEAL, 
+
+ prfinal, prconcorrente, PERCPIS,PERCOFINS, DECODE(piscofinsretido,'S','RET','N','D/C','ND') as piscofinsretido,  qde_venc, 
+
+ ICMS_SAIDA, CASE WHEN (UF_FORNEC = UF_FILIAL) THEN percaliqint ELSE percaliqext END AS ICMS_ENT,  
+
+ percaliqint, percaliqext, sittribut,  PERC_ST, STATUS, DESC_STATUS, 
+
+ tipocalcst, Desctipocalcst, redbaseiva,redbasealiqext, ipiporvalor, VlipiFixo, vlpauta, 0 as vlIpi, 0 as vlST, 
+
+ QDE_EST_DIAS, ESTOQUEMAX, SUGCOMPRA,  ROW_NUMBER() OVER (PARTITION BY DESCRICAO ORDER BY to_number(CODFILIAL) ) AS POSICAO, 
+
+ 0 as vFrete, 0 as vSeguro, 0 as vDespFin, 0 as vOutrasDesp, 0 as vSTForaNF, 0 as prNetFonec, 
+
+ NVL(ULTPCOMPRA,0) as prNetEmpresa, 
+
+ perc_ckt, perc_cm3t, percicms_ent, percicms_said 
+
+   FROM  
+
+ ( 
+
+ SELECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNITCX,1) QTUNITCX, 
+
+        PR.DESCRICAO  ||  DECODE(NVL(PF.foralinha,'N'),'S',' \*\*FL\*\* ','') as descricao, 
+
+        pr.PERCFRETEFOB, nvl(pf.classe,PR.CLASSE) as CLASSE, nvl(PR.PESOBRUTO,0) PESOBRUTO, PR.TEMREPOS, 
+
+        pr.QTMINSUGCOMPRA, pr.CODPRINCIPATIVO, pat.descricao as Desc_Principio_Ativo, 
+
+        PR.STATUS, DECODE(PR.STATUS,'E','Especial','N','Normal','P','Promocional','S','Sazonal') as DESC_STATUS, 
+
+        pf.qttotpal, pf.ALTURAPAL, pf.LASTROPAL, pf.perc_ckt, pf.perc_cm3t, nvl(pf.percicms_ent,0) as percicms_ent, nvl(pf.percicms_said,0) as percicms_said, 
+
+        CASE WHEN NVL( (select USAWMS from pcfilial where codigo = EST.CODFILIAL),'N') = 'S' THEN 
+
+           NVL((SELECT sum(CAPACIDADE) FROM PCPRODUTPICKING WHERE CODPROD = PR.CODPROD AND CODFILIAL = EST.CODFILIAL),0) 
+
+        ELSE NVL(PR.CAPACIDADEPICKING,0)  END as CAPACIDADEPICKING, 
+
+        nvl(pre.qtpedida, 0) as qdecompra, NVL(EST.VALORULTENT,0) as prcompra, 0 as percbonific, 0 as valorbonific, 0 as percbonific_merc, 0 as valorbonific_merc, NVL(EST.CUSTOREP,0) as prfinal, Mercado.prconcorrente, 
+
+        --Prox Vencimento 
+
+        VENC.dtval as dtVenc, 
+
+        --Dados fornecedor 
+
+        PR.CODFORNEC, F.FORNECEDOR, to_number(com.matricula) as codcomp, com.nome as comprador, F.REPRES, F.TELREP, F.TELFAB, F.ESTADO as UF_FORNEC,  FIL.UF as UF_FILIAL, 
+
+        F.PRAZOENTREGA, F.PRAZO1, F.PRAZO2, F.PRAZO3, F.PRAZO4, F.PRAZO5, F.PRAZO6, F.PERCDESCFIN,         PAR.CODPARCELA , PAR.DESCRICAO DESC_PARCELA, 
+
+        (SELECT DECODE(FRETE,'C','CIF','FOB') FROM PCPEDIDO WHERE NUMPED IN ( SELECT MAX(NUMPED) FROM PCPEDIDO 
+
+                    WHERE TIPOBONIFIC = 'N'  AND CODFORNEC = F.CODFORNEC ) ) as ULT_FRETE, TPR.CODST,  
+
+        --Tributação 
+
+        PF.CHAVENATURAL as TipoImposto, NVL(TRIB.CODICM,0) ICMS_SAIDA, TRIBUT.tipocalcst, TRIBUT.Desctipocalcst, TRIBUT.ipiporvalor, TRIBUT.vlipi as VlipiFixo, TRIBUT.PERCIPI, to_number(pf.perc_base_red) as redbasealiqext,    
+
+        decode(nvl(trib.iva,0),0, TRIBUT.perciva, trib.iva) as perciva, TRIBUT.redbaseiva, decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) as vlpauta, 
+
+        decode(nvl(trib.iva,0),0, TRIBUT.percaliqint, trib.aliqicms1) as percaliqint,  decode(nvl(trib.iva,0),0, TRIBUT.percaliqext, trib.aliqicms2) as percaliqext, 
+
+        TRIBUT.perpis AS perCpis, TRIBUT.piscofinsretido, TRIBUT.percofins, TRIBUT.sittribut,  
+
+        CASE WHEN  (nvl(trib.iva,0) = 0) and (nvl(TRIBUT.perciva,0) > 0) THEN  
+
+                  ( (TRIBUT.redbaseiva + (((TRIBUT.perciva\*TRIBUT.redbaseiva/100)) + TRIBUT.PERCIPI)) \* (TRIBUT.percaliqint/100) ) - (TRIBUT.percaliqext-(TRIBUT.percaliqext\*(100-TRIBUT.redbasealiqext)/100)) 
+
+             WHEN  nvl(trib.iva,0) > 0 THEN  
+
+                   ( (trib.iva+100)\*(trib.aliqicms1/100) ) - trib.aliqicms2 
+
+        ELSE 0 
+
+        END as perc_st,  
+
+        --Custos 
+
+        NVL(EST.CUSTOREP,0) CUSTO_REALICMS, NVL(EST.CUSTOREP,0) CUSTOREP, NVL(EST.CUSTOREAL,0) CUSTOREAL, NVL(EST.CUSTOFIN,0) CUSTOFIN, NVL(EST.CUSTODOLAR,0) CUSTODOLAR, 
+
+        case when NVL(TPR.PVENDA1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(TPR.PVENDA1,0)) ) \* 100),3) end Margem_de_Custo, 
+
+        case when NVL(PV.PrVenda_Aba1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba1,0)) ) \* 100),3) end MC_Aba1, 
+
+        case when NVL(PV.PrVenda_Aba2,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba2,0)) ) \* 100),3) end MC_Aba2, 
+
+        case when NVL(PV.PrVenda_Aba3,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba3,0)) ) \* 100),3) end MC_Aba3, 
+
+        case when NVL(PV.PrVenda_Aba4,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba4,0)) ) \* 100),3) end MC_Aba4, 
+
+        --Custo/Margem 
+
+         NVL(TPR.MARGEM,0) MARGEM, NVL(TRIB.PERDESCCUSTO,0) PERDESCCUSTO, 
+
+        --Ultima Compra 
+
+        NVL(EST.qtpedida,0) QTPEDIDA, nvl(est.QTTRANSITO,0) as QTTRANSITO, nvl(est.QTTRANSF,0) as QTTRANSF, NVL(EST.vlultpcompra,0) ULTPCOMPRA, 
+
+        --Ultima entrada 
+
+        EST.QTULTENT, NVL(EST.CUSTOULTENT,0) CUSTOULTENT,  NVL(EST.VALORULTENT,0) VALORULTENT, EST.DTULTENT, 
+
+        --Venda ultimas semanas 
+
+        NVL(EST.QTVENDSEMANA,0) QTVENDSEMANA, NVL(EST.QTVENDSEMANA1,0) QTVENDSEMANA1, 
+
+        NVL(EST.QTVENDSEMANA2,0) QTVENDSEMANA2, NVL(EST.QTVENDSEMANA3,0) QTVENDSEMANA3, 
+
+        --Venda ultimos messes 
+
+        NVL(FAT_DEV.QDE_ATUAL,0) QTVENDMES, NVL(FAT_DEV.QDE_ANT1,0) QTVENDMES1, NVL(FAT_DEV.QDE_ANT2,0) QTVENDMES2, NVL(FAT_DEV.QDE_ANT3,0) QTVENDMES3, 
+
+        NVL(FAT_DEV.QDE_ANT4,0) QTVENDMES4, NVL(FAT_DEV.QDE_ANT5,0) QTVENDMES5, NVL(FAT_DEV.QDE_ANT6,0) QTVENDMES6, NVL(FAT_DEV.QDE_ANT7,0) QTVENDMES7, 
+
+        NVL(FAT_DEV.QDE_ANT8,0) QTVENDMES8, NVL(FAT_DEV.QDE_ANT9,0) QTVENDMES9, NVL(FAT_DEV.QDE_ANT10,0) QTVENDMES10, NVL(FAT_DEV.QDE_ANT11,0) QTVENDMES11, 
+
+        NVL(FAT_LIQ_ATUAL,0) AS VLVENDMES, NVL(FAT_LIQ_ANT1,0) AS VLVENDMES1, NVL(FAT_LIQ_ANT2,0) AS VLVENDMES2, NVL(FAT_LIQ_ANT3,0) AS VLVENDMES3, 
+
+        --Giro 
+
+        FAT_DEV.GiroDia as QTGIRODIA, 
+
+        FAT_DEV.GIRO_MES, 
+
+        EST.DTULTSAIDA, 
+
+        --Preço Tabela e Preço Venda 
+
+        DECODE(1,1,TPR.PVENDA1,2,TPR.PVENDA2,3,TPR.PVENDA3,4,TPR.PVENDA4,5,TPR.PVENDA5,6,TPR.PVENDA6,7,TPR.PVENDA7) AS TABPRPVENDA1,   
+
+        case when nvl(trib.iva,0)+nvl(trib.pauta,0) = 0 then 0 when decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) > TPR.vlultentmes then decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) else TPR.vlultentmes end as BCALC_ST, 
+
+        TPR.VLST as VL_ST_SAIDA, 
+
+        DECODE(1,1,TPR.PTABELA1,2,TPR.PTABELA2,3,TPR.PTABELA3,4,TPR.PTABELA4,5,TPR.PTABELA5,6,TPR.PTABELA6,7,TPR.PTABELA7) AS TABPRPTABELA1, 
+
+        TPR.PVENDA AS TABPRPVENDA, TPR.PRECOREVISTA as PrecoSugFornec, PR.PRECOFIXO, oferta.precofixo as pofertaaux, case when nvl(oferta.precofixo,0) = 0 then 'N' else 'S' end as Oferta, 
+
+        PV.PrFut_Aba1, PV.PrFut_Aba2, PV.PrFut_Aba3, PV.PrFut_Aba4, PV.PrVenda_Aba1, PV.PrVenda_Aba2, PV.PrVenda_Aba3, PV.PrVenda_Aba4, PV.Aliq_ICMS_Aba1, PV.Aliq_ICMS_Aba2, 
+
+        --Devolução 
+
+        NVL(FAT_DEV.QDE_DEV_ATUAL,0) QTDEVOLMES, NVL(FAT_DEV.QDE_DEV_ANT1,0) QTDEVOLMES1, NVL(FAT_DEV.QDE_DEV_ANT2,0) QTDEVOLMES2, NVL(FAT_DEV.QDE_DEV_ANT3,0) QTDEVOLMES3, 
+
+        --Quantidades 
+
+        NVL(EST.QTESTGER,0) QDE_TOTAL, 
+
+        NVL(EST.QTBLOQUEADA,0) - NVL(EST.QTINDENIZ,0) as QTBLOQUEADA, 
+
+        NVL(EST.QTRESERV, 0) QTRESERV, 
+
+        NVL(EST.QTPENDENTE, 0) QTPENDENTE, 
+
+        (NVL(EST.QTINDENIZ, 0)+NVL(AVAR.QT_ARecuperar,0)) QTAVARIA, 
+
+        NVL(VENCIDO.qde_venc, 0) qde_venc,  
+
+        nvl(AVAR.QT_ARecuperar,0) as QT_ARecuperar, nvl(AVAR.QT_FuroEstoque,0) as QT_FuroEstoque, nvl(AVAR.QT_Vencido,0) as QT_Vencido,   
+
+        (NVL(EST.QTESTGER,0) - NVL(EST.QTRESERV,0) - NVL(EST.QTINDENIZ,0) ) QDE_DISP, 
+
+        FAT_DEV.QDE_EST_IDEAL, trunc( FAT_DEV.QTDISP / nullif(FAT_DEV.GiroDia,0) ) as QDE_EST_DIAS, nvl(FAT_DEV.ESTOQUEMAX,PF.ESTOQUEMAX) as ESTOQUEMAX, trunc(FAT_DEV.SUGCOMPRA) as SUGCOMPRA 
+
+ FROM   PCPRODUT PR, PCFORNEC F, PCEMPR COM, TAB_REG_PR_FILIAL RPF,   
+
+        PCTABPR TPR, PCTRIBUT TRIB, PCREGIAO REG,  PCPARCELASC  PAR,  
+
+        PCFILIAL FIL, PCPRODFILIAL PF, PCPRINCIPATIVO pat, 
+
+       (select ofe.codprod, ofe.numregiao, ofe.codfilial, ofe.precofixo 
+
+          from pcprecoprom ofe, TAB_REG_PR_FILIAL RF, pcprodut p 
+
+         where sysdate between ofe.dtiniciovigencia and ofe.dtfimvigencia 
+
+           and ofe.numregiao = rf.numregiao 
+
+           and ofe.codfilial = rf.codfilial 
+
+           and ofe.codprod = p.codprod 
+
+           and p.codfornec = 234
+
+           and rf.matricula = 1  ) OFERTA, 
+
+       (select e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, 
+
+               max(e.VLULTPCOMPRA) AS VLULTPCOMPRA,  
+
+               e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3, 
+
+               e.QTESTGER, e.QTBLOQUEADA, 
+
+               e.QTRESERV, 
+
+               e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, (nvl(e.qtpedida,0)) as qtpedida, (nvl(e.QTTRANSITO,0)) as QTTRANSITO, e.QTTRANSF,  e.dtultpedcompra 
+
+          from pcest e, pcprodut pr, PCMOV m, PCMOVCOMPLE mc     
+
+         where e.codprod = pr.codprod  
+
+           and e.NUMTRANSENTULTENT = m.NUMTRANSENT (+) 
+
+           and e.codprod = m.codprod (+) 
+
+           and m.NUMTRANSITEM = mc.NUMTRANSITEM (+) 
+
+           and e.codfilial  = '7'
+
+                        AND pr.CODFORNEC = 234
+
+      group by e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3,  e.QTESTGER, e.QTBLOQUEADA, e.QTRESERV, e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, nvl(e.qtpedida,0), nvl(e.QTTRANSITO,0), e.QTTRANSF,  e.dtultpedcompra 
+
+       ) EST, 
+
+    (select codfilial, codprod, round(avg(PUNIT),2) as prconcorrente 
+
+       from pccota where data > trunc(sysdate) - 30 
+
+        and codfilial = '7'
+
+      group by codfilial, codprod 
+
+    ) Mercado, 
+
+    ( select codfilial, codprod, qtpedida, prcompra, prnet, bnfdin_perc, bnfdin, bnfmerc, bnfmerc_perc, prfinal, 
+
+             vlfrete, vlfrete_nf, vlseguro, vlseguro_nf, vldespfin, vldespfin_nf, vloutrasdesp, vloutrasdesp_nf, vlst, vlst_foranf, vlipi, tipocalcst,vlpauta, perciva, percaliqint, percaliqext 
+
+        from tab_pre_pedido_item  
+
+       where codprepedido = -1 
+
+    ) Pre, 
+
+       (    select codprod, max(PrVenda_Aba1) as PrVenda_Aba1, max(PrVenda_Aba2) as PrVenda_Aba2, max(PrVenda_Aba3) as PrVenda_Aba3, max(PrVenda_Aba4) as PrVenda_Aba4,  
+
+                   max(PrFut_Aba1) as PrFut_Aba1, max(PrFut_Aba2) as PrFut_Aba2, max(PrFut_Aba3) as PrFut_Aba3, max(PrFut_Aba4) as PrFut_Aba4,  
+
+                   max(Aliq_ICMS_Aba1) as Aliq_ICMS_Aba1, max(Aliq_ICMS_Aba2) as Aliq_ICMS_Aba2 
+
+              from ( 
+
+                select codprod, numregiao, decode(numregiao,83,pvenda,null) as PrVenda_Aba1, decode(numregiao,1,pvenda,null) as PrVenda_Aba2, 
+
+                       decode(numregiao,40,pvenda,null) as PrVenda_Aba3, decode(numregiao,36,pvenda,null) as PrVenda_Aba4, 
+
+                       decode(numregiao,83,ptabela,null) as PrFut_Aba1, decode(numregiao,1,ptabela,null) as PrFut_Aba2, 
+
+                       decode(numregiao,40,ptabela,null) as PrFut_Aba3, decode(numregiao,36,ptabela,null) as PrFut_Aba4, 
+
+                       decode(numregiao,83,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba1, 
+
+                       decode(numregiao,1,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba2 
+
+                  from pctabpr, PCTRIBUT 
+
+                 where PCTABPR.CODST = PCTRIBUT.CODST (+) and numregiao in (83) 
+
+                ) 
+
+            group by codprod 
+
+       ) PV, 
+
+        (   select codprod, uforigem, ufdestino, tipocalcst, Desctipocalcst, PERCIPI, ipiporvalor, vlipi, NVL(vlpauta,0) as vlpauta, sittribut, 
+
+                   PERCALIQINT, PERCALIQEXT, perciva, redbaseiva, redbasealiqext,  perpis, PERCOFINS, piscofinsretido, 
+
+                   ( (redbaseiva + (((perciva\*redbaseiva/100)) + PERCIPI)) \* (percaliqint/100) ) - (percaliqext-(percaliqext\*(100-redbasealiqext)/100)) as perc_st_calc 
+
+            from ( 
+
+                select codprod, uforigem, ufdestino, 
+
+                       tipocalcst, DECODE(NVL(tipocalcst,'N'),'G','GUIA','A','AMBOS','B','BCR','NF') as Desctipocalcst, 
+
+                       NVL(peripi,0) as PERCIPI, nvl(ipiporvalor,'N') AS ipiporvalor, vlipi, vlpauta, perpis, PERCOFINS, piscofinsretido, sittribut, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percaliqintbcr,0),NVL(PERCALIQINT,0)) as PERCALIQINT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'G',NVL(percaliqextguia,0),'B',NVL(percaliqextbcr,0),NVL(PERCALIQEXT,0)) as PERCALIQEXT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percivabcr,0),NVL(perciva,0)) as perciva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbaseivabcr,0),0,100,NVL(redbaseivabcr,0)),DECODE(NVL(redbaseiva,0),0,100,NVL(redbaseiva,0))) as redbaseiva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbasealiqextbcr,0),0,100,NVL(redbasealiqextbcr,0)),DECODE(NVL(redbasealiqext,0),0,100,NVL(redbasealiqext,0))) as redbasealiqext 
+
+                  from pctabtribent
+
+                 where uforigem = 'SP' and ufdestino = 'MG' 
+
+        ) ) TRIBUT, 
+
+           (select CODFILIAL, CODPROD, min(DTVAL) as DTVAL, (min(DTVAL) - trunc(sysdate)) dias  
+
+              from vw_dtvalidade_harpia   
+
+             where QTEST > 0 group by CODFILIAL, CODPROD    ) VENC, 
+
+       (SELECT pcendereco.codfilial,  pcestendereco.codprod, sum(pcestendereco.qt) qde_venc 
+
+              FROM pcendereco, pcestendereco 
+
+             WHERE NVL(pcestendereco.qt, 0) > 0 
+
+               AND pcestendereco.codendereco = pcendereco.codendereco 
+
+               AND pcendereco.status = 'N' 
+
+               AND pcestendereco.dtval < sysdate 
+
+               AND pcestendereco.dtval > (sysdate-3650) 
+
+          group by pcendereco.codfilial,  pcestendereco.codprod ) VENCIDO, 
+
+       ( SELECT pcendereco.codfilial, PCPRODUT.CODPROD, 
+
+                sum(case when pcendereco.deposito in (90) then NVL(pcestendereco.qt,0) else 0 end) as QT_ARecuperar, 
+
+                sum(case when pcendereco.deposito in (91) then NVL(pcestendereco.qt,0) else 0 end) as QT_Vencido, 
+
+                sum(case when pcendereco.deposito in (92) then NVL(pcestendereco.qt,0) else 0 end) as QT_FuroEstoque 
+
+           FROM pcprodut, pcendereco, pctipopal, pcestendereco
+
+          WHERE pcestendereco.codendereco = pcendereco.codendereco 
+
+            AND pcestendereco.codprod = pcprodut.codprod 
+
+            AND pcendereco.tipopal = pctipopal.codigo 
+
+            AND pcendereco.deposito = 0 
+
+          group by pcendereco.codfilial, PCPRODUT.CODPROD 
+
+       ) AVAR, 
+
+ (       SELECT CODFILIAL, CODPROD, 
+
+                FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                Giro_Mes, GiroDia, QDE_EST_IDEAL, ESTOQUEMAX, QTDISP, 
+
+                nvl(ESTOQUEMAX,QDE_EST_IDEAL) - nvl(QTDISP,0) - nvl(qtpedida,0) as SUGCOMPRA 
+
+         FROM 
+
+         ( 
+
+           SELECT CODFILIAL, CODPROD, 
+
+                  FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                  QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                  QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                  Giro_Mes, GiroDia, 
+
+                  round( Giro_Mes \* 1.50 ,2) as QDE_EST_IDEAL, 
+
+                  nvl(ESTOQUEMAX, round( Giro_Mes \* decode(CLASSE,'A',3,'B',2, 1) ,2) ) as ESTOQUEMAX, 
+
+                  QTDISP, qtpedida, qt_mes_est 
+
+            from ( 
+
+              SELECT CODFILIAL, CODPROD, 
+
+                     FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                     QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                     (QDE_ATUAL-QDE_DEV_ATUAL) as QDE_ATUAL, (QDE_ANT1-QDE_DEV_ANT1) as QDE_ANT1, (QDE_ANT2-QDE_DEV_ANT2) as QDE_ANT2, (QDE_ANT3-QDE_DEV_ANT3) as QDE_ANT3, 
+
+                     (QDE_ANT4-QDE_DEV_ANT4) as QDE_ANT4, (QDE_ANT5-QDE_DEV_ANT5) as QDE_ANT5, (QDE_ANT6-QDE_DEV_ANT6) as QDE_ANT6, (QDE_ANT7-QDE_DEV_ANT7) as QDE_ANT7, 
+
+                     (QDE_ANT8-QDE_DEV_ANT8) as QDE_ANT8, (QDE_ANT9-QDE_DEV_ANT9) as QDE_ANT9, (QDE_ANT10-QDE_DEV_ANT10) as QDE_ANT10, (QDE_ANT11-QDE_DEV_ANT11) as QDE_ANT11, 
+
+                     round( ( ( (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 3) ,2) as Giro_Mes, 
+
+                     round( DECODE(Qde_Dias_FAT,0,0,  (((QDE_ATUAL-QDE_DEV_ATUAL) + (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 77) ),2) as GiroDia, 
+
+                     CLASSE,PESOBRUTO, ESTOQUEMAX, QTDISP, qtpedida, qt_mes_est 
+
+             FROM 
+
+             ( 
+
+                      select pf.CODFILIAL, pf.CODPROD, pr.pesobruto, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,fat.qde,0) ) as QDE_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,fat.qde_dev,0) ) as QDE_DEV_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,fat.qde,0) ) as QDE_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,fat.qde_dev,0) ) as QDE_DEV_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,fat.qde,0) ) as QDE_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,fat.qde_dev,0) ) as QDE_DEV_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,fat.qde,0) ) as QDE_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,fat.qde_dev,0) ) as QDE_DEV_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),8,fat.qde,0) ) as QDE_ANT4, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),8,fat.qde_dev,0) ) as QDE_DEV_ANT4, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),7,fat.qde,0) ) as QDE_ANT5, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),7,fat.qde_dev,0) ) as QDE_DEV_ANT5, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),6,fat.qde,0) ) as QDE_ANT6, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),6,fat.qde_dev,0) ) as QDE_DEV_ANT6, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),5,fat.qde,0) ) as QDE_ANT7, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),5,fat.qde_dev,0) ) as QDE_DEV_ANT7, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),4,fat.qde,0) ) as QDE_ANT8, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),4,fat.qde_dev,0) ) as QDE_DEV_ANT8, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),3,fat.qde,0) ) as QDE_ANT9, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),3,fat.qde_dev,0) ) as QDE_DEV_ANT9, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),2,fat.qde,0) ) as QDE_ANT10, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),2,fat.qde_dev,0) ) as QDE_DEV_ANT10, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),1,fat.qde,0) ) as QDE_ANT11, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),1,fat.qde_dev,0) ) as QDE_DEV_ANT11, 
+
+                             Count(Distinct fat.data) as Qde_Dias_FAT, max(pf.ESTOQUEMAX) as ESTOQUEMAX, 
+
+                             max(nvl(pf.classe,PR.CLASSE)) as CLASSE, 
+
+                             max(NVL(EST.QTESTGER,0) - NVL(EST.QTRESERV,0) - NVL(EST.QTINDENIZ,0)) as QtDisp, max(est.qtpedida) as qtpedida,  
+
+                             max(est.qtgirocurvaturaant) as qt_mes_est, max(est.QTGIROCURVATURA) as QTGIROCURVATURA  
+
+                        from (select \* from tab_ger_dm_fat_prod where CONDVENDA IN (1,3,5,6,8)   
+
+                         AND CODFILIAL = '7'
+
+                        AND CODFORNEC = 234
+
+                        AND cod_comprador = 34
+
+                         AND DATA between To_Date('01/01/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+                       ) fat, 
+
+                        pcprodfilial pf, pcprodut pr, pcfornec forn, 
+
+                            pcest est 
+
+                       WHERE pf.codprod    = pr.codprod 
+
+                         AND pr.codfornec  = forn.codfornec 
+
+                         AND pf.codprod    = fat.codprod   (+) 
+
+                         AND pf.codfilial  = fat.codfilial (+) 
+
+                         AND pf.codprod    = est.codprod   (+) 
+
+                         AND pf.codfilial  = est.codfilial (+) 
+
+                         AND pf.CODFILIAL = '7'
+
+                         group by pf.CODFILIAL, pf.CODPROD, pr.pesobruto 
+
+             ) 
+
+           ) 
+
+      ) 
+
+     ) FAT_DEV 
+
+ WHERE EST.CODFILIAL  = FIL.codigo 
+
+   AND EST.CODPROD    = VENC.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = VENC.codfilial  (+) 
+
+   AND EST.CODPROD    = VENCIDO.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = VENCIDO.codfilial  (+)  
+
+   AND EST.CODPROD    = AVAR.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = AVAR.codfilial  (+)  
+
+   AND EST.CODPROD    = Mercado.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = Mercado.codfilial  (+) 
+
+   AND EST.CODPROD    = Pre.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = Pre.codfilial  (+) 
+
+   AND EST.CODPROD    = FAT_DEV.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = FAT_DEV.codfilial  (+)  
+
+   AND EST.CODPROD    = TRIBUT.CODPROD (+) 
+
+   AND PR.CODPROD     = EST.CODPROD 
+
+   AND PR.CODFORNEC   = F.CODFORNEC 
+
+   AND PR.CODPROD     = TPR.CODPROD 
+
+   AND TPR.NUMREGIAO  = REG.NUMREGIAO 
+
+   AND TPR.CODST      = TRIB.CODST 
+
+   AND PR.CODPROD     = PF.CODPROD (+) 
+
+   AND PR.CODPROD     = PV.CODPROD (+) 
+
+   AND EST.CODPROD    = OFERTA.CODPROD   (+) 
+
+   AND EST.CODFILIAL  = OFERTA.CODFILIAL (+) 
+
+  AND PR.codepto <> 16 
+
+   AND nvl(PF.CODCOMPRADOR, F.CODCOMPRADOR) = com.matricula 
+
+   AND pr.CODPRINCIPATIVO  = pat.codprincipativo (+) 
+
+   AND F.CODPARCELA   = PAR.CODPARCELA (+) 
+
+   AND RPF.codfilial  = EST.CODFILIAL  
+
+   AND TPR.NUMREGIAO  =  rpf.numregiao 
+
+   and rpf.matricula  = 1
+
+   AND PF.CODFILIAL   = '7'
+
+   AND ((PR.CODFILIAL = '7')  OR (PR.CODFILIAL IS NULL)) 
+
+   AND EST.CODFILIAL  = '7'
+
+    AND PR.CODFORNEC = 234    AND com.matricula = '㐳ECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNIT     AND ( (NVL(PF.foralinha,'N') = 'N') OR (NVL(EST.QTESTGER,0) > 0) )  
+
+   UNION ALL 
+
+ SELECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNITCX,1) QTUNITCX, 
+
+        PR.DESCRICAO  ||  DECODE(NVL(PF.foralinha,'N'),'S',' \*\*FL\*\* ','') as descricao, 
+
+        pr.PERCFRETEFOB, nvl(pf.classe,PR.CLASSE) as CLASSE, nvl(PR.PESOBRUTO,0) PESOBRUTO, PR.TEMREPOS, 
+
+        pr.QTMINSUGCOMPRA, pr.CODPRINCIPATIVO, pat.descricao as Desc_Principio_Ativo, 
+
+        PR.STATUS, DECODE(PR.STATUS,'E','Especial','N','Normal','P','Promocional','S','Sazonal') as DESC_STATUS, 
+
+        pf.qttotpal, pf.ALTURAPAL, pf.LASTROPAL, pf.perc_ckt, pf.perc_cm3t, nvl(pf.percicms_ent,0) as percicms_ent, nvl(pf.percicms_said,0) as percicms_said, 
+
+        CASE WHEN NVL( (select USAWMS from pcfilial where codigo = EST.CODFILIAL),'N') = 'S' THEN 
+
+           NVL((SELECT sum(CAPACIDADE) FROM PCPRODUTPICKING WHERE CODPROD = PR.CODPROD AND CODFILIAL = EST.CODFILIAL),0) 
+
+        ELSE NVL(PR.CAPACIDADEPICKING,0)  END as CAPACIDADEPICKING, 
+
+        nvl(pre.qtpedida, 0) as qdecompra, NVL(EST.VALORULTENT,0) as prcompra, 0 as percbonific, 0 as valorbonific, 0 as percbonific_merc, 0 as valorbonific_merc, NVL(EST.CUSTOREP,0) as prfinal, Mercado.prconcorrente, 
+
+        --Prox Vencimento 
+
+        VENC.dtval as dtVenc, 
+
+        --Dados fornecedor 
+
+        PR.CODFORNEC, F.FORNECEDOR, to_number(com.matricula) as codcomp, com.nome as comprador, F.REPRES, F.TELREP, F.TELFAB, F.ESTADO as UF_FORNEC,  FIL.UF as UF_FILIAL, 
+
+        F.PRAZOENTREGA, F.PRAZO1, F.PRAZO2, F.PRAZO3, F.PRAZO4, F.PRAZO5, F.PRAZO6, F.PERCDESCFIN,         PAR.CODPARCELA , PAR.DESCRICAO DESC_PARCELA, 
+
+        (SELECT DECODE(FRETE,'C','CIF','FOB') FROM PCPEDIDO WHERE NUMPED IN ( SELECT MAX(NUMPED) FROM PCPEDIDO 
+
+                    WHERE TIPOBONIFIC = 'N'  AND CODFORNEC = F.CODFORNEC ) ) as ULT_FRETE, TPR.CODST,  
+
+        --Tributação 
+
+        PF.CHAVENATURAL as TipoImposto, NVL(TRIB.CODICM,0) ICMS_SAIDA, TRIBUT.tipocalcst, TRIBUT.Desctipocalcst, TRIBUT.ipiporvalor, TRIBUT.vlipi as VlipiFixo, TRIBUT.PERCIPI, to_number(pf.perc_base_red) as redbasealiqext,    
+
+        decode(nvl(trib.iva,0),0, TRIBUT.perciva, trib.iva) as perciva, TRIBUT.redbaseiva, decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) as vlpauta, 
+
+        decode(nvl(trib.iva,0),0, TRIBUT.percaliqint, trib.aliqicms1) as percaliqint,  decode(nvl(trib.iva,0),0, TRIBUT.percaliqext, trib.aliqicms2) as percaliqext, 
+
+        TRIBUT.perpis AS perCpis, TRIBUT.piscofinsretido, TRIBUT.percofins, TRIBUT.sittribut,  
+
+        CASE WHEN  (nvl(trib.iva,0) = 0) and (nvl(TRIBUT.perciva,0) > 0) THEN  
+
+                  ( (TRIBUT.redbaseiva + (((TRIBUT.perciva\*TRIBUT.redbaseiva/100)) + TRIBUT.PERCIPI)) \* (TRIBUT.percaliqint/100) ) - (TRIBUT.percaliqext-(TRIBUT.percaliqext\*(100-TRIBUT.redbasealiqext)/100)) 
+
+             WHEN  nvl(trib.iva,0) > 0 THEN  
+
+                   ( (trib.iva+100)\*(trib.aliqicms1/100) ) - trib.aliqicms2 
+
+        ELSE 0 
+
+        END as perc_st,  
+
+        --Custos 
+
+        NVL(EST.CUSTOREP,0) CUSTO_REALICMS, NVL(EST.CUSTOREP,0) CUSTOREP, NVL(EST.CUSTOREAL,0) CUSTOREAL, NVL(EST.CUSTOFIN,0) CUSTOFIN, NVL(EST.CUSTODOLAR,0) CUSTODOLAR, 
+
+        case when NVL(TPR.PVENDA1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(TPR.PVENDA1,0)) ) \* 100),3) end Margem_de_Custo, 
+
+        case when NVL(PV.PrVenda_Aba1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba1,0)) ) \* 100),3) end MC_Aba1, 
+
+        case when NVL(PV.PrVenda_Aba2,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba2,0)) ) \* 100),3) end MC_Aba2, 
+
+        case when NVL(PV.PrVenda_Aba3,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba3,0)) ) \* 100),3) end MC_Aba3, 
+
+        case when NVL(PV.PrVenda_Aba4,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba4,0)) ) \* 100),3) end MC_Aba4, 
+
+        --Custo/Margem 
+
+         NVL(TPR.MARGEM,0) MARGEM, NVL(TRIB.PERDESCCUSTO,0) PERDESCCUSTO, 
+
+        --Ultima Compra 
+
+        NVL(EST.qtpedida,0) QTPEDIDA, nvl(est.QTTRANSITO,0) as QTTRANSITO, nvl(est.QTTRANSF,0) as QTTRANSF, NVL(EST.vlultpcompra,0) ULTPCOMPRA, 
+
+        --Ultima entrada 
+
+        EST.QTULTENT, NVL(EST.CUSTOULTENT,0) CUSTOULTENT,  NVL(EST.VALORULTENT,0) VALORULTENT, EST.DTULTENT, 
+
+        --Venda ultimas semanas 
+
+        NVL(EST.QTVENDSEMANA,0) QTVENDSEMANA, NVL(EST.QTVENDSEMANA1,0) QTVENDSEMANA1, 
+
+        NVL(EST.QTVENDSEMANA2,0) QTVENDSEMANA2, NVL(EST.QTVENDSEMANA3,0) QTVENDSEMANA3, 
+
+        --Venda ultimos messes 
+
+        NVL(FAT_DEV.QDE_ATUAL,0) QTVENDMES, NVL(FAT_DEV.QDE_ANT1,0) QTVENDMES1, NVL(FAT_DEV.QDE_ANT2,0) QTVENDMES2, NVL(FAT_DEV.QDE_ANT3,0) QTVENDMES3, 
+
+        NVL(FAT_DEV.QDE_ANT4,0) QTVENDMES4, NVL(FAT_DEV.QDE_ANT5,0) QTVENDMES5, NVL(FAT_DEV.QDE_ANT6,0) QTVENDMES6, NVL(FAT_DEV.QDE_ANT7,0) QTVENDMES7, 
+
+        NVL(FAT_DEV.QDE_ANT8,0) QTVENDMES8, NVL(FAT_DEV.QDE_ANT9,0) QTVENDMES9, NVL(FAT_DEV.QDE_ANT10,0) QTVENDMES10, NVL(FAT_DEV.QDE_ANT11,0) QTVENDMES11, 
+
+        NVL(FAT_LIQ_ATUAL,0) AS VLVENDMES, NVL(FAT_LIQ_ANT1,0) AS VLVENDMES1, NVL(FAT_LIQ_ANT2,0) AS VLVENDMES2, NVL(FAT_LIQ_ANT3,0) AS VLVENDMES3, 
+
+        --Giro 
+
+        FAT_DEV.GiroDia as QTGIRODIA, 
+
+        FAT_DEV.GIRO_MES, 
+
+        EST.DTULTSAIDA, 
+
+        --Preço Tabela e Preço Venda 
+
+        DECODE(1,1,TPR.PVENDA1,2,TPR.PVENDA2,3,TPR.PVENDA3,4,TPR.PVENDA4,5,TPR.PVENDA5,6,TPR.PVENDA6,7,TPR.PVENDA7) AS TABPRPVENDA1,   
+
+        case when nvl(trib.iva,0)+nvl(trib.pauta,0) = 0 then 0 when decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) > TPR.vlultentmes then decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) else TPR.vlultentmes end as BCALC_ST, 
+
+        TPR.VLST as VL_ST_SAIDA, 
+
+        DECODE(1,1,TPR.PTABELA1,2,TPR.PTABELA2,3,TPR.PTABELA3,4,TPR.PTABELA4,5,TPR.PTABELA5,6,TPR.PTABELA6,7,TPR.PTABELA7) AS TABPRPTABELA1, 
+
+        TPR.PVENDA AS TABPRPVENDA, TPR.PRECOREVISTA as PrecoSugFornec, PR.PRECOFIXO, oferta.precofixo as pofertaaux, case when nvl(oferta.precofixo,0) = 0 then 'N' else 'S' end as Oferta, 
+
+        PV.PrFut_Aba1, PV.PrFut_Aba2, PV.PrFut_Aba3, PV.PrFut_Aba4, PV.PrVenda_Aba1, PV.PrVenda_Aba2, PV.PrVenda_Aba3, PV.PrVenda_Aba4, PV.Aliq_ICMS_Aba1, PV.Aliq_ICMS_Aba2, 
+
+        --Devolução 
+
+        NVL(FAT_DEV.QDE_DEV_ATUAL,0) QTDEVOLMES, NVL(FAT_DEV.QDE_DEV_ANT1,0) QTDEVOLMES1, NVL(FAT_DEV.QDE_DEV_ANT2,0) QTDEVOLMES2, NVL(FAT_DEV.QDE_DEV_ANT3,0) QTDEVOLMES3, 
+
+        --Quantidades 
+
+        NVL(EST.QTESTGER,0) QDE_TOTAL, 
+
+        NVL(EST.QTBLOQUEADA,0) - NVL(EST.QTINDENIZ,0) as QTBLOQUEADA, 
+
+        NVL(EST.QTRESERV, 0) QTRESERV, 
+
+        NVL(EST.QTPENDENTE, 0) QTPENDENTE, 
+
+        (NVL(EST.QTINDENIZ, 0)+NVL(AVAR.QT_ARecuperar,0)) QTAVARIA, 
+
+        NVL(VENCIDO.qde_venc, 0) qde_venc,  
+
+        nvl(AVAR.QT_ARecuperar,0) as QT_ARecuperar, nvl(AVAR.QT_FuroEstoque,0) as QT_FuroEstoque, nvl(AVAR.QT_Vencido,0) as QT_Vencido,   
+
+        (NVL(EST.QTESTGER,0) - NVL(EST.QTRESERV,0) - NVL(EST.QTINDENIZ,0) ) QDE_DISP, 
+
+        FAT_DEV.QDE_EST_IDEAL, trunc( FAT_DEV.QTDISP / nullif(FAT_DEV.GiroDia,0) ) as QDE_EST_DIAS, nvl(FAT_DEV.ESTOQUEMAX,PF.ESTOQUEMAX) as ESTOQUEMAX, trunc(FAT_DEV.SUGCOMPRA) as SUGCOMPRA 
+
+ FROM   PCPRODUT PR, PCFORNEC F, PCEMPR COM, TAB_REG_PR_FILIAL RPF,   
+
+        PCTABPR TPR, PCTRIBUT TRIB, PCREGIAO REG,  PCPARCELASC  PAR,  
+
+        PCFILIAL FIL, PCPRODFILIAL PF, PCPRINCIPATIVO pat, 
+
+       (select ofe.codprod, ofe.numregiao, ofe.codfilial, ofe.precofixo 
+
+          from pcprecoprom ofe, TAB_REG_PR_FILIAL RF, pcprodut p 
+
+         where sysdate between ofe.dtiniciovigencia and ofe.dtfimvigencia 
+
+           and ofe.numregiao = rf.numregiao 
+
+           and ofe.codfilial = rf.codfilial 
+
+           and ofe.codprod = p.codprod 
+
+           and p.codfornec = 234
+
+           and rf.matricula = 1  ) OFERTA, 
+
+       (select e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, 
+
+               max(e.VLULTPCOMPRA) AS VLULTPCOMPRA,  
+
+               e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3, 
+
+               e.QTESTGER, e.QTBLOQUEADA, 
+
+               e.QTRESERV, 
+
+               e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, (nvl(e.qtpedida,0)) as qtpedida, (nvl(e.QTTRANSITO,0)) as QTTRANSITO, e.QTTRANSF,  e.dtultpedcompra 
+
+          from pcest e, pcprodut pr, PCMOV m, PCMOVCOMPLE mc     
+
+         where e.codprod = pr.codprod  
+
+           and e.NUMTRANSENTULTENT = m.NUMTRANSENT (+) 
+
+           and e.codprod = m.codprod (+) 
+
+           and m.NUMTRANSITEM = mc.NUMTRANSITEM (+) 
+
+           and e.codfilial  = '27'
+
+                        AND pr.CODFORNEC = 234
+
+      group by e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3,  e.QTESTGER, e.QTBLOQUEADA, e.QTRESERV, e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, nvl(e.qtpedida,0), nvl(e.QTTRANSITO,0), e.QTTRANSF,  e.dtultpedcompra 
+
+       ) EST, 
+
+    (select codfilial, codprod, round(avg(PUNIT),2) as prconcorrente 
+
+       from pccota where data > trunc(sysdate) - 30 
+
+        and codfilial = '27'
+
+      group by codfilial, codprod 
+
+    ) Mercado, 
+
+    ( select codfilial, codprod, qtpedida, prcompra, prnet, bnfdin_perc, bnfdin, bnfmerc, bnfmerc_perc, prfinal, 
+
+             vlfrete, vlfrete_nf, vlseguro, vlseguro_nf, vldespfin, vldespfin_nf, vloutrasdesp, vloutrasdesp_nf, vlst, vlst_foranf, vlipi, tipocalcst,vlpauta, perciva, percaliqint, percaliqext 
+
+        from tab_pre_pedido_item  
+
+       where codprepedido = -1 
+
+    ) Pre, 
+
+       (    select codprod, max(PrVenda_Aba1) as PrVenda_Aba1, max(PrVenda_Aba2) as PrVenda_Aba2, max(PrVenda_Aba3) as PrVenda_Aba3, max(PrVenda_Aba4) as PrVenda_Aba4,  
+
+                   max(PrFut_Aba1) as PrFut_Aba1, max(PrFut_Aba2) as PrFut_Aba2, max(PrFut_Aba3) as PrFut_Aba3, max(PrFut_Aba4) as PrFut_Aba4,  
+
+                   max(Aliq_ICMS_Aba1) as Aliq_ICMS_Aba1, max(Aliq_ICMS_Aba2) as Aliq_ICMS_Aba2 
+
+              from ( 
+
+                select codprod, numregiao, decode(numregiao,83,pvenda,null) as PrVenda_Aba1, decode(numregiao,1,pvenda,null) as PrVenda_Aba2, 
+
+                       decode(numregiao,40,pvenda,null) as PrVenda_Aba3, decode(numregiao,36,pvenda,null) as PrVenda_Aba4, 
+
+                       decode(numregiao,83,ptabela,null) as PrFut_Aba1, decode(numregiao,1,ptabela,null) as PrFut_Aba2, 
+
+                       decode(numregiao,40,ptabela,null) as PrFut_Aba3, decode(numregiao,36,ptabela,null) as PrFut_Aba4, 
+
+                       decode(numregiao,83,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba1, 
+
+                       decode(numregiao,1,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba2 
+
+                  from pctabpr, PCTRIBUT 
+
+                 where PCTABPR.CODST = PCTRIBUT.CODST (+) and numregiao in (83) 
+
+                ) 
+
+            group by codprod 
+
+       ) PV, 
+
+        (   select codprod, uforigem, ufdestino, tipocalcst, Desctipocalcst, PERCIPI, ipiporvalor, vlipi, NVL(vlpauta,0) as vlpauta, sittribut, 
+
+                   PERCALIQINT, PERCALIQEXT, perciva, redbaseiva, redbasealiqext,  perpis, PERCOFINS, piscofinsretido, 
+
+                   ( (redbaseiva + (((perciva\*redbaseiva/100)) + PERCIPI)) \* (percaliqint/100) ) - (percaliqext-(percaliqext\*(100-redbasealiqext)/100)) as perc_st_calc 
+
+            from ( 
+
+                select codprod, uforigem, ufdestino, 
+
+                       tipocalcst, DECODE(NVL(tipocalcst,'N'),'G','GUIA','A','AMBOS','B','BCR','NF') as Desctipocalcst, 
+
+                       NVL(peripi,0) as PERCIPI, nvl(ipiporvalor,'N') AS ipiporvalor, vlipi, vlpauta, perpis, PERCOFINS, piscofinsretido, sittribut, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percaliqintbcr,0),NVL(PERCALIQINT,0)) as PERCALIQINT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'G',NVL(percaliqextguia,0),'B',NVL(percaliqextbcr,0),NVL(PERCALIQEXT,0)) as PERCALIQEXT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percivabcr,0),NVL(perciva,0)) as perciva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbaseivabcr,0),0,100,NVL(redbaseivabcr,0)),DECODE(NVL(redbaseiva,0),0,100,NVL(redbaseiva,0))) as redbaseiva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbasealiqextbcr,0),0,100,NVL(redbasealiqextbcr,0)),DECODE(NVL(redbasealiqext,0),0,100,NVL(redbasealiqext,0))) as redbasealiqext 
+
+                  from pctabtribent
+
+                 where uforigem = 'SP' and ufdestino = 'MG' 
+
+        ) ) TRIBUT, 
+
+           (select CODFILIAL, CODPROD, min(DTVAL) as DTVAL, (min(DTVAL) - trunc(sysdate)) dias  
+
+              from vw_dtvalidade_harpia   
+
+             where QTEST > 0 group by CODFILIAL, CODPROD    ) VENC, 
+
+       (SELECT pcendereco.codfilial,  pcestendereco.codprod, sum(pcestendereco.qt) qde_venc 
+
+              FROM pcendereco, pcestendereco 
+
+             WHERE NVL(pcestendereco.qt, 0) > 0 
+
+               AND pcestendereco.codendereco = pcendereco.codendereco 
+
+               AND pcendereco.status = 'N' 
+
+               AND pcestendereco.dtval < sysdate 
+
+               AND pcestendereco.dtval > (sysdate-3650) 
+
+          group by pcendereco.codfilial,  pcestendereco.codprod ) VENCIDO, 
+
+       ( SELECT pcendereco.codfilial, PCPRODUT.CODPROD, 
+
+                sum(case when pcendereco.deposito in (90) then NVL(pcestendereco.qt,0) else 0 end) as QT_ARecuperar, 
+
+                sum(case when pcendereco.deposito in (91) then NVL(pcestendereco.qt,0) else 0 end) as QT_Vencido, 
+
+                sum(case when pcendereco.deposito in (92) then NVL(pcestendereco.qt,0) else 0 end) as QT_FuroEstoque 
+
+           FROM pcprodut, pcendereco, pctipopal, pcestendereco
+
+          WHERE pcestendereco.codendereco = pcendereco.codendereco 
+
+            AND pcestendereco.codprod = pcprodut.codprod 
+
+            AND pcendereco.tipopal = pctipopal.codigo 
+
+            AND pcendereco.deposito = 0 
+
+          group by pcendereco.codfilial, PCPRODUT.CODPROD 
+
+       ) AVAR, 
+
+ (       SELECT CODFILIAL, CODPROD, 
+
+                FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                Giro_Mes, GiroDia, QDE_EST_IDEAL, ESTOQUEMAX, QTDISP, 
+
+                nvl(ESTOQUEMAX,QDE_EST_IDEAL) - nvl(QTDISP,0) - nvl(qtpedida,0) as SUGCOMPRA 
+
+         FROM 
+
+         ( 
+
+           SELECT CODFILIAL, CODPROD, 
+
+                  FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                  QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                  QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                  Giro_Mes, GiroDia, 
+
+                  round( Giro_Mes \* 1.50 ,2) as QDE_EST_IDEAL, 
+
+                  nvl(ESTOQUEMAX, round( Giro_Mes \* decode(CLASSE,'A',3,'B',2, 1) ,2) ) as ESTOQUEMAX, 
+
+                  QTDISP, qtpedida, qt_mes_est 
+
+            from ( 
+
+              SELECT CODFILIAL, CODPROD, 
+
+                     FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                     QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                     (QDE_ATUAL-QDE_DEV_ATUAL) as QDE_ATUAL, (QDE_ANT1-QDE_DEV_ANT1) as QDE_ANT1, (QDE_ANT2-QDE_DEV_ANT2) as QDE_ANT2, (QDE_ANT3-QDE_DEV_ANT3) as QDE_ANT3, 
+
+                     (QDE_ANT4-QDE_DEV_ANT4) as QDE_ANT4, (QDE_ANT5-QDE_DEV_ANT5) as QDE_ANT5, (QDE_ANT6-QDE_DEV_ANT6) as QDE_ANT6, (QDE_ANT7-QDE_DEV_ANT7) as QDE_ANT7, 
+
+                     (QDE_ANT8-QDE_DEV_ANT8) as QDE_ANT8, (QDE_ANT9-QDE_DEV_ANT9) as QDE_ANT9, (QDE_ANT10-QDE_DEV_ANT10) as QDE_ANT10, (QDE_ANT11-QDE_DEV_ANT11) as QDE_ANT11, 
+
+                     round( ( ( (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 3) ,2) as Giro_Mes, 
+
+                     round( DECODE(Qde_Dias_FAT,0,0,  (((QDE_ATUAL-QDE_DEV_ATUAL) + (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 77) ),2) as GiroDia, 
+
+                     CLASSE,PESOBRUTO, ESTOQUEMAX, QTDISP, qtpedida, qt_mes_est 
+
+             FROM 
+
+             ( 
+
+                      select pf.CODFILIAL, pf.CODPROD, pr.pesobruto, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,fat.qde,0) ) as QDE_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),12,fat.qde_dev,0) ) as QDE_DEV_ATUAL, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,fat.qde,0) ) as QDE_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),11,fat.qde_dev,0) ) as QDE_DEV_ANT1, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,fat.qde,0) ) as QDE_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),10,fat.qde_dev,0) ) as QDE_DEV_ANT2, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,(fat.VLVENDA-fat.vldevolucao),0) ) as FAT_LIQ_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,fat.qde,0) ) as QDE_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),9,fat.qde_dev,0) ) as QDE_DEV_ANT3, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),8,fat.qde,0) ) as QDE_ANT4, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),8,fat.qde_dev,0) ) as QDE_DEV_ANT4, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),7,fat.qde,0) ) as QDE_ANT5, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),7,fat.qde_dev,0) ) as QDE_DEV_ANT5, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),6,fat.qde,0) ) as QDE_ANT6, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),6,fat.qde_dev,0) ) as QDE_DEV_ANT6, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),5,fat.qde,0) ) as QDE_ANT7, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),5,fat.qde_dev,0) ) as QDE_DEV_ANT7, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),4,fat.qde,0) ) as QDE_ANT8, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),4,fat.qde_dev,0) ) as QDE_DEV_ANT8, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),3,fat.qde,0) ) as QDE_ANT9, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),3,fat.qde_dev,0) ) as QDE_DEV_ANT9, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),2,fat.qde,0) ) as QDE_ANT10, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),2,fat.qde_dev,0) ) as QDE_DEV_ANT10, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),1,fat.qde,0) ) as QDE_ANT11, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)),1,fat.qde_dev,0) ) as QDE_DEV_ANT11, 
+
+                             Count(Distinct fat.data) as Qde_Dias_FAT, max(pf.ESTOQUEMAX) as ESTOQUEMAX, 
+
+                             max(nvl(pf.classe,PR.CLASSE)) as CLASSE, 
+
+                             max(NVL(EST.QTESTGER,0) - NVL(EST.QTRESERV,0) - NVL(EST.QTINDENIZ,0)) as QtDisp, max(est.qtpedida) as qtpedida,  
+
+                             max(est.qtgirocurvaturaant) as qt_mes_est, max(est.QTGIROCURVATURA) as QTGIROCURVATURA  
+
+                        from (select \* from tab_ger_dm_fat_prod where CONDVENDA IN (1,3,5,6,8)   
+
+                         AND CODFILIAL = '27'
+
+                        AND CODFORNEC = 234
+
+                        AND cod_comprador = 34
+
+                         AND DATA between To_Date('01/01/2026','dd/mm/yyyy') AND To_Date('18/12/2026','dd/mm/yyyy') 
+
+                       ) fat, 
+
+                        pcprodfilial pf, pcprodut pr, pcfornec forn, 
+
+                            pcest est 
+
+                       WHERE pf.codprod    = pr.codprod 
+
+                         AND pr.codfornec  = forn.codfornec 
+
+                         AND pf.codprod    = fat.codprod   (+) 
+
+                         AND pf.codfilial  = fat.codfilial (+) 
+
+                         AND pf.codprod    = est.codprod   (+) 
+
+                         AND pf.codfilial  = est.codfilial (+) 
+
+                         AND pf.CODFILIAL = '27'
+
+                         group by pf.CODFILIAL, pf.CODPROD, pr.pesobruto 
+
+             ) 
+
+           ) 
+
+      ) 
+
+     ) FAT_DEV 
+
+ WHERE EST.CODFILIAL  = FIL.codigo 
+
+   AND EST.CODPROD    = VENC.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = VENC.codfilial  (+) 
+
+   AND EST.CODPROD    = VENCIDO.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = VENCIDO.codfilial  (+)  
+
+   AND EST.CODPROD    = AVAR.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = AVAR.codfilial  (+)  
+
+   AND EST.CODPROD    = Mercado.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = Mercado.codfilial  (+) 
+
+   AND EST.CODPROD    = Pre.CODPROD    (+) 
+
+   AND EST.CODFILIAL  = Pre.codfilial  (+) 
+
+   AND EST.CODPROD    = FAT_DEV.CODPROD    (+)  
+
+   AND EST.CODFILIAL  = FAT_DEV.codfilial  (+)  
+
+   AND EST.CODPROD    = TRIBUT.CODPROD (+) 
+
+   AND PR.CODPROD     = EST.CODPROD 
+
+   AND PR.CODFORNEC   = F.CODFORNEC 
+
+   AND PR.CODPROD     = TPR.CODPROD 
+
+   AND TPR.NUMREGIAO  = REG.NUMREGIAO 
+
+   AND TPR.CODST      = TRIB.CODST 
+
+   AND PR.CODPROD     = PF.CODPROD (+) 
+
+   AND PR.CODPROD     = PV.CODPROD (+) 
+
+   AND EST.CODPROD    = OFERTA.CODPROD   (+) 
+
+   AND EST.CODFILIAL  = OFERTA.CODFILIAL (+) 
+
+  AND PR.codepto <> 16 
+
+   AND nvl(PF.CODCOMPRADOR, F.CODCOMPRADOR) = com.matricula 
+
+   AND pr.CODPRINCIPATIVO  = pat.codprincipativo (+) 
+
+   AND F.CODPARCELA   = PAR.CODPARCELA (+) 
+
+   AND RPF.codfilial  = EST.CODFILIAL  
+
+   AND TPR.NUMREGIAO  =  rpf.numregiao 
+
+   and rpf.matricula  = 1
+
+   AND PF.CODFILIAL   = '27'
+
+   AND ((PR.CODFILIAL = '27')  OR (PR.CODFILIAL IS NULL)) 
+
+   AND EST.CODFILIAL  = '27'
+
+    AND PR.CODFORNEC = 234    AND com.matricula = '㐳ECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNIT     AND ( (NVL(PF.foralinha,'N') = 'N') OR (NVL(EST.QTESTGER,0) > 0) )  
+
+   UNION ALL 
+
+ SELECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNITCX,1) QTUNITCX, 
+
+        PR.DESCRICAO  ||  DECODE(NVL(PF.foralinha,'N'),'S',' \*\*FL\*\* ','') as descricao, 
+
+        pr.PERCFRETEFOB, nvl(pf.classe,PR.CLASSE) as CLASSE, nvl(PR.PESOBRUTO,0) PESOBRUTO, PR.TEMREPOS, 
+
+        pr.QTMINSUGCOMPRA, pr.CODPRINCIPATIVO, pat.descricao as Desc_Principio_Ativo, 
+
+        PR.STATUS, DECODE(PR.STATUS,'E','Especial','N','Normal','P','Promocional','S','Sazonal') as DESC_STATUS, 
+
+        pf.qttotpal, pf.ALTURAPAL, pf.LASTROPAL, pf.perc_ckt, pf.perc_cm3t, nvl(pf.percicms_ent,0) as percicms_ent, nvl(pf.percicms_said,0) as percicms_said, 
+
+        CASE WHEN NVL( (select USAWMS from pcfilial where codigo = EST.CODFILIAL),'N') = 'S' THEN 
+
+           NVL((SELECT sum(CAPACIDADE) FROM PCPRODUTPICKING WHERE CODPROD = PR.CODPROD AND CODFILIAL = EST.CODFILIAL),0) 
+
+        ELSE NVL(PR.CAPACIDADEPICKING,0)  END as CAPACIDADEPICKING, 
+
+        nvl(pre.qtpedida, 0) as qdecompra, NVL(EST.VALORULTENT,0) as prcompra, 0 as percbonific, 0 as valorbonific, 0 as percbonific_merc, 0 as valorbonific_merc, NVL(EST.CUSTOREP,0) as prfinal, Mercado.prconcorrente, 
+
+        --Prox Vencimento 
+
+        VENC.dtval as dtVenc, 
+
+        --Dados fornecedor 
+
+        PR.CODFORNEC, F.FORNECEDOR, to_number(com.matricula) as codcomp, com.nome as comprador, F.REPRES, F.TELREP, F.TELFAB, F.ESTADO as UF_FORNEC,  FIL.UF as UF_FILIAL, 
+
+        F.PRAZOENTREGA, F.PRAZO1, F.PRAZO2, F.PRAZO3, F.PRAZO4, F.PRAZO5, F.PRAZO6, F.PERCDESCFIN,         PAR.CODPARCELA , PAR.DESCRICAO DESC_PARCELA, 
+
+        (SELECT DECODE(FRETE,'C','CIF','FOB') FROM PCPEDIDO WHERE NUMPED IN ( SELECT MAX(NUMPED) FROM PCPEDIDO 
+
+                    WHERE TIPOBONIFIC = 'N'  AND CODFORNEC = F.CODFORNEC ) ) as ULT_FRETE, TPR.CODST,  
+
+        --Tributação 
+
+        PF.CHAVENATURAL as TipoImposto, NVL(TRIB.CODICM,0) ICMS_SAIDA, TRIBUT.tipocalcst, TRIBUT.Desctipocalcst, TRIBUT.ipiporvalor, TRIBUT.vlipi as VlipiFixo, TRIBUT.PERCIPI, to_number(pf.perc_base_red) as redbasealiqext,    
+
+        decode(nvl(trib.iva,0),0, TRIBUT.perciva, trib.iva) as perciva, TRIBUT.redbaseiva, decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) as vlpauta, 
+
+        decode(nvl(trib.iva,0),0, TRIBUT.percaliqint, trib.aliqicms1) as percaliqint,  decode(nvl(trib.iva,0),0, TRIBUT.percaliqext, trib.aliqicms2) as percaliqext, 
+
+        TRIBUT.perpis AS perCpis, TRIBUT.piscofinsretido, TRIBUT.percofins, TRIBUT.sittribut,  
+
+        CASE WHEN  (nvl(trib.iva,0) = 0) and (nvl(TRIBUT.perciva,0) > 0) THEN  
+
+                  ( (TRIBUT.redbaseiva + (((TRIBUT.perciva\*TRIBUT.redbaseiva/100)) + TRIBUT.PERCIPI)) \* (TRIBUT.percaliqint/100) ) - (TRIBUT.percaliqext-(TRIBUT.percaliqext\*(100-TRIBUT.redbasealiqext)/100)) 
+
+             WHEN  nvl(trib.iva,0) > 0 THEN  
+
+                   ( (trib.iva+100)\*(trib.aliqicms1/100) ) - trib.aliqicms2 
+
+        ELSE 0 
+
+        END as perc_st,  
+
+        --Custos 
+
+        NVL(EST.CUSTOREP,0) CUSTO_REALICMS, NVL(EST.CUSTOREP,0) CUSTOREP, NVL(EST.CUSTOREAL,0) CUSTOREAL, NVL(EST.CUSTOFIN,0) CUSTOFIN, NVL(EST.CUSTODOLAR,0) CUSTODOLAR, 
+
+        case when NVL(TPR.PVENDA1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(TPR.PVENDA1,0)) ) \* 100),3) end Margem_de_Custo, 
+
+        case when NVL(PV.PrVenda_Aba1,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba1,0)) ) \* 100),3) end MC_Aba1, 
+
+        case when NVL(PV.PrVenda_Aba2,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba2,0)) ) \* 100),3) end MC_Aba2, 
+
+        case when NVL(PV.PrVenda_Aba3,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba3,0)) ) \* 100),3) end MC_Aba3, 
+
+        case when NVL(PV.PrVenda_Aba4,0) = 0 then null else round(((1 - (NVL(EST.CUSTOFIN,0) / NVL(PV.PrVenda_Aba4,0)) ) \* 100),3) end MC_Aba4, 
+
+        --Custo/Margem 
+
+         NVL(TPR.MARGEM,0) MARGEM, NVL(TRIB.PERDESCCUSTO,0) PERDESCCUSTO, 
+
+        --Ultima Compra 
+
+        NVL(EST.qtpedida,0) QTPEDIDA, nvl(est.QTTRANSITO,0) as QTTRANSITO, nvl(est.QTTRANSF,0) as QTTRANSF, NVL(EST.vlultpcompra,0) ULTPCOMPRA, 
+
+        --Ultima entrada 
+
+        EST.QTULTENT, NVL(EST.CUSTOULTENT,0) CUSTOULTENT,  NVL(EST.VALORULTENT,0) VALORULTENT, EST.DTULTENT, 
+
+        --Venda ultimas semanas 
+
+        NVL(EST.QTVENDSEMANA,0) QTVENDSEMANA, NVL(EST.QTVENDSEMANA1,0) QTVENDSEMANA1, 
+
+        NVL(EST.QTVENDSEMANA2,0) QTVENDSEMANA2, NVL(EST.QTVENDSEMANA3,0) QTVENDSEMANA3, 
+
+        --Venda ultimos messes 
+
+        NVL(FAT_DEV.QDE_ATUAL,0) QTVENDMES, NVL(FAT_DEV.QDE_ANT1,0) QTVENDMES1, NVL(FAT_DEV.QDE_ANT2,0) QTVENDMES2, NVL(FAT_DEV.QDE_ANT3,0) QTVENDMES3, 
+
+        NVL(FAT_DEV.QDE_ANT4,0) QTVENDMES4, NVL(FAT_DEV.QDE_ANT5,0) QTVENDMES5, NVL(FAT_DEV.QDE_ANT6,0) QTVENDMES6, NVL(FAT_DEV.QDE_ANT7,0) QTVENDMES7, 
+
+        NVL(FAT_DEV.QDE_ANT8,0) QTVENDMES8, NVL(FAT_DEV.QDE_ANT9,0) QTVENDMES9, NVL(FAT_DEV.QDE_ANT10,0) QTVENDMES10, NVL(FAT_DEV.QDE_ANT11,0) QTVENDMES11, 
+
+        NVL(FAT_LIQ_ATUAL,0) AS VLVENDMES, NVL(FAT_LIQ_ANT1,0) AS VLVENDMES1, NVL(FAT_LIQ_ANT2,0) AS VLVENDMES2, NVL(FAT_LIQ_ANT3,0) AS VLVENDMES3, 
+
+        --Giro 
+
+        FAT_DEV.GiroDia as QTGIRODIA, 
+
+        FAT_DEV.GIRO_MES, 
+
+        EST.DTULTSAIDA, 
+
+        --Preço Tabela e Preço Venda 
+
+        DECODE(1,1,TPR.PVENDA1,2,TPR.PVENDA2,3,TPR.PVENDA3,4,TPR.PVENDA4,5,TPR.PVENDA5,6,TPR.PVENDA6,7,TPR.PVENDA7) AS TABPRPVENDA1,   
+
+        case when nvl(trib.iva,0)+nvl(trib.pauta,0) = 0 then 0 when decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) > TPR.vlultentmes then decode(nvl(trib.iva,0),0, TRIBUT.vlpauta, trib.pauta) else TPR.vlultentmes end as BCALC_ST, 
+
+        TPR.VLST as VL_ST_SAIDA, 
+
+        DECODE(1,1,TPR.PTABELA1,2,TPR.PTABELA2,3,TPR.PTABELA3,4,TPR.PTABELA4,5,TPR.PTABELA5,6,TPR.PTABELA6,7,TPR.PTABELA7) AS TABPRPTABELA1, 
+
+        TPR.PVENDA AS TABPRPVENDA, TPR.PRECOREVISTA as PrecoSugFornec, PR.PRECOFIXO, oferta.precofixo as pofertaaux, case when nvl(oferta.precofixo,0) = 0 then 'N' else 'S' end as Oferta, 
+
+        PV.PrFut_Aba1, PV.PrFut_Aba2, PV.PrFut_Aba3, PV.PrFut_Aba4, PV.PrVenda_Aba1, PV.PrVenda_Aba2, PV.PrVenda_Aba3, PV.PrVenda_Aba4, PV.Aliq_ICMS_Aba1, PV.Aliq_ICMS_Aba2, 
+
+        --Devolução 
+
+        NVL(FAT_DEV.QDE_DEV_ATUAL,0) QTDEVOLMES, NVL(FAT_DEV.QDE_DEV_ANT1,0) QTDEVOLMES1, NVL(FAT_DEV.QDE_DEV_ANT2,0) QTDEVOLMES2, NVL(FAT_DEV.QDE_DEV_ANT3,0) QTDEVOLMES3, 
+
+        --Quantidades 
+
+        NVL(EST.QTESTGER,0) QDE_TOTAL, 
+
+        NVL(EST.QTBLOQUEADA,0) - NVL(EST.QTINDENIZ,0) as QTBLOQUEADA, 
+
+        NVL(EST.QTRESERV, 0) QTRESERV, 
+
+        NVL(EST.QTPENDENTE, 0) QTPENDENTE, 
+
+        (NVL(EST.QTINDENIZ, 0)+NVL(AVAR.QT_ARecuperar,0)) QTAVARIA, 
+
+        NVL(VENCIDO.qde_venc, 0) qde_venc,  
+
+        nvl(AVAR.QT_ARecuperar,0) as QT_ARecuperar, nvl(AVAR.QT_FuroEstoque,0) as QT_FuroEstoque, nvl(AVAR.QT_Vencido,0) as QT_Vencido,   
+
+        (NVL(EST.QTESTGER,0) - NVL(EST.QTRESERV,0) - NVL(EST.QTINDENIZ,0) ) QDE_DISP, 
+
+        FAT_DEV.QDE_EST_IDEAL, trunc( FAT_DEV.QTDISP / nullif(FAT_DEV.GiroDia,0) ) as QDE_EST_DIAS, nvl(FAT_DEV.ESTOQUEMAX,PF.ESTOQUEMAX) as ESTOQUEMAX, trunc(FAT_DEV.SUGCOMPRA) as SUGCOMPRA 
+
+ FROM   PCPRODUT PR, PCFORNEC F, PCEMPR COM, TAB_REG_PR_FILIAL RPF,   
+
+        PCTABPR TPR, PCTRIBUT TRIB, PCREGIAO REG,  PCPARCELASC  PAR,  
+
+        PCFILIAL FIL, PCPRODFILIAL PF, PCPRINCIPATIVO pat, 
+
+       (select ofe.codprod, ofe.numregiao, ofe.codfilial, ofe.precofixo 
+
+          from pcprecoprom ofe, TAB_REG_PR_FILIAL RF, pcprodut p 
+
+         where sysdate between ofe.dtiniciovigencia and ofe.dtfimvigencia 
+
+           and ofe.numregiao = rf.numregiao 
+
+           and ofe.codfilial = rf.codfilial 
+
+           and ofe.codprod = p.codprod 
+
+           and p.codfornec = 234
+
+           and rf.matricula = 1  ) OFERTA, 
+
+       (select e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, 
+
+               max(e.VLULTPCOMPRA) AS VLULTPCOMPRA,  
+
+               e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3, 
+
+               e.QTESTGER, e.QTBLOQUEADA, 
+
+               e.QTRESERV, 
+
+               e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, (nvl(e.qtpedida,0)) as qtpedida, (nvl(e.QTTRANSITO,0)) as QTTRANSITO, e.QTTRANSF,  e.dtultpedcompra 
+
+          from pcest e, pcprodut pr, PCMOV m, PCMOVCOMPLE mc     
+
+         where e.codprod = pr.codprod  
+
+           and e.NUMTRANSENTULTENT = m.NUMTRANSENT (+) 
+
+           and e.codprod = m.codprod (+) 
+
+           and m.NUMTRANSITEM = mc.NUMTRANSITEM (+) 
+
+           and e.codfilial  = '12'
+
+                        AND pr.CODFORNEC = 234
+
+      group by e.CODFILIAL, e.CODPROD, e.CUSTOREP, e.CUSTOREAL, e.CUSTOFIN, e.CUSTODOLAR, e.QTULTENT, e.CUSTOULTENT, e.VALORULTENT, e.DTULTENT, e.DTULTSAIDA, 
+
+               e.QTVENDSEMANA, e.QTVENDSEMANA1, e.QTVENDSEMANA2, e.QTVENDSEMANA3,  e.QTESTGER, e.QTBLOQUEADA, e.QTRESERV, e.QTPENDENTE, e.QTINDENIZ, e.QTGIRODIA, 
+
+               e.QTVENDMES, e.QTVENDMES1, e.QTVENDMES2, e.QTVENDMES3, e.QTDEVOLMES, e.QTDEVOLMES1, 
+
+               e.QTDEVOLMES2, e.QTDEVOLMES3, nvl(e.qtpedida,0), nvl(e.QTTRANSITO,0), e.QTTRANSF,  e.dtultpedcompra 
+
+       ) EST, 
+
+    (select codfilial, codprod, round(avg(PUNIT),2) as prconcorrente 
+
+       from pccota where data > trunc(sysdate) - 30 
+
+        and codfilial = '12'
+
+      group by codfilial, codprod 
+
+    ) Mercado, 
+
+    ( select codfilial, codprod, qtpedida, prcompra, prnet, bnfdin_perc, bnfdin, bnfmerc, bnfmerc_perc, prfinal, 
+
+             vlfrete, vlfrete_nf, vlseguro, vlseguro_nf, vldespfin, vldespfin_nf, vloutrasdesp, vloutrasdesp_nf, vlst, vlst_foranf, vlipi, tipocalcst,vlpauta, perciva, percaliqint, percaliqext 
+
+        from tab_pre_pedido_item  
+
+       where codprepedido = -1 
+
+    ) Pre, 
+
+       (    select codprod, max(PrVenda_Aba1) as PrVenda_Aba1, max(PrVenda_Aba2) as PrVenda_Aba2, max(PrVenda_Aba3) as PrVenda_Aba3, max(PrVenda_Aba4) as PrVenda_Aba4,  
+
+                   max(PrFut_Aba1) as PrFut_Aba1, max(PrFut_Aba2) as PrFut_Aba2, max(PrFut_Aba3) as PrFut_Aba3, max(PrFut_Aba4) as PrFut_Aba4,  
+
+                   max(Aliq_ICMS_Aba1) as Aliq_ICMS_Aba1, max(Aliq_ICMS_Aba2) as Aliq_ICMS_Aba2 
+
+              from ( 
+
+                select codprod, numregiao, decode(numregiao,83,pvenda,null) as PrVenda_Aba1, decode(numregiao,1,pvenda,null) as PrVenda_Aba2, 
+
+                       decode(numregiao,40,pvenda,null) as PrVenda_Aba3, decode(numregiao,36,pvenda,null) as PrVenda_Aba4, 
+
+                       decode(numregiao,83,ptabela,null) as PrFut_Aba1, decode(numregiao,1,ptabela,null) as PrFut_Aba2, 
+
+                       decode(numregiao,40,ptabela,null) as PrFut_Aba3, decode(numregiao,36,ptabela,null) as PrFut_Aba4, 
+
+                       decode(numregiao,83,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba1, 
+
+                       decode(numregiao,1,PCTRIBUT.codicm,null) as Aliq_ICMS_Aba2 
+
+                  from pctabpr, PCTRIBUT 
+
+                 where PCTABPR.CODST = PCTRIBUT.CODST (+) and numregiao in (83) 
+
+                ) 
+
+            group by codprod 
+
+       ) PV, 
+
+        (   select codprod, uforigem, ufdestino, tipocalcst, Desctipocalcst, PERCIPI, ipiporvalor, vlipi, NVL(vlpauta,0) as vlpauta, sittribut, 
+
+                   PERCALIQINT, PERCALIQEXT, perciva, redbaseiva, redbasealiqext,  perpis, PERCOFINS, piscofinsretido, 
+
+                   ( (redbaseiva + (((perciva\*redbaseiva/100)) + PERCIPI)) \* (percaliqint/100) ) - (percaliqext-(percaliqext\*(100-redbasealiqext)/100)) as perc_st_calc 
+
+            from ( 
+
+                select codprod, uforigem, ufdestino, 
+
+                       tipocalcst, DECODE(NVL(tipocalcst,'N'),'G','GUIA','A','AMBOS','B','BCR','NF') as Desctipocalcst, 
+
+                       NVL(peripi,0) as PERCIPI, nvl(ipiporvalor,'N') AS ipiporvalor, vlipi, vlpauta, perpis, PERCOFINS, piscofinsretido, sittribut, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percaliqintbcr,0),NVL(PERCALIQINT,0)) as PERCALIQINT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'G',NVL(percaliqextguia,0),'B',NVL(percaliqextbcr,0),NVL(PERCALIQEXT,0)) as PERCALIQEXT, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',NVL(percivabcr,0),NVL(perciva,0)) as perciva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbaseivabcr,0),0,100,NVL(redbaseivabcr,0)),DECODE(NVL(redbaseiva,0),0,100,NVL(redbaseiva,0))) as redbaseiva, 
+
+                       DECODE(NVL(tipocalcst,'N'),'B',DECODE(NVL(redbasealiqextbcr,0),0,100,NVL(redbasealiqextbcr,0)),DECODE(NVL(redbasealiqext,0),0,100,NVL(redbasealiqext,0))) as redbasealiqext 
+
+                  from pctabtribent
+
+                 where uforigem = 'SP' and ufdestino = 'ES' 
+
+        ) ) TRIBUT, 
+
+           (select CODFILIAL, CODPROD, min(DTVAL) as DTVAL, (min(DTVAL) - trunc(sysdate)) dias  
+
+              from vw_dtvalidade_harpia   
+
+             where QTEST > 0 group by CODFILIAL, CODPROD    ) VENC, 
+
+       (SELECT pcendereco.codfilial,  pcestendereco.codprod, sum(pcestendereco.qt) qde_venc 
+
+              FROM pcendereco, pcestendereco 
+
+             WHERE NVL(pcestendereco.qt, 0) > 0 
+
+               AND pcestendereco.codendereco = pcendereco.codendereco 
+
+               AND pcendereco.status = 'N' 
+
+               AND pcestendereco.dtval < sysdate 
+
+               AND pcestendereco.dtval > (sysdate-3650) 
+
+          group by pcendereco.codfilial,  pcestendereco.codprod ) VENCIDO, 
+
+       ( SELECT pcendereco.codfilial, PCPRODUT.CODPROD, 
+
+                sum(case when pcendereco.deposito in (90) then NVL(pcestendereco.qt,0) else 0 end) as QT_ARecuperar, 
+
+                sum(case when pcendereco.deposito in (91) then NVL(pcestendereco.qt,0) else 0 end) as QT_Vencido, 
+
+                sum(case when pcendereco.deposito in (92) then NVL(pcestendereco.qt,0) else 0 end) as QT_FuroEstoque 
+
+           FROM pcprodut, pcendereco, pctipopal, pcestendereco
+
+          WHERE pcestendereco.codendereco = pcendereco.codendereco 
+
+            AND pcestendereco.codprod = pcprodut.codprod 
+
+            AND pcendereco.tipopal = pctipopal.codigo 
+
+            AND pcendereco.deposito = 0 
+
+          group by pcendereco.codfilial, PCPRODUT.CODPROD 
+
+       ) AVAR, 
+
+ (       SELECT CODFILIAL, CODPROD, 
+
+                FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                Giro_Mes, GiroDia, QDE_EST_IDEAL, ESTOQUEMAX, QTDISP, 
+
+                nvl(ESTOQUEMAX,QDE_EST_IDEAL) - nvl(QTDISP,0) - nvl(qtpedida,0) as SUGCOMPRA 
+
+         FROM 
+
+         ( 
+
+           SELECT CODFILIAL, CODPROD, 
+
+                  FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                  QDE_ATUAL, QDE_ANT1, QDE_ANT2, QDE_ANT3, QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                  QDE_ANT4, QDE_ANT5, QDE_ANT6, QDE_ANT7, QDE_ANT8, QDE_ANT9, QDE_ANT10, QDE_ANT11, 
+
+                  Giro_Mes, GiroDia, 
+
+                  round( Giro_Mes \* 1.50 ,2) as QDE_EST_IDEAL, 
+
+                  nvl(ESTOQUEMAX, round( Giro_Mes \* decode(CLASSE,'A',3,'B',2, 1) ,2) ) as ESTOQUEMAX, 
+
+                  QTDISP, qtpedida, qt_mes_est 
+
+            from ( 
+
+              SELECT CODFILIAL, CODPROD, 
+
+                     FAT_LIQ_ATUAL, FAT_LIQ_ANT1, FAT_LIQ_ANT2, FAT_LIQ_ANT3, 
+
+                     QDE_DEV_ATUAL, QDE_DEV_ANT1, QDE_DEV_ANT2, QDE_DEV_ANT3, 
+
+                     (QDE_ATUAL-QDE_DEV_ATUAL) as QDE_ATUAL, (QDE_ANT1-QDE_DEV_ANT1) as QDE_ANT1, (QDE_ANT2-QDE_DEV_ANT2) as QDE_ANT2, (QDE_ANT3-QDE_DEV_ANT3) as QDE_ANT3, 
+
+                     (QDE_ANT4-QDE_DEV_ANT4) as QDE_ANT4, (QDE_ANT5-QDE_DEV_ANT5) as QDE_ANT5, (QDE_ANT6-QDE_DEV_ANT6) as QDE_ANT6, (QDE_ANT7-QDE_DEV_ANT7) as QDE_ANT7, 
+
+                     (QDE_ANT8-QDE_DEV_ANT8) as QDE_ANT8, (QDE_ANT9-QDE_DEV_ANT9) as QDE_ANT9, (QDE_ANT10-QDE_DEV_ANT10) as QDE_ANT10, (QDE_ANT11-QDE_DEV_ANT11) as QDE_ANT11, 
+
+                     round( ( ( (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 3) ,2) as Giro_Mes, 
+
+                     round( DECODE(Qde_Dias_FAT,0,0,  (((QDE_ATUAL-QDE_DEV_ATUAL) + (QDE_ANT1-QDE_DEV_ANT1) + (QDE_ANT2-QDE_DEV_ANT2) + (QDE_ANT3-QDE_DEV_ANT3)) / 77) ),2) as GiroDia, 
+
+                     CLASSE,PESOBRUTO, ESTOQUEMAX, QTDISP, qtpedida, qt_mes_est 
+
+             FROM 
+
+             ( 
+
+                      select pf.CODFILIAL, pf.CODPROD, pr.pesobruto, 
+
+                             sum( DECODE(Extract( MONTH FROM To_Date(fat.DATA)
+
+
+
+
+
+:PCOLUNAPR=\[1]
+
+:PCODCOMPR=\['㐳ECT --Dados do produto 
+
+        EST.CODFILIAL, (SELECT substr(max(a.label),0,30) FROM filiais a where a.codfil = EST.CODFILIAL) as Filial, 
+
+        PR.CODFAB, PR.CODPROD, PR.EMBALAGEM, PR.UNIDADE, NVL(PR.QTUNIT,0) QTUNIT, PR.UNIDADEMASTER, NVL(PR.QTUNIT]
+
+
+
+
+
+Elapsed time: 6.109
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:33
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'ALL_TABLES') ORDER BY 7
+
+
+
+
+
+:BAS=\['ALL_TABLES']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:33
+
+
+
+ select  table_name from all_tables where table_name = 'TAB_LOG_EXEC_ROTINA' 
+
+
+
+
+
+Elapsed time: 0.156
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:34
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'TAB_LOG_EXEC_ROTINA') ORDER BY 7
+
+
+
+
+
+:BAS=\['TAB_LOG_EXEC_ROTINA']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:34
+
+
+
+ SELECT NVL(max(codlog),0)+1 as prox_chave FROM tab_log_exec_rotina 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:34
+
+
+
+ INSERT INTO tab_log_exec_rotina (CODLOG,ROTINA,DTINICIO,DTFIM,DESCRICAO,USUARIO) VALUES ( 
+
+936423,9815,to_date('18/12/2026 13:43:14','DD/MM/RRRR HH24:MI:SS'),to_date('18/12/2026 13:43:33','DD/MM/RRRR HH24:MI:SS'),'Ult Processamento: 1-Compra / 1.1 - Pré-Compra - Condições: FORNEC = 234 - FILIAIS: ','1 - PCADMIN'
+
+ ) 
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:34
+
+
+
+ COMMIT 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:43
+
+
+
+ select e.empresa, f.codfil, f.label, e.descricao || ' - ' || f.descricao as UNIDADE, nvl(fw.UF,'MG') as UF, f.dblepcti  
+
+  from filiais f, empresa e, pcfilial fw 
+
+  where f.empresa = e.empresa 
+
+    and f.codfil  = fw.codigo (+) 
+
+    AND f.codfil IN ('7','12','24','25','27','34','35','1','28')
+
+ order by  f.ordem_processa 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:43
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'TAB_GER_DM_PRECOMPRA_FORNEC') ORDER BY 7
+
+
+
+
+
+:BAS=\['TAB_GER_DM_PRECOMPRA_FORNEC']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:43
+
+
+
+ select DM.codfilial, to_number(DM.codfornec) as codfornec, (select fornecedor from pcfornec where codfornec = DM.codfornec) as fornecedor, 
+
+        to_number(vl_receb_venc) as vl_receb_venc, to_number(vl_receb_aberto) as vl_receb_aberto, to_number(vlr_recebido) as vlr_recebido, to_number(vlr_aplicar) as vlr_aplicar, to_number(vlr_aplicado) as vlr_aplicado, 
+
+        to_number(VLVENDMES_SEM_CKT) as vlvendmes, to_number(VLVENDMES1_SEM_CKT) as vlvendmes1, to_number(VLVENDMES2_SEM_CKT) as vlvendmes2, to_number(VLVENDMES3_SEM_CKT) as vlvendmes3, 
+
+        to_number(PERCLB_ATUAL_SEM_CKT) as perclb_atual, to_number(PERCLB_ANT1_SEM_CKT) as perclb_ant1, to_number(PERCLB_ANT2_SEM_CKT) as perclb_ant2, to_number(PERCLB_ANT3_SEM_CKT) as perclb_ant3, 
+
+        CASE WHEN (sum(VLVENDMES_SEM_CKT) over (partition by '')) > 0 THEN 
+
+                  ((sum(VLVENDMES_SEM_CKT) over (partition by '')) -  (sum(cmv_atual) over (partition by ''))) / (sum(VLVENDMES_SEM_CKT) over (partition by '')) \*100 
+
+        ELSE 0 END as PercLB_Ger_Atual , 
+
+        CASE WHEN (sum(VLVENDMES1_SEM_CKT) over (partition by '')) > 0 THEN 
+
+                  ((sum(VLVENDMES1_SEM_CKT) over (partition by '')) -  (sum(cmv_ant1) over (partition by ''))) / (sum(VLVENDMES1_SEM_CKT) over (partition by '')) \*100 
+
+        ELSE 0 END as PercLB_Ger_Ant1 , 
+
+        CASE WHEN (sum(VLVENDMES2_SEM_CKT) over (partition by '')) > 0 THEN 
+
+                  ((sum(VLVENDMES2_SEM_CKT) over (partition by '')) -  (sum(cmv_ant2) over (partition by ''))) / (sum(VLVENDMES2_SEM_CKT) over (partition by '')) \*100 
+
+        ELSE 0 END as PercLB_Ger_Ant2 , 
+
+        CASE WHEN (sum(VLVENDMES3_SEM_CKT) over (partition by '')) > 0 THEN 
+
+                  ((sum(VLVENDMES3_SEM_CKT) over (partition by '')) -  (sum(cmv_ant3) over (partition by ''))) / (sum(VLVENDMES3_SEM_CKT) over (partition by '')) \*100 
+
+        ELSE 0 END as PercLB_Ger_Ant3, 
+
+        to_number(qtvendmes) as qtvendmes, to_number(qtvendmes1) as qtvendmes1, to_number(qtvendmes2) as qtvendmes2, to_number(qtvendmes3) as qtvendmes3, to_number(vlcustorep) as vlcustorep, to_number(vl_Pr_Venda) as vl_Pr_Venda, 
+
+         CASE WHEN (vlvendmes1+vlvendmes2+vlvendmes3) > 0 THEN (vlvendmes1+vlvendmes2+vlvendmes3)/3 ELSE 0 END as Fat_Med, 
+
+         CASE WHEN (vlvendmes1+vlvendmes2+vlvendmes3) > 0 THEN ((vlvendmes1+vlvendmes2+vlvendmes3)/90)\*FNC_PRAZO_PG_FORNEC(234) ELSE 0 END as Est_Max, 
+
+         CASE WHEN (vlvendmes1+vlvendmes2+vlvendmes3) > 0 THEN vl_Pr_Venda / ((vlvendmes1+vlvendmes2+vlvendmes3)/3) ELSE 0 END as Meses_Est, 
+
+         CASE WHEN (sum(vlvendmes1+vlvendmes2+vlvendmes3) over (partition by null)) > 0 THEN 
+
+            (sum(vl_Pr_Venda) over (partition by null)) / ((sum(vlvendmes1+vlvendmes2+vlvendmes3) over (partition by null))/3) 
+
+         ELSE 0 END as Meses_Est_Ger, 
+
+        to_number(cmv_atual) as cmv_atual, to_number(cmv_ant1) as cmv_ant1, to_number(cmv_ant2) as cmv_ant2, to_number(cmv_ant3) as cmv_ant3, 
+
+        to_number(peso_atual) as peso_atual, to_number(peso_ant1) as peso_ant1, to_number(peso_ant2) as peso_ant2, to_number(peso_ant3) as peso_ant3, 
+
+        to_number(agregado_atual) as agregado_atual, to_number(agregado_ant1) as agregado_ant1, to_number(agregado_ant2) as agregado_ant2, to_number(agregado_ant3) as agregado_ant3, 
+
+        CASE WHEN (sum(VLVENDMES) over (partition by '')) > 0 THEN 
+
+                  (sum(VLVENDMES) over (partition by '')) / (sum(PESO_ATUAL) over (partition by '')) 
+
+        ELSE 0 END as AGREGADO_Ger_ATUAL, 
+
+        CASE WHEN (sum(vlvendmes1) over (partition by '')) > 0 THEN 
+
+                  (sum(vlvendmes1) over (partition by '')) / (sum(peso_ant1) over (partition by '')) 
+
+        ELSE 0 END as AGREGADO_Ger_ANT1, 
+
+        CASE WHEN (sum(vlvendmes2) over (partition by '')) > 0 THEN 
+
+                  (sum(vlvendmes2) over (partition by '')) / (sum(peso_ant2) over (partition by '')) 
+
+        ELSE 0 END as AGREGADO_Ger_ANT2, 
+
+        CASE WHEN (sum(vlvendmes3) over (partition by '')) > 0 THEN 
+
+                  (sum(vlvendmes3) over (partition by '')) / (sum(peso_ant3) over (partition by '')) 
+
+        ELSE 0 END as AGREGADO_Ger_ANT3, 
+
+        to_number(DPK_ATUAL) as DPK_ATUAL, to_number(DPK_ANT1) as DPK_ANT1, to_number(DPK_ANT2) as DPK_ANT2, to_number(DPK_ANT3) as DPK_ANT3, 
+
+        Decode(vlvendmes,0,0, ((peso_atual\*DPK_ANT1)/vlvendmes)\*100 ) as PerCKT_Atual, 
+
+        Decode(vlvendmes1,0,0, ((peso_ant1\*DPK_ANT1)/vlvendmes1)\*100 ) as PerCKT_Ant1, 
+
+        Decode(vlvendmes2,0,0, ((peso_ant2\*DPK_ANT2)/vlvendmes2)\*100 ) as PerCKT_Ant2, 
+
+        Decode(vlvendmes3,0,0, ((peso_ant3\*DPK_ANT3)/vlvendmes3)\*100 ) as PerCKT_Ant3, 
+
+        CASE WHEN (sum(VLVENDMES) over (partition by null)) > 0 THEN 
+
+                  (( (sum(PESO_ATUAL) over (partition by null)) \* DPK_ATUAL)/(sum(VLVENDMES) over (partition by null)) )\*100 
+
+        ELSE 0 END as PerCKTTot_Atual, 
+
+        CASE WHEN (sum(vlvendmes1) over (partition by null)) > 0 THEN 
+
+                  (( (sum(peso_ant1) over (partition by null)) \* DPK_ANT1)/(sum(vlvendmes1) over (partition by null)) )\*100 
+
+        ELSE 0 END as PerCKTTot_Antl, 
+
+        CASE WHEN (sum(vlvendmes2) over (partition by null)) > 0 THEN 
+
+                  (( (sum(peso_ant2) over (partition by null)) \* DPK_ANT2)/(sum(vlvendmes2) over (partition by null)) )\*100 
+
+        ELSE 0 END as PerCKTTot_Ant2, 
+
+        CASE WHEN (sum(vlvendmes3) over (partition by null)) > 0 THEN 
+
+                  (( (sum(peso_ant3) over (partition by null)) \* DPK_ANT3)/(sum(vlvendmes3) over (partition by null)) )\*100 
+
+        ELSE 0 END as PerCKTTot_Ant3, to_number(peso_estoque) as peso_estoque  
+
+ from tab_ger_dm_precompra_fornec  DM 
+
+ WHERE DM.CODFILIAL in (7,27,12,25,24,34,35,1,28) 
+
+   and DM.CODFORNEC = 234 
+
+ order by TO_NUMBER(DM.codfilial) 
+
+
+
+
+
+:PCODFORNEC=\[234]
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:44
+
+
+
+ select e.empresa, f.codfil, f.label, e.descricao || ' - ' || f.descricao as UNIDADE, nvl(fw.UF,'MG') as UF, f.dblepcti  
+
+  from filiais f, empresa e, pcfilial fw 
+
+  where f.empresa = e.empresa 
+
+    and f.codfil  = fw.codigo (+) 
+
+    AND f.codfil IN ('7','12','24','25','27','34','35','1','28')
+
+ order by  f.ordem_processa 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:44
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCEST') ORDER BY 7
+
+
+
+
+
+:BAS=\['PCEST']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:44
+
+
+
+ select codfilial, tipoimposto, retencao_pis_cofins, vlcustorep, vlcustofin, vl_pr_venda, 
+
+          sum(vlcustorep) over (partition by null) as vlcustorep_total, 
+
+          sum(vlcustofin) over (partition by null) as vlcustoFIN_total, 
+
+          sum(vl_pr_venda) over (partition by null) as vl_Pr_Venda_total 
+
+ from ( 
+
+  SELECT EST.CODFILIAL, decode(trib.mensagem, 'ISENTO', 'ST', decode(trib.sittribut,'60','ST','10','ST','D/C')) as TipoImposto, 
+
+         DECODE(tab.CODTRIBPISCOFINS,1,'D/C','RETIDO') as Retencao_PIS_COFINS, 
+
+         round(  sum(NVL(est.qtestger, 0) \* NVL(est.custorep, 0)) ,2) as vlcustorep, 
+
+         round(  sum(NVL(est.qtestger, 0) \* NVL(est.custoFIN, 0)) ,2) as vlcustoFIN, 
+
+         round(  sum(NVL(est.qtestger, 0) \* NVL(tab.pvenda1, 0)) ,2) as vl_Pr_Venda 
+
+   FROM  PCEST EST, PCPRODUT PR, TAB_REG_PR_FILIAL RPF, pctabpr tab, pctribut trib 
+
+   WHERE PR.CODPROD     = EST.CODPROD 
+
+     AND EST.CODFILIAL  = RPF.codfilial 
+
+     AND rpf.numregiao  = tab.numregiao 
+
+     AND pr.codprod     = tab.codprod 
+
+     AND tab.CodSt      = trib.codst 
+
+     AND PR.CODFORNEC   = 234 
+
+     AND EST.CODFILIAL in (7,27,12,25,24,34,35,1,28) 
+
+     AND rpf.matricula  = 1
+
+   group by EST.CODFILIAL, decode(trib.mensagem, 'ISENTO', 'ST', decode(trib.sittribut,'60','ST','10','ST','D/C')), DECODE(tab.CODTRIBPISCOFINS,1,'D/C','RETIDO') 
+
+   order by to_number(EST.CODFILIAL), TipoImposto, Retencao_PIS_COFINS 
+
+ ) 
+
+
+
+
+
+:PCODFORNEC=\[234]
+
+
+
+
+
+Elapsed time: 0.063
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:44
+
+
+
+ select e.empresa, f.codfil, f.label, e.descricao || ' - ' || f.descricao as UNIDADE, nvl(fw.UF,'MG') as UF, f.dblepcti  
+
+  from filiais f, empresa e, pcfilial fw 
+
+  where f.empresa = e.empresa 
+
+    and f.codfil  = fw.codigo (+) 
+
+    AND f.codfil IN ('7','12','24','25','27','34','35','1','28')
+
+ order by  f.ordem_processa 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:44
+
+
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'TAB_GER_FATO_FAT') ORDER BY 7
+
+
+
+
+
+:BAS=\['TAB_GER_FATO_FAT']
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+         select CODFILIAL, TIPO_OP, CST_PISCOF, max(LBIdeal) as LBIdeal, 
+
+                --ATUAL 
+
+                sum( NVL(VLVENDA_ATUAL,0) ) VLFAT_atual, sum(VLCUSTOFIN_ATUAL) as VLCUSTOFIN_ATUAL, 
+
+                sum(nvl(VLVENDA_ATUAL,0)-nvl(VLCUSTOFIN_ATUAL,0)) as lb_atual, 
+
+                round( sum(nvl(VLVENDA_ATUAL,0)-nvl(VLCUSTOFIN_ATUAL,0)) /  nullif(sum(VLVENDA_ATUAL),0) \* 100 ,2) as pLB_Atual, 
+
+                sum(VlIcms_ATUAL) as VlIcms_ATUAL, round((sum(VlIcms_ATUAL)/nullif(sum(NVL(VLVENDA_ATUAL,0)),0)  )\*100,2) as pIcms_atual, 
+
+                round( sum( (NVL(VLVENDA_ATUAL,0) )\*(Aliq_ST/100) ) ,2) as ST_Atual, 
+
+                round( ( sum( (NVL(VLVENDA_ATUAL,0) )\*(Aliq_ST/100) ) / nullif(sum(NVL(VLVENDA_ATUAL,0) ),0) ) \* 100 ,2)  as pST_Atual, 
+
+                sum(VLPIS_ATUAL) as VLPIS_ATUAL, round((sum(VLPIS_ATUAL)/ nullif(sum(NVL(VLVENDA_ATUAL,0) ),0)  )\*100,2) as pPIS_atual, 
+
+                sum(VLCOFINS_ATUAL) as VLCOFINS_ATUAL, round((sum(VLCOFINS_ATUAL)/nullif(sum( NVL(VLVENDA_ATUAL,0) ),0) )\*100,2) as pCOFINS_atual, 
+
+                sum(VLPIS_ATUAL+VLCOFINS_ATUAL) as VLPIS_COF_ATUAL, round((sum(VLPIS_ATUAL+VLCOFINS_ATUAL)/ nullif(sum(NVL(VLVENDA_ATUAL,0) ),0)  )\*100,2) as pPIS_COF_atual, 
+
+                --ANT1 
+
+                sum( NVL(VLVENDA_ANT1,0) ) VLFAT_ant1, sum(VLCUSTOFIN_ANT1) as VLCUSTOFIN_ANT1, 
+
+                sum(nvl(VLVENDA_ANT1,0)-nvl(VLCUSTOFIN_ANT1,0)) as lb_ant1, 
+
+                round( sum(nvl(VLVENDA_ANT1,0)-nvl(VLCUSTOFIN_ANT1,0)) /  nullif(sum(VLVENDA_ANT1),0) \* 100 ,2) as pLB_Ant1, 
+
+                sum(VlIcms_ANT1)  as VlIcms_ANT1,  round((sum(VlIcms_ANT1) /nullif(sum(NVL(VLVENDA_ANT1,0) ),0)  )\*100,2) as pIcms_ant1, 
+
+                round( sum( (NVL(VLVENDA_ANT1,0) )\*(Aliq_ST/100) ) ,2) as ST_Ant1, 
+
+                round( ( sum( (NVL(VLVENDA_ANT1,0) )\*(Aliq_ST/100) ) / nullif(sum(NVL(VLVENDA_ANT1,0) ),0) ) \* 100 ,2)  as pST_Ant1, 
+
+                sum(VLPIS_ANT1) as VLPIS_ANT1,       round((sum(VLPIS_ANT1)/ nullif(sum(NVL(VLVENDA_ANT1,0) ),0)  )\*100,2) as pPIS_ANT1, 
+
+                sum(VLCOFINS_ANT1) as VLCOFINS_ANT1, round((sum(VLCOFINS_ANT1)/nullif(sum( NVL(VLVENDA_ANT1,0)  ),0) )\*100,2) as pCOFINS_ANT1, 
+
+                sum(VLPIS_ANT1+VLCOFINS_ANT1) as VLPIS_COF_ANT1, round((sum(VLPIS_ANT1+VLCOFINS_ANT1)/ nullif(sum(NVL(VLVENDA_ANT1,0) ),0)  )\*100,2) as pPIS_COF_ANT1, 
+
+                --ANT2 
+
+                sum( NVL(VLVENDA_ANT2,0)  ) VLFAT_ant2, sum(VLCUSTOFIN_ANT2) as VLCUSTOFIN_ANT2, 
+
+                sum(nvl(VLVENDA_ANT2,0)-nvl(VLCUSTOFIN_ANT2,0)) as lb_ant2, 
+
+                round( sum(nvl(VLVENDA_ANT2,0)-nvl(VLCUSTOFIN_ANT2,0)) /  nullif(sum(VLVENDA_ANT2),0) \* 100 ,2) as pLB_Ant2, 
+
+                sum(VlIcms_ANT2)  as VlIcms_ANT2,  round((sum(VlIcms_ANT2) /nullif(sum(NVL(VLVENDA_ANT2,0) ),0)  )\*100,2) as pIcms_ant2, 
+
+                round( sum( (NVL(VLVENDA_ANT2,0) )\*(Aliq_ST/100) ) ,2) as ST_Ant2, 
+
+                round( ( sum( (NVL(VLVENDA_ANT2,0) )\*(Aliq_ST/100) ) / nullif(sum(NVL(VLVENDA_ANT2,0) ),0) ) \* 100 ,2)  as pST_Ant2, 
+
+                sum(VLPIS_ANT2) as VLPIS_ANT2,       round((sum(VLPIS_ANT2)/ nullif(sum(NVL(VLVENDA_ANT2,0) ),0)  )\*100,2) as pPIS_ANT2, 
+
+                sum(VLCOFINS_ANT2) as VLCOFINS_ANT2, round((sum(VLCOFINS_ANT2)/nullif(sum( NVL(VLVENDA_ANT2,0)  ),0) )\*100,2) as pCOFINS_ANT2, 
+
+                sum(VLPIS_ANT2+VLCOFINS_ANT2) as VLPIS_COF_ANT2, round((sum(VLPIS_ANT2+VLCOFINS_ANT2)/ nullif(sum(NVL(VLVENDA_ANT2,0) ),0)  )\*100,2) as pPIS_COF_ANT2 
+
+         FROM ( 
+
+                       SELECT  nfs.CODFILIAL, nfs.codprod, nvl(tp.margem,12) as LBIdeal, nfs.CODFISCAL,  
+
+                              PF.CHAVENATURAL as TIPO_OP, nfs.CODSITTRIBPISCOFINS, DECODE(nfs.CODFISCAL, 5910, 'D/C', 6910, 'D/C', DECODE(nfs.CODSITTRIBPISCOFINS,1,'D/C','RETIDO') ) AS CST_PISCOF,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),12, vlvenda,0) as VLVENDA_ATUAL, 
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),11,  vlvenda,0) as VLVENDA_ANT1, 
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),10,  vlvenda,0) as VLVENDA_ANT2, 
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),12, vlcustofin,0) as VLCUSTOFIN_ATUAL,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),11,  vlcustofin,0) as VLCUSTOFIN_ANT1,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),10,  vlcustofin,0) as VLCUSTOFIN_ANT2,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),12, vlicms,0) as VlIcms_ATUAL,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),11,  vlicms,0) as VlIcms_ANT1,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),10,  vlicms,0) as VlIcms_ANT2,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),12, vlpis ,0) as VLPIS_ATUAL,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),11,  vlpis ,0) as VLPIS_ANT1,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),10,  vlpis ,0) as VLPIS_ANT2,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),12, vlcofins ,0) as VLCOFINS_ATUAL,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),11,  vlcofins ,0) as VLCOFINS_ANT1,
+
+                               DECODE(Extract( MONTH FROM To_Date(data)),10,  vlcofins ,0) as VLCOFINS_ANT2,
+
+                               decode(sittribut, 60, aliq_st,  DECODE(CODFISCAL , 5403, aliq_st, 5405, aliq_st, 0) )  as Aliq_ST
+
+                       from tab_ger_fato_fat nfs, pctabpr tp, pcprodfilial pf, pcusuari rca 
+
+                      WHERE nfs.numregiao = tp.numregiao 
+
+                        AND nfs.codprod = tp.codprod 
+
+                        and nfs.codfilial  = pf.codfilial 
+
+                        and nfs.codprod    = pf.codprod 
+
+                        and nfs.codrca     = rca.codusur 
+
+                        AND nfs.CODFILIAL in (7,27,12,25,24,34,35,1,28) 
+
+                        AND nfs.codfornec = 234 
+
+                        AND nfs.data BETWEEN TRUNC(ADD_MONTHS(SYSDATE,-2),'MM') and SYSDATE  
+
+                        AND nfs.CONDVENDA IN (1,3,5,6,8) 
+
+                        UNION ALL
+
+                      SELECT dev.codfilial, dev.codprod,  null as LBIdeal, dev.CODFISCAL,  
+
+                             PF.CHAVENATURAL as TIPO_OP, dev.CODSITTRIBPISCOFINS,  DECODE(dev.CODSITTRIBPISCOFINS,50,'D/C',decode(dev.CONDVENDA,5,'D/C','RETIDO')) AS CST_PISCOF,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),12,(dev.VLDEVOLUCAO \*-1),0) as VLVENDA_ATUAL,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),11, (dev.VLDEVOLUCAO \*-1),0) as VLVENDA_ANT1,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),10, (dev.VLDEVOLUCAO \*-1),0) as VLVENDA_ANT2,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),12,(dev.VLCMVDEVOL \*-1),0) as VLCUSTOFIN_ATUAL,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),11, (dev.VLCMVDEVOL \*-1),0) as VLCUSTOFIN_ANT1,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),10, (dev.VLCMVDEVOL \*-1),0) as VLCUSTOFIN_ANT2,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),12, dev.vlicms, 0) \*-1 as VlIcms_ATUAL,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),11,  dev.vlicms, 0) \*-1 as  VlIcms_ANT1,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),10,  dev.vlicms, 0) \*-1 as VlIcms_ANT2,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),12, dev.vlpis ,0) \*-1 as VLPIS_ATUAL,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),11,  dev.vlpis ,0) \*-1 as VLPIS_ANT1,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),10,  dev.vlpis ,0) \*-1 as VLPIS_ANT2,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),12, dev.vlcofins ,0) \*-1 as VLCOFINS_ATUAL,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),11,  dev.vlcofins ,0) \*-1 as VLCOFINS_ANT1,
+
+                             DECODE(Extract( MONTH FROM To_Date(data)),10,  dev.vlcofins ,0) \*-1 as VLCOFINS_ANT2,
+
+                             decode(dev.sittribut, 60, dev.aliq_st,  DECODE(dev.CODFISCAL , 1411, dev.aliq_st, 0) )  as Aliq_ST
+
+                        FROM tab_ger_fato_DEV dev, PcProdFilial PF 
+
+                       WHERE dev.CODFILIAL in (7,27,12,25,24,34,35,1,28) 
+
+                         AND dev.codfornec = 234 
+
+                         AND dev.codfilial = pf.codfilial   
+
+                         AND dev.codprod   = pf.codprod     
+
+                         AND dev.data BETWEEN TRUNC(ADD_MONTHS(SYSDATE,-2),'MM') and SYSDATE  
+
+              ) 
+
+         group by CODFILIAL, TIPO_OP, CST_PISCOF 
+
+         order by to_number(CODFILIAL), TIPO_OP, CST_PISCOF 
+
+
+
+
+
+:PCODFORNEC=\[234]
+
+
+
+
+
+Elapsed time: 0.406
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+ select  table_name from all_tables where table_name = 'TAB_LOG_EXEC_ROTINA' 
+
+
+
+
+
+Elapsed time: 0.032
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+ SELECT NVL(max(codlog),0)+1 as prox_chave FROM tab_log_exec_rotina 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+ INSERT INTO tab_log_exec_rotina (CODLOG,ROTINA,DTINICIO,DTFIM,DESCRICAO,USUARIO) VALUES ( 
+
+936424,9815,to_date('18/12/2026 13:43:43','DD/MM/RRRR HH24:MI:SS'),to_date('18/12/2026 13:43:44','DD/MM/RRRR HH24:MI:SS'),'Ult Processamento: 1-Compra / 1.1 - Pré-Compra - Impressão - ','1 - PCADMIN'
+
+ ) 
+
+
+
+
+
+Elapsed time: 0.047
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+ COMMIT 
+
+
+
+
+
+Elapsed time: 0.031
+
+
+
+\--------------------------------------------------------------------------------
+
+Timestamp: 18/12/2026 13:43:45
+
+
+
+select TO_CHAR(sysdate,'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAtual, SUBSTR(TO_CHAR(sysdate,'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAtualAbrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-1),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt1, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-1),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt1Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-2),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt2, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-2),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt2Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-3),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt3, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-3),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt3Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-4),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt4, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-4),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt4Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-5),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt5, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-5),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt5Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-6),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt6, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-6),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt6Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-7),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt7, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-7),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt7Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-8),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt8, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-8),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt8Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-9),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt9, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-9),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt9Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-10),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt10, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-10),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt10Abrev,
+
+       TO_CHAR(ADD_MONTHS(SYSDATE,-11),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE') as MesAnt11, SUBSTR(TO_CHAR(ADD_MONTHS(SYSDATE,-11),'MONTH', 'NLS_DATE_LANGUAGE=PORTUGUESE'),1,3) as MesAnt11Abrev
+
+from dual
+
+
+
+
+
+Elapsed time: 0.031
+
+
+

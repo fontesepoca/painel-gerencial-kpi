@@ -110,6 +110,7 @@ public sealed class SimuladorPrecoService
 
         IReadOnlyList<ExtraDaLinhaDto> extras = [];
         IReadOnlyList<FornecedorDoRelatorioDto> cabecalhos = [];
+        var resumos = new List<ResumoDoFornecedorDto>();
         if (linhas.Count > 0)
         {
             // O SQL da 9815 roda só para os produtos da grade (revisão final, 15/12/2026: antes, o
@@ -133,14 +134,44 @@ public sealed class SimuladorPrecoService
                 .Select(f => new FornecedorDoRelatorioDto(
                     (int)f.CodFornec, f.Fornecedor, f.Contato, f.TelRep, f.TelFab, f.PrazoPagamento))
                 .ToList();
+
+            // O resumo de cada fornecedor impresso (spec 2026-12-18): o fornecedor INTEIRO nas filiais
+            // da consulta, mesmo com a tela filtrada (R1).
+            foreach (var codFornec in dasLinhas)
+            {
+                var lido = await _repositorio.ObterResumoDoFornecedorAsync(codFornec, pares, cancellationToken);
+                resumos.Add(ParaDto(codFornec, lido));
+            }
         }
 
         return Result<RelatorioPreCompraDto>.Ok(new RelatorioPreCompraDto(
             linhas.Select(ParaDto).ToList(),
             pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
             extras,
-            cabecalhos));
+            cabecalhos,
+            resumos));
     }
+
+    private static ResumoDoFornecedorDto ParaDto(int codFornec, ResumoLido r) => new(
+        codFornec,
+        r.Faturamento.FirstOrDefault()?.Prazo,
+        r.Faturamento.Select(f => new FaturamentoDoResumoDto(
+            f.CodFilial.Trim(), f.VlRecebVenc, f.VlRecebAberto, f.VlCustoRep, f.VlPrVenda, f.MesesEst, f.MesesEstGer,
+            [
+                new(f.VlVendAtual, f.CmvAtual, f.PercLbAtual, f.PercLbGerAtual, f.PesoAtual, f.AgregadoAtual, f.AgregadoGerAtual, f.PercCktAtual),
+                new(f.VlVendAnt1, f.CmvAnt1, f.PercLbAnt1, f.PercLbGerAnt1, f.PesoAnt1, f.AgregadoAnt1, f.AgregadoGerAnt1, f.PercCktAnt1),
+                new(f.VlVendAnt2, f.CmvAnt2, f.PercLbAnt2, f.PercLbGerAnt2, f.PesoAnt2, f.AgregadoAnt2, f.AgregadoGerAnt2, f.PercCktAnt2),
+                new(f.VlVendAnt3, f.CmvAnt3, f.PercLbAnt3, f.PercLbGerAnt3, f.PesoAnt3, f.AgregadoAnt3, f.AgregadoGerAnt3, f.PercCktAnt3),
+            ])).ToList(),
+        r.Estoque.Select(e => new EstoqueDoResumoDto(e.CodFilial.Trim(), e.Icms, e.PisCofins, e.VlCustoRep, e.VlPrVenda)).ToList(),
+        r.Impostos.Select(i => new ImpostoDoResumoDto(
+            i.CodFilial.Trim(), i.TipoOp, i.CstPisCof, i.LbIdeal,
+            [
+                new(i.VlFatAtual, i.VlCustoFinAtual, i.PLbAtual, i.StAtual, i.PStAtual, i.VlPisCofAtual, i.PPisCofAtual),
+                new(i.VlFatAnt1, i.VlCustoFinAnt1, i.PLbAnt1, i.StAnt1, i.PStAnt1, i.VlPisCofAnt1, i.PPisCofAnt1),
+                new(i.VlFatAnt2, i.VlCustoFinAnt2, i.PLbAnt2, i.StAnt2, i.PStAnt2, i.VlPisCofAnt2, i.PPisCofAnt2),
+            ])).ToList(),
+        r.Giro.Select(g => new GiroDoResumoDto(g.CodFilial.Trim(), g.Disp, g.Venda3m)).ToList());
 
     private static ExtraDaLinhaDto ParaDto(ExtraDoRelatorio e) => new(
         e.CodFilial.Trim(), e.CodProd, e.PesoBruto, e.QtUnitCx, e.QtTotPal, e.AlturaPal, e.LastroPal,

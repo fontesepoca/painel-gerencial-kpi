@@ -5,6 +5,7 @@ import {
   sinalDoPreco,
   type LinhaDoRelatorio,
   type ProdutoDoRelatorio,
+  type TotalDoProduto,
 } from "@/lib/relatorioPreCompra";
 import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { coberturaNoRitmo, textoDaCobertura, textoDoRitmo } from "@/lib/coberturaDoEstoque";
@@ -271,8 +272,22 @@ export function BlocoDoProduto({
           {produto.linhas.map((l, i) => (
             <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} />
           ))}
+          <LinhasDoTotal t={t} rotulo="TOTAL" />
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * As duas linhas de total, no desenho das colunas do produto: o TOTAL de cada produto e, no fim do
+ * fornecedor, o TOTAL FORNECEDOR (spec 2026-12-18), que soma os produtos impressos.
+ */
+export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string }) {
+  return (
+    <>
           <tr className="rpc-total rpc-l1">
-            <td colSpan={6}>TOTAL</td>
+            <td colSpan={6}>{rotulo}</td>
             <td className="rpc-num">{qtd(t.qtVendMes)}</td>
             <td className="rpc-num">{qtd(t.qtVendMes1)}</td>
             <td className="rpc-num">{qtd(t.qtVendMes2)}</td>
@@ -297,8 +312,6 @@ export function BlocoDoProduto({
             <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif || null)}</td>
             <td colSpan={8} />
           </tr>
-        </tbody>
-      </table>
-    </div>
+    </>
   );
 }
