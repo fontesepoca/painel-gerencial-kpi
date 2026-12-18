@@ -211,7 +211,7 @@ export const CONTAS_DO_GABARITO: readonly ContaDoGabarito[] = [
   {
     // A coluna da grade (18/12/2026, spec 2026-12-18-simulador-custo-medio): o papel continua no C.Méd.F.
     nome: "Custo médio",
-    conta: "Na grade, a flag \"Custo médio\" escolhe: Custo Fin = o C.Méd.F do papel (o custo médio do estoque da filial); 3 últimas entradas = (qtd × custo de cada nota) somados ÷ qtd somada, das 3 últimas notas de compra da filial. O papel mostra sempre o C.Méd.F.",
+    conta: "Na grade, a flag \"Custo médio\" escolhe: Custo médio do estoque = o C.Méd.F do papel (o custo médio do estoque da filial); 3 últimas entradas = (qtd × custo de cada nota) somados ÷ qtd somada, das 3 últimas notas de compra da filial. O papel mostra sempre o C.Méd.F.",
     exemplo: "C.Méd.F 75,05; as 3 últimas notas a 81,05 cada: média 81,05.",
     porque: "O C.Méd.F mistura o estoque antigo com as compras novas e demora a mostrar um aumento; as 3 últimas entradas mostram o custo de compra de agora. Nenhuma conta (MC, preço) usa a coluna.",
   },

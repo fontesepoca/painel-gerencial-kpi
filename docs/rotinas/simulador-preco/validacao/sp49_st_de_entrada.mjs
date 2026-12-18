@@ -136,5 +136,11 @@ eq(percentualStEntrada({ percIva: 51.19, percAliqInt: 18, percAliqExt: 12 }), 15
   eq(linhaCalculada(p, { preco: "3,197064", precoNet: true }).vlIpi, 0.221036, "o mesmo NET do SQL: caminho do SQL");
 }
 
+// Gabriel, 18/12/2026: o título diz de onde vem o ST do custo, o da última entrada.
+{
+  const tabela = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/TabelaSimulador.tsx", import.meta.url), "utf8");
+  eq(/Custo de compra\s*<span[^>]*>com ST ult\. ent\.<\/span>/.test(tabela), true, "o título da coluna diz: Custo de compra com ST ult. ent.");
+}
+
 console.log(`${conferencias - falhas}/${conferencias} conferências${falhas ? ` — ${falhas} FALHA(S)` : " OK"}`);
 if (falhas) process.exit(1);

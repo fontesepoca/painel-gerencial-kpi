@@ -220,7 +220,7 @@ export function FiltrosSimulador({
       {/* A fonte do custo médio (spec 2026-12-18), logo depois do Fornecedor (Gabriel, 18/12/2026):
           muda a consulta e vale no próximo Consultar, como a filial — por isso fica com os campos
           da consulta, com o rótulo em cima e a mesma altura dos outros. */}
-      <Campo rotulo="Custo médio" className="w-full sm:w-[15rem]" dica={DICA_CUSTO_MEDIO}>
+      <Campo rotulo="Custo médio" className="w-full sm:w-[18.5rem]" dica={DICA_CUSTO_MEDIO}>
         {(id) => (
           <SelectComSeta
             id={id}

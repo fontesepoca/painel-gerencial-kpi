@@ -537,10 +537,10 @@ export function TabelaSimulador({
             <th
               className={cn(TH, "col-bloco text-center")}
               style={TH_FUNDO_COMPRA}
-              title="O custo que entra na conta do preço, com o ST de entrada. Sem edição, é o da última compra (VLULTPCOMPRA); com o NET digitado, é NET + ST entrada."
+              title="O custo que entra na conta do preço, com o ST da última entrada. Sem edição, é o da última compra (VLULTPCOMPRA); com o NET digitado, é NET + ST entrada."
             >
               Custo de compra
-              <span className="block font-normal normal-case tracking-normal">com ST</span>
+              <span className="block font-normal normal-case tracking-normal">com ST ult. ent.</span>
             </th>
             {/* O custo médio (spec 2026-12-18-simulador-custo-medio; Gabriel, 18/12/2026): só leitura, da
                 fonte da flag do formulário. O título diz a fonte; nenhuma conta da grade o usa. */}
@@ -549,7 +549,7 @@ export function TabelaSimulador({
               style={TH_FUNDO_COMPRA}
               title={
                 fonteDoCustoMedio === "WINTHOR"
-                  ? "Custo Fin: o CUSTOFIN do estoque da filial (PCEST), o custo médio que a 9815 usa. Troque a fonte em \"Custo médio\", no formulário, e consulte."
+                  ? "Custo médio do estoque: o CUSTOFIN do estoque da filial (PCEST), o custo médio que a 9815 usa. Troque a fonte em \"Custo médio\", no formulário, e consulte."
                   : "Média ponderada pela quantidade das 3 últimas entradas de compra da filial (custo financeiro de cada nota). Não existe na 9815. Troque a fonte em \"Custo médio\", no formulário, e consulte."
               }
             >
