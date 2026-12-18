@@ -15,8 +15,8 @@ import type { FonteDoCustoMedio, ProdutoSimulado } from "@/types/simulador-preco
 export type { FonteDoCustoMedio };
 
 export const FONTES_DO_CUSTO_MEDIO: ReadonlyArray<{ id: FonteDoCustoMedio; rotulo: string; titulo: string }> = [
-  // "Custo Fin", o nome da coluna do PCEST (Gabriel, 18/12/2026). O id continua WINTHOR: é o valor do appsettings.
-  { id: "WINTHOR", rotulo: "Custo Fin", titulo: "Custo Fin" },
+  // "Custo médio do estoque" (Gabriel, 18/12/2026; antes "Custo Fin"): o PCEST.CUSTOFIN. O id continua WINTHOR: é o valor do appsettings.
+  { id: "WINTHOR", rotulo: "Custo médio do estoque", titulo: "C. médio est." },
   { id: "TRES_ENTRADAS", rotulo: "Média das 3 últimas entradas", titulo: "C. médio 3 ent." },
 ];
 
@@ -38,7 +38,7 @@ export function dicaDoCustoMedio(l: LinhaDoCustoMedio, fonte: FonteDoCustoMedio)
   if (fonte === "WINTHOR") {
     return l.custoMedioWinthor === null
       ? "Sem estoque da filial no Winthor (PCEST): sem custo médio."
-      : "Custo Fin: o CUSTOFIN do estoque da filial (PCEST), o custo médio que a 9815 usa.";
+      : "Custo médio do estoque: o CUSTOFIN do estoque da filial (PCEST), o custo médio que a 9815 usa.";
   }
   const n = l.entradasCustoMedio;
   if (n <= 0) return "Sem entrada de compra nesta filial: sem média.";

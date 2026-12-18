@@ -377,7 +377,7 @@ médio do estoque, que anda a cada nota de entrada.
 
 **O simulador:** a grade tem a coluna "Custo médio" ao lado do custo de compra, e a flag "Custo médio" do
 formulário escolhe a fonte:
-- **Custo Fin**, o padrão das duas bases (`Bases.<base>.Regras.CustoMedioPadrao`): o mesmo
+- **Custo médio do estoque** (até 18/12/2026, "Custo Fin"), o padrão das duas bases (`Bases.<base>.Regras.CustoMedioPadrao`): o mesmo
   `CUSTOFIN` da 9815. Nenhuma divergência.
 - **Média das 3 últimas entradas**: a média ponderada pela quantidade do `PCMOV.CUSTOULTENTFIN` das 3
   últimas notas de compra da filial (`CODOPER = 'E'`, não canceladas). **Não existe na 9815.** O

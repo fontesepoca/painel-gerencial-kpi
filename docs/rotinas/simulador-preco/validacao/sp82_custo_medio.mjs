@@ -94,8 +94,8 @@ eq(cm.custoMedioDaLinha({ ...linha, custoMedioTresEntradas: null, entradasCustoM
   "sem entrada de compra: vazio");
 eq(cm.custoMedioDaLinha({ custoMedioWinthor: null, custoMedioTresEntradas: null, entradasCustoMedio: 0 }, "WINTHOR"), null,
   "produto novo (sem PCEST): vazio");
-eq(cm.tituloDoCustoMedio("WINTHOR"), "Custo Fin", "o título diz a fonte: Custo Fin (o PCEST.CUSTOFIN; Gabriel, 18/12/2026)");
-eq(cm.FONTES_DO_CUSTO_MEDIO.find((f) => f.id === "WINTHOR")?.rotulo, "Custo Fin", "a opção da flag se chama Custo Fin");
+eq(cm.tituloDoCustoMedio("WINTHOR"), "C. médio est.", "o título diz a fonte: C. médio est. (o PCEST.CUSTOFIN; Gabriel, 18/12/2026)");
+eq(cm.FONTES_DO_CUSTO_MEDIO.find((f) => f.id === "WINTHOR")?.rotulo, "Custo médio do estoque", "a opção da flag se chama Custo médio do estoque");
 ok(!/Winthor/.test(JSON.stringify(cm.FONTES_DO_CUSTO_MEDIO)), "nenhum nome da flag fala em Winthor");
 eq(cm.tituloDoCustoMedio("TRES_ENTRADAS"), "C. médio 3 ent.", "o título diz a fonte: 3 entradas");
 ok(/1 entrada\b/.test(cm.dicaDoCustoMedio({ ...linha, entradasCustoMedio: 1 }, "TRES_ENTRADAS")), "o hover diz quando foi 1 entrada");
