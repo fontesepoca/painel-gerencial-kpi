@@ -71,6 +71,18 @@ export function icmsSobreCbsVale(cenario: IdCenario, p: ParametrosDoCenario): bo
   return cenario !== "2026" && p.fatorIcmsSt > 0;
 }
 
+/**
+ * A flag "ICMS sobre a CBS (lei MG)" de cada cenário (Gabriel, 18/12/2026: uma coluna do quadro
+ * Parâmetros, depois do Fator ICMS/ST). Só na memória, "até segunda ordem": a tela abre com todas
+ * ligadas (a D2 da spec 2026-12-17 continua). Ausente = ligada.
+ */
+export type IcmsSobreCbsPorCenario = { [id in IdCenarioEditavel]?: boolean };
+
+/** A flag do cenário: ligada se o comprador não desligou; o 2026 nunca (a lei começa em 2027). */
+export function icmsSobreCbsDoCenario(id: IdCenario, porCenario: IcmsSobreCbsPorCenario): boolean {
+  return id !== "2026" && porCenario[id] !== false;
+}
+
 export type MudancasDoCenario = Partial<ParametrosDoCenario>;
 export type MudancasDosCenarios = {
   [id in IdCenarioEditavel]?: MudancasDoCenario;

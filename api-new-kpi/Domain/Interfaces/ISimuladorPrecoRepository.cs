@@ -28,6 +28,7 @@ public interface ISimuladorPrecoRepository
     /// <param name="busca">Código exato ou trecho da descrição. Nulo ou vazio = sem busca.</param>
     /// <param name="classes">Classes de venda. Nulo = sem filtro de classe.</param>
     /// <param name="codigos">Códigos de produto ("só simulados"). Nulo = sem esse filtro.</param>
+    /// <param name="tresEntradas">Verdadeiro = lê no PCMOV a média das 3 últimas entradas de compra (18/12/2026).</param>
     /// <returns>As linhas da página e os totais de produtos e de linhas que passaram nos filtros.</returns>
     Task<(IReadOnlyList<ProdutoSimulado> Itens, int TotalProdutos, int TotalLinhas)> ConsultarPaginaAsync(
         IReadOnlyList<FilialRegiao> pares,
@@ -39,6 +40,7 @@ public interface ISimuladorPrecoRepository
         string? busca,
         IReadOnlyList<string>? classes,
         IReadOnlyList<string>? codigos,
+        bool tresEntradas,
         CancellationToken cancellationToken = default);
 
     /// <summary>

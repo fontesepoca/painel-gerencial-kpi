@@ -7,6 +7,12 @@
  * (preço futuro com índice zero, CBS sem tributação).
  */
 
+/**
+ * A fonte do custo médio da grade (18/12/2026): o CUSTOFIN do Winthor (PCEST, o da 9815) ou a média
+ * das 3 últimas entradas de compra (PCMOV). Ver lib/custoMedio.ts.
+ */
+export type FonteDoCustoMedio = "WINTHOR" | "TRES_ENTRADAS";
+
 export interface FiltroSimulador {
   /**
    * Por padrão a região NÃO vai no pedido (25/11/2026): a API a tira do vínculo do comprador na
@@ -27,6 +33,8 @@ export interface FiltroSimulador {
    * regiao). Nula ou ausente = a do vínculo da filial. A API confere sempre. Só com UMA filial.
    */
   numRegiao?: number | null;
+  /** A fonte do custo médio (18/12/2026). Nula ou ausente = o padrão da base (appsettings). */
+  custoMedio?: FonteDoCustoMedio | null;
 }
 
 export interface ProdutoSimulado {
@@ -136,6 +144,8 @@ export interface ProdutoSimulado {
    */
   diasUteisPassados: number | null;
   diasUteisMes: number | null;
+  /** Dias úteis da filial do 1º dia de 3 meses atrás até hoje (18/12/2026): o denominador do GDia. */
+  diasUteisGiro: number | null;
   /**
    * Fora de linha (02/12/2026): "S" no cadastro (OBS2 = FL) ou na filial (PCPRODFILIAL), senão
    * "N". Nulo no produto novo.
@@ -143,6 +153,12 @@ export interface ProdutoSimulado {
   foraDeLinha: string | null;
   /** "CADASTRO", "FILIAL" ou "CADASTRO E FILIAL"; nulo em linha. */
   motivoForaDeLinha: string | null;
+  /** O CUSTOFIN do PCEST da filial — o custo médio da 9815 (18/12/2026). Nulo sem PCEST e no produto novo. */
+  custoMedioWinthor: number | null;
+  /** A média das 3 últimas entradas de compra (PCMOV). Nula sem entrada ou quando não pedida. */
+  custoMedioTresEntradas: number | null;
+  /** Quantas entradas entraram na média (0 a 3). */
+  entradasCustoMedio: number;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */
@@ -325,6 +341,8 @@ export interface ConsultaSimulador {
   /** As linhas (produto × filial) que passaram nos filtros, em todas as páginas. */
   totalLinhas: number;
   base: { id: string; rotulo: string } | null;
+  /** A fonte do custo médio que a consulta usou (18/12/2026): o título da coluna sai dela. */
+  custoMedio?: FonteDoCustoMedio | null;
 }
 
 /**

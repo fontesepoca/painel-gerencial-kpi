@@ -65,7 +65,7 @@ function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: str
         ))}
         <th>Res</th>
         <th>Disp</th>
-        <th>Cob.</th>
+        <th>Cobe</th>
         <th>PV</th>
         <th>Fut</th>
         <th>%IPI</th>
@@ -89,9 +89,9 @@ function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: str
         <th>C.Méd.F</th>
         <th>P.Pend</th>
         <th>Tr:</th>
-        <th>GMês</th>
+        <th>G. Mês</th>
         <th />
-        <th>Cob.R</th>
+        <th>Cobe.R</th>
         <th>Avar</th>
         <th>Venc</th>
         <th>MC</th>
@@ -130,15 +130,15 @@ const DIGITADO = "rpc-digitado";
 
 /**
  * As DUAS coberturas no papel (spec 2026-12-17-simulador-giro-e-cobertura; Gabriel, 17/12/2026): a
- * dos 3 meses fechados na Cob. (linha 1), a do ritmo do mês na linha 2 da coluna Res, no lugar do
- * Furo, que na 9815 dá sempre 0 ("6,5 m · 4,3 m" não cabia nos 9,8mm da Cob.). Cada uma com a sua
+ * dos 3 meses fechados na Cobe (linha 1), a do ritmo do mês na linha 2 da coluna Res, no lugar do
+ * Furo, que na 9815 dá sempre 0 ("6,5 m · 4,3 m" não cabia nos 9,8mm da Cobe). Cada uma com a sua
  * cor. O papel não tem hover: a explicação está no RELATORIO_PRE_COMPRA.md, seção 6.
  */
 function CelulaDaCobertura({ meses }: { meses: number | null }) {
   return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{textoDaCobertura(meses)}</td>;
 }
 
-/** A Cob.R: a cobertura no ritmo do mês. Produto novo (sem calendário nem venda): em branco. */
+/** A Cobe.R: a cobertura no ritmo do mês. Produto novo (sem calendário nem venda): em branco. */
 function CelulaDoRitmo({ texto, meses }: { texto: string; meses: number | null }) {
   return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{texto}</td>;
 }

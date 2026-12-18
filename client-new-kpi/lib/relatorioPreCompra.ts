@@ -87,7 +87,7 @@ export interface LinhaDoRelatorio {
   verba: { pct: number | null; valor: number | null };
   /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
   simulado: { futuro: number | null; final: number | null };
-  /** O GMês da 9815 — média dos 3 meses fechados, 2 casas — sobre as vendas da grade (data mart, 17/12/2026). */
+  /** O G. Mês da 9815 — média dos 3 meses fechados, 2 casas — sobre as vendas da grade (data mart, 17/12/2026). */
   giroMes: number;
   /** O ritmo do mês atual pelos dias úteis, ou o motivo de não haver (spec 2026-12-17-simulador-giro-e-cobertura). */
   ritmo: RitmoDoMes;
@@ -109,7 +109,7 @@ export interface TotalDoProduto {
   qtVencido: number;
   compraQde: number;
   compraBonif: number;
-  /** Σ Disp ÷ Σ GMês das filiais (cada uma uma vez); `Infinity` = s/giro; `null` = nada. */
+  /** Σ Disp ÷ Σ G. Mês das filiais (cada uma uma vez); `Infinity` = s/giro; `null` = nada. */
   cobertura: number | null;
   /** Σ Disp ÷ Σ Ritmo, só das filiais com ritmo; `null` quando nenhuma tem. */
   coberturaRitmo: number | null;

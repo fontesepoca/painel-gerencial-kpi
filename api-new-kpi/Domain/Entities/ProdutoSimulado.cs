@@ -150,6 +150,26 @@ public class ProdutoSimulado
     /// <summary>Dias úteis da filial no mês atual inteiro (<c>PCDIASUTEIS</c>). 0 sem calendário.</summary>
     public int DiasUteisMes { get; init; }
 
+    /// <summary>
+    /// Dias úteis da filial do 1º dia de 3 meses atrás até HOJE, inclusive (<c>PCDIASUTEIS</c>): o
+    /// denominador do giro diário, como o <c>GiroDia</c> da 9815 (18/12/2026). 0 sem calendário.
+    /// </summary>
+    public int DiasUteisGiro { get; init; }
+
+    // O custo médio (spec 2026-12-18-simulador-custo-medio; Gabriel, 18/12/2026): as duas fontes da flag.
+
+    /// <summary>O <c>PCEST.CUSTOFIN</c> da filial — o custo médio da 9815. Nulo sem linha na <c>PCEST</c>.</summary>
+    public decimal? CustoMedioWinthor { get; init; }
+
+    /// <summary>
+    /// A média ponderada pela quantidade do <c>PCMOV.CUSTOULTENTFIN</c> das 3 últimas entradas de compra
+    /// da filial. Nula sem entrada, ou quando a consulta não pediu as 3 entradas.
+    /// </summary>
+    public decimal? CustoMedioTresEntradas { get; init; }
+
+    /// <summary>Quantas entradas entraram na média (0 a 3). 0 quando a consulta não pediu as 3 entradas.</summary>
+    public int EntradasCustoMedio { get; init; }
+
     /// <summary>'S' se está fora de linha no cadastro (OBS2 = 'FL') ou na filial (PCPRODFILIAL); senão 'N' (02/12/2026).</summary>
     public string? ForaLinha { get; init; }
 

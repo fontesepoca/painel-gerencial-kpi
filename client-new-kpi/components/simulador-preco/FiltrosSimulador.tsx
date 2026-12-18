@@ -6,6 +6,7 @@ import { SelecaoDeFornecedores } from "@/components/dre-gerencial/SelecaoDeForne
 import { SeletorFiliais } from "@/components/ui/SeletorFiliais";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { CENARIOS, type IdCenario } from "@/lib/cenariosReforma";
+import { FONTES_DO_CUSTO_MEDIO, type FonteDoCustoMedio } from "@/lib/custoMedio";
 import {
   motivoParaNaoConsultar,
   regiaoNasOpcoes,
@@ -48,11 +49,9 @@ import type { Fornecedor } from "@/types/dre-gerencial";
 /** Foco de teclado visível nos botões — o mesmo anel da barra de ações. */
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]";
 
-/** As dicas da flag "ICMS sobre a CBS (lei MG)", palavra por palavra (spec 2026-12-17). */
-const DICA_ICMS_SOBRE_CBS =
-  "Lei MG a partir de 2027: a CBS entra na base do ICMS e do ST. Desmarque para calcular sem o ICMS sobre a CBS (como se o PLP 16/2025 fosse aprovado).";
-const DICA_ICMS_SOBRE_CBS_NAO_VALE =
-  "Não vale neste cenário: a lei MG começa em 2027, e sem ICMS no cenário não há ICMS sobre a CBS.";
+/** A dica da flag do custo médio (spec 2026-12-18-simulador-custo-medio). */
+const DICA_CUSTO_MEDIO =
+  "De onde vem a coluna Custo médio da grade: o CUSTOFIN do Winthor (o da 9815) ou a média ponderada das 3 últimas entradas de compra da filial. Vale no próximo Consultar; nenhuma conta muda.";
 
 /** `whitespace-nowrap`: o rótulo nunca quebra palavras (Gabriel, 30/11/2026). */
 export const ROTULO =
@@ -70,6 +69,8 @@ export interface EstadoDosFiltros {
   fornecedores: Fornecedor[];
   /** A região escolhida (30/11/2026). Nula = a do vínculo da filial. Só com UMA filial marcada. */
   numRegiao: number | null;
+  /** A fonte do custo médio (18/12/2026). Nula = o padrão da base; vale no próximo Consultar. */
+  custoMedio: FonteDoCustoMedio | null;
 }
 
 // O motivo do Consultar desligado mora em lib/filtroSimulador.ts (testado na sp28).
@@ -85,9 +86,8 @@ export function FiltrosSimulador({
   onConsultar,
   cenario,
   onEscolherCenario,
-  icmsSobreCbs,
-  icmsSobreCbsVale,
-  onIcmsSobreCbs,
+  icmsSobreCbsLigada,
+  custoMedioNaTela,
   onParametros,
   onNovoProduto,
   fornecedorTravado,
@@ -106,11 +106,13 @@ export function FiltrosSimulador({
   /** O cenário da Reforma (D10). Trocar não chama a rede: a grade recalcula na hora. */
   cenario: IdCenario;
   onEscolherCenario: (id: IdCenario) => void;
-  /** A flag "ICMS sobre a CBS (lei MG)" (spec 2026-12-17): marcada = a lei. */
-  icmsSobreCbs: boolean;
-  /** A flag vale no cenário escolhido? Senão a caixinha fica desabilitada (2026 e sem ICMS). */
-  icmsSobreCbsVale: boolean;
-  onIcmsSobreCbs: (ligada: boolean) => void;
+  /**
+   * A lei "ICMS sobre a CBS (lei MG)" está valendo na conta (marcada E vale no cenário)? A flag mora
+   * no quadro Parâmetros desde 18/12/2026 (Gabriel); o botão avisa "ICMS MG" para ela não sumir da vista.
+   */
+  icmsSobreCbsLigada: boolean;
+  /** A fonte que o seletor mostra enquanto o comprador não escolhe: a da última consulta, ou o Winthor. */
+  custoMedioNaTela: FonteDoCustoMedio;
   /** Abre o quadro "Parâmetros" dos cenários. */
   onParametros: () => void;
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
@@ -215,6 +217,25 @@ export function FiltrosSimulador({
         }
       </Campo>
 
+      {/* A fonte do custo médio (spec 2026-12-18), logo depois do Fornecedor (Gabriel, 18/12/2026):
+          muda a consulta e vale no próximo Consultar, como a filial — por isso fica com os campos
+          da consulta, com o rótulo em cima e a mesma altura dos outros. */}
+      <Campo rotulo="Custo médio" className="w-full sm:w-[15rem]" dica={DICA_CUSTO_MEDIO}>
+        {(id) => (
+          <SelectComSeta
+            id={id}
+            value={filtros.custoMedio ?? custoMedioNaTela}
+            onChange={(e) => onMudar({ ...filtros, custoMedio: e.target.value as FonteDoCustoMedio })}
+          >
+            {FONTES_DO_CUSTO_MEDIO.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.rotulo}
+              </option>
+            ))}
+          </SelectComSeta>
+        )}
+      </Campo>
+
       {/* O cenário da Reforma (D10), com a cara do "Tipo de análise" do DRE. O selo CURTO vai no
           rótulo — sempre visível e sem alargar o campo (D17); o texto inteiro fica nesta mesma
           linha, entre as ações, só com preços na tela (Gabriel, 30/11/2026). */}
@@ -251,24 +272,16 @@ export function FiltrosSimulador({
             >
               <IconeEngrenagem className="size-4" />
               Parâmetros
+              {/* A lei MG ligada (18/12/2026): a flag está no quadro, mas o estado fica à vista. */}
+              {icmsSobreCbsLigada && (
+                <span
+                  title="ICMS sobre a CBS (lei MG) ligado — altere no quadro Parâmetros"
+                  className="rounded-[var(--radius-sm)] bg-[var(--primary-dim)] px-1.5 text-[length:var(--fs-rotulo)] font-semibold text-[var(--primary)]"
+                >
+                  ICMS MG
+                </span>
+              )}
             </button>
-        {/* A flag da lei (spec 2026-12-17), logo abaixo do seletor do cenário, na mesma coluna. */}
-        <label
-          title={icmsSobreCbsVale ? DICA_ICMS_SOBRE_CBS : DICA_ICMS_SOBRE_CBS_NAO_VALE}
-          className={cn(
-            "flex items-center gap-2 text-[length:var(--fs-sm)] whitespace-nowrap",
-            icmsSobreCbsVale ? "cursor-pointer text-[var(--text-secondary)]" : "cursor-not-allowed text-[var(--text-muted)]",
-          )}
-        >
-          <input
-            type="checkbox"
-            checked={icmsSobreCbs}
-            disabled={!icmsSobreCbsVale}
-            onChange={(e) => onIcmsSobreCbs(e.target.checked)}
-            className="size-4 accent-[var(--primary)]"
-          />
-          ICMS sobre a CBS (lei MG)
-        </label>
       </div>
 
       </div>

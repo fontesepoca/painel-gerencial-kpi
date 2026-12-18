@@ -5,7 +5,7 @@
  * - A venda dos meses vem do data mart da 9815: líquida e pela data da nota. `qtVendMes1..3` são os
  *   três meses fechados, e `qtVendMes` é o mês atual até ontem.
  * - O disponível vem do PCEST: gerencial − reservado − bloqueado (D4).
- * - **A) Cobertura:** Disp ÷ GMês, com GMês = média dos 3 meses fechados. É a medida estável.
+ * - **A) Cobertura:** Disp ÷ G. Mês, com G. Mês = média dos 3 meses fechados. É a medida estável.
  * - **B) Cobertura no ritmo:** Disp ÷ Ritmo, com Ritmo = venda até ontem ÷ dias úteis passados ×
  *   dias úteis do mês (PCDIASUTEIS). Mostra o "agora". Só a partir do 5º dia útil (D5).
  * - **TOTAL:** soma antes de dividir, nunca a média das coberturas.
@@ -25,16 +25,53 @@ const duasCasas = (v: number): number => Math.round(v * 100) / 100;
 
 const INTEIRO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const ATE_DUAS = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+const DUAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const UMA = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const qtd = (v: number) => (Number.isInteger(v) ? INTEIRO.format(v) : ATE_DUAS.format(v));
 
-/** GMês: a média da venda líquida dos 3 meses fechados, em duas casas. Nulo conta 0. */
+/** G. Mês: a média da venda líquida dos 3 meses fechados, em duas casas. Nulo conta 0. */
 export function giroDoMes(m1: number | null | undefined, m2: number | null | undefined, m3: number | null | undefined): number {
   return duasCasas((nvl0(m1) + nvl0(m2) + nvl0(m3)) / 3);
 }
 
+/** As vendas e os dias úteis do giro diário de uma linha. */
+export interface EntradaDoGiroDiario {
+  /** O mês atual até ontem. */
+  m0: number | null | undefined;
+  m1: number | null | undefined;
+  m2: number | null | undefined;
+  m3: number | null | undefined;
+  /** Dias úteis da filial do 1º dia de 3 meses atrás até hoje (PCDIASUTEIS). */
+  dias: number | null | undefined;
+}
+
+/** O ROUND(x, 2) do Oracle: metade para longe do zero, também no negativo. */
+const roundOracle2 = (v: number): number => Math.sign(v) * Math.round(Math.abs(v) * 100) / 100;
+
 /**
- * A) Quantos meses o disponível dura no giro (Disp ÷ GMês). Com estoque e sem giro, `Infinity`
+ * G. dia: o giro médio diário, a conta do `GiroDia` da 9815 (spec 2026-12-18-simulador-giro-diario):
+ * (mês atual + os 3 meses fechados) ÷ dias úteis do período, em duas casas. Sem dia útil, 0.
+ */
+export function giroDiario(e: EntradaDoGiroDiario): number {
+  const dias = nvl0(e.dias);
+  if (dias <= 0) return 0;
+  return roundOracle2((nvl0(e.m0) + nvl0(e.m1) + nvl0(e.m2) + nvl0(e.m3)) / dias);
+}
+
+/** O hover do G. dia com a conta da linha. */
+export function dicaDoGiroDiario(e: EntradaDoGiroDiario): string {
+  const dias = nvl0(e.dias);
+  if (dias <= 0) return "Filial sem dias úteis cadastrados no período (PCDIASUTEIS): G. dia 0, como na 9815.";
+  const partes = [e.m3, e.m2, e.m1, e.m0].map(nvl0);
+  const soma = partes.reduce((s, v) => s + v, 0);
+  return (
+    `${partes.map(qtd).join(" + ")} = ${qtd(soma)} vendidos em ${INTEIRO.format(dias)} dias úteis = ` +
+    `${DUAS.format(giroDiario(e))} por dia (3 meses fechados + este mês até ontem; dias úteis até hoje, como a 9815).`
+  );
+}
+
+/**
+ * A) Quantos meses o disponível dura no giro (Disp ÷ G. Mês). Com estoque e sem giro, `Infinity`
  * ("s/giro", parado). Sem estoque e sem giro, ou sem o disponível, `null`. Disponível negativo conta 0.
  */
 export function coberturaEmMeses(disponivel: number | null | undefined, giroMes: number | null | undefined): number | null {
@@ -81,7 +118,7 @@ export function coberturaNoRitmo(disponivel: number | null | undefined, ritmo: R
   return Math.max(0, disponivel) / ritmo.porMes;
 }
 
-/** TOTAL da cobertura A: Σ Disp ÷ Σ GMês das filiais (cada filial UMA vez). */
+/** TOTAL da cobertura A: Σ Disp ÷ Σ G. Mês das filiais (cada filial UMA vez). */
 export function coberturaDoTotal(filiais: ReadonlyArray<{ disp: number; giro: number }>): number | null {
   if (filiais.length === 0) return null;
   const disp = filiais.reduce((s, f) => s + Math.max(0, nvl0(f.disp)), 0);
@@ -116,7 +153,7 @@ export function textoDoRitmo(ritmo: RitmoDoMes, meses: number | null, onde: "gra
 }
 
 /**
- * O hover da Cob. com a conta da linha. `m1` é o mês passado e `m3` o mais antigo. `rotulos` vem do
+ * O hover da Cobe com a conta da linha. `m1` é o mês passado e `m3` o mais antigo. `rotulos` vem do
  * mais antigo ao mais novo, como os títulos da grade: [m3, m2, m1].
  */
 export function dicaDaCobertura(a: {
@@ -138,7 +175,7 @@ export function dicaDaCobertura(a: {
   );
 }
 
-/** O hover da Cob. ritmo com a conta da linha, ou o motivo de não haver número. */
+/** O hover da Cobe ritmo com a conta da linha, ou o motivo de não haver número. */
 export function dicaDoRitmo(a: { disp: number | null | undefined; ritmo: RitmoDoMes }): string {
   const r = a.ritmo;
   if (r.tipo === "semCalendario") return "Filial sem calendário de dias úteis neste mês (PCDIASUTEIS): sem ritmo para projetar.";
@@ -159,8 +196,10 @@ export function dicaDoRitmo(a: { disp: number | null | undefined; ritmo: RitmoDo
  */
 export const TEXTO_DO_MES =
   "Venda líquida da filial no mês (venda − devolução), pela data da nota. O mês atual vai até ontem.";
+export const TEXTO_DO_GDIA =
+  "Giro médio diário, a conta da 9815: a venda líquida dos 3 meses fechados e deste mês até ontem ÷ os dias úteis da filial no período, até hoje.";
 export const TEXTO_DO_GMES = "Giro do mês: média da venda líquida dos 3 meses fechados (sem o mês atual).";
 export const TEXTO_DA_COBERTURA =
-  "Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ GMês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado.";
+  "Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ G. Mês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado.";
 export const TEXTO_DA_COBERTURA_NO_RITMO =
   "Cobertura no ritmo deste mês: a venda do mês até ontem projetada pelos dias úteis da filial. Disponível ÷ ritmo. Aparece a partir do 5º dia útil.";

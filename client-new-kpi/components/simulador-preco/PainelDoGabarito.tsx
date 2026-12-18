@@ -98,7 +98,7 @@ export function PainelDoGabarito({ onFechar }: { onFechar: () => void }) {
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar campo… (ex.: Cob.)"
+            placeholder="Buscar campo… (ex.: Cobe)"
             aria-label="Buscar campo do relatório"
             className={cn(
               FOCO,
@@ -131,7 +131,7 @@ export function PainelDoGabarito({ onFechar }: { onFechar: () => void }) {
           {buscando ? (
             achados.length === 0 ? (
               <p className="py-6 text-center text-[var(--text-secondary)]">
-                Nenhum campo com &quot;{busca.trim()}&quot;. Tente a sigla como sai no papel, por exemplo Cob.
+                Nenhum campo com &quot;{busca.trim()}&quot;. Tente a sigla como sai no papel, por exemplo Cobe
               </p>
             ) : (
               <TabelaDeCampos campos={achados} comAba />

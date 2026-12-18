@@ -83,7 +83,7 @@ if (rel) {
   eq(semAjuste.verba, { pct: null, valor: null }, "sem ajuste: verba em branco");
   const daGrade = linhaCalculada(p, undefined);
   eq(semAjuste.simulado, { futuro: daGrade.prFuturo, final: daGrade.prFinal }, "sem ajuste: simulado = o da grade");
-  eq(semAjuste.giroMes, 34, "GMês = média dos 3 meses anteriores, 2 casas (30+34+38)/3");
+  eq(semAjuste.giroMes, 34, "G. Mês = média dos 3 meses anteriores, 2 casas (30+34+38)/3");
   ok(semAjuste.extra?.pesoBruto === 1.673, "a linha leva os campos da 9815");
 
   // Com ajuste: o NET digitado, as quantidades e a verba efetivas (já divididas pela família).
@@ -130,7 +130,7 @@ if (rel) {
       diasUteisPassados: 12, diasUteisMes: 21 }),
     undefined, undefined, ctx(), extra(),
   );
-  eq(real.giroMes, 1752, "papel: GMês do 65118/7 = 1.752 (data mart)");
+  eq(real.giroMes, 1752, "papel: G. Mês do 65118/7 = 1.752 (data mart)");
   eq(real.ritmo.tipo, "ritmo", "papel: com 12 de 21 dias úteis, a linha tem ritmo");
   eq(Math.round(real.ritmo.porMes), 2667, "papel: Ritmo = 2.667, igual ao banco (sp75)");
   const cedo = linhaDoRelatorio(produto({ diasUteisPassados: 3, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
@@ -139,8 +139,8 @@ if (rel) {
   const r7b = linhaDoRelatorio(produto({ ocorrencia: 2, diasUteisPassados: 12, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
   const r7 = linhaDoRelatorio(produto({ diasUteisPassados: 12, diasUteisMes: 21 }), undefined, undefined, ctx(), extra());
   const tr = totalDoProduto([r7, r7b, r27]);
-  // Cada filial: Disp 100, GMês 34, ritmo 5 ÷ 12 × 21 = 8,75. A #2 da filial 7 não conta de novo.
-  ok(Math.abs(tr.cobertura - 200 / 68) < 1e-9, "TOTAL: Cob = Σ Disp ÷ Σ GMês, a #2 uma vez", String(tr.cobertura));
+  // Cada filial: Disp 100, G. Mês 34, ritmo 5 ÷ 12 × 21 = 8,75. A #2 da filial 7 não conta de novo.
+  ok(Math.abs(tr.cobertura - 200 / 68) < 1e-9, "TOTAL: Cob = Σ Disp ÷ Σ G. Mês, a #2 uma vez", String(tr.cobertura));
   ok(Math.abs(tr.coberturaRitmo - 200 / 17.5) < 1e-9, "TOTAL: Cob ritmo = Σ Disp ÷ Σ Ritmo, a #2 uma vez", String(tr.coberturaRitmo));
   eq(totalDoProduto([cedo]).coberturaRitmo, null, "TOTAL sem filial com ritmo: sem Cob ritmo");
 
@@ -405,7 +405,7 @@ if (rel) {
   const { coberturaEmMeses, sinalDaCobertura, sinalDoPreco, sinalDaDiferenca, COBERTURA_MINIMA, COBERTURA_MAXIMA } = r;
   if (typeof coberturaEmMeses === "function") {
     eq([COBERTURA_MINIMA, COBERTURA_MAXIMA], [1, 3], "limites fixos: 1 e 3 meses");
-    eq(coberturaEmMeses(360, 60), 6, "Disp 360 ÷ GMês 60 = 6 meses");
+    eq(coberturaEmMeses(360, 60), 6, "Disp 360 ÷ G. Mês 60 = 6 meses");
     eq(coberturaEmMeses(0, 60), 0, "sem estoque e com giro: 0 mês");
     eq(coberturaEmMeses(188, 0), Infinity, "com estoque e sem giro: parado");
     eq(coberturaEmMeses(0, 0), null, "sem estoque e sem giro: nada a dizer");
@@ -424,10 +424,10 @@ if (rel) {
   for (const classe of ["rpc-falta", "rpc-parado", "rpc-desce", "rpc-sobe", "rpc-barateia", "rpc-encarece", "rpc-digitado"]) {
     ok(css.includes(`.${classe}`) && bloco.includes(classe.replace("rpc-", "")), `a cor ${classe} existe e é usada`);
   }
-  ok(bloco.includes(">Cob.<"), "a coluna Estoque ganha o rótulo Cob.");
-  // As duas coberturas (Gabriel, 17/12/2026): a dos 3 meses na Cob. (linha 1); a do ritmo na linha 2
-  // da coluna Res, no lugar do Furo (sempre 0 na 9815). "6,5 m · 4,3 m" não cabia nos 9,8mm da Cob.
-  ok(!bloco.includes(">Furo<") && bloco.includes(">Cob.R<"), "a linha 2 da coluna Res troca Furo por Cob.R");
+  ok(bloco.includes(">Cobe<"), "a coluna Estoque ganha o rótulo Cobe");
+  // As duas coberturas (Gabriel, 17/12/2026): a dos 3 meses na Cobe (linha 1); a do ritmo na linha 2
+  // da coluna Res, no lugar do Furo (sempre 0 na 9815). "6,5 m · 4,3 m" não cabia nos 9,8mm da Cobe
+  ok(!bloco.includes(">Furo<") && bloco.includes(">Cobe.R<"), "a linha 2 da coluna Res troca Furo por Cobe.R");
   ok(!/qtFuro/.test(bloco), "o Furo não sai mais no papel");
   ok(!bloco.includes('{" · "}'), "nenhuma célula junta duas contas com ' · '");
   ok(/textoDoRitmo\(l\.ritmo, noRitmo, "papel"\)/.test(bloco), "a linha mostra a cobertura no ritmo com o texto curto do papel");
@@ -437,7 +437,7 @@ if (rel) {
     const l2 = (bloco.match(/<tr className="rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
     const celulas = l2.match(/<td\b|<CelulaDoRitmo\b/g) ?? [];
     // A Fil ocupa as duas linhas (rowSpan 2, Gabriel 18/12/2026): a linha 2 começa no %CKT, uma célula a menos.
-    ok(celulas[9] === "<CelulaDoRitmo", "na linha 2 da filial, a Cob.R é a 10ª célula (a coluna Res; a Fil vem da linha 1)", String(celulas[9]));
+    ok(celulas[9] === "<CelulaDoRitmo", "na linha 2 da filial, a Cobe.R é a 10ª célula (a coluna Res; a Fil vem da linha 1)", String(celulas[9]));
     const l1 = (bloco.match(/<tr className="rpc-l1">[\s\S]*?<\/tr>/) ?? [""])[0];
     ok(/^<tr className="rpc-l1">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<td rowSpan=\{2\} className="rpc-fil">/.test(l1), "a Fil é a 1ª célula da linha 1 e ocupa as duas linhas");
     ok(/<small>#\{/.test(l1), "o '#2' vai embaixo do número, menor");

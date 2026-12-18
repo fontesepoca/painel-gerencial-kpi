@@ -28,6 +28,20 @@ public sealed class SimuladorPrecoService
 
         var (pares, fornecedores, busca, classes, codigos, semResultado) = validado.Valor!;
 
+        // A fonte do custo médio (18/12/2026). Nula só se ninguém resolveu o padrão: vale o Winthor.
+        bool tresEntradas;
+        switch (filtro.CustoMedio)
+        {
+            case null or "WINTHOR":
+                tresEntradas = false;
+                break;
+            case "TRES_ENTRADAS":
+                tresEntradas = true;
+                break;
+            default:
+                return Result<ConsultaSimuladorDto>.Invalido("Custo médio inválido: use WINTHOR ou TRES_ENTRADAS.");
+        }
+
         IReadOnlyList<ProdutoSimulado> linhas = [];
         var totalProdutos = 0;
         var totalLinhas = 0;
@@ -35,7 +49,7 @@ public sealed class SimuladorPrecoService
         {
             (linhas, totalProdutos, totalLinhas) = await _repositorio.ConsultarPaginaAsync(
                 pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
-                filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
+                filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas, cancellationToken);
         }
 
         // Página vazia é resposta, nunca nulo: o front distingue "nenhum produto" de erro.
@@ -77,7 +91,8 @@ public sealed class SimuladorPrecoService
             {
                 var (itens, totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
                     pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
-                    pagina, TamanhoDaPagina, busca, classes, codigos, cancellationToken);
+                    // O papel não lê o PCMOV: o C.Méd.F dele é o CUSTOFIN, com ou sem a flag (18/12/2026).
+                    pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas: false, cancellationToken);
 
                 if (totalProdutos > LimiteDoRelatorio)
                 {
@@ -562,6 +577,7 @@ public sealed class SimuladorPrecoService
         p.SimplesNacional, p.CodFornecPrinc,
         p.QtEstGer, p.QtReserv, p.QtBloqueada, p.EstoqueDisponivel,
         p.QtVendMes, p.QtVendMes1, p.QtVendMes2, p.QtVendMes3,
-        p.DiasUteisPassados, p.DiasUteisMes,
-        p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim());
+        p.DiasUteisPassados, p.DiasUteisMes, p.DiasUteisGiro,
+        p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim(),
+        p.CustoMedioWinthor, p.CustoMedioTresEntradas, p.EntradasCustoMedio);
 }

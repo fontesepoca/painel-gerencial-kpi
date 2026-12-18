@@ -5,7 +5,7 @@
  * filial). Teste: sp33.
  */
 
-import { coberturaDoTotal, coberturaNoRitmoDoTotal, giroDoMes, ritmoDoMes } from "@/lib/coberturaDoEstoque";
+import { coberturaDoTotal, coberturaNoRitmoDoTotal, giroDiario, giroDoMes, ritmoDoMes } from "@/lib/coberturaDoEstoque";
 
 /** Os campos que somam, na ordem das colunas da grade (vendas do mais antigo ao corrente). */
 export const CAMPOS_DO_TOTAL = [
@@ -56,7 +56,7 @@ export function quantidadeNaTela(gravado: number | null, trava: { valor: number 
   return trava ? trava.valor : gravado;
 }
 
-/** O que cada filial traz para o GMês e as coberturas do TOTAL. */
+/** O que cada filial traz para o G. Mês e as coberturas do TOTAL. */
 export interface FilialDaCobertura {
   codFilial: string | null;
   disp: number | null;
@@ -66,15 +66,19 @@ export interface FilialDaCobertura {
   vendaAteOntem: number | null;
   diasPassados: number | null;
   diasDoMes: number | null;
+  /** Os dias úteis do giro diário (18/12/2026). Ausente (o papel) = sem G. dia. */
+  diasGiro?: number | null;
 }
 
 /**
- * O GMês e as duas coberturas do TOTAL do produto (spec 2026-12-17-simulador-giro-e-cobertura):
+ * O G. Mês e as duas coberturas do TOTAL do produto (spec 2026-12-17-simulador-giro-e-cobertura):
  * soma antes de dividir, e cada FILIAL entra uma vez (a linha "#2" é a mesma filial com outra
  * tributação e repete o estoque e as vendas). As contas são as de `lib/coberturaDoEstoque.ts`.
  */
 export function coberturaDoProduto(filiais: readonly FilialDaCobertura[]): {
   giroMes: number;
+  /** G. dia do TOTAL: a soma dos G. dia das filiais, cada uma uma vez (18/12/2026). */
+  giroDiario: number;
   cobertura: number | null;
   coberturaRitmo: number | null;
 } {
@@ -86,6 +90,10 @@ export function coberturaDoProduto(filiais: readonly FilialDaCobertura[]): {
   }));
   return {
     giroMes: Math.round(giros.reduce((s, g) => s + g.giro, 0) * 100) / 100,
+    giroDiario:
+      Math.round(
+        umaPorFilial.reduce((s, f) => s + giroDiario({ m0: f.vendaAteOntem, m1: f.m1, m2: f.m2, m3: f.m3, dias: f.diasGiro }), 0) * 100,
+      ) / 100,
     cobertura: coberturaDoTotal(giros),
     coberturaRitmo: coberturaNoRitmoDoTotal(ritmos),
   };

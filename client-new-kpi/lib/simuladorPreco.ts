@@ -479,8 +479,13 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     qtVendMes3: null,
     diasUteisPassados: null,
     diasUteisMes: null,
+    diasUteisGiro: null,
     foraDeLinha: null,
     motivoForaDeLinha: null,
+    // Produto novo não tem custo médio (18/12/2026): a célula fica vazia.
+    custoMedioWinthor: null,
+    custoMedioTresEntradas: null,
+    entradasCustoMedio: 0,
     descricao: n.descricao,
     classeVenda: null,
     ncm: null,

@@ -26,22 +26,25 @@ export type GrupoDaGrade =
 export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; primeira: number; ultima: number }> = [
   { id: "identificacao", titulo: "Identificação", primeira: 2, ultima: 6 },
   { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 10 },
-  // Vendas com 7 desde 17/12/2026 (GMês, Cob. e Cob. ritmo): tudo depois dela andou 3 posições.
-  { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 17 },
+  // Vendas com 7 desde 17/12/2026 (G. Mês, Cob. e Cob. ritmo): tudo depois dela andou 3 posições.
+  // Com 8 desde 18/12/2026 (o G. dia depois do G. Mês): tudo depois dela andou mais 1.
+  { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 18 },
   // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições. Com 7 no
   // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
   // Com 9 desde 10/12/2026 (o NET sem ST e o ST entrada depois do custo; spec 2026-12-10): tudo
   // depois dela andou mais 2.
-  { id: "compra", titulo: "Compra", primeira: 18, ultima: 26 },
-  { id: "entrada", titulo: "Entrada", primeira: 27, ultima: 32 },
-  { id: "custo", titulo: "Custo", primeira: 33, ultima: 35 },
-  { id: "saida", titulo: "Saída", primeira: 36, ultima: 41 },
-  { id: "preco", titulo: "Preço", primeira: 42, ultima: 43 },
+  // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
+  // depois dela andou mais 1.
+  { id: "compra", titulo: "Compra", primeira: 19, ultima: 28 },
+  { id: "entrada", titulo: "Entrada", primeira: 29, ultima: 34 },
+  { id: "custo", titulo: "Custo", primeira: 35, ultima: 37 },
+  { id: "saida", titulo: "Saída", primeira: 38, ultima: 43 },
+  { id: "preco", titulo: "Preço", primeira: 44, ultima: 45 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 44, ultima: 52 },
+  { id: "reforma", titulo: "Reforma", primeira: 46, ultima: 54 },
 ];
 
-/** As 51 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 53 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -60,10 +63,15 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["vendas", "vendasMes1", "Mês −1"],
     ["vendas", "vendasMes0", "Mês corrente"],
     // O giro e as duas coberturas (spec 2026-12-17-simulador-giro-e-cobertura; Gabriel, 17/12/2026).
-    ["vendas", "giroMes", "GMês"],
-    ["vendas", "cobertura", "Cob."],
-    ["vendas", "coberturaRitmo", "Cob. ritmo"],
+    ["vendas", "giroMes", "G. Mês"],
+    // O giro médio diário, a conta da 9815 (18/12/2026, spec 2026-12-18-simulador-giro-diario).
+    ["vendas", "giroDia", "G. dia"],
+    // "Cobe" (Gabriel, 18/12/2026): a dos 3 meses fechados e a do ritmo do mês.
+    ["vendas", "cobertura", "Cobe 3 m fechados"],
+    ["vendas", "coberturaRitmo", "Cobe ritmo"],
     ["compra", "custoCompra", "Custo de compra"],
+    // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio).
+    ["compra", "custoMedio", "Custo médio"],
     // O NET digitável e o ST de entrada, só leitura (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada).
     ["compra", "custoNet", "NET (sem ST)"],
     ["compra", "stEntrada", "ST entrada"],
