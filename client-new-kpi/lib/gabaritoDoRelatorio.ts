@@ -72,7 +72,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   cab("Pis/Cof", "PIS e COFINS na entrada", "RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada."),
 
   // ── As colunas de cada filial ──
-  col("Fil", null, "Filial", "Código da filial. \"#2\" ao lado marca a mesma filial de novo, com outra tributação, como na grade."),
+  col("Fil", null, "Filial", "Código da filial, em negrito, numa célula que ocupa as duas linhas da filial. \"#2\" embaixo do número marca a mesma filial de novo, com outra tributação, como na grade."),
   col("ICMS", 1, "Situação do ICMS", "Como o ICMS do produto é tratado na filial, por exemplo ST."),
   col("%CKT", 2, "Percentual CKT", "O percentual CKT do produto na filial."),
   col("Cla", null, "Classe do produto", "A classe do produto na filial (ou a do produto, se a filial não tiver)."),
@@ -181,6 +181,7 @@ export interface CorDoGabarito {
 
 export const CORES_DO_GABARITO: readonly CorDoGabarito[] = [
   { onde: "Fundo: Fil até PV · MC", cor: "sem cor", quando: "Hoje: como o produto está agora.", tons: [] },
+  { onde: "Linha 1 (título e números)", cor: "cinza leve por cima", quando: "A linha de cima de cada coluna, no título e em cada filial, sai mais escura; a de baixo, sem fundo. Liga o título ao número: Cob. (escuro) com o número escuro, Venc (claro) com o claro. Um fio fino separa as duas linhas; um fio mais forte separa as filiais.", tons: ["rgb(0 0 0 / 0.07)"] },
   { onde: "Fundo: Fut / Fin", cor: "verde claro", quando: "Simulado: o preço que o simulador calculou.", tons: ["#e8f6ef"] },
   { onde: "Fundo: %IPI, %ST, %IVA", cor: "cinza claro", quando: "Tributação da entrada.", tons: ["#f1f3f5"] },
   { onde: "Fundo: Compra e Verba", cor: "azul claro", quando: "Negociação: o que o comprador digitou.", tons: ["#e9f0fd"] },

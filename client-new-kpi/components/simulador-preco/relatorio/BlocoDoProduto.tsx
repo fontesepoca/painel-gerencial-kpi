@@ -147,8 +147,8 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? "
 const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
 
 /** As duas linhas de uma filial. */
-/** `cinza`: as filiais alternam branco e cinza claro (Gabriel, 16/12/2026); as duas linhas juntas. */
-function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
+/** As duas linhas da filial. A cor é por LINHA, não por filial (Gabriel, 18/12/2026): ver o CSS. */
+function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
   const p = l.produto;
   const x = l.extra;
   const r = l.reforma;
@@ -156,10 +156,12 @@ function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
   const noRitmo = coberturaNoRitmo(p.estoqueDisponivel, l.ritmo);
   return (
     <>
-      <tr className={cn("rpc-l1", cinza && "rpc-cinza")}>
-        <td>
+      <tr className="rpc-l1">
+        {/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): uma célula para as duas linhas da filial, número maior
+            e em negrito no meio; o "#2" (a mesma filial com outra tributação) embaixo, menor. */}
+        <td rowSpan={2} className="rpc-fil">
           {(p.codFilial ?? "").trim()}
-          {p.ocorrencia > 1 ? <> #{l.produto.ocorrencia}</> : null}
+          {p.ocorrencia > 1 ? <small>#{l.produto.ocorrencia}</small> : null}
         </td>
         <td>{x?.icms ?? ""}</td>
         <td>{x?.classe ?? ""}</td>
@@ -197,8 +199,7 @@ function LinhasDaFilial({ l, cinza }: { l: LinhaDoRelatorio; cinza: boolean }) {
           </>
         )}
       </tr>
-      <tr className={cn("rpc-l2", cinza && "rpc-cinza")}>
-        <td />
+      <tr className="rpc-l2">
         <td className="rpc-num">{num(x?.percCkt, 2)}</td>
         <td />
         <td />
@@ -268,7 +269,7 @@ export function BlocoDoProduto({
         <CabecalhoDasColunas meses={meses} cenario={cenario} />
         <tbody>
           {produto.linhas.map((l, i) => (
-            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} cinza={i % 2 === 1} />
+            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} />
           ))}
           <tr className="rpc-total rpc-l1">
             <td colSpan={6}>TOTAL</td>
