@@ -58,6 +58,7 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         string? busca,
         IReadOnlyList<string>? classes,
         IReadOnlyList<string>? codigos,
+        bool tresEntradas,
         CancellationToken cancellationToken = default)
     {
         // A ORDEM DOS Add É A ORDEM DOS :placeholders NO TEXTO — o ODP.NET liga por posição.
@@ -113,6 +114,10 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         var listaDeCodigos = codigos is null ? null : string.Join(",", codigos);
         parametros.Add("codigosNulo", listaDeCodigos, DbType.String);
         parametros.Add("codigos", listaDeCodigos, DbType.String);
+
+        // O custo médio das 3 últimas entradas (18/12/2026): 'S' lê o PCMOV; 'N' (o padrão Winthor) nem
+        // toca a tabela. Texto tipado, como os outros.
+        parametros.Add("tresEntradas", tresEntradas ? "S" : "N", DbType.String);
 
         // A página é uma faixa de PRODUTOS (DENSE_RANK), não de linhas (várias filiais, 01/12/2026):
         // as filiais de um produto vêm sempre juntas.

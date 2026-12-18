@@ -104,7 +104,7 @@ if (g) {
 
   // ── 5. A busca: todas as abas de campos, sem acento nem maiúscula ──
   const achou = (busca) => buscarCampos(busca).map((c) => c.campo);
-  ok(achou("cob").includes("Cob.") && achou("cob").includes("Cob.R"), "'cob' acha Cob. e Cob.R", JSON.stringify(achou("cob")));
+  ok(achou("cob").includes("Cobe") && achou("cob").includes("Cobe.R"), "'cob' acha Cobe e Cobe.R", JSON.stringify(achou("cob")));
   ok(achou("DISPONIVEL").includes("Disp"), "'DISPONIVEL' acha Disp", JSON.stringify(achou("DISPONIVEL")));
   ok(achou("medio").includes("C.Méd.F"), "'medio' acha C.Méd.F", JSON.stringify(achou("medio")));
   ok(achou("palete").includes("Palet"), "a busca acha campo da aba Cabeçalho e produto");
@@ -116,16 +116,16 @@ if (g) {
 
   // ── 6. O exemplo das contas: o 65118/7 medido em produção (sp75 bloco 3) ──
   const conta = (nome) => CONTAS_DO_GABARITO.find((c) => c.nome === nome);
-  ok(conta("Cob.")?.exemplo.includes("11.355 ÷ 1.752") && conta("Cob.")?.exemplo.includes("6,5"), "Cob.: 11.355 ÷ 1.752 = 6,5");
-  ok(conta("Cob.R")?.exemplo.includes("2.667") && conta("Cob.R")?.exemplo.includes("4,3"), "Cob.R: 11.355 ÷ 2.667 = 4,3");
+  ok(conta("Cobe")?.exemplo.includes("11.355 ÷ 1.752") && conta("Cobe")?.exemplo.includes("6,5"), "Cobe: 11.355 ÷ 1.752 = 6,5");
+  ok(conta("Cobe.R")?.exemplo.includes("2.667") && conta("Cobe.R")?.exemplo.includes("4,3"), "Cobe.R: 11.355 ÷ 2.667 = 4,3");
   ok(conta("Ritmo")?.exemplo.includes("1.524 ÷ 12 × 21"), "Ritmo: 1.524 ÷ 12 × 21");
-  ok(conta("GMês")?.exemplo.includes("1.752"), "GMês: 1.752");
+  ok(conta("G. Mês")?.exemplo.includes("1.752"), "G. Mês: 1.752");
   ok(conta("TOTAL") !== undefined, "a conta do TOTAL do produto");
-  // A regra inteira do TOTAL (revisão final): Cob.R só com as filiais que têm ritmo; Disp negativo = 0.
-  ok(/só as filiais que já têm ritmo/.test(conta("TOTAL")?.conta ?? ""), "TOTAL: a Cob.R usa só as filiais com ritmo");
+  // A regra inteira do TOTAL (revisão final): Cobe.R só com as filiais que têm ritmo; Disp negativo = 0.
+  ok(/só as filiais que já têm ritmo/.test(conta("TOTAL")?.conta ?? ""), "TOTAL: a Cobe.R usa só as filiais com ritmo");
   ok(/negativo conta como zero/.test(conta("TOTAL")?.conta ?? ""), "TOTAL: Disp negativo conta como zero nas coberturas");
-  const cobR = CAMPOS_DO_GABARITO.find((c) => c.campo === "Cob.R");
-  ok(/sem calendário/.test(cobR?.explicacao ?? ""), "Cob.R: '—' também é filial sem calendário");
+  const cobR = CAMPOS_DO_GABARITO.find((c) => c.campo === "Cobe.R");
+  ok(/sem calendário/.test(cobR?.explicacao ?? ""), "Cobe.R: '—' também é filial sem calendário");
 }
 
 // ── 7. A grade usa os mesmos textos ──

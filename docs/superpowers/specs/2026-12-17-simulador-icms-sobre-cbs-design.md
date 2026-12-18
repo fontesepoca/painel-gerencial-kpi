@@ -27,8 +27,8 @@ seções 5.2, 6, 7.4 e 8.
 
 | # | Decisão | Quem |
 |---|---|---|
-| D1 | Uma flag nos filtros, para a tela toda: **"ICMS sobre a CBS (lei MG)"** | Gabriel, 17/12 |
-| D2 | A flag vem **ligada** (a lei) toda vez que a tela abre. Não fica guardada em lugar nenhum: nem no navegador, nem nas preferências | Gabriel (padrão = lei); guardar ou não foi minha escolha |
+| D1 | ~~Uma flag nos filtros, para a tela toda~~. **Desde 18/12: uma flag por cenário**, a coluna **"ICMS sobre a CBS (lei MG)"** do quadro Parâmetros, logo depois do Fator ICMS/ST, com uma caixinha como a do PIS/COFINS ativo. A tela usa a do cenário escolhido | Gabriel, 17/12; por cenário em 18/12 |
+| D2 | A flag vem **ligada** (a lei), em todo cenário, toda vez que a tela abre. Não fica guardada em lugar nenhum: nem no navegador, nem nas preferências. Para simular sem a lei no dia seguinte, o comprador desliga de novo nos Parâmetros. O ↺ do cenário também a religa | Gabriel, 18/12: "Não gravar, até segunda ordem" |
 | D3 | Com a flag ligada, a margem é a do **modo 2**: % exata sobre o `vProd` | Gabriel, 17/12 |
 | D4 | A flag só vale onde a lei vale: cenários **2027, 2029 e Personalizado**, e só quando o fator ICMS/ST > 0. Por isso o 2026 e o 2033 ficam iguais | Minha escolha (vigência do memorial) |
 | D5 | Flag_IBS = 0: o IBS não entra na base do ICMS (o memorial diz "1/0 em MG") | Memorial |
@@ -63,12 +63,13 @@ M = 21,50%, T = 12%, CBS = 10,40%, IBS = 0,10% e ST = 4,895854. O resultado espe
 
 ## Tela
 
-- **Filtros:** uma caixinha ao lado do cenário, marcada ao abrir.
-  - Rótulo: "ICMS sobre a CBS (lei MG)".
+- **Quadro Parâmetros (desde 18/12/2026):** uma coluna por cenário, depois do Fator ICMS/ST, marcada ao abrir. Até 18/12 era uma caixinha nos filtros. O botão "Parâmetros" mostra a etiqueta "ICMS MG" quando a lei vale no cenário escolhido.
+  - Título da coluna: "ICMS sobre a CBS (lei MG)". Texto: "sim", "não" (em destaque, a diferença do padrão) ou "não se aplica".
   - Dica, em `title`: "Lei MG a partir de 2027: a CBS entra na base do ICMS e do ST. Desmarque
     para calcular sem o ICMS sobre a CBS (como se o PLP 16/2025 fosse aprovado)."
-  - Nos cenários em que a flag não vale (2026 e 2033), a caixinha fica desabilitada, com a dica
-    dizendo por quê.
+  - No 2026 a coluna mostra "não", com a dica "Não vale no 2026: a lei MG começa em 2027.". Com o
+    Fator ICMS/ST em 0 (o 2033), a caixinha fica desabilitada e a dica diz que sem ICMS não há ICMS
+    sobre a CBS; subindo o fator, ela volta com o valor que tinha.
 - **A flag vale para tudo que a tela calcula:** a grade, o quadro do produto, o carrinho, a
   alteração do pré-pedido, o termo e o relatório. Ela mora no mesmo lugar do cenário escolhido
   (o estado em memória do `useCenariosReforma`), mas sem ir para as preferências salvas.

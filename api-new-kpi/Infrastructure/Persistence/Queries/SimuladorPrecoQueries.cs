@@ -432,6 +432,22 @@ public static class SimuladorPrecoQueries
     /// <c>FORALINHA</c> ('S'/'N') e <c>MOTIVOFORALINHA</c>, pelo <c>OBS2</c> do <c>PP</c> e por um
     /// <c>LEFT JOIN PCPRODFILIAL PF2</c> pela chave (uma linha por produto e filial — conferido pelo
     /// Gabriel em 02/12/2026). Fora do <c>ROW_NUMBER</c>.</para>
+    /// <para><b>O giro diário</b> (spec 2026-12-18-simulador-giro-diario; Gabriel, 18/12/2026): o
+    /// <c>OUTER APPLY</c> dos dias úteis abre para os 4 meses (do 1º dia de 3 meses atrás ao fim do mês)
+    /// e conta também <c>DIASUTEISGIRO</c>, os dias úteis até HOJE, inclusive — o denominador do
+    /// <c>GiroDia</c> da 9815. As duas contagens do mês atual não mudam (agora com <c>CASE</c>). A conta do
+    /// GDia é feita na tela. Nenhum bind novo.</para>
+    /// <para><b>O custo médio</b> (spec 2026-12-18-simulador-custo-medio; Gabriel, 18/12/2026): duas
+    /// fontes, e a tela mostra a da flag. <c>CUSTOMEDIOWINTHOR</c> é o <c>PCEST.CUSTOFIN</c> da filial
+    /// (o da 9815), pela mesma junção do estoque — nulo sem linha na <c>PCEST</c>. As 3 entradas vêm de
+    /// um <c>OUTER APPLY</c> no <c>PCMOV</c>, por fora do <c>G</c> (só as linhas da página), que só lê
+    /// a tabela com <c>:tresEntradas = 'S'</c>: a média ponderada pela quantidade das 3 últimas notas de
+    /// compra (<c>CODOPER = 'E'</c>, não canceladas) do produto na filial, do <c>CUSTOULTENTFIN</c> — o
+    /// custo financeiro de cada nota. O <c>PCMOV.CUSTOFIN</c> NÃO serve: é o custo médio do estoque
+    /// depois da entrada (sp81, bloco 6). Índice <c>IDX_PCMOV_99</c>; 0,24 s por página (sp81, bloco 5).
+    /// Um bind novo, <c>:tresEntradas</c>, entre <c>:codigos</c> e <c>:primeiro</c>. A média sai com
+    /// <c>ROUND(…, 6)</c> (as casas do <c>CUSTOULTENTFIN</c>): a divisão dá dízima de até 38 dígitos, e o
+    /// <c>decimal</c> do .NET guarda ~28 — sem o ROUND o ODP.NET estoura ao ler a linha (18/12/2026).</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
         SELECT G.*,
@@ -440,7 +456,10 @@ public static class SimuladorPrecoQueries
                NVL(V.QTVENDMES2,0) AS QTVENDMES2,
                NVL(V.QTVENDMES3,0) AS QTVENDMES3,
                D.DIASUTEISPASSADOS AS DIASUTEISPASSADOS,
-               D.DIASUTEISMES AS DIASUTEISMES
+               D.DIASUTEISMES AS DIASUTEISMES,
+               D.DIASUTEISGIRO AS DIASUTEISGIRO,
+               CM.CUSTOMEDIOTRESENTRADAS AS CUSTOMEDIOTRESENTRADAS,
+               CM.ENTRADASCUSTOMEDIO AS ENTRADASCUSTOMEDIO
           FROM (SELECT F.*,
                        DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO,
                        COUNT(DISTINCT F.CODPROD) OVER () AS TOTALPRODUTOS
@@ -458,6 +477,7 @@ public static class SimuladorPrecoQueries
                                CASE WHEN ES.CODPROD IS NULL THEN NULL
                                     ELSE NVL(ES.QTESTGER,0) - NVL(ES.QTRESERV,0) - NVL(ES.QTBLOQUEADA,0)
                                END AS ESTOQUEDISPONIVEL,
+                               CASE WHEN ES.CODPROD IS NULL THEN NULL ELSE NVL(ES.CUSTOFIN,0) END AS CUSTOMEDIOWINTHOR,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' OR NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'S' ELSE 'N'
                                END AS FORALINHA,
                                CASE WHEN TRIM(PP.OBS2) = 'FL' AND NVL(PF2.FORALINHA,'XX') <> 'N' THEN 'CADASTRO E FILIAL'
@@ -502,13 +522,24 @@ public static class SimuladorPrecoQueries
                          AND DM.CONDVENDA IN (1,3,5,6,8)
                          AND DM.DATA >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -3)
                          AND DM.DATA < TRUNC(SYSDATE)) V
-         OUTER APPLY (SELECT COUNT(CASE WHEN DU.DATA < TRUNC(SYSDATE) THEN 1 END) AS DIASUTEISPASSADOS,
-                             COUNT(*) AS DIASUTEISMES
+         OUTER APPLY (SELECT COUNT(CASE WHEN DU.DATA >= TRUNC(SYSDATE,'MM') AND DU.DATA < TRUNC(SYSDATE) THEN 1 END) AS DIASUTEISPASSADOS,
+                             COUNT(CASE WHEN DU.DATA >= TRUNC(SYSDATE,'MM') THEN 1 END) AS DIASUTEISMES,
+                             COUNT(CASE WHEN DU.DATA <= TRUNC(SYSDATE) THEN 1 END) AS DIASUTEISGIRO
                         FROM PCDIASUTEIS DU
                        WHERE DU.CODFILIAL = G.CODFILIAL
                          AND NVL(DU.DIAVENDAS, DU.DIAFINANCEIRO) = 'S'
-                         AND DU.DATA >= TRUNC(SYSDATE,'MM')
+                         AND DU.DATA >= ADD_MONTHS(TRUNC(SYSDATE,'MM'), -3)
                          AND DU.DATA < ADD_MONTHS(TRUNC(SYSDATE,'MM'), 1)) D
+         OUTER APPLY (SELECT ROUND(SUM(U.QT * U.CUSTOULTENTFIN) / NULLIF(SUM(CASE WHEN U.CUSTOULTENTFIN IS NOT NULL THEN U.QT END),0), 6) AS CUSTOMEDIOTRESENTRADAS,
+                             COUNT(U.CUSTOULTENTFIN) AS ENTRADASCUSTOMEDIO
+                        FROM (SELECT M.QT, M.CUSTOULTENTFIN
+                                FROM PCMOV M
+                               WHERE :tresEntradas = 'S'
+                                 AND M.CODPROD = G.CODPROD AND M.CODFILIAL = G.CODFILIAL
+                                 AND M.CODOPER = 'E'
+                                 AND M.DTCANCEL IS NULL
+                               ORDER BY M.DTMOV DESC, M.NUMTRANSENT DESC
+                               FETCH FIRST 3 ROWS ONLY) U) CM
          WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
          ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
         """;

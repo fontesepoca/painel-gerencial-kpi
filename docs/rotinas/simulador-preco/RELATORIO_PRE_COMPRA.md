@@ -77,13 +77,13 @@ leitura (ver a seção 5).
 | **(mês −1)** (linha 1) | Quantidade vendida no mês anterior | Sai com o nome do mês, por exemplo "Nov". Venda líquida (venda − devolução) pela data da nota, do data mart da 9815. Da grade. |
 | **Tr:** (linha 2) | Em trânsito | Quantidade em trânsito (`PCEST.QTTRANSITO`). Da 9815. |
 | **(mês −2)** (linha 1) | Quantidade vendida dois meses atrás | Por exemplo "Out". Venda líquida, do data mart. Da grade. |
-| **GMês** (linha 2) | Giro do mês | Média vendida por mês nos três meses fechados: (mês −1 + mês −2 + mês −3) ÷ 3. Da grade. Igual à da 9815, sem o filtro de comprador ([DIVERGENCIAS.md nº 16](DIVERGENCIAS.md#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). |
+| **G. Mês** (linha 2) | Giro do mês | Média vendida por mês nos três meses fechados: (mês −1 + mês −2 + mês −3) ÷ 3. Da grade. Igual à da 9815, sem o filtro de comprador ([DIVERGENCIAS.md nº 16](DIVERGENCIAS.md#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). |
 | **(mês −3)** | Quantidade vendida três meses atrás | Por exemplo "Set". Venda líquida, do data mart. Da grade. |
 | **Res** (linha 1) | Estoque reservado | Quantidade reservada (`PCEST.QTRESERV`). Da grade. |
-| **Cob.R** (linha 2) | Cobertura no ritmo do mês | Disp ÷ (venda até ontem ÷ dias úteis passados × dias úteis do mês), em meses ("4,3 m"). "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Fica no lugar do Furo, que na 9815 dá sempre 0 ([DIVERGENCIAS.md nº 19](DIVERGENCIAS.md#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026)). Conta do simulador; ver a seção 6. |
+| **Cobe.R** (linha 2) | Cobertura no ritmo do mês | Disp ÷ (venda até ontem ÷ dias úteis passados × dias úteis do mês), em meses ("4,3 m"). "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Fica no lugar do Furo, que na 9815 dá sempre 0 ([DIVERGENCIAS.md nº 19](DIVERGENCIAS.md#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026)). Conta do simulador; ver a seção 6. |
 | **Disp** (linha 1) | Estoque disponível | Estoque gerencial − reservado − bloqueado (`PCEST`). Pode ser negativo. Da grade. |
 | **Avar** (linha 2) | Avaria | Quantidade avariada / indenizada (`PCEST.QTINDENIZ`). Da 9815. |
-| **Cob.** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro dos 3 meses fechados: Disp ÷ GMês, em meses ("6,5 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (não existe na 9815); ver a seção 6. A cobertura no ritmo fica na Cob.R. |
+| **Cobe** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro dos 3 meses fechados: Disp ÷ G. Mês, em meses ("6,5 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (não existe na 9815); ver a seção 6. A cobertura no ritmo fica na Cobe.R. |
 | **Venc** (linha 2) | Estoque vencido | Unidades com validade vencida nos endereços do WMS (`PCESTENDERECO`, validade dos últimos 10 anos). Da 9815. |
 | **PV** (linha 1) | Preço de venda | Preço de venda 1 da tabela de preço da região da filial (`PCTABPR.PVENDA1`). Da 9815. |
 | **MC** (linha 2) | Margem de contribuição | (1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero. Da 9815. |
@@ -111,9 +111,9 @@ leitura (ver a seção 5).
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| Vendas (Atual e os três meses), P.Pend, Tr:, GMês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
+| Vendas (Atual e os três meses), P.Pend, Tr:, G. Mês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
 | Res, Disp, Avar, Venc | Soma das filiais | Idem: uma vez por filial. |
-| Cob. e Cob.R | As duas coberturas do produto | Cob. = Σ Disp ÷ Σ GMês; Cob.R = Σ Disp ÷ Σ Ritmo, só das filiais que já têm ritmo ("—" se nenhuma tem). Cada filial uma vez. |
+| Cobe e Cobe.R | As duas coberturas do produto | Cobe = Σ Disp ÷ Σ G. Mês; Cobe.R = Σ Disp ÷ Σ Ritmo, só das filiais que já têm ritmo ("—" se nenhuma tem). Cada filial uma vez. |
 | Qde e Bonif (Compra) | Soma do que foi negociado | Somam **todas** as linhas, inclusive as #2. |
 
 ## 5. As cores
@@ -132,8 +132,8 @@ leitura (ver a seção 5).
 
 | Onde | Cor | Quando |
 |---|---|---|
-| Cob. e Cob.R | vermelho | menos de 1 mês de estoque (risco de faltar) |
-| Cob. e Cob.R | âmbar | mais de 3 meses, ou "s/giro" (estoque parado). Cada uma com a sua cor. |
+| Cobe e Cobe.R | vermelho | menos de 1 mês de estoque (risco de faltar) |
+| Cobe e Cobe.R | âmbar | mais de 3 meses, ou "s/giro" (estoque parado). Cada uma com a sua cor. |
 | Fut e Fin | verde / vermelho | abaixo / acima do PV de hoje |
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
@@ -141,7 +141,7 @@ leitura (ver a seção 5).
 **Cor por linha (Gabriel, 18/12/2026; substitui as filiais alternadas em branco e cinza de 16/12).** A
 linha 1 de cada coluna — no título e nos números de cada filial e do TOTAL — leva um fundo mais escuro
 (cinza semitransparente, `rgb(0 0 0 / 0.07)`, que deixa a cor da etapa aparecer); a linha 2 fica sem fundo.
-O olho liga o título ao número pela cor: "Cob." (escuro) com o número da Cob., "Venc" (claro) com o seu.
+O olho liga o título ao número pela cor: "Cobe" (escuro) com o número da Cobe, "Venc" (claro) com o seu.
 
 **Linhas.** Fio fino entre as colunas. Fio fino entre a linha 1 e a linha 2, no título e em cada filial.
 Fio mais forte (0,3mm, cinza escuro) entre uma filial e outra. Fio mais grosso entre uma etapa e outra. Fio
@@ -163,12 +163,12 @@ setembro em agosto e não descontava a devolução (sp74).
 Vem do `PCEST`, em tempo real, que é a foto certa do estoque. O reservado já tem dono e o bloqueado não
 sai, então os dois ficam de fora.
 
-**Giro do mês (GMês).** Média da venda líquida dos 3 últimos meses fechados: (Set 876 + Out 1.392 +
+**Giro do mês (G. Mês).** Média da venda líquida dos 3 últimos meses fechados: (Set 876 + Out 1.392 +
 Nov 2.988) ÷ 3 = 1.752.
 O mês atual fica de fora porque ainda está pela metade. Se entrasse, puxaria a média para baixo e faria o
 estoque parecer durar mais.
 
-**Cobertura (Cob.).** Disp ÷ GMês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
+**Cobertura (Cobe).** Disp ÷ G. Mês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
 11.355 ÷ 1.752 = **6,5 meses**.
 É a medida estável, que não oscila com um dia bom ou ruim. Com a fonte antiga, o mesmo produto mostrava 6,7.
 
@@ -177,12 +177,12 @@ estoque parecer durar mais.
 Conta dias úteis, não corridos, para o fim de semana não derrubar a projeção. Só aparece a partir do 5º
 dia útil, para dois dias bons no começo do mês não dispararem a conta.
 
-**Cobertura no ritmo (Cob. ritmo na grade, Cob.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
+**Cobertura no ritmo (Cobe ritmo na grade, Cobe.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
 vendendo como está. 11.355 ÷ 2.667 = **4,3 meses**.
 Mostra o "agora" que a média esconde. Aqui, o produto vende acima da média, e o estoque acaba antes do que
-a Cob. sugere.
+a Cobe sugere.
 
-**Linha TOTAL do produto.** Soma os Disp, soma os GMês (ou os ritmos) das filiais, e só então divide.
+**Linha TOTAL do produto.** Soma os Disp, soma os G. Mês (ou os ritmos) das filiais, e só então divide.
 Não é a média das coberturas, para uma filial pequena com 30 meses não distorcer o total. Cada filial conta
 uma vez, mesmo com duas tributações (#2).
 

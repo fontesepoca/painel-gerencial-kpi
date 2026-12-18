@@ -114,7 +114,9 @@ export function mesmaConsulta(a: FiltroSimulador, b: FiltroSimulador): boolean {
   return (
     a.filiais.join(",") === b.filiais.join(",") &&
     a.fornecedores.join(",") === b.fornecedores.join(",") &&
-    (a.numRegiao ?? null) === (b.numRegiao ?? null)
+    (a.numRegiao ?? null) === (b.numRegiao ?? null) &&
+    // A fonte do custo médio (18/12/2026): trocar pede de novo, senão a coluna mostraria a fonte antiga.
+    (a.custoMedio ?? null) === (b.custoMedio ?? null)
   );
 }
 

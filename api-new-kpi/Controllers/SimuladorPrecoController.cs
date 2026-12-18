@@ -61,7 +61,9 @@ public sealed class SimuladorPrecoController : ControllerBase
             return Unauthorized(ApiResponse<object>.Falha("Sessão inválida. Entre novamente."));
         }
 
-        var resultado = await _servico.ConsultarAsync(filtro, matricula, cancellationToken);
+        // O custo médio (18/12/2026): sem escolha na tela, vale o padrão da base da sessão.
+        var custoMedio = filtro.CustoMedio ?? _baseAtual.Base.Regras.CustoMedioPadrao;
+        var resultado = await _servico.ConsultarAsync(filtro with { CustoMedio = custoMedio }, matricula, cancellationToken);
 
         if (resultado.Falha)
         {
@@ -69,7 +71,7 @@ public sealed class SimuladorPrecoController : ControllerBase
         }
 
         return Ok(ApiResponse<ConsultaSimuladorDto>.Ok(
-            resultado.Valor! with { Base = BaseDto.De(_baseAtual.Base) }));
+            resultado.Valor! with { Base = BaseDto.De(_baseAtual.Base), CustoMedio = custoMedio }));
     }
 
     /// <summary>

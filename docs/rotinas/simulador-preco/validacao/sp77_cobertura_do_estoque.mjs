@@ -2,7 +2,7 @@
  * sp77: as contas do giro e da cobertura (plano 2026-12-17-simulador-giro-e-cobertura, Task 3).
  * Sem banco e sem rede. O gabarito é o 65118 na filial 7 em PRODUÇÃO, calculado no banco pela sp75
  * (17/12/2026): Disp 11.355; Set 876, Out 1.392, Nov 2.988; dezembro até ontem 1.524; dias úteis 12 de
- * 21; GMês 1.752; Cob 6,481; Ritmo 2.667; Cob ritmo 4,258.
+ * 21; G. Mês 1.752; Cob 6,481; Ritmo 2.667; Cob ritmo 4,258.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp77_cobertura_do_estoque.mjs
@@ -34,8 +34,8 @@ if (lib) {
 
   // ── As contas do 65118/7 ──
   eq(DIAS_UTEIS_MINIMOS, 4, "o ritmo pede 4 dias úteis fechados (hoje é o 5º dia útil)");
-  eq(giroDoMes(876, 1392, 2988), 1752, "GMês = (876 + 1.392 + 2.988) ÷ 3 = 1.752");
-  eq(giroDoMes(100, null, undefined), 33.33, "GMês: nulo conta 0, duas casas");
+  eq(giroDoMes(876, 1392, 2988), 1752, "G. Mês = (876 + 1.392 + 2.988) ÷ 3 = 1.752");
+  eq(giroDoMes(100, null, undefined), 33.33, "G. Mês: nulo conta 0, duas casas");
   perto(coberturaEmMeses(11355, 1752), 6.481, 3, "Cob = 11.355 ÷ 1.752 = 6,481 (igual ao banco)");
   const r = ritmoDoMes(1524, 12, 21);
   eq(r.tipo, "ritmo", "com 12 de 21 dias úteis há ritmo");
@@ -63,7 +63,7 @@ if (lib) {
 
   // ── O TOTAL soma antes de dividir ──
   perto(coberturaDoTotal([{ disp: 11355, giro: 1752 }, { disp: 30, giro: 1 }]), 11385 / 1753, 6,
-    "TOTAL = Σ Disp ÷ Σ GMês, não a média de 6,48 e 30");
+    "TOTAL = Σ Disp ÷ Σ G. Mês, não a média de 6,48 e 30");
   eq(coberturaDoTotal([{ disp: 500, giro: 0 }]), Infinity, "TOTAL com estoque e sem giro: s/giro");
   eq(coberturaDoTotal([]), null, "TOTAL sem filial: nada");
   const ritmo7 = ritmoDoMes(1524, 12, 21);

@@ -6,7 +6,10 @@ import { formatarPercentualLivre } from "@/lib/formato";
 import {
   CENARIOS,
   CREDITO_SIMPLES_PADRAO,
+  icmsSobreCbsDoCenario,
+  icmsSobreCbsVale,
   parametrosDoCenario,
+  type IcmsSobreCbsPorCenario,
   type IdCenario,
   type IdCenarioEditavel,
   type MudancasDoCenario,
@@ -35,6 +38,15 @@ const BOTAO_PEQUENO = cn(
   FOCO,
 );
 
+/** As dicas da flag "ICMS sobre a CBS (lei MG)", palavra por palavra (spec 2026-12-17). */
+const DICA_ICMS_SOBRE_CBS =
+  "Lei MG a partir de 2027: a CBS entra na base do ICMS e do ST. Desmarque para calcular sem o ICMS sobre a CBS (como se o PLP 16/2025 fosse aprovado).";
+const DICA_ICMS_SOBRE_CBS_NAO_VALE =
+  "Não vale neste cenário: com o Fator ICMS/ST em 0 não há ICMS, e sem ICMS não há ICMS sobre a CBS. Suba o fator para usar a lei.";
+const DICA_ICMS_SOBRE_CBS_2026 = "Não vale no 2026: a lei MG começa em 2027.";
+/** Lembrete de que a flag não é gravada (Gabriel, 18/12/2026: "até segunda ordem"). */
+const SEM_GRAVAR = " Não fica gravada: a tela abre sempre com a lei ligada.";
+
 /** Número para dentro de um campo: vírgula decimal. */
 const paraCampo = (valor: number) => String(valor).replace(".", ",");
 
@@ -47,6 +59,8 @@ export function QuadroDeCenarios({
   onAlterar,
   onAlterarCreditoSimples,
   onVoltarAoPadrao,
+  icmsSobreCbsPorCenario,
+  onIcmsSobreCbs,
   onFechar,
 }: {
   cenario: IdCenario;
@@ -59,6 +73,12 @@ export function QuadroDeCenarios({
   onAlterar: (id: IdCenarioEditavel, parcial: MudancasDoCenario) => void;
   onAlterarCreditoSimples: (valor: number) => void;
   onVoltarAoPadrao: (alvo: IdCenarioEditavel | "creditoSimples") => void;
+  /**
+   * A flag "ICMS sobre a CBS (lei MG)" de cada cenário (spec 2026-12-17; uma coluna daqui, depois do
+   * Fator ICMS/ST, desde 18/12/2026). Só na memória: não vai ao banco.
+   */
+  icmsSobreCbsPorCenario: IcmsSobreCbsPorCenario;
+  onIcmsSobreCbs: (id: IdCenarioEditavel, ligada: boolean) => void;
   onFechar: () => void;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -120,6 +140,7 @@ export function QuadroDeCenarios({
                 <th className={TH}>IBS Mun</th>
                 <th className={TH}>PIS/COFINS ativo</th>
                 <th className={TH}>Fator ICMS/ST</th>
+                <th className={TH}>ICMS sobre a CBS (lei MG)</th>
                 <th className={TH}>
                   <span className="sr-only">Ações</span>
                 </th>
@@ -143,6 +164,9 @@ export function QuadroDeCenarios({
                       <td className="px-2 py-2 tabular">{oficiais.ibsMun}</td>
                       <td className="px-2 py-2">sim</td>
                       <td className="px-2 py-2 tabular">1</td>
+                      <td className="px-2 py-2 text-[var(--text-muted)]" title={DICA_ICMS_SOBRE_CBS_2026}>
+                        não
+                      </td>
                       <td className="px-2 py-2 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
                         da calculadora · não editável
                       </td>
@@ -151,7 +175,10 @@ export function QuadroDeCenarios({
                 }
                 const id = c.id;
                 const p = parametrosDoCenario(id, mudancas, SEM_ALIQUOTA);
-                const mudou = mudancas[id] !== undefined;
+                // A lei MG do cenário: a caixinha guarda o valor mesmo quando não vale (fator 0).
+                const ligada = icmsSobreCbsDoCenario(id, icmsSobreCbsPorCenario);
+                const vale = icmsSobreCbsVale(id, p);
+                const mudou = mudancas[id] !== undefined || !ligada;
                 const padrao = c.padrao as ParametrosDoCenario;
                 return (
                   <tr key={id} className={linha}>
@@ -200,6 +227,25 @@ export function QuadroDeCenarios({
                         max={1}
                         onGravar={(v) => onAlterar(id, { fatorIcmsSt: v })}
                       />
+                    </td>
+                    <td className="px-2 py-2">
+                      <label
+                        title={(vale ? DICA_ICMS_SOBRE_CBS : DICA_ICMS_SOBRE_CBS_NAO_VALE) + SEM_GRAVAR}
+                        className={cn("inline-flex items-center gap-2", vale ? "cursor-pointer" : "cursor-not-allowed opacity-50")}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={ligada}
+                          disabled={!vale}
+                          onChange={(e) => onIcmsSobreCbs(id, e.target.checked)}
+                          aria-label={`ICMS sobre a CBS (lei MG) no cenário ${c.rotulo}`}
+                          className={cn("size-4 accent-[var(--primary)]", FOCO)}
+                        />
+                        {/* Desligada é a diferença do padrão: em destaque, como o PIS/COFINS. */}
+                        <span className={!ligada ? "text-[var(--primary)]" : undefined}>
+                          {!vale ? "não se aplica" : ligada ? "sim" : "não"}
+                        </span>
+                      </label>
                     </td>
                     <td className="px-2 py-2 text-right">
                       <button

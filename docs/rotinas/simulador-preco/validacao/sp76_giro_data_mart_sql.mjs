@@ -62,7 +62,7 @@ ok(/diasUteisPassados: number \| null;/.test(tipos) && /diasUteisMes: number \| 
 const grade = readFileSync("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx", "utf8");
 ok(/>até ontem</.test(grade) && !/>até hoje</.test(grade), "o título do mês corrente diz 'até ontem'");
 ok(!/PCEST\.QTVENDMES/.test(grade), "nenhum título da grade cita PCEST.QTVENDMES");
-ok(/<CelulasDaCobertura produto=\{p\} \/>/.test(grade), "a linha desenha o GMês e as duas coberturas");
+ok(/<CelulasDaCobertura produto=\{p\} \/>/.test(grade), "a linha desenha o G. Mês e as duas coberturas");
 
 console.log(falhas === 0
   ? `sp76: ${conferencias} conferências, todas passaram.`

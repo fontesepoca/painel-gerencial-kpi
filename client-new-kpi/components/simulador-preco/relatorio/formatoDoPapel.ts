@@ -50,7 +50,7 @@ export const MARGEM_LATERAL_MM = 6;
 export const LARGURAS_MM = [
   8.6, 8.5, 5, // Fil · ICMS/%CKT · Cla
   12.7, 14.3, 12.7, // Ult.Pr · Valor/Data · Qde/C.Méd.F
-  10.5, 10.5, 11, 10.5, // os 4 meses (com P.Pend, Tr:, GMês)
+  10.5, 10.5, 11, 10.5, // os 4 meses (com P.Pend, Tr:, G. Mês)
   10.5, 11.7, 9.8, // Res/Furo · Disp/Avar · Cob./Venc
   12.7, 13.5, // PV/MC · Fut/Fin
   9, 10.5, // %IPI/%ST · %IVA

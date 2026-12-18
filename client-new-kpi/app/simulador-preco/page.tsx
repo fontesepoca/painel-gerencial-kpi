@@ -156,6 +156,8 @@ const paraFiltro = (f: EstadoDosFiltros): FiltroSimulador => ({
   // (25/11/2026). Outra região só quando o comprador escolheu (30/11/2026).
   // Só com UMA filial: com várias, cada uma usa a região do seu vínculo (a API recusa a escolha).
   numRegiao: f.filiais.length === 1 ? f.numRegiao : null,
+  // A fonte do custo médio (18/12/2026). Nula = o padrão da base, que a API resolve.
+  custoMedio: f.custoMedio,
 });
 
 /** Sem resposta, sem regiões: constante, para os `useMemo` não recalcularem a cada render. */
@@ -183,6 +185,8 @@ function Simulador() {
     fornecedores: [],
     // A escolha de região não é lembrada: a tela abre na do vínculo (30/11/2026).
     numRegiao: null,
+    // Nem a do custo médio (18/12/2026): a tela abre no padrão da base. Nada fica no navegador.
+    custoMedio: null,
   });
   /** O filtro do último Consultar — não o dos campos, que a pessoa pode já ter mudado. */
   const [aplicado, setAplicado] = useState<FiltroSimulador | null>(null);
@@ -471,7 +475,7 @@ function Simulador() {
     // da alteração some, e nada dela vira edição da simulação normal.
     setAlteracaoAplicada(null);
     alteracao.sair();
-    setFiltros({ filiais: [], fornecedores: [], numRegiao: null });
+    setFiltros({ filiais: [], fornecedores: [], numRegiao: null, custoMedio: null });
     setAplicado(null);
     setRascunhos({});
     setRascunhoTotais({});
@@ -491,6 +495,7 @@ function Simulador() {
       filiais: filiaisDoPre,
       fornecedores: [{ codFornec: p.codFornec, fornecedor: p.fornecedor, cgc: null, codFornecPrinc: null }],
       numRegiao: null,
+      custoMedio: null,
     });
     setAplicado({ filiais: doPre, fornecedores: [p.codFornec], numRegiao: null });
     // D15: as qtd. gravadas entram na grade como qtd. negociada; o rascunho de antes sai.
@@ -990,9 +995,9 @@ function Simulador() {
             // campo, no cartão que não rola com a tabela: sempre visível (D17).
             cenario={cenarios.cenario}
             onEscolherCenario={cenarios.escolher}
-            icmsSobreCbs={cenarios.icmsSobreCbs}
-            icmsSobreCbsVale={icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)}
-            onIcmsSobreCbs={cenarios.escolherIcmsSobreCbs}
+            // A flag da lei MG mora no quadro Parâmetros desde 18/12/2026; o botão só avisa se vale.
+            icmsSobreCbsLigada={cenarios.icmsSobreCbs && icmsSobreCbsValeNoCenario(cenarios.cenario, cenarios.mudancas)}
+            custoMedioNaTela={consulta.data?.custoMedio ?? "WINTHOR"}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
             fornecedorTravado={
@@ -1230,6 +1235,7 @@ function Simulador() {
                 // O check verde "já no carrinho" é do modo Compra; no Simulação a coluna é a da impressão.
                 noCarrinho={emCompra ? chavesNoCarrinho : undefined}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
+                fonteDoCustoMedio={consulta.data?.custoMedio ?? "WINTHOR"}
               />
             )}
             {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)
@@ -1410,6 +1416,8 @@ function Simulador() {
           onAlterar={cenarios.alterar}
           onAlterarCreditoSimples={cenarios.alterarCreditoSimples}
           onVoltarAoPadrao={cenarios.voltarAoPadrao}
+          icmsSobreCbsPorCenario={cenarios.icmsSobreCbsPorCenario}
+          onIcmsSobreCbs={cenarios.escolherIcmsSobreCbs}
           onFechar={() => setParametrosAbertos(false)}
         />
       )}

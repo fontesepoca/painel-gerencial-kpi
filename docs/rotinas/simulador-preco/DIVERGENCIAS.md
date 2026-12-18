@@ -24,9 +24,10 @@ não estiver aqui é defeito, não escolha.
 | [9](#9-a-exportação-trava-o-pré-pedido--11122026) | Trava e posição conferida na exportação | nada; impede a exportação dupla | — | spec da etapa 3, 11/12/2026 (D12) |
 | [10](#10-número-da-sugestão-com-nova-tentativa--11122026) | `ORA-00001` no número da sugestão | nada | — | spec da etapa 3, 11/12/2026 (D13) |
 | [11](#11-liberado-com-sugestão-não-é-exportado--11122026) | Pré-pedido Liberado que já tem sugestão | não exporta; o comprador confere na 220 | 0 casos hoje (sp56, bloco 3) | Gabriel, 11/12/2026 (D17) |
-| [16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026) | Venda do mês e GMês: o data mart da 9815, sem o filtro de comprador; Disp desconta o bloqueado | a grade e o papel | 65118 F7: Cob 6,48 (era 6,71 pelo `PCEST`) | Gabriel, 15/12 e 17/12/2026 |
+| [16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026) | Venda do mês e G. Mês: o data mart da 9815, sem o filtro de comprador; Disp desconta o bloqueado | a grade e o papel | 65118 F7: Cob 6,48 (era 6,71 pelo `PCEST`) | Gabriel, 15/12 e 17/12/2026 |
 | [17](#17-um-plano-de-pagamento-por-filial--16122026) | Plano de pagamento por filial | a 9815 mostra só o plano do cabeçalho (o da menor filial) | nenhum número muda | Gabriel, 16/12/2026 (spec P1–P9) |
-| [19](#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026) | Furo no Relatório Pré-Compra | só o papel: a linha 2 da coluna Res troca o Furo pela Cob.R | nenhum: o Furo dá sempre 0 na 9815 | Gabriel, 17/12/2026 |
+| [19](#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026) | Furo no Relatório Pré-Compra | só o papel: a linha 2 da coluna Res troca o Furo pela Cobe.R | nenhum: o Furo dá sempre 0 na 9815 | Gabriel, 17/12/2026 |
+| [20](#20-o-custo-médio-das-3-últimas-entradas--18122026) | Custo médio na grade, opção das 3 últimas entradas | só uma coluna da grade, se o comprador escolher; nenhuma conta | 31960 F7: 75,05 (Winthor) e 81,05 (3 entradas) | decisão do Gabriel, 18/12/2026 |
 
 ---
 
@@ -261,12 +262,12 @@ cancelar e gravar de novo. Cancelar continua valendo (D13).
 ## 16. A venda do mês vem do data mart, como na 9815 — 15/12/2026, refeita em 17/12/2026
 
 **A 9815:** soma a `tab_ger_dm_fat_prod` por mês da data (`CONDVENDA IN (1,3,5,6,8)`), descontando a
-devolução (`qde − qde_dev`) e filtrando `cod_comprador` = o comprador da sessão. GMês =
+devolução (`qde − qde_dev`) e filtrando `cod_comprador` = o comprador da sessão. G. Mês =
 `round((mês−1 + mês−2 + mês−3) / 3, 2)`. Disponível = `QTESTGER − QTRESERV − QTINDENIZ`.
 
 **O simulador (desde 17/12/2026, spec `2026-12-17-simulador-giro-e-cobertura-design.md`):** a grade e o
 Relatório Pré-Compra somam o MESMO data mart, com a mesma regra (líquido, `CONDVENDA IN (1,3,5,6,8)`,
-pela data da nota). Os números da venda e do GMês passam a ser os da 9815, com duas diferenças medidas
+pela data da nota). Os números da venda e do G. Mês passam a ser os da 9815, com duas diferenças medidas
 e aprovadas:
 
 - **Sem o filtro de comprador (D6):** a venda do produto é do produto, venda quem vender. Na sp68 o
@@ -353,13 +354,36 @@ foto do 44272).
 **A 9815:** o Relatório Pré-Compra imprime o Furo na linha 2 da coluna Res. A conta do furo dá sempre
 zero (ver o comentário no SQL).
 
-**O simulador:** a linha 2 da coluna Res mostra a **Cob.R**, a cobertura no ritmo do mês
+**O simulador:** a linha 2 da coluna Res mostra a **Cobe.R**, a cobertura no ritmo do mês
 ([entrada 16](#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). A
-Cob. (linha 1) fica só com a cobertura dos 3 meses fechados. "6,5 m · 4,3 m" na mesma célula media
-16,4mm, e a coluna Cob. tem 9,8mm: a segunda conta sairia cortada. A folha já usa os 285mm, sem sobra.
+Cobe (linha 1) fica só com a cobertura dos 3 meses fechados. "6,5 m · 4,3 m" na mesma célula media
+16,4mm, e a coluna Cobe tem 9,8mm: a segunda conta sairia cortada. A folha já usa os 285mm, sem sobra.
 No papel, "s/venda no mês" vira "s/vnd" (a coluna tem 10,5mm).
 
 **Por que fica assim:** decisão do Gabriel, 17/12/2026. O Furo é uma coluna que sempre imprime 0; a
 cobertura no ritmo é informação nova para a compra. Nenhuma largura muda.
 
 **Efeito nos números:** nenhum. A grade não tem coluna de Furo; só o papel muda.
+
+---
+
+## 20. O custo médio das 3 últimas entradas — 18/12/2026
+
+**A 9815:** mostra um custo médio só, o `PCEST.CUSTOFIN` (o C.Méd.F do Relatório Pré-Compra): o custo
+médio do estoque, que anda a cada nota de entrada.
+
+**O simulador:** a grade tem a coluna "Custo médio" ao lado do custo de compra, e a flag "Custo médio" do
+formulário escolhe a fonte:
+- **Custo Fin**, o padrão das duas bases (`Bases.<base>.Regras.CustoMedioPadrao`): o mesmo
+  `CUSTOFIN` da 9815. Nenhuma divergência.
+- **Média das 3 últimas entradas**: a média ponderada pela quantidade do `PCMOV.CUSTOULTENTFIN` das 3
+  últimas notas de compra da filial (`CODOPER = 'E'`, não canceladas). **Não existe na 9815.** O
+  `PCMOV.CUSTOFIN` não serve: é o custo médio do estoque depois de cada nota (sp81, bloco 6).
+
+**Por que fica assim:** decisão do Gabriel, 18/12/2026. O `CUSTOFIN` mistura o estoque antigo com as
+compras novas e demora a mostrar um aumento do fornecedor; a média das últimas entradas mostra o custo
+de compra de agora. Ex.: 31960 F7, `CUSTOFIN` 75,05 e as 3 últimas notas a 81,05 (+8%).
+
+**Efeito nos números:** nenhum. A coluna só se mostra: preço, margem, Reforma, totais e o papel (o C.Méd.F
+continua o `CUSTOFIN`) não usam o custo médio. Com a opção das 3 entradas, a página leva 0,24 s a mais
+(sp81, bloco 5).

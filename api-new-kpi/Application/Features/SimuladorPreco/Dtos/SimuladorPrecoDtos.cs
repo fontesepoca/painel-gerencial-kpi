@@ -26,7 +26,10 @@ public record SimuladorPrecoFiltroDto(
     IReadOnlyList<string>? Codigos = null,
     int? NumRegiao = null,
     // Fora de linha (02/12/2026): falso (padrão) = só os em linha; verdadeiro = todos.
-    bool IncluirForaDeLinha = false);
+    bool IncluirForaDeLinha = false,
+    // A fonte do custo médio (18/12/2026): "WINTHOR" (PCEST.CUSTOFIN) ou "TRES_ENTRADAS" (PCMOV).
+    // Nula = o padrão da base (Bases.<base>.Regras.CustoMedioPadrao), resolvido no controller.
+    string? CustoMedio = null);
 
 /// <summary>
 /// Uma linha do simulador. <b>É o contrato da tela, não o SQL</b>: quando a v2 do SQL trocar
@@ -112,10 +115,18 @@ public record ProdutoSimuladoDto(
     // (até ontem) e os do mês inteiro. No JSON: "diasUteisPassados" e "diasUteisMes".
     int? DiasUteisPassados,
     int? DiasUteisMes,
+    // Os dias úteis do giro diário (18/12/2026): do 1º dia de 3 meses atrás até hoje. No JSON: "diasUteisGiro".
+    int? DiasUteisGiro,
     // Fora de linha (02/12/2026): "S"/"N" e o motivo ("CADASTRO", "FILIAL", "CADASTRO E FILIAL" ou
     // nulo). No JSON: "foraDeLinha" e "motivoForaDeLinha".
     string? ForaDeLinha,
-    string? MotivoForaDeLinha);
+    string? MotivoForaDeLinha,
+    // O custo médio (18/12/2026): o CUSTOFIN do PCEST, a média das 3 últimas entradas (nula quando não
+    // pedida ou sem entrada) e quantas entradas entraram nela. No JSON: "custoMedioWinthor",
+    // "custoMedioTresEntradas" e "entradasCustoMedio".
+    decimal? CustoMedioWinthor,
+    decimal? CustoMedioTresEntradas,
+    int EntradasCustoMedio);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A
@@ -130,7 +141,9 @@ public record ConsultaSimuladorDto(
     PagedResult<ProdutoSimuladoDto> Pagina,
     IReadOnlyList<RegiaoDaFilialDto> Regioes,
     int TotalLinhas,
-    BaseDto? Base = null);
+    BaseDto? Base = null,
+    // A fonte do custo médio que a consulta usou ("WINTHOR" ou "TRES_ENTRADAS"), para o título da coluna.
+    string? CustoMedio = null);
 
 /// <summary>
 /// O Relatório Pré-Compra (plano 2026-12-15): TODAS as linhas da consulta (todas as páginas, com

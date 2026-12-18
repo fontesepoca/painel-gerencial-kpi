@@ -86,13 +86,13 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   { ...col("(mês −1)", 1, "Venda do mês passado", `Sai com o nome do mês, por exemplo "Nov". ${TEXTO_DO_MES}`), apelidos: MESES },
   col("Tr:", 2, "Em trânsito", "Quantidade a caminho da filial."),
   { ...col("(mês −2)", 1, "Venda de dois meses atrás", `Sai com o nome do mês, por exemplo "Out". ${TEXTO_DO_MES}`), apelidos: MESES },
-  col("GMês", 2, "Giro do mês", `${TEXTO_DO_GMES} Ver "As contas".`),
+  col("G. Mês", 2, "Giro do mês", `${TEXTO_DO_GMES} Ver "As contas".`),
   { ...col("(mês −3)", null, "Venda de três meses atrás", `Sai com o nome do mês, por exemplo "Set". ${TEXTO_DO_MES}`), apelidos: MESES },
   col("Res", 1, "Estoque reservado", "Quantidade já reservada para pedidos de clientes."),
-  col("Cob.R", 2, "Cobertura no ritmo do mês", `${TEXTO_DA_COBERTURA_NO_RITMO} "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Ver "As contas".`),
+  col("Cobe.R", 2, "Cobertura no ritmo do mês", `${TEXTO_DA_COBERTURA_NO_RITMO} "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Ver "As contas".`),
   col("Disp", 1, "Estoque disponível", "O que dá para vender hoje: estoque − reservado − bloqueado. Pode ser negativo."),
   col("Avar", 2, "Avaria", "Quantidade avariada ou indenizada."),
-  col("Cob.", 1, "Cobertura de estoque", `${TEXTO_DA_COBERTURA} "s/giro" = tem estoque e não vendeu nada nos três meses. Ver "As contas".`),
+  col("Cobe", 1, "Cobertura de estoque", `${TEXTO_DA_COBERTURA} "s/giro" = tem estoque e não vendeu nada nos três meses. Ver "As contas".`),
   col("Venc", 2, "Estoque vencido", "Unidades com validade vencida nos endereços do depósito."),
   col("PV", 1, "Preço de venda", "O preço de venda da tabela da região da filial."),
   col("MC", 2, "Margem de contribuição", "(1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero."),
@@ -116,7 +116,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("Dif %", 1, "Diferença percentual", "(Preço depois da reforma − preço antes) ÷ preço antes. Negativa: a reforma barateia."),
   col("Dif R$", 2, "Diferença em reais", "Preço depois da reforma − preço antes."),
   col("— (motivo)", null, "Por que a reforma não foi calculada", "No lugar das colunas da Reforma: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora ou Inconsistência."),
-  col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, GMês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. Cob. e Cob.R: ver \"As contas\"."),
+  col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, G. Mês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. Cobe e Cobe.R: ver \"As contas\"."),
 ];
 
 export interface ContaDoGabarito {
@@ -140,14 +140,14 @@ export const CONTAS_DO_GABARITO: readonly ContaDoGabarito[] = [
     porque: "É o que dá para vender hoje: o reservado já tem dono e o bloqueado não sai.",
   },
   {
-    nome: "GMês",
+    nome: "G. Mês",
     conta: "(mês −1 + mês −2 + mês −3) ÷ 3, só meses fechados.",
     exemplo: "(876 + 1.392 + 2.988) ÷ 3 = 1.752 por mês.",
     porque: "O mês atual fica de fora porque ainda está pela metade: puxaria a média para baixo.",
   },
   {
-    nome: "Cob.",
-    conta: "Disp ÷ GMês, em meses.",
+    nome: "Cobe",
+    conta: "Disp ÷ G. Mês, em meses.",
     exemplo: "11.355 ÷ 1.752 = 6,5 meses.",
     porque: "A medida estável: quanto o estoque dura no ritmo normal dos últimos 3 meses.",
   },
@@ -158,16 +158,30 @@ export const CONTAS_DO_GABARITO: readonly ContaDoGabarito[] = [
     porque: "Conta dias úteis, para o fim de semana não derrubar a projeção. Só a partir do 5º dia útil, para dois dias bons no começo do mês não dispararem a conta.",
   },
   {
-    nome: "Cob.R",
+    nome: "Cobe.R",
     conta: "Disp ÷ Ritmo, em meses.",
     exemplo: "11.355 ÷ 2.667 = 4,3 meses.",
-    porque: "Mostra o agora que a média esconde: aqui o produto vende acima da média, e o estoque acaba antes do que a Cob. sugere.",
+    porque: "Mostra o agora que a média esconde: aqui o produto vende acima da média, e o estoque acaba antes do que a Cobe sugere.",
   },
   {
     nome: "TOTAL",
-    conta: "Cob.: soma dos Disp ÷ soma dos GMês. Cob.R: soma dos Disp ÷ soma dos ritmos, só as filiais que já têm ritmo (\"—\" se nenhuma tem). Primeiro soma, depois divide. Disp negativo conta como zero nas duas coberturas (a coluna Disp do TOTAL soma o número como está).",
-    exemplo: "Filiais com Disp 300 e 100, GMês 100 e 100: 400 ÷ 200 = 2,0 meses.",
+    conta: "Cobe: soma dos Disp ÷ soma dos G. Mês. Cobe.R: soma dos Disp ÷ soma dos ritmos, só as filiais que já têm ritmo (\"—\" se nenhuma tem). Primeiro soma, depois divide. Disp negativo conta como zero nas duas coberturas (a coluna Disp do TOTAL soma o número como está).",
+    exemplo: "Filiais com Disp 300 e 100, G. Mês 100 e 100: 400 ÷ 200 = 2,0 meses.",
     porque: "Não é a média das coberturas: assim uma filial pequena com 30 meses não distorce o total. Cada filial conta uma vez.",
+  },
+  {
+    // A coluna da grade (18/12/2026, spec 2026-12-18-simulador-custo-medio): o papel continua no C.Méd.F.
+    nome: "Custo médio",
+    conta: "Na grade, a flag \"Custo médio\" escolhe: Custo Fin = o C.Méd.F do papel (o custo médio do estoque da filial); 3 últimas entradas = (qtd × custo de cada nota) somados ÷ qtd somada, das 3 últimas notas de compra da filial. O papel mostra sempre o C.Méd.F.",
+    exemplo: "C.Méd.F 75,05; as 3 últimas notas a 81,05 cada: média 81,05.",
+    porque: "O C.Méd.F mistura o estoque antigo com as compras novas e demora a mostrar um aumento; as 3 últimas entradas mostram o custo de compra de agora. Nenhuma conta (MC, preço) usa a coluna.",
+  },
+  {
+    // A coluna da grade (18/12/2026, spec 2026-12-18-simulador-giro-diario): a conta do GiroDia da 9815.
+    nome: "G. dia",
+    conta: "Só na grade: (venda líquida dos 3 meses fechados + deste mês até ontem) ÷ dias úteis da filial do 1º dia de 3 meses atrás até hoje (o calendário do Winthor), em 2 casas. Sem dia útil, 0. No TOTAL, a soma do G. dia de cada filial.",
+    exemplo: "Em 15/12, filial 7: 876 + 1.392 + 2.988 + 1.524 = 6.780 ÷ 74 dias úteis = 91,62 por dia.",
+    porque: "É o GiroDia que a 9815 calcula e não imprime. Os dias contam até hoje e a venda só até ontem: no meio do dia o número sai um pouco menor, como na 9815.",
   },
 ];
 
@@ -181,13 +195,13 @@ export interface CorDoGabarito {
 
 export const CORES_DO_GABARITO: readonly CorDoGabarito[] = [
   { onde: "Fundo: Fil até PV · MC", cor: "sem cor", quando: "Hoje: como o produto está agora.", tons: [] },
-  { onde: "Linha 1 (título e números)", cor: "cinza leve por cima", quando: "A linha de cima de cada coluna, no título e em cada filial, sai mais escura; a de baixo, sem fundo. Liga o título ao número: Cob. (escuro) com o número escuro, Venc (claro) com o claro. Um fio fino separa as duas linhas; um fio mais forte separa as filiais.", tons: ["rgb(0 0 0 / 0.07)"] },
+  { onde: "Linha 1 (título e números)", cor: "cinza leve por cima", quando: "A linha de cima de cada coluna, no título e em cada filial, sai mais escura; a de baixo, sem fundo. Liga o título ao número: Cobe (escuro) com o número escuro, Venc (claro) com o claro. Um fio fino separa as duas linhas; um fio mais forte separa as filiais.", tons: ["rgb(0 0 0 / 0.07)"] },
   { onde: "Fundo: Fut / Fin", cor: "verde claro", quando: "Simulado: o preço que o simulador calculou.", tons: ["#e8f6ef"] },
   { onde: "Fundo: %IPI, %ST, %IVA", cor: "cinza claro", quando: "Tributação da entrada.", tons: ["#f1f3f5"] },
   { onde: "Fundo: Compra e Verba", cor: "azul claro", quando: "Negociação: o que o comprador digitou.", tons: ["#e9f0fd"] },
   { onde: "Fundo: CBS até Dif", cor: "lilás claro", quando: "Reforma: o preço depois da Reforma Tributária.", tons: ["#f1ecfb"] },
-  { onde: "Cob. e Cob.R", cor: "vermelho", quando: "Menos de 1 mês de estoque: risco de faltar.", tons: ["#b42318"] },
-  { onde: "Cob. e Cob.R", cor: "âmbar", quando: "Mais de 3 meses, ou \"s/giro\": estoque parado. Cada cobertura com a sua cor.", tons: ["#a15c07"] },
+  { onde: "Cobe e Cobe.R", cor: "vermelho", quando: "Menos de 1 mês de estoque: risco de faltar.", tons: ["#b42318"] },
+  { onde: "Cobe e Cobe.R", cor: "âmbar", quando: "Mais de 3 meses, ou \"s/giro\": estoque parado. Cada cobertura com a sua cor.", tons: ["#a15c07"] },
   { onde: "Fut e Fin", cor: "verde / vermelho", quando: "Abaixo / acima do PV de hoje.", tons: ["#18794e", "#b42318"] },
   { onde: "Dif % e Dif R$", cor: "verde / vermelho", quando: "A reforma barateia / encarece.", tons: ["#18794e", "#b42318"] },
   { onde: "Compra e Verba", cor: "azul", quando: "O número que o comprador digitou.", tons: ["#1d4ed8"] },

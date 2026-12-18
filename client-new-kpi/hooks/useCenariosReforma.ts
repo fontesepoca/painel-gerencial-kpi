@@ -7,11 +7,13 @@ import {
   CREDITO_SIMPLES_PADRAO,
   alterarCenario,
   alterarCreditoSimples,
+  icmsSobreCbsDoCenario,
   lerCenarios,
   trechoDosCenarios,
   trechoVazio,
   voltarAoPadrao as voltarAoPadraoDe,
   type IdCenario,
+  type IcmsSobreCbsPorCenario,
   type IdCenarioEditavel,
   type MudancasDoCenario,
   type MudancasDosCenarios,
@@ -34,12 +36,13 @@ const CAMINHO = "/api/preferencias/simulador-preco";
 
 interface Estado {
   cenario: IdCenario;
-  icmsSobreCbs: boolean;
+  /** Por cenário desde 18/12/2026; só na memória (ver {@link IcmsSobreCbsPorCenario}). */
+  icmsSobreCbs: IcmsSobreCbsPorCenario;
   mudancas: MudancasDosCenarios;
   lembra: boolean;
 }
 
-const ESTADO_INICIAL: Estado = { cenario: CENARIO_PADRAO, icmsSobreCbs: true, mudancas: {}, lembra: true };
+const ESTADO_INICIAL: Estado = { cenario: CENARIO_PADRAO, icmsSobreCbs: {}, mudancas: {}, lembra: true };
 
 let estado: Estado = ESTADO_INICIAL;
 /** O que o banco tem; `null` até a carga. */
@@ -107,11 +110,13 @@ export interface CenariosReforma {
   voltarAoPadrao: (alvo: IdCenarioEditavel | "creditoSimples") => void;
   creditoSimples: number;
   /**
-   * A flag "ICMS sobre a CBS (lei MG)" dos filtros (spec 2026-12-17): começa ligada (a lei) e, como
-   * o cenário escolhido, não vai ao banco nem ao navegador.
+   * A flag "ICMS sobre a CBS (lei MG)" do cenário ESCOLHIDO (spec 2026-12-17; por cenário desde
+   * 18/12/2026). Começa ligada (a lei) e, como o cenário escolhido, não vai ao banco nem ao navegador.
    */
   icmsSobreCbs: boolean;
-  escolherIcmsSobreCbs: (ligada: boolean) => void;
+  /** A flag de cada cenário, para a coluna do quadro Parâmetros. */
+  icmsSobreCbsPorCenario: IcmsSobreCbsPorCenario;
+  escolherIcmsSobreCbs: (id: IdCenarioEditavel, ligada: boolean) => void;
   /** `false` quando a base não guarda preferências ou a leitura falhou: a tela avisa. */
   lembra: boolean;
 }
@@ -145,9 +150,11 @@ export function useCenariosReforma(): CenariosReforma {
     estado = { ...estado, cenario: id };
     avisar();
   }, []);
-  // Fora do `mudar()`: a flag não vai ao banco (spec 2026-12-17, D2).
-  const escolherIcmsSobreCbs = useCallback((ligada: boolean) => {
-    estado = { ...estado, icmsSobreCbs: ligada };
+  // Fora do `mudar()`: a flag não vai ao banco (spec 2026-12-17, D2; Gabriel, 18/12/2026: "não gravar,
+  // até segunda ordem"). Guarda só o desligado; ligar volta ao padrão.
+  const escolherIcmsSobreCbs = useCallback((id: IdCenarioEditavel, ligada: boolean) => {
+    const { [id]: _antes, ...resto } = estado.icmsSobreCbs;
+    estado = { ...estado, icmsSobreCbs: ligada ? resto : { ...resto, [id]: false } };
     avisar();
   }, []);
   const alterar = useCallback(
@@ -158,15 +165,20 @@ export function useCenariosReforma(): CenariosReforma {
     (valor: number) => mudar((m) => alterarCreditoSimples(m, valor)),
     [],
   );
-  const voltarAoPadrao = useCallback(
-    (alvo: IdCenarioEditavel | "creditoSimples") => mudar((m) => voltarAoPadraoDe(m, alvo)),
-    [],
-  );
+  const voltarAoPadrao = useCallback((alvo: IdCenarioEditavel | "creditoSimples") => {
+    // O ↺ do cenário também religa a flag da lei (o padrão), sem ir ao banco.
+    if (alvo !== "creditoSimples" && estado.icmsSobreCbs[alvo] === false) {
+      const { [alvo]: _antes, ...resto } = estado.icmsSobreCbs;
+      estado = { ...estado, icmsSobreCbs: resto };
+    }
+    mudar((m) => voltarAoPadraoDe(m, alvo));
+  }, []);
 
   return {
     cenario: atual.cenario,
     escolher,
-    icmsSobreCbs: atual.icmsSobreCbs,
+    icmsSobreCbs: icmsSobreCbsDoCenario(atual.cenario, atual.icmsSobreCbs),
+    icmsSobreCbsPorCenario: atual.icmsSobreCbs,
     escolherIcmsSobreCbs,
     mudancas: atual.mudancas,
     alterar,

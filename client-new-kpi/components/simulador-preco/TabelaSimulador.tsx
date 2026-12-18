@@ -22,6 +22,7 @@ import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/l
 import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import { compraDaLinha, percentualStEntrada, textoDoNet } from "@/lib/stEntrada";
+import { custoMedioDaLinha, dicaDoCustoMedio, tituloDoCustoMedio, type FonteDoCustoMedio } from "@/lib/custoMedio";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
 import { SeletorDeColunas } from "@/components/simulador-preco/SeletorDeColunas";
@@ -30,7 +31,9 @@ import {
   coberturaEmMeses,
   coberturaNoRitmo,
   dicaDaCobertura,
+  dicaDoGiroDiario,
   dicaDoRitmo,
+  giroDiario,
   giroDoMes,
   ritmoDoMes,
   sinalDaCobertura,
@@ -38,6 +41,7 @@ import {
   textoDoRitmo,
   TEXTO_DA_COBERTURA,
   TEXTO_DA_COBERTURA_NO_RITMO,
+  TEXTO_DO_GDIA,
   TEXTO_DO_GMES,
   TEXTO_DO_MES,
 } from "@/lib/coberturaDoEstoque";
@@ -102,7 +106,7 @@ const TH_GRUPO =
 // Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
-// Vendas 4 desde 02/12/2026, entre o Estoque e a Compra; 7 desde 17/12/2026 (data mart, GMês e as duas coberturas).
+// Vendas 4 desde 02/12/2026, entre o Estoque e a Compra; 7 desde 17/12/2026 (data mart, G. Mês e as duas coberturas).
 // Desde 03/12/2026 a contagem das colunas mora no catálogo `lib/colunasDaGrade.ts` (44 depois da do
 // produto — eram 41 até a verba % e a base e 43 até o 🛒 da linha, 03/12/2026 —, conferido pela sp32): o colSpan das linhas que cruzam a tabela é `totalAVista`, que
 // desconta as escondidas. Coluna nova no cabeçalho muda o catálogo junto.
@@ -154,6 +158,7 @@ export function TabelaSimulador({
   selecao,
   noCarrinho,
   rotuloDoCenario,
+  fonteDoCustoMedio = "WINTHOR",
   pagina = 1,
   reformaPorChave,
   carregando = false,
@@ -214,6 +219,8 @@ export function TabelaSimulador({
   reformaPorChave?: Readonly<Record<string, ContextoReforma>>;
   /** O rótulo do cenário escolhido, para o título do grupo "Reforma — …". */
   rotuloDoCenario: string;
+  /** A fonte do custo médio que a consulta usou (18/12/2026): o título e a célula saem dela. */
+  fonteDoCustoMedio?: FonteDoCustoMedio;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
   className?: string;
@@ -234,7 +241,7 @@ export function TabelaSimulador({
       if (grupo.length < 2) continue;
       porIndice.set(i, {
         filiais: grupo.length,
-        // O GMês e as duas coberturas (17/12/2026): soma antes de dividir, uma vez por filial.
+        // O G. Mês e as duas coberturas (17/12/2026): soma antes de dividir, uma vez por filial.
         coberturas: coberturaDoProduto(
           grupo.map(({ produto: p }) => ({
             codFilial: p.codFilial,
@@ -245,6 +252,7 @@ export function TabelaSimulador({
             vendaAteOntem: p.qtVendMes,
             diasPassados: p.diasUteisPassados,
             diasDoMes: p.diasUteisMes,
+            diasGiro: p.diasUteisGiro,
           })),
         ),
         valores: somarFiliais(
@@ -394,7 +402,7 @@ export function TabelaSimulador({
                   texto="Vendas (un.)"
                   recolhido={recolhidos.has("vendas")}
                   onAlternar={() => alternar("vendas")}
-                  dicas={["Expandir Vendas: mostrar os quatro meses, o GMês e as coberturas", "Encolher Vendas: ficar só com o mês corrente"]}
+                  dicas={["Expandir Vendas: mostrar os quatro meses, o G. Mês e as coberturas", "Encolher Vendas: ficar só com o mês corrente"]}
                 />
               </th>
             )}
@@ -493,7 +501,7 @@ export function TabelaSimulador({
             </th>
             {/* Vendas (02/12/2026): do mês MAIS ANTIGO ao corrente (Gabriel, 03/12/2026: Set / Out /
                 Nov / Dez). Desde 17/12/2026 do data mart da 9815, líquidas, e o corrente vai até ONTEM;
-                depois o GMês e as duas coberturas (spec 2026-12-17-simulador-giro-e-cobertura). */}
+                depois o G. Mês e as duas coberturas (spec 2026-12-17-simulador-giro-e-cobertura). */}
             <th className={cn(TH_NUM, "col-bloco")} title={TEXTO_DO_MES}>{meses[3]}</th>
             <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_MES}>{meses[2]}</th>
             <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_MES}>{meses[1]}</th>
@@ -502,19 +510,26 @@ export function TabelaSimulador({
               <span className="block font-normal normal-case tracking-normal">até ontem</span>
             </th>
             <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_GMES}>
-              GMês
+              G. Mês
+            </th>
+            {/* O giro médio diário (18/12/2026, spec 2026-12-18-simulador-giro-diario): a conta da 9815. */}
+            <th className={cn(TH_NUM, "col-interna")} title={TEXTO_DO_GDIA}>
+              G. dia
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA}
             >
-              Cob.
+              {/* "Cobe" é o nome das coberturas (Gabriel, 18/12/2026); a média é dos 3 meses FECHADOS. */}
+              Cobe
+              <span className="block font-normal normal-case tracking-normal">3 m fechados</span>
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA_NO_RITMO}
             >
-              Cob. ritmo
+              Cobe
+              <span className="block font-normal normal-case tracking-normal">ritmo</span>
             </th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
@@ -526,6 +541,19 @@ export function TabelaSimulador({
             >
               Custo de compra
               <span className="block font-normal normal-case tracking-normal">com ST</span>
+            </th>
+            {/* O custo médio (spec 2026-12-18-simulador-custo-medio; Gabriel, 18/12/2026): só leitura, da
+                fonte da flag do formulário. O título diz a fonte; nenhuma conta da grade o usa. */}
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title={
+                fonteDoCustoMedio === "WINTHOR"
+                  ? "Custo Fin: o CUSTOFIN do estoque da filial (PCEST), o custo médio que a 9815 usa. Troque a fonte em \"Custo médio\", no formulário, e consulte."
+                  : "Média ponderada pela quantidade das 3 últimas entradas de compra da filial (custo financeiro de cada nota). Não existe na 9815. Troque a fonte em \"Custo médio\", no formulário, e consulte."
+              }
+            >
+              {tituloDoCustoMedio(fonteDoCustoMedio)}
             </th>
             {/* O NET e o ST de entrada (spec 2026-12-10-simulador-custo-net-e-st-entrada; Gabriel, 10/12/2026):
                 o comprador digita o custo NET, sem ST, e o ST de entrada vem da conta da 9815 com o IVA e
@@ -629,6 +657,7 @@ export function TabelaSimulador({
                   ajuste={undefined}
                   campos={undefined}
                   modo="novo"
+                  fonteDoCustoMedio={fonteDoCustoMedio}
                   onPreco={onPreco}
                   onRedefinir={onRemoverNovo}
                   onAbrir={onAbrirNovo}
@@ -663,6 +692,7 @@ export function TabelaSimulador({
               ajuste={ajustes[chave]}
               campos={camposReforma[chave]}
               modo="consulta"
+              fonteDoCustoMedio={fonteDoCustoMedio}
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
@@ -726,6 +756,7 @@ const Linha = memo(function Linha({
   ajuste,
   campos,
   modo,
+  fonteDoCustoMedio,
   onPreco,
   onRedefinir,
   onAbrir,
@@ -747,6 +778,8 @@ const Linha = memo(function Linha({
   /** Os campos da Reforma efetivos (com a parte dos totais da negociação). */
   campos: CamposDaReforma | undefined;
   modo: "consulta" | "novo";
+  /** A fonte do custo médio da consulta (18/12/2026). */
+  fonteDoCustoMedio: FonteDoCustoMedio;
   onPreco: (chave: string, texto: string) => void;
   onRedefinir: (chave: string) => void;
   onAbrir: (chave: string) => void;
@@ -1020,6 +1053,8 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
         )}
       </td>
+      {/* ── O custo médio (18/12/2026): só leitura, da fonte da consulta; vazio = "—" ── */}
+      <CelulaDoCustoMedio produto={p} fonte={fonteDoCustoMedio} />
       {/* ── O NET sem ST: o campo editável do custo (D10; NET desde 10/12/2026) ── */}
       <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-center gap-1">
@@ -1381,14 +1416,28 @@ const COR_DA_COBERTURA = {
 } as const;
 
 /**
- * O GMês e as duas coberturas da linha (spec 2026-12-17-simulador-giro-e-cobertura). O hover de cada
+ * O G. Mês e as duas coberturas da linha (spec 2026-12-17-simulador-giro-e-cobertura). O hover de cada
  * célula é a conta com os números da linha (Gabriel, 17/12/2026: "faz com hover as explicações").
  * Produto novo (sem dias úteis lidos do banco): em branco.
  */
+/** O custo médio da linha (18/12/2026), com o hover que diz a conta. */
+function CelulaDoCustoMedio({ produto: p, fonte }: { produto: ProdutoSimulado; fonte: FonteDoCustoMedio }) {
+  const valor = custoMedioDaLinha(p, fonte);
+  return (
+    <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA} title={dicaDoCustoMedio(p, fonte)}>
+      {valor === null ? "—" : formatarValor4(valor)}
+    </td>
+  );
+}
+
+/** O G. dia em duas casas, como a 9815 arredonda (18/12/2026). */
+const DUAS_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function CelulasDaCobertura({ produto: p }: { produto: ProdutoSimulado }) {
   if (p.diasUteisMes === null) {
     return (
       <>
+        <td className={cn(TD_NUM, "col-interna")} />
         <td className={cn(TD_NUM, "col-interna")} />
         <td className={cn(TD_NUM, "col-interna")} />
         <td className={cn(TD_NUM, "col-interna")} />
@@ -1400,9 +1449,14 @@ function CelulasDaCobertura({ produto: p }: { produto: ProdutoSimulado }) {
   const cobertura = coberturaEmMeses(p.estoqueDisponivel, giro);
   const ritmo = ritmoDoMes(p.qtVendMes, p.diasUteisPassados ?? 0, p.diasUteisMes);
   const noRitmo = coberturaNoRitmo(p.estoqueDisponivel, ritmo);
+  // O G. dia (18/12/2026): as 4 vendas ÷ os dias úteis do período até hoje, como a 9815.
+  const diario = { m0: p.qtVendMes, m1: p.qtVendMes1, m2: p.qtVendMes2, m3: p.qtVendMes3, dias: p.diasUteisGiro };
   return (
     <>
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}>{quantidade(giro)}</td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} title={dicaDoGiroDiario(diario)}>
+        {DUAS_CASAS.format(giroDiario(diario))}
+      </td>
       <td
         className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(cobertura) ?? "ok"])}
         title={dicaDaCobertura({
@@ -1470,16 +1524,20 @@ function LinhaDeTotal({
       {soma(t.qtReserv)}
       {soma(t.qtBloqueada)}
       {soma(t.estoqueDisponivel)}
-      {/* Vendas (7): os 4 meses do mais antigo ao corrente, o GMês e as duas coberturas */}
+      {/* Vendas (7): os 4 meses do mais antigo ao corrente, o G. Mês e as duas coberturas */}
       {soma(t.qtVendMes3, true)}
       {soma(t.qtVendMes2)}
       {soma(t.qtVendMes1)}
       {soma(t.qtVendMes)}
-      {/* GMês e as duas coberturas do produto: soma antes de dividir, uma vez por filial (17/12/2026). */}
+      {/* G. Mês e as duas coberturas do produto: soma antes de dividir, uma vez por filial (17/12/2026). */}
       <td className={cn(TD_NUM, "col-interna text-[var(--primary)]")}>{quantidade(coberturas.giroMes)}</td>
+      {/* O G. dia do produto: a soma das filiais, cada uma uma vez (18/12/2026). */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--primary)]")} title="G. dia do produto: a soma do G. dia de cada filial.">
+        {DUAS_CASAS.format(coberturas.giroDiario)}
+      </td>
       <td
         className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(coberturas.cobertura) ?? "ok"])}
-        title="Cobertura do produto: soma dos disponíveis ÷ soma dos GMês das filiais (cada filial uma vez)."
+        title="Cobertura do produto: soma dos disponíveis ÷ soma dos G. Mês das filiais (cada filial uma vez)."
       >
         {textoDaCobertura(coberturas.cobertura)}
       </td>
@@ -1489,9 +1547,11 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (9): custo, NET e ST entrada vazios (10/12/2026), negociada, bonificada; verba %, base,
+      {/* Compra (10): custo, custo médio (18/12/2026), NET e ST entrada vazios (10/12/2026), negociada, bonificada; verba %, base,
           verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
+      {/* O custo médio (18/12/2026): por filial, sem soma. */}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}

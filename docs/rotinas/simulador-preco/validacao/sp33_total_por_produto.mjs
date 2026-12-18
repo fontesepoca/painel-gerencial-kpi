@@ -76,7 +76,7 @@ const entrada = [filial({ qtEstGer: 1 }), filial({ qtEstGer: 2 })];
 somarFiliais(entrada);
 eq(entrada[0].qtEstGer, 1, "as filiais de entrada não mudam");
 
-// ── O GMês e as duas coberturas no TOTAL (spec 2026-12-17-simulador-giro-e-cobertura) ──
+// ── O G. Mês e as duas coberturas no TOTAL (spec 2026-12-17-simulador-giro-e-cobertura) ──
 // Cada FILIAL conta uma vez: a linha "#2" (mesma filial, outra tributação) repete o estoque e as vendas.
 const ok = (c, d, x = "") => eq(Boolean(c), true, d + (x ? ` (${x})` : ""));
 const tot = await import("@/lib/totalDoProduto.ts");
@@ -86,8 +86,8 @@ if (typeof tot.coberturaDoProduto === "function") {
   const f7b = { ...f7 }; // a #2 da filial 7
   const f27 = { codFilial: "27", disp: 30, m1: 1, m2: 1, m3: 1, vendaAteOntem: 0, diasPassados: 2, diasDoMes: 21 };
   const c = tot.coberturaDoProduto([f7, f7b, f27]);
-  eq(c.giroMes, 1753, "GMês do total = 1.752 + 1 (a #2 não conta de novo)");
-  ok(Math.abs(c.cobertura - 11385 / 1753) < 1e-9, "Cob do total = Σ Disp ÷ Σ GMês, a #2 uma vez", String(c.cobertura));
+  eq(c.giroMes, 1753, "G. Mês do total = 1.752 + 1 (a #2 não conta de novo)");
+  ok(Math.abs(c.cobertura - 11385 / 1753) < 1e-9, "Cob do total = Σ Disp ÷ Σ G. Mês, a #2 uma vez", String(c.cobertura));
   ok(Math.abs(c.coberturaRitmo - 11355 / (1524 / 12 * 21)) < 1e-9,
     "Cob ritmo do total: só a filial 7 tem ritmo (a 27 está cedo), contada uma vez", String(c.coberturaRitmo));
   const so27 = tot.coberturaDoProduto([f27]);

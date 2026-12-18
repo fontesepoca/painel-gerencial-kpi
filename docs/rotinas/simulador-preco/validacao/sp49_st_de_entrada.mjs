@@ -111,7 +111,7 @@ eq(textoDoNet(p65120, undefined), "", "sem digitado: vazio (o placeholder mostra
   // 1 = a do produto; o Array.from da Identificação conta pelo length dele, e sai do resto da contagem.
   const doArray = Number(trecho.match(/Array\.from\(\{ length: (\d+) \}/)?.[1] ?? 0);
   const bloco = trecho.replace(/\{Array\.from\([^\n]*/, "");
-  // Os <td> escritos direto (o GMês e as duas coberturas, 17/12/2026) também contam; o primeiro <td>
+  // Os <td> escritos direto (o G. Mês e as duas coberturas, 17/12/2026) também contam; o primeiro <td>
   // do trecho é a célula do produto, já contada no "1".
   const diretas = (bloco.match(/<td\b/g) ?? []).length - 1;
   const celulas = 1 + doArray + diretas + (bloco.match(/\{soma\(/g) ?? []).length + (bloco.match(/\{vazia\(/g) ?? []).length +

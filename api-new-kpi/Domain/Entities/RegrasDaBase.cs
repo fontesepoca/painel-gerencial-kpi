@@ -104,6 +104,16 @@ public sealed class RegrasDaBase
     /// </summary>
     public List<string> CentrosDepoisDoOperacional { get; set; } = [];
 
+    /// <summary>As fontes do custo médio do simulador de preço (18/12/2026).</summary>
+    public static readonly IReadOnlyList<string> FontesDoCustoMedio = ["WINTHOR", "TRES_ENTRADAS"];
+
+    /// <summary>
+    /// A fonte do custo médio com que a grade do simulador abre: <c>WINTHOR</c> (o <c>PCEST.CUSTOFIN</c>,
+    /// o da 9815) ou <c>TRES_ENTRADAS</c> (a média das 3 últimas entradas de compra). As duas bases:
+    /// <c>WINTHOR</c> (Gabriel, 18/12/2026; spec 2026-12-18-simulador-custo-medio).
+    /// </summary>
+    public string CustoMedioPadrao { get; set; } = "WINTHOR";
+
     /// <summary>
     /// Derruba o boot com a mensagem certa quando a configuração está errada.
     ///
@@ -117,6 +127,13 @@ public sealed class RegrasDaBase
             throw new InvalidOperationException(
                 $"Bases:{baseId}:Regras:SecaoSemCusto está {SecaoSemCusto}. " +
                 "Use o código da seção, que é positivo.");
+        }
+
+        if (!FontesDoCustoMedio.Contains(CustoMedioPadrao))
+        {
+            throw new InvalidOperationException(
+                $"Bases:{baseId}:Regras:CustoMedioPadrao está '{CustoMedioPadrao}'. " +
+                $"Use {string.Join(" ou ", FontesDoCustoMedio)}.");
         }
 
         foreach (var filial in FiliaisForaDoFiltro)
