@@ -63,7 +63,7 @@ leitura (ver a seção 5).
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| **Fil** | Filial | Código da filial. **#2, #3…** ao lado marca a repetição da mesma tributação na mesma filial, como na grade. |
+| **Fil** | Filial | Código da filial, em negrito e 10pt, numa célula que ocupa as duas linhas da filial (Gabriel, 18/12/2026; antes ficava só na linha 1). **#2, #3…** embaixo do número, menor, marca a mesma filial de novo com outra tributação, como na grade; o TOTAL conta a filial uma vez. |
 | **ICMS** (linha 1) | Situação do ICMS | A chave natural do produto na filial (`PCPRODFILIAL.CHAVENATURAL`), por exemplo ST. Da 9815. |
 | **%CKT** (linha 2) | Percentual CKT | `PCPRODFILIAL.PERC_CKT`, o mesmo percentual que a 9815 mostra. Da 9815. |
 | **Cla** (grupo "Últ. compra") | Classe do produto | A classe do produto na filial; se a filial não tiver, a classe geral do produto (`NVL(PCPRODFILIAL.CLASSE, PCPRODUT.CLASSE)`). Da 9815. |
@@ -138,8 +138,14 @@ leitura (ver a seção 5).
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
 
-**Linhas.** Fio fino entre as colunas. Fio mais grosso entre uma etapa e outra. Fio preto em cima de cada
-produto. Nenhum fio entre as duas linhas da mesma filial.
+**Cor por linha (Gabriel, 18/12/2026; substitui as filiais alternadas em branco e cinza de 16/12).** A
+linha 1 de cada coluna — no título e nos números de cada filial e do TOTAL — leva um fundo mais escuro
+(cinza semitransparente, `rgb(0 0 0 / 0.07)`, que deixa a cor da etapa aparecer); a linha 2 fica sem fundo.
+O olho liga o título ao número pela cor: "Cob." (escuro) com o número da Cob., "Venc" (claro) com o seu.
+
+**Linhas.** Fio fino entre as colunas. Fio fino entre a linha 1 e a linha 2, no título e em cada filial.
+Fio mais forte (0,3mm, cinza escuro) entre uma filial e outra. Fio mais grosso entre uma etapa e outra. Fio
+preto em cima de cada produto.
 
 ## 6. Giro e cobertura: as contas e por que são as certas
 

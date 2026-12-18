@@ -175,6 +175,10 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
   ok(/@media print[\s\S]*\.pagina-gabarito[\s\S]*#fff/.test(css), "no papel, preto no branco");
   ok(/\.gabarito-impresso thead\s*\{[^}]*table-header-group/.test(css), "o cabeçalho da tabela se repete em cada folha");
   ok(/\.gabarito-impresso tr\s*\{[^}]*break-inside: avoid/.test(css), "nenhuma linha partida entre duas folhas");
+  // Cor por linha (18/12/2026): a linha 1 escurecida tem a sua explicação, e a alternância por filial saiu.
+  ok(cores.some((c) => /^Linha 1/.test(c.onde) && c.tons.includes("rgb(0 0 0 / 0.07)")), "As cores explicam o fundo da linha 1");
+  ok(!cores.some((c) => /filia(l|is) altern/i.test(c.onde + c.quando)), "nada de filiais alternadas no gabarito");
+  ok(/duas linhas/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "Fil")?.explicacao ?? ""), "a Fil explica que ocupa as duas linhas da filial");
   // A amostra de cor é a cor DO PAPEL: cada tom tem de existir no CSS do relatório.
   for (const c of cores) {
     ok(Array.isArray(c.tons), `a cor "${c.onde} · ${c.cor}" tem os tons da amostra`);

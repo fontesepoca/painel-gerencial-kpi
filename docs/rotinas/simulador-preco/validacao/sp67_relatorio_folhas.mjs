@@ -364,11 +364,20 @@ if (rel) {
   ok(/"--rpc-respiro": `\$\{folha\.respiro\}mm`/.test(rel), "cada folha passa o seu respiro ao CSS");
   ok(/"--rpc-vao": `\$\{folha\.vao\}mm`/.test(rel), "cada folha passa o seu vão ao CSS");
   ok(/\.rpc-produto \{[^}]*margin-top: calc\(1\.4mm \+ var\(--rpc-vao/.test(cssDoPapel), "o vão abre acima de cada produto");
-  // Gabriel, 16/12/2026: as filiais alternam branco e cinza claro, as duas linhas da mesma filial juntas.
-  const blocoZebra = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
-  ok(/<LinhasDaFilial[^>]*cinza=\{i % 2 === 1\}/.test(blocoZebra), "a 1ª filial branca, a 2ª cinza, a 3ª branca…");
-  ok((blocoZebra.match(/cn\("rpc-l[12]", cinza && "rpc-cinza"\)/g) ?? []).length === 2, "as duas linhas da filial levam a mesma cor");
-  ok(/tr\.rpc-cinza td \{[^}]*background: rgb\(0 0 0 \/ 0\.0\d\)/.test(cssDoPapel), "cinza semitransparente: o fundo da etapa continua aparecendo");
+  // COR POR LINHA (Gabriel, 18/12/2026; substitui as filiais alternadas de 16/12): a linha 1 — no título
+  // e nos números — leva um fundo mais escuro; a linha 2, nenhum. Um fio fino separa as duas linhas; um
+  // fio mais forte separa as filiais.
+  const blocoLinhas = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
+  ok(!/cinza/.test(blocoLinhas) && !/rpc-cinza/.test(cssDoPapel), "acabou a alternância de cor por filial");
+  const ESCURO = /background: rgb\(0 0 0 \/ 0\.0\d\)/;
+  const regra = (seletor) => (cssDoPapel.match(new RegExp(seletor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{[^}]*\\}")) ?? [""])[0];
+  ok(ESCURO.test(regra(".rpc-produto tbody tr.rpc-l1 td")), "linha 1 dos números: fundo mais escuro, semitransparente");
+  ok(ESCURO.test(regra(".rpc-colunas .rpc-rotulos:not(.rpc-rotulos-fim) th")), "linha 1 do título: o mesmo fundo mais escuro");
+  ok(!/background/.test(regra(".rpc-produto tbody tr.rpc-l2 td")), "linha 2 dos números: sem fundo");
+  ok(/border-bottom: 0\.2mm solid #b8bec6/.test(regra(".rpc-produto tbody tr.rpc-l1 td")), "fio fino entre a linha 1 e a 2 dos números");
+  ok(/border-bottom: 0\.2mm solid #b8bec6/.test(regra(".rpc-colunas .rpc-rotulos:not(.rpc-rotulos-fim) th")), "fio fino entre a linha 1 e a 2 do título");
+  ok(/border-bottom: 0\.3mm solid #6b7280/.test(regra(".rpc-produto tbody tr.rpc-l2 td")), "fio mais forte entre as filiais");
+  ok(regra(".rpc-produto tbody tr.rpc-l1 td").match(ESCURO)?.[0] === regra(".rpc-colunas .rpc-rotulos:not(.rpc-rotulos-fim) th").match(ESCURO)?.[0], "título e números com o MESMO tom");
   ok(/\.rpc-produto tbody td \{[^}]*var\(--rpc-respiro/.test(cssDoPapel), "as linhas das filiais abrem o respiro da folha");
   const bloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
   for (const [etapa, cor] of [["simulado", "#e8f6ef"], ["tributacao", "#f1f3f5"], ["negociacao", "#e9f0fd"], ["reforma", "#f1ecfb"]]) {
@@ -425,9 +434,17 @@ if (rel) {
   ok(/t\.coberturaRitmo/.test(bloco), "o TOTAL também tem a cobertura no ritmo");
   ok((bloco.match(/cor\(sinalDaCobertura\(/g) ?? []).length >= 2, "cada cobertura com a sua cor");
   {
-    const l2 = (bloco.match(/<tr className=\{cn\("rpc-l2"[\s\S]*?<\/tr>/) ?? [""])[0];
+    const l2 = (bloco.match(/<tr className="rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
     const celulas = l2.match(/<td\b|<CelulaDoRitmo\b/g) ?? [];
-    ok(celulas[10] === "<CelulaDoRitmo", "na linha 2 da filial, a Cob.R é a 11ª célula (a coluna Res)", String(celulas[10]));
+    // A Fil ocupa as duas linhas (rowSpan 2, Gabriel 18/12/2026): a linha 2 começa no %CKT, uma célula a menos.
+    ok(celulas[9] === "<CelulaDoRitmo", "na linha 2 da filial, a Cob.R é a 10ª célula (a coluna Res; a Fil vem da linha 1)", String(celulas[9]));
+    const l1 = (bloco.match(/<tr className="rpc-l1">[\s\S]*?<\/tr>/) ?? [""])[0];
+    ok(/^<tr className="rpc-l1">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<td rowSpan=\{2\} className="rpc-fil">/.test(l1), "a Fil é a 1ª célula da linha 1 e ocupa as duas linhas");
+    ok(/<small>#\{/.test(l1), "o '#2' vai embaixo do número, menor");
+    const cssFil = (css.match(/\.rpc-produto td\.rpc-fil \{[^}]*\}/) ?? [""])[0];
+    ok(/font-size: 10pt/.test(cssFil) && /font-weight: 700/.test(cssFil) && /vertical-align: middle/.test(cssFil) && /text-align: center/.test(cssFil),
+      "a Fil em destaque: 10pt, negrito, no meio das duas linhas");
+    ok(/\.rpc-produto tbody tr\.rpc-l1 td\.rpc-fil \{[^}]*background: none/.test(css), "a Fil não leva o fundo escuro da linha 1 (é das duas linhas)");
     const t2 = (bloco.match(/<tr className="rpc-total rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
     ok(/<CelulaDoRitmo/.test(t2), "na linha 2 do TOTAL também");
   }
