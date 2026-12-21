@@ -11,6 +11,9 @@ public enum Ramo { Faturamento, Venda, Devolucao, Estoque }
 /// <c>Colunas</c> são as do SELECT/GROUP BY, com o nome exato do monitor.
 /// <c>ExpressaoDoFiltro</c> é a coluna filtrada em cada ramo (o filtro vale mesmo sem a dimensão marcada).
 /// Dimensão sem ramo no dicionário não filtra naquele ramo.
+/// O ramo <c>Estoque</c> só tem as quatro expressões que o SELECT do <c>pchistest</c> recebe na 9815 (UBase.pas:16444-16461:
+/// produto, comprador, fornecedor e fornecedor principal); o CFOP também filtra o estoque, mas por subconsulta no PCMOV, que
+/// o montador escreve à parte. O restante não chega ao estoque.
 /// </summary>
 public sealed record Dimensao(
     string Chave,

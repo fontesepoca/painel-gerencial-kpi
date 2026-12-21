@@ -24,7 +24,7 @@ public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, 
 /// o pedido já chega validado (só dígitos, <see cref="DateOnly"/>, decimal) e o texto é formatado
 /// aqui com <see cref="CultureInfo.InvariantCulture"/>, nunca com a cultura da máquina.</para>
 ///
-/// <para><b>O que ainda não é montado sai como <see cref="NotSupportedException"/></b>, e não como o
+/// <para><b>O que ainda não é montado sai como <see cref="NotSupportedException"/></b> (hoje, só as restrições de acesso da tarefa 9), e não como o
 /// SQL do cenário-base com outro rótulo: ver <see cref="RecusarOQueAindaNaoMonta"/>. Os pontos
 /// onde cada tarefa entra estão marcados com "tarefa N" no corpo dos métodos.</para>
 /// </summary>
@@ -38,6 +38,7 @@ public static class MontadorRentabilidade
         // O estoque entra quando nenhum agrupamento o esconde e a sessão tem o acesso 20 (UBase.pas:15703).
         var temEstoque = acessos.VeEstoque && pedido.Agrupamentos.All(d => !d.EscondeEstoque);
         RecusarOQueAindaNaoMonta(pedido, acessos);
+        ConferirOPedido(pedido);
 
         // As colunas de agrupamento, na ordem fixa da grade, entram em quatro lugares: o SELECT
         // externo, o médio (com "A."), o agregador e o GROUP BY. É o sAgrupar/sAgruparA da 9815
@@ -70,7 +71,7 @@ public static class MontadorRentabilidade
             Blocos.AberturaDosRamos,
             string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais)),
             // O estoque é o último ramo; o RamoDeEstoque já traz o seu "union all" (R19, linhas 213-262).
-            temEstoque ? Blocos.RamoDeEstoque(literais.Fim, literais.Filiais) : null,
+            temEstoque ? RamoDeEstoque(pedido, literais) : null,
             Blocos.FechamentoDosRamos,
             Blocos.GroupBy(colunas),
             Blocos.FechamentoDoSelectMedio,
@@ -117,10 +118,12 @@ public static class MontadorRentabilidade
             // O FCont esconde o combo de tipo de venda e não filtra por ele (UBase.pas:14887).
             p.FCont ? null : Blocos.TiposDeVendaNaDevolucao(l.TiposVenda),
             Blocos.PeriodoNaDevolucao(l.Inicio, l.Fim),
-            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14910-14954 (R44-R46).
-            // O CFOP e o %ICMS da tela (14959-14963) vêm depois do CFOP fixo, abaixo; com o FCont o CFOP da tela é a
-            // lista de saída, que ocupa o lugar do CFOP de devolução.
-            p.FCont ? Blocos.CfopDeSaidaDoFCont : Blocos.CfopDeDevolucao,
+            // Os filtros de dimensão, na ordem de UBase.pas:14910-14954 (R44-R46). Tarefa 9: as restrições de acesso (21 e 22)
+            // entram no meio deles, depois do ramo de atividade (14923-14928).
+            .. FiltrosDoRamo(p, Ramo.Devolucao),
+            p.FCont ? null : Blocos.CfopDeDevolucao,
+            // O CFOP e o %ICMS da tela vêm depois do CFOP fixo (14959-14963); com o FCont o CFOP da tela é a lista de saída.
+            .. CfopEIcmsDaTela(p, Ramo.Devolucao),
             p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNaDevolucao(tipo) : null,
             SituacaoDaVenda(p) is { } sit ? Blocos.SituacaoNaDevolucao(sit) : null,
             Blocos.FechamentoDaDevolucao,
@@ -152,9 +155,11 @@ public static class MontadorRentabilidade
             p.FCont ? null : Blocos.CfopDeVenda,
             p.FCont ? null : Blocos.TiposDeVendaNoFaturamento(l.TiposVenda),
             Blocos.PeriodoNoFaturamento(l.Inicio, l.Fim),
-            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14128-14176 (R44-R46);
-            // o CFOP e o %ICMS da tela são os últimos deles (14173-14176). Com o FCont a lista de saída é o CFOP da tela.
-            p.FCont ? Blocos.CfopDeSaidaDoFCont : null,
+            // Os filtros de dimensão, na ordem de UBase.pas:14128-14176 (R44-R46). Tarefa 9: as restrições de acesso (21 e 22)
+            // entram no meio deles, depois do ramo de atividade (14137-14146). O CFOP e o %ICMS da tela são os últimos
+            // (14173-14176); com o FCont a lista de saída é o CFOP da tela.
+            .. FiltrosDoRamo(p, Ramo.Faturamento),
+            .. CfopEIcmsDaTela(p, Ramo.Faturamento),
             p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNoFaturamento(tipo) : null,
             p.FCont ? null : Blocos.SecaoSemCustoNoFaturamento,
             // A situação da venda não entra aqui: ela só vale no tipo Venda (UBase.pas:22459), que não chama o faturamento.
@@ -175,13 +180,117 @@ public static class MontadorRentabilidade
             p.FCont ? null : Blocos.ClientesEspeciaisNaVenda(p.ClienteEspecial, l.Filiais),
             p.FCont ? null : Blocos.TiposDeVendaNaVenda(l.TiposVenda),
             Blocos.PeriodoNaVenda(l.Inicio, l.Fim),
-            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:13237-13302.
+            // Os filtros de dimensão, na ordem de UBase.pas:13237-13302 (a venda não tem CFOP nem %ICMS). Tarefa 9: as
+            // restrições de acesso (21 e 22) entram no meio deles, depois do ramo de atividade.
+            .. FiltrosDoRamo(p, Ramo.Venda),
             p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNaVenda(tipo) : null,
             SituacaoDaVenda(p) is { } sit ? Blocos.SituacaoNaVenda(sit) : null,
             Blocos.FechamentoDaVenda,
         ];
         return string.Join("\n", partes.Where(x => x is not null));
     }
+
+    // ── Filtros por dimensão ──────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// A ORDEM FIXA em que a 9815 escreve os filtros de código nos ramos de devolução, faturamento e venda (UBase.pas:14910-14954,
+    /// 14128-14176 e 13237-13302): pedido, NF, produto, ramo de atividade, [acessos 21 e 22, da tarefa 9], comprador,
+    /// fornecedor principal, fornecedor, cliente principal, cliente, praça, região, rota, cidade, GG, GA e RCA. Não é a do catálogo
+    /// nem a do pedido. O CFOP e o %ICMS vêm depois, em <see cref="CfopEIcmsDaTela"/>.
+    /// </summary>
+    private static readonly string[] OrdemDosFiltros =
+    [
+        "pedido", "nf", "produto", "ramo", "comprador", "fornecprinc", "fornecedor", "clienteprinc", "cliente",
+        "praca", "regiao", "rota", "cidade", "gg", "ga", "rca",
+    ];
+
+    /// <summary>A ordem dos filtros no ramo de estoque (UBase.pas:16444-16461): só estes quatro chegam ao <c>pchistest</c>.</summary>
+    private static readonly string[] OrdemDosFiltrosNoEstoque = ["produto", "comprador", "fornecedor", "fornecprinc"];
+
+    /// <summary>
+    /// A linha <c>AND coluna IN (códigos)</c> do filtro <paramref name="chave"/> no <paramref name="ramo"/>, ou <c>null</c> se o
+    /// pedido não o traz ou se a 9815 não filtra a dimensão naquele ramo (a coluna vem do <see cref="CatalogoDeDimensoes"/>).
+    /// Pedido e NF levam <c>=</c> quando há um código só: na 9815 o campo é único (<c>= edPedFatVen.Text</c>); com dois ou
+    /// mais, a web usa <c>IN</c> — a 9815 não aceita lista ali, então nenhum número diverge.
+    /// </summary>
+    private static string? LinhaDoFiltro(PedidoRentabilidade p, Ramo ramo, string chave)
+    {
+        if (!p.Filtros.TryGetValue(chave, out var codigos)) return null;
+        if (!CatalogoDeDimensoes.Por(chave)!.ExpressaoDoFiltro.TryGetValue(ramo, out var expressao)) return null;
+        var lista = string.Join(",", codigos);
+        var igual = chave is "pedido" or "nf" && codigos.Count == 1;
+        return $"{Recuo(ramo, chave)}AND {expressao} {(igual ? "= " + lista : $"IN ({lista})")}";
+    }
+
+    /// <summary>O recuo do fonte (a 9815 indenta cada bloco como quer; o golden ignora, mas o SQL fica parecido com o do monitor).</summary>
+    private static string Recuo(Ramo ramo, string chave) => (ramo, chave) switch
+    {
+        (Ramo.Faturamento, "pedido" or "nf" or "produto" or "ramo") => new string(' ', 25),
+        (Ramo.Devolucao or Ramo.Venda, "pedido" or "nf" or "produto") => "  ",
+        (Ramo.Estoque, "produto") => "   ",
+        (Ramo.Estoque, _) => "  ",
+        _ => " ",
+    };
+
+    /// <summary>Os filtros de código de um ramo de devolução, faturamento ou venda, na ordem da 9815.</summary>
+    private static IEnumerable<string> FiltrosDoRamo(PedidoRentabilidade p, Ramo ramo) =>
+        OrdemDosFiltros.Select(chave => LinhaDoFiltro(p, ramo, chave)).OfType<string>();
+
+    /// <summary>
+    /// O CFOP e o %ICMS da tela, nessa ordem (UBase.pas:14173-14176 e 14959-14963). Na 9815 o campo de CFOP é UM só: o FCont o preenche
+    /// com a lista de CFOPs de saída (UBase.pas:22687) e o usuário pode editá-lo (23733-23738). Por isso, com um filtro de CFOP no
+    /// pedido, ele ocupa a posição e a lista do FCont não entra; sem filtro, com o FCont, entra a lista. Fora do FCont, o CFOP
+    /// da tela se soma aos CFOPs fixos do ramo. A venda não os filtra.
+    /// </summary>
+    private static IEnumerable<string> CfopEIcmsDaTela(PedidoRentabilidade p, Ramo ramo)
+    {
+        if (LinhaDoFiltro(p, ramo, CatalogoDeDimensoes.ChaveCfop) is { } cfop) yield return cfop;
+        else if (p.FCont) yield return Blocos.CfopDeSaidaDoFCont;
+        if (LinhaDoFiltro(p, ramo, CatalogoDeDimensoes.ChaveIcms) is { } icms) yield return icms;
+    }
+
+    /// <summary>
+    /// O ramo de estoque com os filtros que o <c>pchistest</c> recebe (UBase.pas:16444-16474): produto, comprador, fornecedor e
+    /// fornecedor principal, e o CFOP, que no estoque é uma subconsulta no PCMOV (o mesmo campo de CFOP do FCont).
+    /// RCA, pedido, NF, cliente, ramo, praça, região, rota, cidade, GG, GA e %ICMS NÃO chegam ao estoque.
+    /// </summary>
+    private static string RamoDeEstoque(PedidoRentabilidade p, Literais l)
+    {
+        var filtros = OrdemDosFiltrosNoEstoque.Select(chave => LinhaDoFiltro(p, Ramo.Estoque, chave)).OfType<string>().ToList();
+        var cfops = p.Filtros.TryGetValue(CatalogoDeDimensoes.ChaveCfop, out var tela) ? string.Join(",", tela)
+            : p.FCont ? Blocos.ListaDosCfopsDeSaidaDoFCont : null;
+        return Blocos.RamoDeEstoque(l.Fim, l.Filiais, l.Inicio, filtros.Count > 0 ? string.Join("\n", filtros) : null, cfops, p.FCont);
+    }
+
+    /// <summary>
+    /// O pedido é um record público e pode ser montado sem passar pelo <see cref="PedidoRentabilidade.De"/>; os filtros entram no
+    /// SQL por texto, então o montador confere o que lhe cabe: só dígitos (e o ponto do %ICMS), só dimensões que filtram,
+    /// só as que têm lugar na ordem da 9815. E recusa o que o <c>De</c> teria recusado ou resolvido antes.
+    /// </summary>
+    private static void ConferirOPedido(PedidoRentabilidade p)
+    {
+        if (p.Tipo == TipoAnalise.SoDevolucao && !p.DeduzirDevolucao)
+            throw new ArgumentException("Só devolução sem deduzir a devolução não tem ramo a apurar: o PedidoRentabilidade.De recusa o pedido.", nameof(p));
+        if (p.FornecedorExclusivo)
+            throw new InvalidOperationException(
+                "O Exclusivo do fornecedor principal precisa ser resolvido antes de montar: na 9815 ele só preenche o filtro com a tabela " +
+                "tab_ger_fornec_exclusivo; o serviço lê a tabela e chama PedidoRentabilidade.ComExclusivoResolvido.");
+
+        foreach (var (chave, codigos) in p.Filtros)
+        {
+            var d = CatalogoDeDimensoes.Por(chave) ?? throw new ArgumentException($"Filtro de dimensão desconhecida: \"{chave}\".", nameof(p));
+            if (d.Filtro == TipoDeFiltro.Nenhum) throw new ArgumentException($"A dimensão \"{chave}\" não tem filtro.", nameof(p));
+            if (!OrdemDosFiltros.Contains(chave) && chave is not (CatalogoDeDimensoes.ChaveCfop or CatalogoDeDimensoes.ChaveIcms))
+                throw new ArgumentException($"O filtro \"{chave}\" não tem lugar na ordem de filtros da 9815.", nameof(p));
+            if (codigos.Count == 0) throw new ArgumentException($"O filtro \"{chave}\" não tem nenhum código.", nameof(p));
+            foreach (var c in codigos)
+                if (!(d.Filtro == TipoDeFiltro.Decimal ? SoDecimal(c) : c.Length > 0 && c.All(char.IsAsciiDigit)))
+                    throw new ArgumentException($"Código inválido no filtro \"{chave}\": \"{c}\". O valor entra no SQL por texto.", nameof(p));
+        }
+    }
+
+    // O %ICMS já vem reescrito com ponto pelo De: dígitos, com no máximo uma parte decimal.
+    private static bool SoDecimal(string c) => System.Text.RegularExpressions.Regex.IsMatch(c, @"^[0-9]+(\.[0-9]+)?$");
 
     /// <summary>
     /// A situação da venda como a 9815 a lê: o combo só vale no tipo Venda (<c>ckcbSitVenFatVen.Enabled</c>,
@@ -199,10 +308,6 @@ public static class MontadorRentabilidade
     {
         (bool Falta, string Oque)[] pendencias =
         [
-            // Sem o ramo de devolução, o SÓ DEVOLUÇÃO não tem ramo nenhum: a 9815 monta um FROM vazio (UBase.pas:16192-16206).
-            (p.Tipo == TipoAnalise.SoDevolucao && !p.DeduzirDevolucao, "o tipo Só devolução sem deduzir a devolução (não há ramo a apurar)"),
-            (p.Filtros.Count > 0, "os filtros de dimensão (tarefa 8)"),
-            (p.FornecedorExclusivo, "o Exclusivo do fornecedor principal (sem medição: na Época o R27 saiu igual ao R26)"),
             (!a.TodosFornecedores || !a.TodosCompradores || !a.TodosRcas || !a.SupervisoresLiberados.Contains("9999"),
                 "as restrições de fornecedor, comprador, RCA e supervisor da sessão (tarefa 9)"),
         ];

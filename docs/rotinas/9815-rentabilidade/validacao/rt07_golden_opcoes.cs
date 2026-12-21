@@ -67,9 +67,10 @@ Afirmar(!sqlR04.Contains("IS NOT NULL"), "R04: sem o filtro de faturado");
 var fatComSituacao = Sql(Pedido("R01") with { SoFaturado = true });
 Afirmar(Golden.Comparar(Sql(Pedido("R01")), fatComSituacao).Igual, "situação ignorada fora do tipo Venda");
 
-// Só devolução sem deduzir a devolução não tem ramo nenhum: a 9815 monta um FROM vazio.
-try { Montar(Pedido("R05") with { DeduzirDevolucao = false }); Afirmar(false, "só devolução sem deduzir é recusado"); }
-catch (NotSupportedException) { Afirmar(true, "só devolução sem deduzir é recusado"); }
+// Só devolução sem deduzir a devolução não tem ramo nenhum (a 9815 monta um FROM vazio): o pedido é recusado no De (rt04), e o montador
+// não o aceita nem quando o record é montado sem passar pelo De.
+try { Montar(Pedido("R05") with { DeduzirDevolucao = false }); Afirmar(false, "só devolução sem deduzir: o montador também recusa"); }
+catch (ArgumentException) { Afirmar(true, "só devolução sem deduzir: o montador também recusa"); }
 
 // Cliente especial na venda (UBase.pas:13210-13226): NÃO exclui todos do cliente_especial, APENAS inclui só eles, SIM exclui só mostra_dre = 'N'.
 var venda = Pedido("R02");

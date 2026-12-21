@@ -42,6 +42,11 @@ var r06b = PedidoRentabilidade.De(Base() with { TipoAnalise = "resultado", Deduz
 Afirmar(r06b.Sucesso, "mesmo pedido sem o acesso ao estoque é aceito");
 Afirmar(PedidoRentabilidade.De(Base() with { TipoAnalise = "resultado", DeduzirDevolucao = false, Agrupamentos = ["rca"] }).Sucesso,
     "RESULTADO + deduzir NÃO + RCA (esconde estoque) aceito");
+// SÓ DEVOLUÇÃO sem deduzir a devolução: a 9815 monta um FROM vazio (Ruling da tarefa 7)
+var soDev = PedidoRentabilidade.De(Base() with { TipoAnalise = "so-devolucao", DeduzirDevolucao = false });
+Afirmar(soDev.Falha && soDev.Erro == "Com SÓ DEVOLUÇÃO é preciso deduzir a devolução: sem ela não sobra nada a apurar (na 9815 este pedido termina em erro do Oracle).",
+    "SÓ DEVOLUÇÃO sem deduzir a devolução recusado", soDev.Erro ?? "");
+Afirmar(PedidoRentabilidade.De(Base() with { TipoAnalise = "so-devolucao", DeduzirDevolucao = true }).Sucesso, "SÓ DEVOLUÇÃO deduzindo a devolução aceito");
 // Exclusivo do fornecedor principal
 Afirmar(PedidoRentabilidade.De(Base() with { Agrupamentos = ["fornecprinc"], FornecedorExclusivo = true }).Valor.FornecedorExclusivo, "exclusivo com fornecprinc");
 var ex = PedidoRentabilidade.De(Base() with { FornecedorExclusivo = true });

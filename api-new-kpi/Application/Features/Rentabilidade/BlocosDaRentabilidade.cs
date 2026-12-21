@@ -268,9 +268,10 @@ public static class BlocosDaRentabilidade
     /// Os CFOPs de saída que o FCont escreve no campo de CFOP da tela (UBase.pas:22687), usados no ramo de faturamento
     /// e no de devolução. <c>R08/consulta.sql</c> 123 e 203.
     /// </summary>
-    public const string CfopDeSaidaDoFCont = """
-         AND MV.CODFISCAL IN (5102,5502,5114,5115,5403,6403,5405,5117,5119,5922,6108,6922,6102,6114,6115,6117,6119,6404)
-        """;
+    public const string CfopDeSaidaDoFCont = "         AND MV.CODFISCAL IN (" + ListaDosCfopsDeSaidaDoFCont + ")";
+
+    /// <summary>Os códigos da lista acima. O ramo de estoque também os usa, na subconsulta do PCMOV (UBase.pas:16464-16466).</summary>
+    public const string ListaDosCfopsDeSaidaDoFCont = "5102,5502,5114,5115,5403,6403,5405,5117,5119,5922,6108,6922,6102,6114,6115,6117,6119,6404";
 
     /// <summary>
     /// O tipo de cliente na devolução: a 9815 o escreve DUAS vezes, porque o laço <c>for I := 0 to Items.Count - 1</c>
@@ -624,8 +625,23 @@ public static class BlocosDaRentabilidade
     /// o departamento e o fornecedor fora do estoque entram como marcador, e a seção sem custo
     /// não aparece neste ramo. A projeção não depende do agrupamento: o R01, o R19 e o R22 diferem só
     /// pelas quatro inserções do estoque.
+    ///
+    /// <para>Os filtros da tela entram em dois pontos (UBase.pas:16444-16474): <paramref name="filtros"/>, as linhas de
+    /// produto, comprador, fornecedor e fornecedor principal, logo depois da data e antes do tipo de mercadoria; e
+    /// <paramref name="cfops"/>, o CFOP da tela (ou, no FCont, a lista de saída), que no estoque vira uma subconsulta
+    /// no PCMOV, depois do tipo de mercadoria, com o período do pedido (<paramref name="inicio"/> a <paramref name="data"/>).
+    /// O FCont não exclui o departamento da base (UBase.pas:16427-16432).</para>
     /// </summary>
-    public static string RamoDeEstoque(string data, string filiais) => $$"""
+    public static string RamoDeEstoque(string data, string filiais, string inicio, string? filtros, string? cfops, bool fcont)
+    {
+        var depois = filtros is null ? "" : "\n" + filtros;
+        var departamento = fcont ? "" : "          AND DEP.codepto <> @@DEPTO_FORA_DO_ESTOQUE@@ ";
+        var subconsulta = cfops is null ? "" :
+            $"\n   AND PROD.codprod IN ( select codprod from PCMOV where CODFISCAL IN ({cfops}) and codfilial IN ({filiais})   "
+            + $"\n                         AND PCMOV.DTMOV >= To_Date('{inicio}','dd/mm/yyyy')"
+            + $"\n                         AND PCMOV.DTMOV <= To_Date('{data}','dd/mm/yyyy')"
+            + "\n                       )  ";
+        return $$"""
          union all  
          select CODFILIAL, To_Date('{{data}}','dd/mm/yyyy') as DATA, 
                 DECODE(TO_CHAR (To_Date('{{data}}','dd/mm/yyyy'), 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM, 
@@ -669,14 +685,15 @@ public static class BlocosDaRentabilidade
                      AND PROD.codcategoria    = SUBCAT.codcategoria    (+) 
                      AND PROD.codfornec       = forn.codfornec         (+) 
                      @@FORNECEDORES_FORA_DO_ESTOQUE@@PROD.codfornec@@ 
-          AND DEP.codepto <> @@DEPTO_FORA_DO_ESTOQUE@@ 
+          {{departamento}}
                      AND NVL(est.QTESTGER,0)  > 0 
                      AND (NVL(est.qtestger, 0) * NVL(est.custofin, 0)) > 0
                      AND est.codfilial IN ({{filiais}})
-              AND EST.DATA = To_Date('{{data}}','dd/mm/yyyy')
-                     AND dep.tipomerc NOT IN ('IM', 'CI') 
+              AND EST.DATA = To_Date('{{data}}','dd/mm/yyyy'){{depois}}
+                     AND dep.tipomerc NOT IN ('IM', 'CI') {{subconsulta}}
          ) 
         """;
+    }
 
     // ── Tempo Real: CFOP, %ICMS e Tributação (R40) ────────────────────────────────
 

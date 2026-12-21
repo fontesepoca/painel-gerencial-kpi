@@ -99,6 +99,10 @@ public sealed record PedidoRentabilidade(
         if (dto.FornecedorExclusivo && !agrupamentos.Any(d => d.Chave == "fornecprinc"))
             return Recusa("A opção Exclusivo só vale com o agrupamento Fornec. princ. marcado.");
 
+        // Sem o ramo de devolução, o SÓ DEVOLUÇÃO não tem ramo nenhum: a 9815 monta um FROM vazio (UBase.pas:16192-16206).
+        if (tipo == TipoAnalise.SoDevolucao && !dto.DeduzirDevolucao)
+            return Recusa("Com SÓ DEVOLUÇÃO é preciso deduzir a devolução: sem ela não sobra nada a apurar (na 9815 este pedido termina em erro do Oracle).");
+
         if (tipo == TipoAnalise.Venda && agrupamentos.Any(d => d.Chave is CatalogoDeDimensoes.ChaveCfop or CatalogoDeDimensoes.ChaveIcms or CatalogoDeDimensoes.ChaveTributacao))
             return Recusa("Com Tipo análise VENDA não há agrupamento por CFOP, %ICMS ou Tributação: a venda não tem esses dados (na 9815 este pedido termina em erro do Oracle).");
 
@@ -111,6 +115,29 @@ public sealed record PedidoRentabilidade(
             dto.FCont, dto.DeduzirDevolucao, dto.Ckt,
             tiposCliente.Count == 1 ? tiposCliente[0] : null,
             tiposVenda, agrupamentos, filtros, dto.LimiteGrafico, dto.FornecedorExclusivo));
+    }
+
+    /// <summary>
+    /// O botão <b>Exclusivo</b> da 9815 (<c>btFiltroRentExclusivoClick</c>, UBase.pas:20264-20310) não escreve SQL próprio: lê
+    /// <c>select codfornecprinc from tab_ger_fornec_exclusivo where codfilial in (…)</c> e <b>substitui</b> o texto do filtro de
+    /// fornecedor principal pelos códigos (<c>edFiltroRentCodFornPri.Text := …</c>); depois disso o SQL é o do filtro comum.
+    /// Como o montador é puro e não lê banco, o serviço faz a consulta e chama este método: o pedido volta sem a marca
+    /// <see cref="FornecedorExclusivo"/> e com o filtro <c>fornecprinc</c> preenchido. Tabela vazia (a da Época, em 17/12/2026)
+    /// = campo vazio = sem filtro, e o SQL sai igual ao do R26 (o R27 saiu igual ao R26).
+    /// </summary>
+    public PedidoRentabilidade ComExclusivoResolvido(IEnumerable<string> fornecedoresPrincipais)
+    {
+        var codigos = new List<string>();
+        foreach (var c in fornecedoresPrincipais.Select(c => c.Trim()))
+        {
+            // O código vem do banco, mas entra no SQL por texto: só dígitos passam.
+            if (c.Length == 0 || !c.All(char.IsAsciiDigit))
+                throw new ArgumentException($"Código de fornecedor principal inválido: \"{c}\". É só dígito: o valor entra no SQL por texto.", nameof(fornecedoresPrincipais));
+            if (!codigos.Contains(c)) codigos.Add(c);
+        }
+        var filtros = new Dictionary<string, IReadOnlyList<string>>(Filtros);
+        if (codigos.Count > 0) filtros["fornecprinc"] = codigos; else filtros.Remove("fornecprinc");
+        return this with { Filtros = filtros, FornecedorExclusivo = false };
     }
 
     /// <summary>
