@@ -4,6 +4,8 @@
  *   node docs/rotinas/9815-rentabilidade/validacao/rt00_extrair_referencias.mjs
  *
  * Os golden tests leem os .sql gerados aqui. O monitor fica intacto.
+ * Os .tsv são gerados e não versionados (.gitignore); o script exige `npm install` em
+ * client-new-kpi, de onde importa o xlsx.
  *
  * Cada pasta de `referencia-oficial/` recebe, para cada apuração:
  *   consulta.sql    a consulta principal (começa em `select ''  as Rank`)
