@@ -7,7 +7,9 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// <param name="Colunas">as métricas que a sessão pode ver, na ordem da grade
 /// (<see cref="CatalogoDeColunas"/>). As de agrupamento são as <c>Colunas</c> das dimensões do pedido.</param>
 /// <param name="TemEstoque">se o bloco de estoque entrou no SQL.</param>
-public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, bool TemEstoque);
+/// <param name="EstoqueApuradoEm">a data do estoque que o SQL lê: "hoje", quando a data final está no mês corrente (<c>pcest</c>),
+/// ou o último dia do mês da data final (<c>pchistest</c>); <c>null</c> sem o bloco de estoque.</param>
+public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, bool TemEstoque, DateOnly? EstoqueApuradoEm = null);
 
 /// <summary>
 /// Pedido → o SQL FIEL da apuração: o mesmo texto que a 9815 manda ao Oracle (UBase.pas:15855-16503
@@ -93,8 +95,18 @@ public static class MontadorRentabilidade
         // Os blocos trazem a quebra de linha do arquivo-fonte (CRLF no Windows, LF no Docker); o SQL
         // sai igual nos dois.
         var sql = string.Join("\n", partes.Where(p => p is not null)).ReplaceLineEndings("\n");
-        return new ConsultaMontada(sql, ColunasDaGrade(acessos, temEstoque), temEstoque);
+        return new ConsultaMontada(sql, ColunasDaGrade(acessos, temEstoque, pedido.Tipo), temEstoque,
+            temEstoque ? DataDoEstoque(pedido.Fim, hoje) : null);
     }
+
+    /// <summary>
+    /// A data do estoque que o <see cref="RamoDeEstoque"/> lê, pela mesma regra (UBase.pas:16217-16222): data final no mês e ano
+    /// de hoje = <c>pcest</c>, o estoque de agora; senão, <c>pchistest</c> no último dia do mês da data final.
+    /// </summary>
+    private static DateOnly DataDoEstoque(DateOnly fim, DateOnly hoje) =>
+        fim.Year == hoje.Year && fim.Month == hoje.Month
+            ? hoje
+            : new DateOnly(fim.Year, fim.Month, DateTime.DaysInMonth(fim.Year, fim.Month));
 
     /// <summary>
     /// Os ramos do UNION ALL, na ordem da 9815 (UBase.pas:16192-16206): a devolução, quando se deduz a devolução, e depois
@@ -383,11 +395,16 @@ public static class MontadorRentabilidade
     /// <summary>
     /// As métricas que a sessão pode ver, na ordem da grade. O acesso de cada coluna é o do
     /// <see cref="CatalogoDeColunas"/>: sem o 15 saem CMV, CMV Dev., CMV Liq., LB, %LB e %MKP (UBase.pas:12351-12364); sem o 17,
-    /// o %LB−%DE; sem o 20, o estoque.
+    /// o %LB−%DE; sem o 20, o estoque. Com VENDA e SÓ DEVOLUÇÃO as quantidades são as da venda (<c>QDE CX Ven.</c>,
+    /// <c>QDE Ven.</c>; UBase.pas:12215-12232 troca o rótulo quando o tipo não é o 0 nem o 3; R02).
     /// </summary>
-    private static IReadOnlyList<Coluna> ColunasDaGrade(AcessosDaRentabilidade a, bool temEstoque)
+    private static IReadOnlyList<Coluna> ColunasDaGrade(AcessosDaRentabilidade a, bool temEstoque, TipoAnalise tipo)
     {
-        var metricas = CatalogoDeColunas.Metricas.Where(c => c.Acesso switch
+        var daVenda = tipo is TipoAnalise.Venda or TipoAnalise.SoDevolucao;
+        var metricas = CatalogoDeColunas.Metricas.Select(c => daVenda && c.Chave is CatalogoDeColunas.ChaveQdeCx or "QDE"
+                ? c with { Rotulo = c.Rotulo.Replace(" Fat.", " Ven.", StringComparison.Ordinal) }
+                : c)
+            .Where(c => c.Acesso switch
         {
             null => true,
             15 => a.VeCusto,

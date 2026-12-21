@@ -62,5 +62,13 @@ public static class HoraDeBrasilia
     /// <para>Parte de <c>UtcNow</c> de propósito: ele é o mesmo instante em toda máquina, e a
     /// conversão a partir dele não depende de o relógio local estar configurado certo.</para>
     /// </summary>
-    public static DateTimeOffset Agora => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Brasilia);
+    public static DateTimeOffset Agora => Em(DateTimeOffset.UtcNow);
+
+    /// <summary>
+    /// Um instante qualquer no horário de Brasília. É o <see cref="Agora"/> de quem lê o relógio
+    /// de um <see cref="TimeProvider"/> (a Rentabilidade, que decide pelo "hoje" se o estoque é o
+    /// do mês corrente): com o relógio injetado, o teste fixa o instante — inclusive o das 22h,
+    /// quando a data de Brasília ainda é a de ontem em UTC.
+    /// </summary>
+    public static DateTimeOffset Em(DateTimeOffset instante) => TimeZoneInfo.ConvertTime(instante, Brasilia);
 }
