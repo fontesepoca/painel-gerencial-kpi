@@ -31,7 +31,7 @@ linha no índice.
 | [7](#7-a-devolução-de-cliente-especial-oculto--14092026) | Devolução de cliente com `mostra_dre = N` | todas | R$ 958,95 em 1 ano na filial 7 | **corrigida** em 14/09/2026 · 70/70 ao centavo |
 | [8](#8-o-último-centavo-do-modo-anos--14092026) | Arredondamento ao fundir 12 meses | todas, só no modo `anos` | 1 centavo por linha | **corrigida** em 14/09/2026 |
 | [9](#9-o-resultado-operacional-sai-do-subtotal-positivo--14092026) | `RESULTADO OPERACIONAL` a partir do `SUBTOTAL POSITIVO` | C. Custo Principal | R$ 3,22 mi em 2 meses | **a pedido** em 14/09/2026 · dc32 25/25 · dc34 11/11 |
-| [10](#10-indenizacao-de-merc-venc-e-avaria-vira-informativa--14092026) | `INDENIZACAO DE MERC. VENC. E AVARIA` não soma | as três dimensões conferidas | R$ 177 mil em 2 meses | **a pedido** em 14/09/2026 · dc32 25/25 · dc34 11/11 |
+| [10](#10-indenizacao-de-merc-venc-e-avaria-vira-informativa--14092026) | `INDENIZACAO DE MERC. VENC. E AVARIA` não soma | as três dimensões conferidas | R$ 177 mil em 2 meses | **substituída pela 25** em 21/12/2026 |
 | [11](#11-três-mudanças-de-ordem-e-de-exibição--21092026) | Sai a linha `Total das Despesas`, a indenização desce, as `- RAT` sobem, e as `TRANSPORTE T` vêm logo depois | todas | **nenhum valor muda** | **a pedido** em 21 e 23/09/2026 · dc34, dc35, dc36 e **dc65** |
 | [12](#12-a-linha-é-a-conta-principal-e-não-os-dois-primeiros-dígitos--22092026) | O centro de custo deixa de ser agrupado por dois dígitos | C. Custo Principal | **nenhum valor muda** — 34 linhas viram 60 | **a pedido** em 22/09/2026 · dc61, dc62 e **dc64 45/45** |
 | [14](#14-manutencao-de-veiculos-e-pneus-e-camaras-entram-nos-cálculos--25092026) | `Manutencao De Veiculos` e `PNEUS E CAMARAS` saem do bloco informativo e somam nas despesas operacionais; desde 08/10, fora da Conta Gerencial, cada lançamento cai na linha do seu centro ou grupo | todas · só Época | **+R$ 1.709.994,73** no lucro de julho/2026 na filial 7 | **a pedido** em 25/09 e 08/10/2026 · dc34, dc62, dc71 e dc91 |
@@ -45,6 +45,7 @@ linha no índice.
 | [22](#22-toda-linha-zerada-some-com-mostrar-zeradas-desmarcado--11112026) | Com "Mostrar zeradas" desmarcado, some toda linha zerada — também a que tem lançamentos que se anulam ou só lançamentos ocultos pelo checkbox de estornos | todas | **nenhum valor muda** — só quais linhas aparecem | **a pedido** em 11/11/2026 · dc109 |
 | [23](#23-o-checkbox-confirmados-separa-o-confirmado-do-realizado--24112026) | Checkbox **"Confirmados"**, desmarcado por padrão: marcado, o Vl. Realizado volta a ser só o pago (o da 9815) e o **Vl. Confirmado** ganha coluna; o Total soma o que está na tela | todas as linhas de despesa, só em competência | **nenhum valor muda** — separa a divergência 20 em duas colunas; %AV e %AH iguais | **a pedido** em 24/11/2026 · dc110, dc111, dc112 |
 | [24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) | `8101 DESPESAS FINANCEIRAS` sai das despesas operacionais e vai para depois do `RESULTADO OPERACIONAL`, junto da 8001 | só C. Custo Principal, só Época | **Sub-Total e RESULTADO OPERACIONAL mudam** pelo valor da 8101; LUCRO LIQUIDO igual | **a pedido** em 03/12/2026 · dc113 |
+| [25](#25-indenizacao-de-merc-venc-e-avaria-nas-despesas-operacionais--21122026) | `INDENIZACAO DE MERC. VENC. E AVARIA` deixa de ser informativa e passa a somar nas despesas operacionais, antes do `Sub-Total`; substitui a 10 | as três dimensões conferidas · só Época | **Sub-Total e RESULTADO OPERACIONAL** mudam pelo valor da conta; **LUCRO LIQUIDO volta a bater** com a 9815 | **a pedido** em 21/12/2026 · dc114 30/30 |
 
 ---
 
@@ -765,6 +766,10 @@ sem mudar o número dele — e nenhum total denunciaria.
 ---
 
 ## 10. `INDENIZACAO DE MERC. VENC. E AVARIA` vira informativa — 14/09/2026
+
+> **Substituída em 21/12/2026 pela [divergência 25](#25-indenizacao-de-merc-venc-e-avaria-nas-despesas-operacionais--21122026).**
+> Na Época a linha não é mais informativa: soma nas despesas operacionais. O texto abaixo
+> continua valendo como história e para a Minas Rural, onde `InformativasPorPedido` ainda casa.
 
 **Afeta:** as três dimensões conferidas — C. Custo Principal, Conta Gerencial e Grupo de
 Contas. `Centro de Custo` fica de fora porque nunca foi conferida contra nada (divergência 3).
@@ -1903,6 +1908,66 @@ verdes.
 
 Esvaziar `CentrosDepoisDoOperacional` da base no `appsettings.json`.
 
+## 25. INDENIZACAO DE MERC. VENC. E AVARIA nas despesas operacionais — 21/12/2026
+
+**Pedido do Gabriel.** A conta aparecia em dois lugares em C. Custo Principal: uma `9701`
+**zerada** antes do `Sub-Total -> Despesas Operacionais` e outra **com os lançamentos**, marcada
+como `INFO`, depois do `LUCRO LIQUIDO` (divergência 10). O valor passa a ficar só na de cima e a
+**somar**: deixa de ser informativa.
+
+### Por que eram duas
+
+O `EPCPARDRE` tem a chave `9701` nos dois blocos em C. Custo Principal: `9701|SSS`
+(operacional, sem lançamento) e `9701|NSS` (pós-operacional, onde a conta `3000165` cai). Em
+Conta Gerencial e Grupo de Contas só existe a `3000165|NSS`.
+
+### O que muda
+
+| Linha | Antes (desde 14/09) | Depois |
+|---|---|---|
+| `INDENIZACAO ...` | duas em C. Custo Principal; a de baixo `INFO`, sem somar | **uma**, antes do Sub-Total, somando |
+| `Sub-Total -> Despesas Operacionais` | sem a indenização | **com** a indenização |
+| `RESULTADO OPERACIONAL` | — | **cai o valor da indenização** |
+| `LUCRO LIQUIDO` | — | **cai o valor da indenização** |
+
+Contra a **9815**: lá a conta soma no bloco pós-operacional. O `LUCRO LIQUIDO` **volta a bater**
+com ela; o `Sub-Total` e o `RESULTADO OPERACIONAL` passam a divergir pelo valor da conta. No
+print de 21/12/2026 (filial 7, competência, junho/2026), com R$ 43.653,86 de indenização, o
+RESULTADO OPERACIONAL vai de 969.871,44 para 926.217,58 — conta esperada, **ainda não apurada**.
+
+### Como
+
+- **Regra da base:** `Bases:<Id>:Regras:PosOperacionaisAntesDoSubTotal`, por dimensão. Época:
+  `ccusto-principal: ["9701"]`, `conta-gerencial` e `grupo-contas: ["3000165"]`. Minas Rural: `{}`.
+  `RegrasDaBase.Validar` recusa dimensão desconhecida e chave que não é só dígito.
+- **`MontadorDre.SubirDoPosOperacional`** reescreve a estrutura e **`DepoisDaSubidaDoPos`** as
+  despesas, no mesmo `Destino` — um lado sozinho deixaria a linha zerada:
+  - com linha operacional da mesma chave (C. Custo Principal), a pós-operacional some e a
+    operacional recebe o valor;
+  - sem ela (Conta Gerencial, Grupo de Contas), a linha sobe para logo antes do Sub-Total.
+- **A marca de informativa sai sozinha:** `InformativasPorPedido` casa `9701|NSS` e `3000165|NSS`,
+  que depois da subida não existem mais. Ficou no código porque ainda vale onde a regra da base
+  está vazia (Minas Rural).
+- **O duplo clique continua no bloco pós-operacional**, onde os lançamentos estão. Na 9701
+  fundida, se um dia ela tiver lançamento operacional, o valor soma os dois blocos e o
+  detalhamento lista só o pós-operacional — hoje ela não tem nenhum.
+
+### Provas
+
+| | |
+|---|---|
+| dc114 30/30 | uma linha, antes do Sub-Total, sem marca, somando no Sub-Total, RESULTADO e LUCRO; mesmo LUCRO nas três dimensões; duplo clique; validação da configuração |
+| dc91 15/15, dc93 33/33, dc101 24/24, dc109 9/9, dc110 36/36, dc113 12/12 | sem regressão |
+| dc32 ✓, dc34 ✓ | **contra a API e o banco**, 21/12/2026 — filiais 7/12/25, 01/06 a 31/07/2026, competência: nas três dimensões a indenização aparece uma vez, sem marca, antes do Sub-Total e entre as parcelas dele, com **177.168,06**; as três fecham no mesmo LUCRO BRUTO (28.252.667,51) e no mesmo LUCRO LIQUIDO (**2.351.483,94**); LUCRO LIQUIDO = RESULTADO OPERACIONAL + pós-operacional restante, sem contagem dupla |
+
+A dc32 ainda procurava a linha `Total das Despesas`, que saiu da tela em 21/09/2026; foi
+corrigida junto e agora confere que ela continua fora.
+
+### Como reverter
+
+Esvaziar `PosOperacionaisAntesDoSubTotal` da base no `appsettings.json`. A divergência 10 volta
+sozinha: a linha `NSS` reaparece e `InformativasPorPedido` volta a marcá-la.
+
 ## As regras que nenhuma branch pode desfazer
 
 Tudo nesta página que está marcado **a pedido** é decisão do Gabriel, não defeito. Elas se
@@ -1930,6 +1995,7 @@ mudança de 22/09, quando a chave da dimensão deixou de ser o centro de dois d�
 | `appsettings.json` → `Bases:Epoca:Regras:ContasSubidasParaOperacional` | `[3000067, 3000080]` | `MontadorDre.ContasSubidasParaOperacional` até 08/10/2026; antes de 25/09, não existia |
 | `MontadorDre.CreditosPromovidos` | `["9601\|NSS", "9001\|NSS"]` | `["96\|NSS", "90\|NSS"]` |
 | `MontadorDre.InformativasPorPedido["ccusto-principal"]` | `["9701\|NSS"]` | `["97\|NSS"]` |
+| `appsettings.json` → `Bases:Epoca:Regras:PosOperacionaisAntesDoSubTotal` | `ccusto-principal: ["9701"]`, `conta-gerencial` e `grupo-contas: ["3000165"]` | não existia antes de 21/12/2026 |
 
 A armadilha dessas três: **errar a chave não quebra nada**. As identidades simplesmente
 deixam de casar, a regra para de valer e o relatório sai com outra cara, sem erro nenhum.

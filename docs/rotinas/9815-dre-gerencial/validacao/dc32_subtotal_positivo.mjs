@@ -30,7 +30,8 @@
  */
 import { postar } from "./_postar.mjs";
 
-const API = "http://localhost:5207/api/dre-gerencial/apuracao";
+// A porta sai do ambiente, como na dc34.
+const API = `${process.env.API ?? "http://localhost:5207"}/api/dre-gerencial/apuracao`;
 
 /**
  * O cenário exportado da 9815 em `periodo_de_dois_meses_com_AH` — **filiais 7, 12 e 25**,
@@ -156,12 +157,11 @@ ok(
 );
 
 // 5. o que NÃO pode ter mudado
-const totalDespesas = achar(L, TOTAL_DESPESAS);
+// A linha "Total das Despesas" não vai mais à tela (`RemoverTotalDespesas`, no MontadorDre):
+// o bloco pós-operacional termina no LUCRO LIQUIDO, e a identidade abaixo é a que vale.
 const lucroLiquido = achar(L, LUCRO_LIQUIDO);
-ok(
-  bate(total(lucroLiquido), total(lucro) + total(totalDespesas)),
-  `LUCRO LIQUIDO = LUCRO BRUTO + Total das Despesas: ${fmt(total(lucroLiquido))}`,
-);
+ok(lucroLiquido !== null, "LUCRO LIQUIDO existe");
+ok(achar(L, TOTAL_DESPESAS) === null, "a linha Total das Despesas continua fora da tela");
 
 // A identidade que prova que ninguém foi contado duas vezes: o lucro líquido também é o
 // resultado operacional mais o que SOBROU do bloco pós-operacional.
@@ -170,39 +170,41 @@ ok(
 // com valor e não entra em soma nenhuma. Somá-la aqui faria este teste acusar contagem
 // dupla exatamente onde ela não existe.
 const iResultado = L.findIndex((x) => rotulo(x) === RESULTADO);
-const iTotalDespesas = L.findIndex((x) => rotulo(x) === TOTAL_DESPESAS);
+const iLucroLiquido = L.findIndex((x) => rotulo(x) === LUCRO_LIQUIDO);
 const posRestante = L.filter(
   (l, i) => !l.calculada && !l.naoSoma && !CREDITOS.includes(rotulo(l))
-    && i > iResultado && i < iTotalDespesas,
+    && i > iResultado && i < iLucroLiquido,
 ).reduce((s, l) => s + total(l), 0);
 ok(
   bate(total(lucroLiquido), total(resultado) + posRestante),
   `LUCRO LIQUIDO = RESULTADO OPERACIONAL + pós-operacional restante — sem contagem dupla`,
 );
 
-// ── a informativa por pedido ─────────────────────────────────────────────────
+// ── a indenização nas despesas operacionais ─────────────────────────────────
 //
-// O selo da tela afirma "esta linha não entra nos totalizadores". Se ela voltar a somar, a
-// tela passa a mentir — e o único jeito de perceber é conferindo o total à mão.
-const INFORMATIVA = "INDENIZACAO DE MERC. VENC. E AVARIA";
-const informativa = achar(L, INFORMATIVA);
-ok(informativa !== null, `a linha ${INFORMATIVA} existe`);
-
-if (informativa) {
-  ok(informativa.naoSoma === true, "ela está marcada como informativa");
+// De 14/09 a 21/12/2026 a INDENIZACAO era informativa depois do LUCRO LIQUIDO. Desde 21/12
+// (divergência §25) ela é uma linha só, antes do Sub-Total, e soma nele — em C. Custo
+// Principal, fundida na 9701 operacional que o cadastro já tinha. Duas ocorrências, ou uma
+// marcada como informativa, é a regra desfeita pela metade.
+const INDENIZACAO = "INDENIZACAO DE MERC. VENC. E AVARIA";
+const conferirIndenizacao = (linhas) => {
+  const todas = linhas.filter((x) => rotulo(x) === INDENIZACAO);
+  ok(todas.length === 1, `${INDENIZACAO} aparece uma vez só (${todas.length})`);
+  const l = todas[0];
+  if (!l) return;
+  const iSub = linhas.findIndex((x) => rotulo(x) === SUB_TOTAL);
+  ok(l.naoSoma === false, "e não é informativa");
+  ok(linhas.indexOf(l) < iSub, "e fica antes do Sub-Total");
   ok(
-    !(totalDespesas.composicao ?? []).some((p) => p.chaveOrdem === informativa.chaveOrdem),
-    "e não aparece entre as parcelas do Total das Despesas",
+    (linhas[iSub].composicao ?? []).some((p) => p.chaveOrdem === l.chaveOrdem),
+    "e está entre as parcelas do Sub-Total",
   );
-  // A prova de que ela saiu mesmo da conta é a identidade lá em cima: `posRestante` já a
-  // ignora por causa do `!naoSoma`, então, se ela voltasse a somar no `Total das Despesas`,
-  // `LUCRO LIQUIDO = RESULTADO OPERACIONAL + pós restante` falharia exatamente pelo valor
-  // dela. Só vale a pena se ela tiver valor no período — senão o teste passa sem testar.
   ok(
-    Math.abs(total(informativa)) > 0.005,
-    `e tem valor no período (${fmt(total(informativa))}) — sem isso a conferência acima não prova nada`,
+    Math.abs(total(l)) > 0.005,
+    `e tem valor no período (${fmt(total(l))}) — sem isso as conferências acima não provam nada`,
   );
-}
+};
+conferirIndenizacao(L);
 
 // O quadro completo, por coluna e no total — é o que vai para o ../DIVERGENCIAS.md, e é o
 // que deixa a diferença entre "mudou porque a regra mudou" e "mudou porque o dado mudou"
@@ -221,7 +223,6 @@ for (const p of L.slice(iLucro + 1, iLucro + 3)) console.log(linhaDoQuadro(rotul
 console.log(linhaDoQuadro("SUBTOTAL POSITIVO", subtotal));
 console.log(linhaDoQuadro("Sub-Total Desp.Op.", subTotalDesp));
 console.log(linhaDoQuadro("RESULTADO OPER.", resultado));
-console.log(linhaDoQuadro("Total das Despesas", totalDespesas));
 console.log(linhaDoQuadro("LUCRO LIQUIDO", lucroLiquido));
 
 // Quanto a linha se moveu por causa DESTA mudança — o número que o DIVERGENCIAS registra.
@@ -231,12 +232,9 @@ console.log(`\n  o RESULTADO OPERACIONAL sobe ${fmt(movimento)} (= a soma dos cr
 // ── as outras dimensões ──────────────────────────────────────────────────────
 //
 // Nenhuma delas tem a promoção dos créditos — essa é só de C. Custo Principal. Mas a
-// informativa vale nas TRÊS desde 14/09/2026: em Conta Gerencial a conta tem o mesmo nome, e
-// em Grupo de Contas a consulta a extrai do grupo 300 para que exista linha a marcar.
-for (const { analise, temInformativa } of [
-  { analise: "grupo-contas", temInformativa: true },
-  { analise: "conta-gerencial", temInformativa: true },
-]) {
+// indenização sobe nas TRÊS desde 21/12/2026: em Conta Gerencial a conta tem o mesmo nome, e
+// em Grupo de Contas a consulta a extrai do grupo 300 para que exista linha a subir.
+for (const analise of ["grupo-contas", "conta-gerencial"]) {
   console.log(`\n${analise.toUpperCase()}\n`);
   const o = await apurar(analise);
   const linhas = o.linhas;
@@ -246,39 +244,25 @@ for (const { analise, temInformativa } of [
   const lb = achar(linhas, LUCRO_BRUTO);
   const st = achar(linhas, SUB_TOTAL);
   const ro = achar(linhas, RESULTADO);
-  const td = achar(linhas, TOTAL_DESPESAS);
   const ll = achar(linhas, LUCRO_LIQUIDO);
   ok(
     bate(total(ro), total(lb) + total(st)),
     `RESULTADO OPERACIONAL continua LUCRO BRUTO + Sub-Total: ${fmt(total(ro))}`,
   );
-  ok(
-    bate(total(ll), total(lb) + total(td)),
-    `LUCRO LIQUIDO = LUCRO BRUTO + Total das Despesas: ${fmt(total(ll))}`,
-  );
 
-  const info = achar(linhas, INFORMATIVA);
-  ok(
-    (info !== null && info.naoSoma === true) === temInformativa,
-    temInformativa
-      ? `${INFORMATIVA} está marcada como informativa aqui também`
-      : `${INFORMATIVA} não é marcada nesta dimensão`,
-  );
+  conferirIndenizacao(linhas);
 
-  // A mesma prova de que ela saiu da conta: o bloco pós-operacional visível, sem as
-  // informativas, mais o resultado operacional dá o lucro líquido.
-  if (info) {
-    const iRo = linhas.findIndex((x) => rotulo(x) === RESULTADO);
-    const iTd = linhas.findIndex((x) => rotulo(x) === TOTAL_DESPESAS);
-    const resto = linhas
-      .filter((l, i) => !l.calculada && !l.naoSoma && i > iRo && i < iTd)
-      .reduce((s, l) => s + total(l), 0);
-    ok(
-      bate(total(ll), total(ro) + resto),
-      "LUCRO LIQUIDO = RESULTADO OPERACIONAL + pós-operacional restante",
-    );
-    console.log(`\n  ${INFORMATIVA}: ${fmt(total(info))}`);
-  }
+  // Sem informativa, todo o bloco pós-operacional visível soma: ele mais o resultado
+  // operacional dá o lucro líquido.
+  const iRo = linhas.findIndex((x) => rotulo(x) === RESULTADO);
+  const iLl = linhas.findIndex((x) => rotulo(x) === LUCRO_LIQUIDO);
+  const resto = linhas
+    .filter((l, i) => !l.calculada && !l.naoSoma && i > iRo && i < iLl)
+    .reduce((s, l) => s + total(l), 0);
+  ok(
+    bate(total(ll), total(ro) + resto),
+    `LUCRO LIQUIDO = RESULTADO OPERACIONAL + pós-operacional restante: ${fmt(total(ll))}`,
+  );
 }
 
 console.log(falhas === 0 ? "\n✓ dc32 passou" : `\n✗ ${falhas} falha(s)`);

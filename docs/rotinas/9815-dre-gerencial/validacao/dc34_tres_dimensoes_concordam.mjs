@@ -126,9 +126,11 @@ for (const m of medidas.slice(1)) {
 // Sem isto a invariante passaria também no cenário em que a regra parou de casar nas TRÊS
 // ao mesmo tempo — os números continuariam iguais, e errados nos três.
 for (const m of medidas) {
+  // Desde 21/12/2026 (divergência §25) a linha SOMA, antes do Sub-Total. Marcada como
+  // informativa é a regra antiga voltando numa dimensão só.
   ok(
-    m.indenizacao !== null && m.indenizacao.naoSoma === true,
-    `${m.analise}: a linha da indenização existe e está marcada`,
+    m.indenizacao !== null && m.indenizacao.naoSoma === false,
+    `${m.analise}: a linha da indenização existe e soma`,
   );
   if (m.indenizacao) {
     ok(
@@ -143,7 +145,7 @@ for (const m of medidas) {
 const valores = medidas.map((m) => m.indenizacao?.total.valor ?? null);
 ok(
   valores.every((v) => v !== null && Math.abs(v - valores[0]) <= 0.005),
-  `as três excluem o mesmo valor: ${valores.map(fmt).join(" · ")}`,
+  `as três somam o mesmo valor: ${valores.map(fmt).join(" · ")}`,
 );
 
 console.log(falhas === 0 ? "\n✓ dc34 passou" : `\n✗ ${falhas} falha(s)`);
