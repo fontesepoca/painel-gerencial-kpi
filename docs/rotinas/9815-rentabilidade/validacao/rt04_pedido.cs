@@ -56,6 +56,10 @@ Afirmar(PedidoRentabilidade.De(Base() with { TipoAnalise = "xyz" }).Falha, "tipo
 Afirmar(PedidoRentabilidade.De(Base() with { ClienteEspecial = "xyz" }).Falha, "cliente especial inválido");
 Afirmar(PedidoRentabilidade.De(Base() with { TiposVenda = [16] }).Falha, "tipo de venda fora de 1..15");
 Afirmar(PedidoRentabilidade.De(Base() with { Filiais = [] }).Falha, "sem filial");
+Afirmar(PedidoRentabilidade.De(Base() with { Filiais = ["7);--"] }).Falha, "filial com SQL recusada");
+Afirmar(PedidoRentabilidade.De(Base() with { Filiais = ["+7"] }).Falha, "filial \"+7\" recusada");
+var fil = PedidoRentabilidade.De(Base() with { Filiais = [" 7 "] });
+Afirmar(fil.Sucesso && fil.Valor!.Filiais.SequenceEqual(["7"]), "filial \" 7 \" vira \"7\"");
 
 Console.WriteLine(falhas == 0 ? "\nrt04: tudo certo" : $"\nrt04: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;

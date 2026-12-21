@@ -33,6 +33,8 @@ public sealed record PedidoRentabilidade(
     {
         var filiais = (dto.Filiais ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => f.Trim()).Distinct().ToList();
         if (filiais.Count == 0) return Recusa("Informe ao menos uma filial.");
+        // A filial entra como literal no SQL (sem bind): só dígitos passam.
+        if (filiais.Any(f => !f.All(char.IsAsciiDigit))) return Recusa("Filial inválida: use apenas dígitos.");
 
         if (dto.Inicio is not { } inicio || dto.Fim is not { } fim) return Recusa("Informe o período.");
         if (fim < inicio) return Recusa("O fim do período não pode ser anterior ao início.");
