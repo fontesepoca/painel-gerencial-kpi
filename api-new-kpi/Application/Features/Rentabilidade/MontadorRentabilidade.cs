@@ -31,9 +31,11 @@ public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, 
 public static class MontadorRentabilidade
 {
     /// <summary>O SQL com os marcadores @@…@@ ainda por expandir (RegrasDaBase.Aplicar).</summary>
+    /// <param name="hoje">a data do servidor: decide se o estoque é o do mês corrente (<c>pcest</c>) ou o histórico
+    /// (<c>pchistest</c>). Vem de fora para o montador continuar puro.</param>
     /// <param name="percentualDespesas">o %Desp do período (tarefa 10); <c>null</c> sem o acesso 17,
     /// e então o LB_DE sai <c>0</c>, como na 9815.</param>
-    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, decimal? percentualDespesas)
+    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, decimal? percentualDespesas, DateOnly hoje)
     {
         // O estoque entra quando nenhum agrupamento o esconde e a sessão tem o acesso 20 (UBase.pas:15703).
         var temEstoque = acessos.VeEstoque && pedido.Agrupamentos.All(d => !d.EscondeEstoque);
@@ -71,7 +73,7 @@ public static class MontadorRentabilidade
             Blocos.AberturaDosRamos,
             string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais)),
             // O estoque é o último ramo; o RamoDeEstoque já traz o seu "union all" (R19, linhas 213-262).
-            temEstoque ? RamoDeEstoque(pedido, literais) : null,
+            temEstoque ? RamoDeEstoque(pedido, literais, hoje) : null,
             Blocos.FechamentoDosRamos,
             Blocos.GroupBy(colunas),
             Blocos.FechamentoDoSelectMedio,
@@ -254,12 +256,17 @@ public static class MontadorRentabilidade
     /// fornecedor principal, e o CFOP, que no estoque é uma subconsulta no PCMOV (o mesmo campo de CFOP do FCont).
     /// RCA, pedido, NF, cliente, ramo, praça, região, rota, cidade, GG, GA e %ICMS NÃO chegam ao estoque.
     /// </summary>
-    private static string RamoDeEstoque(PedidoRentabilidade p, Literais l)
+    private static string RamoDeEstoque(PedidoRentabilidade p, Literais l, DateOnly hoje)
     {
+        // UBase.pas:16217-16222: o estoque é do mês da data final; se esse é o mês e o ano de hoje, a 9815 lê pcest (sem data).
+        // Senão, EST.DATA é o último dia do mês, escrito com IntToStr: sem zero à esquerda ('30/9/2026').
+        var fim = p.Fim;
+        var atual = fim.Year == hoje.Year && fim.Month == hoje.Month;
+        var dataDoEstoque = string.Create(CultureInfo.InvariantCulture, $"{DateTime.DaysInMonth(fim.Year, fim.Month)}/{fim.Month}/{fim.Year}");
         var filtros = OrdemDosFiltrosNoEstoque.Select(chave => LinhaDoFiltro(p, Ramo.Estoque, chave)).OfType<string>().ToList();
         var cfops = p.Filtros.TryGetValue(CatalogoDeDimensoes.ChaveCfop, out var tela) ? string.Join(",", tela)
             : p.FCont ? Blocos.ListaDosCfopsDeSaidaDoFCont : null;
-        return Blocos.RamoDeEstoque(l.Fim, l.Filiais, l.Inicio, filtros.Count > 0 ? string.Join("\n", filtros) : null, cfops, p.FCont);
+        return Blocos.RamoDeEstoque(l.Fim, l.Filiais, l.Inicio, filtros.Count > 0 ? string.Join("\n", filtros) : null, cfops, p.FCont, dataDoEstoque, atual);
     }
 
     /// <summary>

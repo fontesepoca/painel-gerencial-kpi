@@ -20,6 +20,8 @@ using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Domain.Entities;
 
 CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+// "Hoje" fixo, fora do mês de qualquer cenário com estoque (novembro/2026 ou antes): o estoque é o histórico (pchistest).
+var hoje = new DateOnly(2026, 12, 21);
 var cenarios = Cenarios.Carregar();
 var epoca = new RegrasDaBase { SecaoSemCusto = 1601, DepartamentoForaDoEstoque = 16, FornecedoresForaDoEstoque = [3478] };
 
@@ -33,7 +35,7 @@ foreach (var chave in new[] { "R06", "R11" })
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
 
-ConsultaMontada Montar(PedidoRentabilidade p, decimal? desp = 1m) => MontadorRentabilidade.Montar(p, AcessosDaRentabilidade.Total, desp);
+ConsultaMontada Montar(PedidoRentabilidade p, decimal? desp = 1m) => MontadorRentabilidade.Montar(p, AcessosDaRentabilidade.Total, desp, hoje);
 string Sql(PedidoRentabilidade p) => epoca.Aplicar(Montar(p).Sql);
 PedidoRentabilidade Pedido(string chave) => PedidoRentabilidade.De(cenarios[chave]).Valor!;
 
@@ -44,7 +46,7 @@ foreach (var (chave, arquivo) in lista)
     if (pedido.Valor is null) { Console.WriteLine($"  FALHA {chave} pedido recusado: {pedido.Erro}"); falhas++; continue; }
     try
     {
-        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado));
+        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado), hoje);
         var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(montada.Sql));
         Console.WriteLine($"  {(igual ? "ok   " : "FALHA")} {chave} {relato}");
         if (!igual) falhas++;

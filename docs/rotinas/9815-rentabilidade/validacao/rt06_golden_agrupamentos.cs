@@ -13,6 +13,8 @@ using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Domain.Entities;
 
 CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+// "Hoje" fixo, fora do mês de qualquer cenário com estoque (novembro/2026 ou antes): o estoque é o histórico (pchistest).
+var hoje = new DateOnly(2026, 12, 21);
 var cenarios = Cenarios.Carregar();
 var epoca = new RegrasDaBase { SecaoSemCusto = 1601, DepartamentoForaDoEstoque = 16, FornecedoresForaDoEstoque = [3478] };
 
@@ -30,13 +32,13 @@ void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ?
 // A grade com o estoque, como a 9815 a exporta (R22/export.tsv): Vl.Estoque, QDE CX Fat., % P. Est., Receita
 // Bruta, QDE Fat., … QDE BNF, QDE Est., Bonificação…
 var r22 = PedidoRentabilidade.De(cenarios["R22"]).Valor!;
-var comEstoque = MontadorRentabilidade.Montar(r22, AcessosDaRentabilidade.Total, 1m);
+var comEstoque = MontadorRentabilidade.Montar(r22, AcessosDaRentabilidade.Total, 1m, hoje);
 var chaves = comEstoque.Colunas.Select(c => c.Chave).ToList();
 Afirmar(comEstoque.TemEstoque && chaves.Take(4).SequenceEqual(["vlestoque", "QDECX", "Perc_Part_est", "RECEITA_BRUTA"])
     && chaves[chaves.IndexOf("QDE_BNF") + 1] == "QDE_EST", "colunas do R22 na ordem da exportação", string.Join(",", chaves));
 
 // Sem o acesso 20 o estoque não entra, nem no SQL nem nas colunas.
-var semAcesso = MontadorRentabilidade.Montar(r22, AcessosDaRentabilidade.Total with { VeEstoque = false }, 1m);
+var semAcesso = MontadorRentabilidade.Montar(r22, AcessosDaRentabilidade.Total with { VeEstoque = false }, 1m, hoje);
 Afirmar(!semAcesso.TemEstoque && !semAcesso.Sql.Contains("pchistest", StringComparison.OrdinalIgnoreCase)
     && semAcesso.Colunas.All(c => c.Chave is not ("vlestoque" or "QDE_EST" or "Perc_Part_est")), "sem o acesso 20, sem estoque");
 
@@ -46,7 +48,7 @@ Afirmar(comEstoque.Sql.Contains(RegrasDaBase.MarcadorDeptoForaDoEstoque) && comE
 Afirmar(comEstoque.Sql.Contains("EST.DATA = To_Date('30/11/2026','dd/mm/yyyy')"), "data do estoque = data final");
 
 // Filial que não é só dígito não vira SQL, mesmo com o pedido montado fora do De().
-try { MontadorRentabilidade.Montar(r22 with { Filiais = ["7') or ('1'='1"] }, AcessosDaRentabilidade.Total, 1m); Afirmar(false, "filial com aspas recusada"); }
+try { MontadorRentabilidade.Montar(r22 with { Filiais = ["7') or ('1'='1"] }, AcessosDaRentabilidade.Total, 1m, hoje); Afirmar(false, "filial com aspas recusada"); }
 catch (ArgumentException) { Afirmar(true, "filial com aspas recusada"); }
 foreach (var chave in lista)
 {
@@ -55,7 +57,7 @@ foreach (var chave in lista)
     if (pedido.Valor is null) { Console.WriteLine($"  FALHA {chave} pedido recusado: {pedido.Erro}"); falhas++; continue; }
     try
     {
-        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado));
+        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado), hoje);
         var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(montada.Sql));
         Console.WriteLine($"  {(igual ? "ok   " : "FALHA")} {chave} {relato}");
         if (!igual) falhas++;

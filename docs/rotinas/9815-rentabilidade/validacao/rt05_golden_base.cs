@@ -18,11 +18,13 @@ void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ?
 // Foco da revisão nº 1: datas e %Desp saem formatados pelo servidor, não pela cultura da máquina.
 // O pt-BR pegaria o %Desp com vírgula (33,516); o de-DE pega a data ("dd/MM/yyyy" vira 01.11.2026),
 // que nem o pt-BR nem o en-US mudariam.
+// "Hoje" fixo, fora do mês de qualquer cenário com estoque (novembro/2026 ou antes): o estoque é o histórico (pchistest).
+var hoje = new DateOnly(2026, 12, 21);
 foreach (var cultura in new[] { "pt-BR", "en-US", "de-DE" })
 {
     CultureInfo.CurrentCulture = new CultureInfo(cultura);
     var pedido = PedidoRentabilidade.De(cenarios["R01"]).Valor!;
-    var sql = epoca.Aplicar(MontadorRentabilidade.Montar(pedido, AcessosDaRentabilidade.Total, 33.516m).Sql);
+    var sql = epoca.Aplicar(MontadorRentabilidade.Montar(pedido, AcessosDaRentabilidade.Total, 33.516m, hoje).Sql);
     var (igual, relato) = Golden.Comparar(esperado, sql);
     Console.WriteLine($"  {(igual ? "ok   " : "FALHA")} R01 ({cultura}) {relato}");
     if (!igual) falhas++;
@@ -30,7 +32,7 @@ foreach (var cultura in new[] { "pt-BR", "en-US", "de-DE" })
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
 var r01 = PedidoRentabilidade.De(cenarios["R01"]).Valor!;
-var montada = MontadorRentabilidade.Montar(r01, AcessosDaRentabilidade.Total, 33.516m);
+var montada = MontadorRentabilidade.Montar(r01, AcessosDaRentabilidade.Total, 33.516m, hoje);
 
 // A seção sem custo é regra de base: o golden passaria com o 1601 escrito no montador, por isso a
 // conferência é no SQL ANTES do Aplicar.
@@ -44,11 +46,11 @@ Afirmar(montada.Colunas.SequenceEqual(CatalogoDeColunas.Metricas), "com o acesso
 
 // Nenhum tipo de venda marcado = os 15 (UBase.pas:13429-13445). O R16 tem os 15 marcados um a um.
 var (vazioIgual, vazioRelato) = Golden.Comparar(Cenarios.ConsultaEsperada("R16"),
-    epoca.Aplicar(MontadorRentabilidade.Montar(r01 with { TiposVenda = [] }, AcessosDaRentabilidade.Total, 33.516m).Sql));
+    epoca.Aplicar(MontadorRentabilidade.Montar(r01 with { TiposVenda = [] }, AcessosDaRentabilidade.Total, 33.516m, hoje).Sql));
 Afirmar(vazioIgual, "tipo de venda vazio = os 15 (o SQL do R16)", vazioRelato);
 
 // Sem o %Desp (sem o acesso 17), a 9815 escreve "0 as LB_DE" (UBase.pas:15874-15877).
-var semDesp = MontadorRentabilidade.Montar(r01, AcessosDaRentabilidade.Total, null).Sql;
+var semDesp = MontadorRentabilidade.Montar(r01, AcessosDaRentabilidade.Total, null, hoje).Sql;
 Afirmar(!semDesp.Contains("PERC_LB -") && Regex.IsMatch(semDesp, @"\s0 as LB_DE\s"), "sem %Desp: 0 as LB_DE");
 
 Console.WriteLine(falhas == 0 ? "\nrt05: tudo ok" : $"\nrt05: {falhas} falha(s)");

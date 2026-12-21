@@ -631,9 +631,17 @@ public static class BlocosDaRentabilidade
     /// <paramref name="cfops"/>, o CFOP da tela (ou, no FCont, a lista de saída), que no estoque vira uma subconsulta
     /// no PCMOV, depois do tipo de mercadoria, com o período do pedido (<paramref name="inicio"/> a <paramref name="data"/>).
     /// O FCont não exclui o departamento da base (UBase.pas:16427-16432).</para>
+    ///
+    /// <para>Datas: a projeção (<paramref name="data"/>) e o PCMOV usam as datas do pedido (UBase.pas:16346-16357, 16468-16471). Só o
+    /// <c>EST.DATA</c> usa <paramref name="dataDoEstoque"/> — o último dia do mês da data final, sem zero à esquerda (16222, 16443) —,
+    /// e some, com a troca para <c>pcest</c>, quando a data final está no mês corrente (<paramref name="estoqueAtual"/>, 16217-16220).</para>
     /// </summary>
-    public static string RamoDeEstoque(string data, string filiais, string inicio, string? filtros, string? cfops, bool fcont)
+    public static string RamoDeEstoque(string data, string filiais, string inicio, string? filtros, string? cfops, bool fcont,
+        string dataDoEstoque, bool estoqueAtual)
     {
+        // Mês corrente: lê pcest e não escreve a data (UBase.pas:16405-16409 e 16442-16443); senão, pchistest na data do último dia do mês.
+        var tabela = estoqueAtual ? "pcest" : "pchistest";
+        var linhaDaData = estoqueAtual ? "" : $"AND EST.DATA = To_Date('{dataDoEstoque}','dd/mm/yyyy')";
         var depois = filtros is null ? "" : "\n" + filtros;
         var departamento = fcont ? "" : "          AND DEP.codepto <> @@DEPTO_FORA_DO_ESTOQUE@@ ";
         var subconsulta = cfops is null ? "" :
@@ -672,7 +680,7 @@ public static class BlocosDaRentabilidade
                          FORNECPRINC.codfornec AS COD_FORN_PRINC, FORNECPRINC.fornecedor FORNEC_PRINC, EST.QTESTGER as QDE_EST 
                     FROM pcprodut PROD, pcprodFilial PF, pcfornec forn, PCDEPTO DEP, PCSECAO SEC, 
                          PCCATEGORIA CAT, PCSUBCATEGORIA SUBCAT, PCEMPR COMPR, PCFORNEC FORNECPRINC, 
-                         pchistest est 
+                         {{tabela}} est 
                    WHERE PROD.codprod         = est.codprod 
                      AND PROD.codepto         = dep.codepto 
                      AND nvl(PF.CODCOMPRADOR,FORN.codcomprador) = COMPR.matricula 
@@ -689,7 +697,7 @@ public static class BlocosDaRentabilidade
                      AND NVL(est.QTESTGER,0)  > 0 
                      AND (NVL(est.qtestger, 0) * NVL(est.custofin, 0)) > 0
                      AND est.codfilial IN ({{filiais}})
-              AND EST.DATA = To_Date('{{data}}','dd/mm/yyyy'){{depois}}
+              {{linhaDaData}}{{depois}}
                      AND dep.tipomerc NOT IN ('IM', 'CI') {{subconsulta}}
          ) 
         """;

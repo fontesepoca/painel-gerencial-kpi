@@ -15,6 +15,8 @@ using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Domain.Entities;
 
 CultureInfo.CurrentCulture = new CultureInfo("pt-BR");
+// "Hoje" fixo, fora do mês de qualquer cenário com estoque (novembro/2026 ou antes): o estoque é o histórico (pchistest).
+var hoje = new DateOnly(2026, 12, 21);
 var cenarios = Cenarios.Carregar();
 var epoca = new RegrasDaBase { SecaoSemCusto = 1601, DepartamentoForaDoEstoque = 16, FornecedoresForaDoEstoque = [3478] };
 
@@ -29,7 +31,7 @@ foreach (var chave in new[] { "R44", "R45", "R46" })
     if (pedido.Valor is null) { Console.WriteLine($"  FALHA {chave} pedido recusado: {pedido.Erro}"); falhas++; continue; }
     try
     {
-        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado));
+        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado), hoje);
         var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(montada.Sql));
         Console.WriteLine($"  {(igual ? "ok   " : "FALHA")} {chave} {relato}");
         if (!igual) falhas++;
@@ -41,8 +43,8 @@ foreach (var chave in new[] { "R44", "R45", "R46" })
 string Plano(string sql) => Regex.Replace(sql, @"\s+", " ").Trim();
 // O SQL normalizado, partido nos ramos do UNION ALL: [0] devolução, [1] faturamento ou venda, [2] estoque (quando há).
 // (O único "union" dentro dos ramos é o do cliente_especial, sem ALL.)
-string[] Ramos(PedidoRentabilidade p, bool desp = true) =>
-    Regex.Split(Plano(epoca.Aplicar(MontadorRentabilidade.Montar(p, AcessosDaRentabilidade.Total, 1m).Sql)), @" union all ", RegexOptions.IgnoreCase);
+string[] Ramos(PedidoRentabilidade p, DateOnly? hojeOutro = null) =>
+    Regex.Split(Plano(epoca.Aplicar(MontadorRentabilidade.Montar(p, AcessosDaRentabilidade.Total, 1m, hojeOutro ?? hoje).Sql)), @" union all ", RegexOptions.IgnoreCase);
 PedidoRentabilidade Pedido(string chave, Dictionary<string, string>? filtros = null, Func<Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos.ApuracaoRentabilidadeDto, Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos.ApuracaoRentabilidadeDto>? ajuste = null)
 {
     var dto = cenarios[chave];
@@ -149,9 +151,30 @@ var estFCont = Ramos(Pedido("R44", ajuste: d => d with { FCont = true, Filtros =
 Afirmar(estFCont.Length == 3 && estFCont[2].Contains($"CODFISCAL IN ({lista}) and codfilial IN ('7')"), "FCont sem CFOP na tela: a lista de saída vai na subconsulta do estoque");
 Afirmar(estFCont.Length == 3 && !estFCont[2].Contains("DEP.codepto <>"), "FCont não exclui o departamento no estoque (UBase.pas:16427-16432)");
 
+// ── data e tabela do estoque (UBase.pas:16217-16222, 16405-16409, 16442-16443) ───────────────────────
+// EST.DATA é o último dia do mês da data final, sem zero à esquerda; no mês corrente a 9815 lê pcest e não escreve a data.
+// A projeção do ramo (DATA, DIASEM…) e o PCMOV seguem as datas do pedido, com zero à esquerda (16346-16357, 16468-16471).
+PedidoRentabilidade ComFim(DateOnly fim, string chave = "R44") => Pedido(chave, new(), d => d with { Inicio = new DateOnly(fim.Year, fim.Month, 1), Fim = fim, Filtros = new Dictionary<string, string>() });
+string[] RamosCom(DateOnly fim, DateOnly h, string chave = "R44") => Ramos(ComFim(fim, chave), h);
+var e1 = RamosCom(new(2026, 9, 15), new(2026, 12, 21));
+Afirmar(e1.Length == 3 && e1[2].Contains("pchistest est") && e1[2].Contains("EST.DATA = To_Date('30/9/2026','dd/mm/yyyy')") && !e1[2].Contains("pcest est"),
+    "fim 15/09/2026: pchistest e '30/9/2026' (sem zero à esquerda)");
+Afirmar(e1.Length == 3 && e1[2].Contains("To_Date('15/09/2026','dd/mm/yyyy') as DATA"), "a projeção do estoque segue a data do pedido: '15/09/2026'");
+var e2 = RamosCom(new(2026, 2, 28), new(2026, 12, 21));
+Afirmar(e2.Length == 3 && e2[2].Contains("EST.DATA = To_Date('28/2/2026','dd/mm/yyyy')"), "fim 28/02/2026: '28/2/2026'");
+var e3 = RamosCom(new(2024, 2, 10), new(2026, 12, 21));
+Afirmar(e3.Length == 3 && e3[2].Contains("EST.DATA = To_Date('29/2/2024','dd/mm/yyyy')"), "fim 10/02/2024 (bissexto): '29/2/2024'");
+var e4 = RamosCom(new(2026, 12, 10), new(2026, 12, 21));
+Afirmar(e4.Length == 3 && e4[2].Contains("pcest est") && !e4[2].Contains("pchistest") && !e4[2].Contains("EST.DATA"), "fim 10/12/2026, hoje 21/12/2026: pcest e nenhum EST.DATA");
+var e5 = RamosCom(new(2025, 12, 10), new(2026, 12, 21));
+Afirmar(e5.Length == 3 && e5[2].Contains("pchistest est") && e5[2].Contains("EST.DATA = To_Date('31/12/2025'"), "mesmo mês de outro ano não é o mês corrente: pchistest");
+var e6 = Ramos(Pedido("R44", new() { ["cfop"] = "5102" }, d => d with { Fim = new(2026, 9, 15), Inicio = new(2026, 9, 1) }), new(2026, 12, 21));
+Afirmar(e6.Length == 3 && e6[2].Contains("PCMOV.DTMOV >= To_Date('01/09/2026'") && e6[2].Contains("PCMOV.DTMOV <= To_Date('15/09/2026'") && e6[2].Contains("EST.DATA = To_Date('30/9/2026'"),
+    "o DTMOV do CFOP segue as datas do pedido; só o EST.DATA usa o último dia do mês");
+
 // ── Exclusivo do fornecedor principal: um botão que preenche o filtro (UBase.pas:20264-20310) ───────
 var exclusivo = PedidoRentabilidade.De(cenarios["R26"] with { FornecedorExclusivo = true }).Valor!;
-try { MontadorRentabilidade.Montar(exclusivo, AcessosDaRentabilidade.Total, 1m); Afirmar(false, "Exclusivo não resolvido é recusado pelo montador"); }
+try { MontadorRentabilidade.Montar(exclusivo, AcessosDaRentabilidade.Total, 1m, hoje); Afirmar(false, "Exclusivo não resolvido é recusado pelo montador"); }
 catch (InvalidOperationException e) { Afirmar(e.Message.Contains("Exclusivo"), "Exclusivo não resolvido é recusado pelo montador", e.Message); }
 var resolvido = exclusivo.ComExclusivoResolvido(["12", "15"]);
 var rExcl = Ramos(resolvido);
@@ -159,7 +182,7 @@ Afirmar(!resolvido.FornecedorExclusivo && Ocorrencias(rExcl[0], "FORN.codfornecp
     && rExcl.Length == 3 && Ocorrencias(rExcl[2], "FORN.codfornecprinc IN (12,15)") == 1, "Exclusivo resolvido: IN com os fornecedores da tabela, nos três ramos (o R26 mostra estoque)");
 var rVazio = Ramos(exclusivo.ComExclusivoResolvido([]));
 Afirmar(!string.Join(" ", rVazio).Contains("codfornecprinc IN"), "tabela vazia (R27 na Época): sem filtro, o mesmo SQL do R26");
-Afirmar(Golden.Comparar(File.ReadAllText(Cenarios.ArquivoDaConsulta("R26")), epoca.Aplicar(MontadorRentabilidade.Montar(exclusivo.ComExclusivoResolvido([]), AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(File.ReadAllText(Cenarios.ArquivoDaConsulta("R26")))).Sql)).Igual,
+Afirmar(Golden.Comparar(File.ReadAllText(Cenarios.ArquivoDaConsulta("R26")), epoca.Aplicar(MontadorRentabilidade.Montar(exclusivo.ComExclusivoResolvido([]), AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(File.ReadAllText(Cenarios.ArquivoDaConsulta("R26"))), hoje).Sql)).Igual,
     "tabela vazia: igual ao golden do R26 (R27 saiu igual ao R26)");
 var substitui = Ramos(PedidoRentabilidade.De(cenarios["R26"] with { FornecedorExclusivo = true, Filtros = new Dictionary<string, string> { ["fornecprinc"] = "99" } }).Valor!.ComExclusivoResolvido(["12"]));
 Afirmar(!string.Join(" ", substitui).Contains("(99)") && substitui[0].Contains("FORN.codfornecprinc IN (12)"), "o botão substitui o texto do campo (edFiltroRentCodFornPri.Text :=)");
@@ -169,7 +192,7 @@ catch (ArgumentException) { Afirmar(true, "código do Exclusivo com SQL é recus
 // ── o pedido pode ser montado sem passar pelo De(): o filtro entra no SQL por texto, então o montador confere ─────
 void Recusa(string oque, Dictionary<string, IReadOnlyList<string>> filtros)
 {
-    try { MontadorRentabilidade.Montar(Pedido("R01") with { Filtros = filtros }, AcessosDaRentabilidade.Total, 1m); Afirmar(false, oque); }
+    try { MontadorRentabilidade.Montar(Pedido("R01") with { Filtros = filtros }, AcessosDaRentabilidade.Total, 1m, hoje); Afirmar(false, oque); }
     catch (ArgumentException) { Afirmar(true, oque); }
 }
 Recusa("código com SQL é recusado", new() { ["fornecedor"] = ["1);--"] });
