@@ -46,7 +46,9 @@ foreach (var (chave, arquivo) in lista)
     if (pedido.Valor is null) { Console.WriteLine($"  FALHA {chave} pedido recusado: {pedido.Erro}"); falhas++; continue; }
     try
     {
-        var montada = MontadorRentabilidade.Montar(pedido.Valor, AcessosDaRentabilidade.Total, Cenarios.PercentualDeDespesas(esperado), hoje);
+        // O R06 (RESULTADO) leva a filial da nota das filiais liberadas (DIVERGENCIAS nº 3): com 7 e 12 liberadas, o esperado.sql não muda.
+        var acessos = chave == "R06" ? AcessosDaRentabilidade.Total with { FiliaisLiberadas = ["7", "12"] } : AcessosDaRentabilidade.Total;
+        var montada = MontadorRentabilidade.Montar(pedido.Valor, acessos, Cenarios.PercentualDeDespesas(esperado), hoje);
         var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(montada.Sql));
         Console.WriteLine($"  {(igual ? "ok   " : "FALHA")} {chave} {relato}");
         if (!igual) falhas++;

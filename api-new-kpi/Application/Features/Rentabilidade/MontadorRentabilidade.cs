@@ -24,9 +24,10 @@ public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, 
 /// o pedido já chega validado (só dígitos, <see cref="DateOnly"/>, decimal) e o texto é formatado
 /// aqui com <see cref="CultureInfo.InvariantCulture"/>, nunca com a cultura da máquina.</para>
 ///
-/// <para><b>O que ainda não é montado sai como <see cref="NotSupportedException"/></b> (hoje, só as restrições de acesso da tarefa 9), e não como o
-/// SQL do cenário-base com outro rótulo: ver <see cref="RecusarOQueAindaNaoMonta"/>. Os pontos
-/// onde cada tarefa entra estão marcados com "tarefa N" no corpo dos métodos.</para>
+/// <para><b>Os acessos</b> (<see cref="AcessosDaRentabilidade"/>) entram no SQL como a 9815 os escreve: fornecedor (10), comprador (21),
+/// RCA (22) e supervisor (PCLIB 7) viram restrições em cada ramo; o custo (15), as despesas (17) e o estoque (20) mudam as colunas.
+/// O que o acesso <i>recusa</i> (FCont, CKT, fornecedor sem liberação) é do <see cref="AcessosDaRentabilidade.Permitir"/>: o montador
+/// só aplica as restrições e, se o chamador lhe entregar um pedido que o <c>Permitir</c> recusaria, lança (erro de programação).</para>
 /// </summary>
 public static class MontadorRentabilidade
 {
@@ -37,17 +38,22 @@ public static class MontadorRentabilidade
     /// e então o LB_DE sai <c>0</c>, como na 9815.</param>
     public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, decimal? percentualDespesas, DateOnly hoje)
     {
+        var permitido = acessos.Permitir(pedido);
+        if (permitido.Falha)
+            throw new InvalidOperationException($"O pedido não é permitido pelos acessos e devia ter sido recusado antes de montar: {permitido.Erro}");
+        ConferirOPedido(pedido);
+        // Os filtros que os acessos impõem (fornecedor, RCA, supervisor) substituem os do pedido, como na 9815.
+        pedido = ComOsFiltrosDosAcessos(pedido, acessos);
+
         // O estoque entra quando nenhum agrupamento o esconde e a sessão tem o acesso 20 (UBase.pas:15703).
         var temEstoque = acessos.VeEstoque && pedido.Agrupamentos.All(d => !d.EscondeEstoque);
-        RecusarOQueAindaNaoMonta(pedido, acessos);
-        ConferirOPedido(pedido);
 
         // As colunas de agrupamento, na ordem fixa da grade, entram em quatro lugares: o SELECT
         // externo, o médio (com "A."), o agregador e o GROUP BY. É o sAgrupar/sAgruparA da 9815
         // (UBase.pas:15312-15708).
         var agrupar = pedido.Agrupamentos.SelectMany(d => d.Colunas).ToList();
         var colunas = string.Join(", ", agrupar);
-        var literais = Literais.De(pedido);
+        var literais = Literais.De(pedido, acessos);
 
         var partes = new List<string?>
         {
@@ -56,8 +62,10 @@ public static class MontadorRentabilidade
             Blocos.MetricasDoSelectExterno,
             temEstoque ? Blocos.EstoqueDoSelectExterno : null,
             Blocos.MetricasFinaisDoSelectExterno,
-            percentualDespesas is { } desp
-                ? Blocos.LbMenosDespesas(Percentual(desp))
+            // Com o acesso 17: PERC_LB - %Desp; a consulta do %Desp sem linha vira o literal '0' (sPercDesp := '0', UBase.pas:15293-15294).
+            // Sem o acesso 17: "0 as LB_DE" (UBase.pas:15874-15877).
+            acessos.VeDespesas
+                ? Blocos.LbMenosDespesas(percentualDespesas is { } desp ? Percentual(desp) : "0")
                 : Blocos.LbMenosDespesasSemPercentual,
 
             Blocos.SelectMedio,
@@ -71,9 +79,9 @@ public static class MontadorRentabilidade
             Blocos.SomasDoAgregador,
             temEstoque ? Blocos.EstoqueDoAgregador : null,
             Blocos.AberturaDosRamos,
-            string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais)),
+            string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais, acessos)),
             // O estoque é o último ramo; o RamoDeEstoque já traz o seu "union all" (R19, linhas 213-262).
-            temEstoque ? RamoDeEstoque(pedido, literais, hoje) : null,
+            temEstoque ? RamoDeEstoque(pedido, literais, acessos, hoje) : null,
             Blocos.FechamentoDosRamos,
             Blocos.GroupBy(colunas),
             Blocos.FechamentoDoSelectMedio,
@@ -92,18 +100,18 @@ public static class MontadorRentabilidade
     /// Os ramos do UNION ALL, na ordem da 9815 (UBase.pas:16192-16206): a devolução, quando se deduz a devolução, e depois
     /// o faturamento (FATURAMENTO e RESULTADO) ou a venda (VENDA). O SÓ DEVOLUÇÃO não chama nenhum dos dois.
     /// </summary>
-    private static IEnumerable<string> Ramos(PedidoRentabilidade pedido, Literais literais)
+    private static IEnumerable<string> Ramos(PedidoRentabilidade pedido, Literais literais, AcessosDaRentabilidade acessos)
     {
-        if (pedido.DeduzirDevolucao) yield return RamoDeDevolucao(pedido, literais);
+        if (pedido.DeduzirDevolucao) yield return RamoDeDevolucao(pedido, literais, acessos);
         switch (pedido.Tipo)
         {
-            case TipoAnalise.Faturamento or TipoAnalise.Resultado: yield return RamoDeFaturamento(pedido, literais); break;
-            case TipoAnalise.Venda: yield return RamoDeVenda(pedido, literais); break;
+            case TipoAnalise.Faturamento or TipoAnalise.Resultado: yield return RamoDeFaturamento(pedido, literais, acessos); break;
+            case TipoAnalise.Venda: yield return RamoDeVenda(pedido, literais, acessos); break;
         }
     }
 
     /// <summary>O ramo de devolução (MontaSQLFATGER_DEVOLUCAO, UBase.pas:14221).</summary>
-    private static string RamoDeDevolucao(PedidoRentabilidade p, Literais l)
+    private static string RamoDeDevolucao(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a)
     {
         var resultado = p.Tipo == TipoAnalise.Resultado;
         List<string?> partes =
@@ -115,14 +123,14 @@ public static class MontadorRentabilidade
             // A devolução ignora o combo de cliente especial; o FCont não escreve a linha, e o APENAS usa o filtro
             // da venda (DIVERGENCIAS nº 4).
             p.FCont ? null : p.ClienteEspecial == ClienteEspecial.Apenas ? Blocos.SoClientesEspeciais(l.Filiais) : Blocos.SemClientesEspeciaisNaDevolucao,
-            Blocos.FiliaisNaDevolucao(l.Filiais, resultado, l.Filiais),
+            Blocos.FiliaisNaDevolucao(l.Filiais, resultado, l.FiliaisDaNota(resultado)),
             Blocos.DescargaDaDevolucao,
             // O FCont esconde o combo de tipo de venda e não filtra por ele (UBase.pas:14887).
             p.FCont ? null : Blocos.TiposDeVendaNaDevolucao(l.TiposVenda),
             Blocos.PeriodoNaDevolucao(l.Inicio, l.Fim),
-            // Os filtros de dimensão, na ordem de UBase.pas:14910-14954 (R44-R46). Tarefa 9: as restrições de acesso (21 e 22)
-            // entram no meio deles, depois do ramo de atividade (14923-14928).
-            .. FiltrosDoRamo(p, Ramo.Devolucao),
+            // Os filtros de dimensão, na ordem de UBase.pas:14910-14954 (R44-R46). As restrições de acesso (21 e 22) entram
+            // no meio deles, depois do ramo de atividade (14923-14928).
+            .. FiltrosDoRamo(p, Ramo.Devolucao, a),
             p.FCont ? null : Blocos.CfopDeDevolucao,
             // O CFOP e o %ICMS da tela vêm depois do CFOP fixo (14959-14963); com o FCont o CFOP da tela é a lista de saída.
             .. CfopEIcmsDaTela(p, Ramo.Devolucao),
@@ -134,7 +142,7 @@ public static class MontadorRentabilidade
     }
 
     /// <summary>O ramo de faturamento (MontaSQLFATGER_FATURAMENTO, UBase.pas:13415).</summary>
-    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l)
+    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a)
     {
         var resultado = p.Tipo == TipoAnalise.Resultado;
         List<string?> partes =
@@ -143,7 +151,7 @@ public static class MontadorRentabilidade
             // O Tempo Real acrescenta uma coluna por dimensão marcada (R40).
             .. p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNoFaturamento(d.Chave)),
             Blocos.FromWhereFaturamento,
-            Blocos.FiliaisNoFaturamento(l.Filiais, resultado, l.Filiais),
+            Blocos.FiliaisNoFaturamento(l.Filiais, resultado, l.FiliaisDaNota(resultado)),
             // Cliente especial no faturamento (UBase.pas:14061-14085): o FCont ignora; SIM não escreve; NÃO tira os
             // mostra_dre = 'N'; APENAS deixa só eles.
             p.FCont ? null : p.ClienteEspecial switch
@@ -157,10 +165,10 @@ public static class MontadorRentabilidade
             p.FCont ? null : Blocos.CfopDeVenda,
             p.FCont ? null : Blocos.TiposDeVendaNoFaturamento(l.TiposVenda),
             Blocos.PeriodoNoFaturamento(l.Inicio, l.Fim),
-            // Os filtros de dimensão, na ordem de UBase.pas:14128-14176 (R44-R46). Tarefa 9: as restrições de acesso (21 e 22)
-            // entram no meio deles, depois do ramo de atividade (14137-14146). O CFOP e o %ICMS da tela são os últimos
+            // Os filtros de dimensão, na ordem de UBase.pas:14128-14176 (R44-R46). As restrições de acesso (21 e 22) entram
+            // no meio deles, depois do ramo de atividade (14140-14145). O CFOP e o %ICMS da tela são os últimos
             // (14173-14176); com o FCont a lista de saída é o CFOP da tela.
-            .. FiltrosDoRamo(p, Ramo.Faturamento),
+            .. FiltrosDoRamo(p, Ramo.Faturamento, a),
             .. CfopEIcmsDaTela(p, Ramo.Faturamento),
             p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNoFaturamento(tipo) : null,
             p.FCont ? null : Blocos.SecaoSemCustoNoFaturamento,
@@ -171,7 +179,7 @@ public static class MontadorRentabilidade
     }
 
     /// <summary>O ramo de venda (MontaSQLFATGER_VENDA em Tempo Real, UBase.pas:12562).</summary>
-    private static string RamoDeVenda(PedidoRentabilidade p, Literais l)
+    private static string RamoDeVenda(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a)
     {
         List<string?> partes =
         [
@@ -182,9 +190,9 @@ public static class MontadorRentabilidade
             p.FCont ? null : Blocos.ClientesEspeciaisNaVenda(p.ClienteEspecial, l.Filiais),
             p.FCont ? null : Blocos.TiposDeVendaNaVenda(l.TiposVenda),
             Blocos.PeriodoNaVenda(l.Inicio, l.Fim),
-            // Os filtros de dimensão, na ordem de UBase.pas:13237-13302 (a venda não tem CFOP nem %ICMS). Tarefa 9: as
-            // restrições de acesso (21 e 22) entram no meio deles, depois do ramo de atividade.
-            .. FiltrosDoRamo(p, Ramo.Venda),
+            // Os filtros de dimensão, na ordem de UBase.pas:13237-13302 (a venda não tem CFOP nem %ICMS). As
+            // restrições de acesso (21 e 22) entram no meio deles, depois do ramo de atividade (13268-13273).
+            .. FiltrosDoRamo(p, Ramo.Venda, a),
             p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNaVenda(tipo) : null,
             SituacaoDaVenda(p) is { } sit ? Blocos.SituacaoNaVenda(sit) : null,
             Blocos.FechamentoDaVenda,
@@ -196,7 +204,7 @@ public static class MontadorRentabilidade
 
     /// <summary>
     /// A ORDEM FIXA em que a 9815 escreve os filtros de código nos ramos de devolução, faturamento e venda (UBase.pas:14910-14954,
-    /// 14128-14176 e 13237-13302): pedido, NF, produto, ramo de atividade, [acessos 21 e 22, da tarefa 9], comprador,
+    /// 14128-14176 e 13237-13302): pedido, NF, produto, ramo de atividade, [acessos 21 e 22], comprador,
     /// fornecedor principal, fornecedor, cliente principal, cliente, praça, região, rota, cidade, GG, GA e RCA. Não é a do catálogo
     /// nem a do pedido. O CFOP e o %ICMS vêm depois, em <see cref="CfopEIcmsDaTela"/>.
     /// </summary>
@@ -227,16 +235,81 @@ public static class MontadorRentabilidade
     /// <summary>O recuo do fonte (a 9815 indenta cada bloco como quer; o golden ignora, mas o SQL fica parecido com o do monitor).</summary>
     private static string Recuo(Ramo ramo, string chave) => (ramo, chave) switch
     {
-        (Ramo.Faturamento, "pedido" or "nf" or "produto" or "ramo") => new string(' ', 25),
+        (Ramo.Faturamento, "pedido" or "nf" or "produto" or "ramo" or "acesso") => new string(' ', 25),
         (Ramo.Devolucao or Ramo.Venda, "pedido" or "nf" or "produto") => "  ",
         (Ramo.Estoque, "produto") => "   ",
         (Ramo.Estoque, _) => "  ",
         _ => " ",
     };
 
-    /// <summary>Os filtros de código de um ramo de devolução, faturamento ou venda, na ordem da 9815.</summary>
-    private static IEnumerable<string> FiltrosDoRamo(PedidoRentabilidade p, Ramo ramo) =>
-        OrdemDosFiltros.Select(chave => LinhaDoFiltro(p, ramo, chave)).OfType<string>();
+    /// <summary>
+    /// Os filtros de código de um ramo de devolução, faturamento ou venda, na ordem da 9815, com as restrições dos acessos 21 e 22
+    /// logo antes do filtro de comprador (<see cref="RestricoesDeAcesso"/>).
+    /// </summary>
+    private static IEnumerable<string> FiltrosDoRamo(PedidoRentabilidade p, Ramo ramo, AcessosDaRentabilidade a) =>
+        FiltrosComAcessos(p, ramo, a, OrdemDosFiltros);
+
+    private static IEnumerable<string> FiltrosComAcessos(PedidoRentabilidade p, Ramo ramo, AcessosDaRentabilidade a, string[] ordem)
+    {
+        foreach (var chave in ordem)
+        {
+            if (chave == "comprador")
+                foreach (var restricao in RestricoesDeAcesso(ramo, a)) yield return restricao;
+            if (LinhaDoFiltro(p, ramo, chave) is { } linha) yield return linha;
+        }
+    }
+
+    /// <summary>
+    /// As restrições dos acessos 21 e 22, que a 9815 escreve entre o ramo de atividade (ou o produto, no estoque) e o filtro de
+    /// comprador, em cada ramo (UBase.pas:13268-13273, 14140-14145, 14923-14928 e 16450-16452):
+    /// sem o 21, <c>COMPR.matricula = matrícula</c>; sem o 22, o código de RCA da sessão na coluna do RCA do ramo —
+    /// <c>PED.CodUsur</c> na venda, <c>NFS.CODUSUR</c> no faturamento e <c>NFE.CODUSURDEVOL</c> na devolução. O estoque só tem a do 21.
+    /// Sem código de RCA (o usuário não é RCA), a 9815 escreve <c>= </c> e o Oracle recusa o SQL; a web escreve <c>-1</c>, o
+    /// valor que a própria 9815 põe no campo do filtro nesse caso (UBase.pas:15776-15777), e a consulta não acha linha.
+    /// </summary>
+    private static IEnumerable<string> RestricoesDeAcesso(Ramo ramo, AcessosDaRentabilidade a)
+    {
+        if (!a.TodosCompradores)
+            yield return $"{Recuo(ramo, "acesso")}AND COMPR.matricula = {a.Matricula.ToString(CultureInfo.InvariantCulture)}";
+        if (!a.TodosRcas && ramo != Ramo.Estoque)
+        {
+            var coluna = ramo switch { Ramo.Venda => "PED.CodUsur", Ramo.Faturamento => "NFS.CODUSUR", _ => "NFE.CODUSURDEVOL" };
+            yield return $"{Recuo(ramo, "acesso")}AND {coluna} = {CodigoDeRcaDaSessao(a)}";
+        }
+    }
+
+    private static string CodigoDeRcaDaSessao(AcessosDaRentabilidade a) =>
+        a.CodUsur is { } c ? c.ToString(CultureInfo.InvariantCulture) : "-1";
+
+    /// <summary>
+    /// Os filtros que os acessos impõem ao pedido, na ordem em que a 9815 os aplica no Apurar. Cada um <b>substitui</b> o que o
+    /// usuário digitou no campo, não se soma a ele:
+    /// <list type="number">
+    /// <item>acesso 10 ausente: o campo de fornecedor é limpo e recebe os do PCLIB 3 (UBase.pas:15045-15060);</item>
+    /// <item>acesso 22 ausente: o campo de RCA recebe o código do usuário, ou <c>-1</c> sem ele (15773-15781);</item>
+    /// <item>PCLIB 7 sem o 9999 <b>e o campo de RCA vazio</b>: o campo de GA é limpo e recebe os supervisores liberados
+    /// (15785-15807). Com o acesso 22 ausente o RCA nunca está vazio, e com um RCA digitado também não: a restrição
+    /// só vale sem filtro de RCA (levantamento §10 nº 16, defeito reproduzido). Lista de supervisores vazia = campo vazio = sem filtro.</item>
+    /// </list>
+    /// Os filtros de fornecedor e GA são os dos ramos comuns (<c>PROD.codfornec IN</c>, <c>GA.CODSUPERVISOR IN</c>): o trecho
+    /// <c>CODGA IN (SELECT PCLIB…)</c> do fonte (15787) vai para um <c>sWhere</c> que nenhum ramo escreve (<c>SQL.Add(psWhere)</c> está
+    /// comentado em 13341, 14210).
+    /// </summary>
+    private static PedidoRentabilidade ComOsFiltrosDosAcessos(PedidoRentabilidade pedido, AcessosDaRentabilidade a)
+    {
+        foreach (var c in a.FornecedoresLiberados.Concat(a.SupervisoresLiberados))
+            if (c.Length == 0 || !c.All(char.IsAsciiDigit))
+                throw new ArgumentException($"Código liberado inválido nos acessos: \"{c}\". O valor entra no SQL por texto.", nameof(a));
+
+        var filtros = new Dictionary<string, IReadOnlyList<string>>(pedido.Filtros);
+        if (!a.TodosFornecedores) filtros["fornecedor"] = a.FornecedoresLiberados;
+        if (!a.TodosRcas) filtros["rca"] = [CodigoDeRcaDaSessao(a)];
+        if (!a.TodosSupervisores && !filtros.ContainsKey("rca"))
+        {
+            if (a.SupervisoresLiberados.Count > 0) filtros["ga"] = a.SupervisoresLiberados; else filtros.Remove("ga");
+        }
+        return pedido with { Filtros = filtros };
+    }
 
     /// <summary>
     /// O CFOP e o %ICMS da tela, nessa ordem (UBase.pas:14173-14176 e 14959-14963). Na 9815 o campo de CFOP é UM só: o FCont o preenche
@@ -256,14 +329,15 @@ public static class MontadorRentabilidade
     /// fornecedor principal, e o CFOP, que no estoque é uma subconsulta no PCMOV (o mesmo campo de CFOP do FCont).
     /// RCA, pedido, NF, cliente, ramo, praça, região, rota, cidade, GG, GA e %ICMS NÃO chegam ao estoque.
     /// </summary>
-    private static string RamoDeEstoque(PedidoRentabilidade p, Literais l, DateOnly hoje)
+    private static string RamoDeEstoque(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a, DateOnly hoje)
     {
         // UBase.pas:16217-16222: o estoque é do mês da data final; se esse é o mês e o ano de hoje, a 9815 lê pcest (sem data).
         // Senão, EST.DATA é o último dia do mês, escrito com IntToStr: sem zero à esquerda ('30/9/2026').
         var fim = p.Fim;
         var atual = fim.Year == hoje.Year && fim.Month == hoje.Month;
         var dataDoEstoque = string.Create(CultureInfo.InvariantCulture, $"{DateTime.DaysInMonth(fim.Year, fim.Month)}/{fim.Month}/{fim.Year}");
-        var filtros = OrdemDosFiltrosNoEstoque.Select(chave => LinhaDoFiltro(p, Ramo.Estoque, chave)).OfType<string>().ToList();
+        // O acesso 21 entra depois do produto e antes do comprador (UBase.pas:16445-16454).
+        var filtros = FiltrosComAcessos(p, Ramo.Estoque, a, OrdemDosFiltrosNoEstoque).ToList();
         var cfops = p.Filtros.TryGetValue(CatalogoDeDimensoes.ChaveCfop, out var tela) ? string.Join(",", tela)
             : p.FCont ? Blocos.ListaDosCfopsDeSaidaDoFCont : null;
         return Blocos.RamoDeEstoque(l.Fim, l.Filiais, l.Inicio, filtros.Count > 0 ? string.Join("\n", filtros) : null, cfops, p.FCont, dataDoEstoque, atual);
@@ -307,25 +381,9 @@ public static class MontadorRentabilidade
         p.Tipo != TipoAnalise.Venda ? null : p.SoFaturado ? true : p.SoNaoFaturado ? false : null;
 
     /// <summary>
-    /// O que este montador ainda não sabe montar. Cada linha sai quando a tarefa dona a
-    /// implementar (PLANO_FATIA_1.md); sem a recusa, o pedido receberia o SQL do cenário-base e
-    /// números errados, calado.
-    /// </summary>
-    private static void RecusarOQueAindaNaoMonta(PedidoRentabilidade p, AcessosDaRentabilidade a)
-    {
-        (bool Falta, string Oque)[] pendencias =
-        [
-            (!a.TodosFornecedores || !a.TodosCompradores || !a.TodosRcas || !a.SupervisoresLiberados.Contains("9999"),
-                "as restrições de fornecedor, comprador, RCA e supervisor da sessão (tarefa 9)"),
-        ];
-        var faltas = pendencias.Where(x => x.Falta).Select(x => x.Oque).ToList();
-        if (faltas.Count > 0)
-            throw new NotSupportedException($"O montador da Rentabilidade ainda não monta {string.Join("; ", faltas)}.");
-    }
-
-    /// <summary>
     /// As métricas que a sessão pode ver, na ordem da grade. O acesso de cada coluna é o do
-    /// <see cref="CatalogoDeColunas"/>; a tarefa 9 pode mover esta regra para os acessos.
+    /// <see cref="CatalogoDeColunas"/>: sem o 15 saem CMV, CMV Dev., CMV Liq., LB, %LB e %MKP (UBase.pas:12351-12364); sem o 17,
+    /// o %LB−%DE; sem o 20, o estoque.
     /// </summary>
     private static IReadOnlyList<Coluna> ColunasDaGrade(AcessosDaRentabilidade a, bool temEstoque)
     {
@@ -363,13 +421,27 @@ public static class MontadorRentabilidade
     private static string Percentual(decimal p) => p.ToString("0.000", CultureInfo.InvariantCulture);
 
     /// <summary>Os valores do pedido já como texto de SQL (Foco da revisão nº 1: nada com a cultura da máquina).</summary>
-    private sealed record Literais(string Filiais, string TiposVenda, string Inicio, string Fim)
+    private sealed record Literais(string Filiais, string TiposVenda, string Inicio, string Fim, IReadOnlyList<string> FiliaisLiberadas)
     {
-        public static Literais De(PedidoRentabilidade p) => new(
+        public static Literais De(PedidoRentabilidade p, AcessosDaRentabilidade a) => new(
             string.Join(",", p.Filiais.Select(FilialSoComDigitos)),
             string.Join(",", TiposDeVenda(p).Select(t => $"'{t.ToString(CultureInfo.InvariantCulture)}'")),
             Data(p.Inicio),
-            Data(p.Fim));
+            Data(p.Fim),
+            a.FiliaisLiberadas);
+
+        /// <summary>
+        /// A filial da NOTA no tipo RESULTADO: as filiais liberadas ao usuário (DIVERGENCIAS nº 3, opção C). A 9815 filtra só pela
+        /// filial do RCA e deixa passar a nota de qualquer filial; a web acrescenta esta linha. Sem nenhuma filial liberada o
+        /// usuário nem entraria na rotina: o chamador devia tê-lo barrado, e o montador lança.
+        /// </summary>
+        public string FiliaisDaNota(bool resultado)
+        {
+            if (!resultado) return Filiais;
+            if (FiliaisLiberadas.Count == 0)
+                throw new InvalidOperationException("O tipo RESULTADO limita a filial da nota às filiais liberadas ao usuário (DIVERGENCIAS nº 3), e a lista veio vazia.");
+            return string.Join(",", FiliaisLiberadas.Select(FilialSoComDigitos));
+        }
 
         // O pedido é um record público e pode ser montado sem passar pelo De(): o código de filial entra
         // no SQL por texto, então é conferido aqui também.
