@@ -2,8 +2,12 @@ using Epoca.Kpi.Api.Application.Common;
 
 namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 
-/// <summary>Uma linha do <c>PCCONTROI</c> da rotina 9815: o controle (<c>codcontrole</c>) e o <c>acesso</c> ('S' ou 'N').</summary>
-public sealed record AcessoRentabilidade(int CodControle, string? Acesso);
+/// <summary>Uma linha do <c>PCCONTROI</c> da rotina 9815: o controle (<c>codcontrole</c>) e o <c>acesso</c> ('S' ou 'N'). Class com <c>init</c>, como as entidades do Dapper.</summary>
+public sealed class AcessoRentabilidade
+{
+    public int CodControle { get; init; }
+    public string Acesso { get; init; } = "";
+}
 
 /// <summary>
 /// O que a sessão pode ver na Rentabilidade: os controles da 9815 (<c>PCCONTROI</c>) e as
@@ -20,7 +24,7 @@ public sealed record AcessoRentabilidade(int CodControle, string? Acesso);
 /// <param name="FornecedoresLiberados">PCLIB 3 (<c>CODTABELA = 3</c>, <c>CODFUNC</c> = matrícula).</param>
 /// <param name="SupervisoresLiberados">PCLIB 7 junto com o PCSUPERV; <c>["9999"]</c> = todos.</param>
 /// <param name="Matricula">a matrícula do usuário (<c>PCEMPR.MATRICULA</c>).</param>
-/// <param name="CodUsur">o código de RCA do usuário (<c>sCodUsuarioComoRCA</c>); <c>null</c> = não é RCA.</param>
+/// <param name="CodUsur">o código de RCA do usuário (<c>sCodUsuarioComoRCA</c>); <c>0</c> = não é RCA, como na 9815, que lê <c>nvl(codusur,0)</c> do PCEMPR (UBase.pas:26310, 26314).</param>
 /// <param name="FiliaisLiberadas">as filiais que o usuário pode ver (as mesmas da trava de filiais da API). Com o tipo
 /// RESULTADO, a filial da NOTA é limitada a elas (DIVERGENCIAS nº 3, opção C).</param>
 public sealed record AcessosDaRentabilidade(
@@ -28,14 +32,14 @@ public sealed record AcessosDaRentabilidade(
     bool TodosCompradores, bool TodosRcas, bool VeCkt,
     IReadOnlyList<string> FornecedoresLiberados,  // PCLIB 3
     IReadOnlyList<string> SupervisoresLiberados,  // PCLIB 7; ["9999"] = todos
-    int Matricula, int? CodUsur,
+    int Matricula, int CodUsur,
     IReadOnlyList<string> FiliaisLiberadas)
 {
     /// <summary>O supervisor que, no PCLIB 7, vale por todos (UBase.pas:15769).</summary>
     public const string TodosOsSupervisores = "9999";
 
     /// <summary>O acesso de quem pode tudo. Sem filiais liberadas: o RESULTADO precisa delas, e quem o usa informa as do teste.</summary>
-    public static readonly AcessosDaRentabilidade Total = new(true, true, true, true, true, true, true, [], [TodosOsSupervisores], 0, null, []);
+    public static readonly AcessosDaRentabilidade Total = new(true, true, true, true, true, true, true, [], [TodosOsSupervisores], 0, 0, []);
 
     /// <summary>Se a sessão vê todos os supervisores (PCLIB 7 com o 9999).</summary>
     public bool TodosSupervisores => SupervisoresLiberados.Contains(TodosOsSupervisores);
@@ -44,20 +48,20 @@ public sealed record AcessosDaRentabilidade(
     /// Monta os acessos como a 9815 os lê. <c>Lib.TemAcesso(n)</c> (LIB.pas:1958-1972) é <c>PCCONTROI.ACESSO = 'S'</c> para
     /// <c>codrotina = 9815</c> e o controle <c>n</c>; sem linha, ou linha em branco, é <c>false</c>.
     /// Os códigos do PCLIB e as filiais entram no SQL por texto: só dígitos passam (<see cref="ArgumentException"/>).
-    /// O serviço (tarefa 12) lê as linhas; o PCLIB 7 é o da consulta com o PCSUPERV (UBase.pas:15768-15769, 15793-15794): se o
+    /// O serviço (tarefa 12) lê as linhas; codUsur sem valor (usuário que não é RCA) vira 0 (nvl(codusur,0)); o PCLIB 7 é o da consulta com o PCSUPERV (UBase.pas:15768-15769, 15793-15794): se o
     /// 9999 não existe no PCSUPERV, a 9815 não o enxerga e restringe.
     /// </summary>
     public static AcessosDaRentabilidade De(
         IReadOnlyList<AcessoRentabilidade> linhas, int matricula, int? codUsur,
         IEnumerable<string> fornecedoresPcLib3, IEnumerable<string> supervisoresPcLib7, IEnumerable<string> filiaisLiberadas)
     {
-        bool Tem(int controle) => linhas.Any(l => l.CodControle == controle && string.Equals(l.Acesso?.Trim(), "S", StringComparison.Ordinal));
+        bool Tem(int controle) => linhas.Any(l => l.CodControle == controle && string.Equals(l.Acesso.Trim(), "S", StringComparison.Ordinal));
         return new AcessosDaRentabilidade(
             TodosFornecedores: Tem(10), VeCusto: Tem(15), VeDespesas: Tem(17), VeEstoque: Tem(20),
             TodosCompradores: Tem(21), TodosRcas: Tem(22), VeCkt: Tem(48),
             FornecedoresLiberados: SoDigitos(fornecedoresPcLib3, "fornecedor liberado (PCLIB 3)"),
             SupervisoresLiberados: SoDigitos(supervisoresPcLib7, "supervisor liberado (PCLIB 7)"),
-            Matricula: matricula, CodUsur: codUsur,
+            Matricula: matricula, CodUsur: codUsur ?? 0,
             FiliaisLiberadas: SoDigitos(filiaisLiberadas, "filial liberada"));
     }
 

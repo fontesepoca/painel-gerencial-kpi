@@ -53,16 +53,18 @@ Console.WriteLine("De()");
 {
     var linhas = new[]
     {
-        new AcessoRentabilidade(10, "S"), new AcessoRentabilidade(15, "N"), new AcessoRentabilidade(17, "S "),
-        new AcessoRentabilidade(20, null), new AcessoRentabilidade(22, "S"), new AcessoRentabilidade(48, "s"),
-        new AcessoRentabilidade(99, "S"),
+        new AcessoRentabilidade { CodControle = 10, Acesso = "S" }, new AcessoRentabilidade { CodControle = 15, Acesso = "N" },
+        new AcessoRentabilidade { CodControle = 17, Acesso = "S " }, new AcessoRentabilidade { CodControle = 20 },
+        new AcessoRentabilidade { CodControle = 22, Acesso = "S" }, new AcessoRentabilidade { CodControle = 48, Acesso = "s" },
+        new AcessoRentabilidade { CodControle = 99, Acesso = "S" },
     };
     var a = AcessosDaRentabilidade.De(linhas, 4321, 35, ["197", "310", "197"], ["3"], ["7", "12"]);
     Afirmar(a.TodosFornecedores && !a.VeCusto && a.VeDespesas && !a.VeEstoque && !a.TodosCompradores && a.TodosRcas && !a.VeCkt,
-        "S = tem; N, nulo, minúsculo e linha ausente = não tem (PCCONTROI.ACESSO = 'S')");
+        "S = tem; N, em branco, minúsculo e linha ausente = não tem (PCCONTROI.ACESSO = 'S')");
     Afirmar(a.Matricula == 4321 && a.CodUsur == 35 && a.FornecedoresLiberados.SequenceEqual(["197", "310"]) && a.SupervisoresLiberados.SequenceEqual(["3"])
         && a.FiliaisLiberadas.SequenceEqual(["7", "12"]), "matrícula, RCA, PCLIB 3 e 7 (sem repetidos) e filiais liberadas");
     var nenhum = AcessosDaRentabilidade.De([], 1, null, [], [], []);
+    Afirmar(nenhum.CodUsur == 0, "usuário sem RCA: CodUsur = 0 (nvl(codusur,0), UBase.pas:26310)");
     Afirmar(!nenhum.TodosFornecedores && !nenhum.VeCusto && !nenhum.VeDespesas && !nenhum.VeEstoque && !nenhum.TodosCompradores && !nenhum.TodosRcas && !nenhum.VeCkt,
         "sem nenhuma linha, nenhum acesso");
     Afirmar(Lanca<ArgumentException>(() => AcessosDaRentabilidade.De([], 1, null, ["1) or (1=1"], [], [])), "fornecedor liberado com texto é recusado");
@@ -166,9 +168,9 @@ Console.WriteLine("acesso 22");
     Afirmar(Ocorrencias(venda[1], "PED.CodUsur IN (35)") == 1, "na venda também (13299)");
     var estoque = Ramos(r22, sem22)[2];
     Afirmar(!Tem(estoque, "CODUSUR") && !Tem(estoque, "CodUsur"), "o estoque não tem restrição de RCA (UBase.pas:16444-16461)");
-    // Sem código de RCA o campo recebe -1 (15776-15777); a 9815 escreve "= " vazio nas linhas do 22 e o Oracle recusa; a web escreve -1.
-    var semCodigo = Ramos(r01, total with { TodosRcas = false, CodUsur = null });
-    Afirmar(Tem(semCodigo[0], "NFE.CODUSURDEVOL = -1") && Tem(semCodigo[1], "NFS.CODUSUR = -1") && Tem(semCodigo[1], "RCA.CODUSUR IN (-1)"), "usuário sem código de RCA: -1, a consulta não acha linha");
+    // Sem RCA o código é 0 (nvl(codusur,0), UBase.pas:26310, 26314): "= 0" e "IN (0)", SQL válido, sem linha.
+    var semCodigo = Ramos(r01, total with { TodosRcas = false, CodUsur = 0 });
+    Afirmar(Tem(semCodigo[0], "NFE.CODUSURDEVOL = 0") && Tem(semCodigo[1], "NFS.CODUSUR = 0") && Tem(semCodigo[1], "RCA.CODUSUR IN (0)"), "usuário sem código de RCA: 0, a consulta não acha linha");
     Afirmar(!Regex.IsMatch(Sql(r01, total), @"(NFS\.CODUSUR|NFE\.CODUSURDEVOL|PED\.CodUsur) (=|IN) ?\(?\d"), "com o 22, nada é escrito");
 }
 

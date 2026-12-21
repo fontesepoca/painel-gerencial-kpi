@@ -295,6 +295,12 @@ usuário logado (`LIB.pas:1958-1972`; carregado em `UBase.pas:26239-26254`).
 
 A "Rentabilidade da Empresa" (`:15303-15304`) está comentada, sem efeito.
 
+**PCLIB 7 em detalhe (§10 nº 16).** A restrição de supervisor só age pelo campo de GA: o `CODGA IN (SELECT PCLIB…)` de `:15787` vai para o `sWhere`, que nenhum ramo escreve (`:13341`, `:14210`); o efeito real é encher `edFiltroRentCodGA` com os supervisores liberados (`:15796-15805`), e o ramo o escreve como `GA.CODSUPERVISOR IN (…)`.
+- **PCLIB 7 sem o 9999 e vazio = sem restrição.** A lista sai vazia, o campo de GA fica vazio e nenhum filtro é escrito: o usuário vê todos os supervisores. A web reproduz (o filtro de GA digitado também some, porque o campo é limpo em `:15796`).
+- **Estado da 9815.** Depois da primeira apuração restrita o campo de GA fica preenchido e `ReadOnly` (`:15796-15797`) e só é limpo ao desmarcar o agrupamento GA (`ckGAClick`, `:22618-22622`). Na 9815 o furo do nº 16 (filtro de RCA derruba a restrição) só abre na primeira apuração da sessão; na web, que não guarda estado entre apurações, abre em toda apuração com filtro de RCA.
+- **Entrada da API.** A lista do PCLIB 7 que o `AcessosDaRentabilidade.De` espera já vem com a junção ao `PCSUPERV` (`:15768-15769`, `:15793-15794`): se o 9999 não existe no `PCSUPERV`, a 9815 não o enxerga e restringe. A tarefa 12 lê assim.
+- **Código de RCA.** `sCodUsuarioComoRCA` vem de `nvl(codusur,0)` do `PCEMPR` (`:26310`, `:26314`): quem não é RCA tem `0`, e o acesso 22 ausente escreve `= 0`. O `'-1'` de `:15776-15777` nunca é alcançado.
+
 **Escrita:** `tab_log_exec_rotina` + `COMMIT` a cada apuração (`:4425-4456`, `:16756`);
 `tab_grid_control` ao mover ou redimensionar coluna (`:25081`, `:25098`; `LIB.pas:2114`, `:2132`);
 `tab_ger_formula` nas colunas calculadas (`UColunasCalculadasRent.pas:337-369`). Nenhuma tabela

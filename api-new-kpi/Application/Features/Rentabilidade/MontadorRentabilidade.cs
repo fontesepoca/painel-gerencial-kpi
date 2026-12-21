@@ -264,8 +264,8 @@ public static class MontadorRentabilidade
     /// comprador, em cada ramo (UBase.pas:13268-13273, 14140-14145, 14923-14928 e 16450-16452):
     /// sem o 21, <c>COMPR.matricula = matrícula</c>; sem o 22, o código de RCA da sessão na coluna do RCA do ramo —
     /// <c>PED.CodUsur</c> na venda, <c>NFS.CODUSUR</c> no faturamento e <c>NFE.CODUSURDEVOL</c> na devolução. O estoque só tem a do 21.
-    /// Sem código de RCA (o usuário não é RCA), a 9815 escreve <c>= </c> e o Oracle recusa o SQL; a web escreve <c>-1</c>, o
-    /// valor que a própria 9815 põe no campo do filtro nesse caso (UBase.pas:15776-15777), e a consulta não acha linha.
+    /// Usuário que não é RCA: o <c>sCodUsuarioComoRCA</c> vem de <c>nvl(codusur,0)</c> (UBase.pas:26310, 26314), nunca vazio; sai
+    /// <c>= 0</c> e <c>IN (0)</c>, SQL válido que não acha linha. O <c>-1</c> de UBase.pas:15776-15777 é código morto.
     /// </summary>
     private static IEnumerable<string> RestricoesDeAcesso(Ramo ramo, AcessosDaRentabilidade a)
     {
@@ -279,14 +279,14 @@ public static class MontadorRentabilidade
     }
 
     private static string CodigoDeRcaDaSessao(AcessosDaRentabilidade a) =>
-        a.CodUsur is { } c ? c.ToString(CultureInfo.InvariantCulture) : "-1";
+        a.CodUsur.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Os filtros que os acessos impõem ao pedido, na ordem em que a 9815 os aplica no Apurar. Cada um <b>substitui</b> o que o
     /// usuário digitou no campo, não se soma a ele:
     /// <list type="number">
     /// <item>acesso 10 ausente: o campo de fornecedor é limpo e recebe os do PCLIB 3 (UBase.pas:15045-15060);</item>
-    /// <item>acesso 22 ausente: o campo de RCA recebe o código do usuário, ou <c>-1</c> sem ele (15773-15781);</item>
+    /// <item>acesso 22 ausente: o campo de RCA recebe o código do usuário, <c>0</c> se não for RCA (15773-15781);</item>
     /// <item>PCLIB 7 sem o 9999 <b>e o campo de RCA vazio</b>: o campo de GA é limpo e recebe os supervisores liberados
     /// (15785-15807). Com o acesso 22 ausente o RCA nunca está vazio, e com um RCA digitado também não: a restrição
     /// só vale sem filtro de RCA (levantamento §10 nº 16, defeito reproduzido). Lista de supervisores vazia = campo vazio = sem filtro.</item>
