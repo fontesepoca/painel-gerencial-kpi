@@ -6,7 +6,7 @@ diálogo de impressão (Gabriel, 21/12/2026; antes o quadro mostrava uma estimat
 filiais). Imprimir usa essas folhas, sem pedir de novo. Ele leva todos os produtos da consulta,
 de todas as páginas: até 3 produtos por folha A4 deitada. Cada produto traz o seu título, a **faixa dos
 grupos** (Últ. compra, Estoque, Compra, Reforma…), **4 linhas por filial** e uma linha de **TOTAL**.
-As 4 linhas da filial (Gabriel, 21/12/2026) são: os **rótulos da linha 1** (cinza, 6pt, sem negrito),
+As 4 linhas da filial (Gabriel, 21/12/2026) são: os **rótulos da linha 1** (preto, 6pt, em negrito),
 os **números da linha 1**, os **rótulos da linha 2** e os **números da linha 2** — o olho lê o nome da
 coluna logo acima do número. O TOTAL vem sem rótulos, logo abaixo da última filial. Os números saem
 em 8pt.
@@ -114,7 +114,7 @@ leitura (ver a seção 5).
 | **%IPI** (linha 1) | Percentual do IPI | Alíquota do IPI na entrada. Da grade. |
 | **%ST** (linha 2) | Percentual da substituição tributária | Percentual do ST na entrada. Da grade. |
 | **%IVA** | Percentual do IVA (margem de valor agregado) | O IVA do ST da última entrada (`PCEST`). Da grade. |
-| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade que o comprador digitou na tela. Em branco quando não há, para escrever à mão. |
+| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade que o comprador digitou na tela. Com "-" quando não há (Gabriel, 21/12/2026). |
 | **Bonif** (linha 2, Compra) | Quantidade bonificada | A bonificação digitada, se houver. |
 | **Preço** (Compra) | Custo de compra negociado | O custo de compra digitado na grade (o NET, sem ST). |
 | **%** (Verba) | Verba em percentual | A verba % digitada. |
@@ -159,6 +159,20 @@ leitura (ver a seção 5).
 | Fut e Fin | verde / vermelho | abaixo / acima do PV de hoje |
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
+
+**O TOTAL (Gabriel, 21/12/2026).** O rótulo "TOTAL" ocupa as 6 primeiras colunas, centralizado. A Compra
+tem duas somas: a da Qde (em cima) e a da Bonif (embaixo), com os rótulos "Qde" e "Bonif" pequenos, em
+cinza, na coluna ao lado (a %IVA), porque dentro da célula da soma não cabem. O que o TOTAL não preenche
+vira duas caixas de "Anotações:" para escrever à mão: de PV · MC até %IPI e do Preço da Compra até o fim
+da Reforma.
+
+**Tudo centralizado (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, os dados ficam no meio da célula,
+debaixo do título da coluna. O resumo do fornecedor, no fim, continua com os números à direita.
+
+**Zero sai como "-" (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, a célula que sairia zerada ("0",
+"0,00", "0,0000", "0,00%") sai com um traço no meio da célula, para o olho achar logo o que tem número. Compra e Verba sem nada
+digitado também saem com o traço. As outras células vazias continuam vazias (não há o dado), e a
+cobertura, a data e os textos ficam como estão.
 
 **Cor por linha (Gabriel, 18/12/2026; substitui as filiais alternadas em branco e cinza de 16/12).** A
 linha 1 de cada coluna — no título e nos números de cada filial e do TOTAL — leva um fundo mais escuro

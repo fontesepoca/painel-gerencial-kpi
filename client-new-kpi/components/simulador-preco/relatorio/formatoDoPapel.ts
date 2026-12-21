@@ -20,6 +20,15 @@ export function qtd(v: number | null | undefined): string {
   return v === null || v === undefined || Number.isNaN(v) ? "" : quantidade.format(v);
 }
 
+/**
+ * O TRAÇO NO ZERO (Gabriel, 21/12/2026): no produto, a célula que sairia zerada ("0", "0,00",
+ * "0,0000", "0,00%") sai com "-", para o olho achar logo o que tem número. A vazia continua vazia
+ * (nulo é "não há"), e o resto — cobertura, data, texto — fica como está.
+ */
+export function ouTraco(texto: string): string {
+  return /^[-−+]?0(,0+)?%?$/.test(texto) ? "-" : texto;
+}
+
 /** "2026-10-08T00:00:00" → "08/10/26". */
 export function dataCurta(iso: string | null | undefined): string {
   if (!iso) return "";

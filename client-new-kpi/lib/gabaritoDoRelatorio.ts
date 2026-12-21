@@ -111,7 +111,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("%IPI", 1, "Percentual do IPI", "A alíquota do IPI na entrada."),
   col("%ST", 2, "Percentual do ST", "O percentual da substituição tributária na entrada."),
   col("%IVA", null, "Percentual do IVA", "A margem de valor agregado do ST da última entrada."),
-  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade digitada na tela. Em branco quando não há, para escrever à mão."),
+  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade digitada na tela. Com \"-\" quando não há."),
   col("Bonif", 2, "Quantidade bonificada (Compra)", "A bonificação digitada, se houver."),
   col("Preço", null, "Custo de compra negociado (Compra)", "O custo de compra digitado na grade, sem o ST."),
   col("%", null, "Verba em percentual", "A verba % digitada."),

@@ -3132,6 +3132,13 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   text-align: right;
 }
 
+/* NO PRODUTO E NO TOTAL, TUDO NO MEIO (Gabriel, 21/12/2026): cada número fica debaixo do seu título,
+   que já é centralizado. Mais forte que o .rpc-num acima, que segue à direita no resumo do fornecedor.
+   As Anotações continuam no canto esquerdo (regra própria, mais forte). */
+.relatorio-pre-compra .rpc-produto td {
+  text-align: center;
+}
+
 /* O título da coluna quebra linha em vez de cortar ("Cla · Ult.Pr Compra", "GROSS dep."). */
 .relatorio-pre-compra .rpc-colunas th {
   /* Os títulos ficam em 7pt: "%CKT" e "Cla" não cabem a 8pt nas colunas estreitas. */
@@ -3255,13 +3262,14 @@ col.rpc-inicio-etapa {
    SEMITRANSPARENTE: o fundo da etapa (Simulado, Compra, Reforma…) continua aparecendo por baixo.
    Um fio fino separa a linha 1 da 2; um fio mais forte separa as filiais, que não alternam mais cor. */
 /* RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): rótulo da linha 1, números da linha 1, rótulo da linha 2,
-   números da linha 2. O rótulo é cinza, pequeno e sem negrito, colado no número logo abaixo; o
+   números da linha 2. O rótulo é preto, pequeno e em negrito, colado no número logo abaixo; o
    rótulo da linha 1 leva o mesmo fundo escuro dos números da linha 1. Sem respiro: o respiro da
    folha (`--rpc-respiro`) só abre as linhas de número, que são `td`. */
 .rpc-produto tbody tr.rpc-rotulos th {
-  color: #6b7280;
+  color: #000;
   font-size: 6pt;
-  font-weight: 400;
+  /* Em negrito e preto (Gabriel, 21/12/2026): o título da coluna se lê bem, mesmo pequeno. */
+  font-weight: 700;
   /* O aperto da folha (ver `.rpc-produto tbody td`) também chega aqui: entrelinha até 1,0, sem a folga de cima. */
   line-height: calc(1.05 - 0.05 * var(--rpc-aperto, 0));
   padding-top: calc(0.3mm * (1 - var(--rpc-aperto, 0)));
@@ -3269,6 +3277,13 @@ col.rpc-inicio-etapa {
   white-space: nowrap;
   vertical-align: bottom;
 }
+/* O traço no zero e na Compra / Verba sem nada digitado (Gabriel, 21/12/2026): no meio da célula,
+   não colado à direita como os números. Só nas células: no título do produto ("Pick -") fica na linha. */
+.rpc-produto td .rpc-traco {
+  display: block;
+  text-align: center;
+}
+
 .rpc-produto tbody tr.rpc-r1 th {
   background: rgb(0 0 0 / 0.07);
 }
@@ -3320,6 +3335,17 @@ col.rpc-inicio-etapa {
   padding-top: 0.3mm;
   border-bottom: 0.3mm solid #6b7280;
 }
+/* Os rótulos da soma da Compra no TOTAL (Gabriel, 21/12/2026): "Qde" e "Bonif" na coluna %IVA, colados à
+   direita, junto da soma — dentro da célula da soma não cabem. Como o "Anotações:": cinza e pequeno. */
+.rpc-produto .rpc-total td.rpc-total-legenda {
+  text-align: right;
+  vertical-align: middle;
+  background: #fff;
+  color: #6b7280;
+  font-size: 5.5pt;
+  font-weight: 400;
+}
+
 .rpc-produto .rpc-total td.rpc-anotacoes small {
   font-size: 5.5pt;
   font-weight: 400;
