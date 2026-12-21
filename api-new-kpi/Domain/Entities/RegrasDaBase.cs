@@ -43,7 +43,8 @@ public sealed class RegrasDaBase
     /// Os fornecedores que o estoque da Rentabilidade deixa de fora. <b>É paramétrico</b>: a
     /// coluna vem dentro do marcador (<c>@@FORNECEDORES_FORA_DO_ESTOQUE@@PROD.codfornec@@</c>),
     /// porque o bloco de estoque usa aliases diferentes nos dois ramos (UBase.pas:16306,
-    /// :16424). Vira <c>AND &lt;coluna&gt; NOT IN (3478)</c>, ou nada se a lista é vazia.
+    /// :16424). Um fornecedor vira <c>AND &lt;coluna&gt; &lt;&gt; 3478</c> (o texto do Delphi,
+    /// UBase.pas:16424-16425); dois ou mais, <c>AND &lt;coluna&gt; NOT IN (a,b)</c>; nada se a lista é vazia.
     ///
     /// <para><b>Fica FORA de <see cref="Marcadores"/></b>: aquela lista é de marcadores nus, que
     /// <see cref="Aplicar"/> expande sozinhos — o <c>verificar_regras.cs</c> chama
@@ -301,15 +302,19 @@ public sealed class RegrasDaBase
                 StringComparison.Ordinal);
 
         // O departamento é número validado; o fornecedor traz a coluna dentro do marcador e vira
-        // `AND <coluna> NOT IN (...)` — lista vazia vira nada, pelo mesmo motivo das filiais.
+        // `AND <coluna> <> N` quando é um só, como o Delphi escreve (UBase.pas:16424-16425); com
+        // vários, `NOT IN (...)`; lista vazia vira nada, pelo mesmo motivo das filiais.
         pronto = pronto.Replace(
             MarcadorDeptoForaDoEstoque,
             DepartamentoForaDoEstoque.ToString(CultureInfo.InvariantCulture),
             StringComparison.Ordinal);
         pronto = Regex.Replace(pronto, @"@@FORNECEDORES_FORA_DO_ESTOQUE@@([A-Za-z_.]+)@@", m =>
-            FornecedoresForaDoEstoque.Count == 0
-                ? string.Empty
-                : $"AND {m.Groups[1].Value} NOT IN ({string.Join(",", FornecedoresForaDoEstoque)})");
+            FornecedoresForaDoEstoque.Count switch
+            {
+                0 => string.Empty,
+                1 => $"AND {m.Groups[1].Value} <> {FornecedoresForaDoEstoque[0].ToString(CultureInfo.InvariantCulture)}",
+                _ => $"AND {m.Groups[1].Value} NOT IN ({string.Join(",", FornecedoresForaDoEstoque)})",
+            });
 
         if (pronto.Contains("@@", StringComparison.Ordinal))
         {
