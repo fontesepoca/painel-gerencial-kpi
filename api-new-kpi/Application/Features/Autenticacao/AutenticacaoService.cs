@@ -112,11 +112,14 @@ public sealed class AutenticacaoService
             // liberar a guia 4-DRE na 9815, ou cadastrar filial no PCLIB.
             _logger.LogWarning(
                 "Matrícula {Matricula} entrou na base {Base} sem rotina nenhuma. " +
-                "Rotina 9815: {Rotina}. Guia 4-DRE: {Guia}. Filiais em PCLIB: {Filiais}.",
+                "Rotina 9815: {Rotina}. Guia 4-DRE: {Guia}. Aba 2-Vendas: {Vendas}. " +
+                "Sub-aba 2.3-Rentabilidade: {Rentabilidade}. Filiais em PCLIB: {Filiais}.",
                 credenciais.Matricula,
                 baseAlvo.Id,
                 credenciais.PodeAbrirRotina,
                 credenciais.PodeVerDre,
+                credenciais.TemVendas == "S",
+                credenciais.TemRentabilidade == "S",
                 filiais.Count);
         }
 
@@ -252,29 +255,15 @@ public sealed class AutenticacaoService
     }
 
     /// <summary>
-    /// As rotinas que esta pessoa pode abrir.
+    /// As telas que esta pessoa pode abrir — ver <see cref="TelasDaSessao"/>.
     ///
-    /// <para>A 9815 exige as <b>três</b> coisas: poder abrir a rotina (<c>PCCONTRO</c>), ter a
-    /// guia 4-DRE (<c>PCCONTROI</c>, controle 3) e ao menos uma filial no <c>PCLIB</c>. As
-    /// duas primeiras são permissão; a terceira é o que torna a tela utilizável — sem filial
-    /// o filtro abre vazio e a primeira apuração falha com uma mensagem que não explica nada.
-    /// Do ponto de vista de quem usa, os três casos são o mesmo: não dá para abrir.</para>
-    ///
-    /// <para>Qual dos três faltou fica no log, que é onde a TI vai procurar.</para>
+    /// <para>Qual condição faltou fica no log, que é onde a TI vai procurar (rotina 9815, guia
+    /// 4-DRE, aba 2-Vendas, sub-aba 2.3-Rentabilidade, filial no <c>PCLIB</c>). Do ponto de vista
+    /// de quem usa, todas significam o mesmo: não dá para abrir.</para>
     /// </summary>
     private static IReadOnlyList<string> RotinasDe(
         CredenciaisWinthor credenciais,
-        IReadOnlyList<string> filiais)
-    {
-        var rotinas = new List<string>();
-
-        if (credenciais.PodeAbrirRotina && credenciais.PodeVerDre && filiais.Count > 0)
-        {
-            rotinas.Add(RotinasDoWinthor.DreGerencial);
-        }
-
-        return rotinas;
-    }
+        IReadOnlyList<string> filiais) => TelasDaSessao.De(credenciais, filiais);
 
     /// <summary>
     /// Recusa registrando o motivo real no log e devolvendo a mensagem própria.

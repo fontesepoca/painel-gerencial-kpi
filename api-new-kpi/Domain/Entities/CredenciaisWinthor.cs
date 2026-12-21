@@ -27,6 +27,12 @@ public sealed class CredenciaisWinthor
     public string TemRotina { get; init; } = "N";
     public string TemControle { get; init; } = "N";
 
+    /// <summary>Aba 2-Vendas (<c>PCCONTROI</c>, controle 2).</summary>
+    public string TemVendas { get; init; } = "N";
+
+    /// <summary>Sub-aba 2.3-Rentabilidade (<c>PCCONTROI</c>, controle 19).</summary>
+    public string TemRentabilidade { get; init; } = "N";
+
     private static bool Sim(string? valor) => valor == "S";
 
     /// <summary>Tem senha cadastrada? 2.810 das 8.393 pessoas do <c>PCEMPR</c> não têm.</summary>
@@ -43,4 +49,10 @@ public sealed class CredenciaisWinthor
 
     /// <summary>Tem a <c>GUIA 4-DRE</c> liberada (<c>PCCONTROI</c>, controle 3).</summary>
     public bool PodeVerDre => Sim(TemControle);
+
+    /// <summary>
+    /// Abre a Rentabilidade: aba 2-Vendas (controle 2) E sub-aba 2.3-Rentabilidade (controle 19),
+    /// como na 9815 — UBase.pas:26391-26394.
+    /// </summary>
+    public bool PodeVerRentabilidade => Sim(TemVendas) && Sim(TemRentabilidade);
 }

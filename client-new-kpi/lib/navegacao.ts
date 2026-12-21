@@ -1,4 +1,4 @@
-import { ROTINA_DRE, podeAbrir } from "@/lib/rotinas";
+import { ROTINA_DRE, ROTINA_RENTABILIDADE, podeAbrir } from "@/lib/rotinas";
 
 /**
  * O mapa de navegação: os módulos da barra lateral e as telas de cada um.
@@ -25,8 +25,8 @@ export interface TelaDoMenu {
   href: string;
 }
 
-export type IconeDeModulo = "gerencial";
-export type IconeDeTela = "dre";
+export type IconeDeModulo = "gerencial" | "vendas";
+export type IconeDeTela = "dre" | "rentabilidade";
 
 export interface ModuloDoMenu {
   id: string;
@@ -47,6 +47,20 @@ export const MODULOS: readonly ModuloDoMenu[] = [
         icone: "dre",
         descricao: "Resultado por filial e período",
         href: "/dre-gerencial",
+      },
+    ],
+  },
+  {
+    id: "vendas",
+    nome: "Vendas",
+    icone: "vendas",
+    telas: [
+      {
+        codigo: ROTINA_RENTABILIDADE,
+        nome: "Rentabilidade",
+        icone: "rentabilidade",
+        descricao: "Receita, margem e custo por agrupamento",
+        href: "/rentabilidade",
       },
     ],
   },

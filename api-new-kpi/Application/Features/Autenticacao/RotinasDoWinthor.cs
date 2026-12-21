@@ -14,6 +14,13 @@ namespace Epoca.Kpi.Api.Application.Features.Autenticacao;
 /// </summary>
 public static class RotinasDoWinthor
 {
-    /// <summary>GERENCIAL / DRE. A rotina piloto, e por enquanto a única.</summary>
+    /// <summary>GERENCIAL / DRE. A rotina piloto.</summary>
     public const string DreGerencial = "9815";
+
+    /// <summary>
+    /// Rentabilidade — outra tela da mesma rotina 9815 (aba 2-Vendas, sub-aba 2.3). Não é um
+    /// código do Winthor: a claim <c>rotina</c> carrega o nome da TELA, e este valor a distingue
+    /// do DRE sem criar uma claim nova.
+    /// </summary>
+    public const string Rentabilidade = "9815-rentabilidade";
 }

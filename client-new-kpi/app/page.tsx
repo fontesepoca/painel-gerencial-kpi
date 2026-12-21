@@ -4,8 +4,7 @@ import { redirect } from "next/navigation";
 import { NOME_DO_COOKIE, lerSessaoPublica } from "@/lib/servidor/sessoes";
 import { AppShell } from "@/components/layout/AppShell";
 import { IconeDaTela } from "@/components/layout/Icones";
-import type { IconeDeTela } from "@/lib/navegacao";
-import { ROTINA_DRE, podeAbrir } from "@/lib/rotinas";
+import { modulosVisiveis, type IconeDeTela } from "@/lib/navegacao";
 
 /**
  * A tela inicial: por onde se escolhe a rotina.
@@ -25,7 +24,8 @@ export default async function Home() {
 
   const { usuario } = sessao;
   const primeiroNome = usuario.nome.trim().split(/\s+/)[0] ?? usuario.nomeGuerra;
-  const temDre = podeAbrir(usuario.rotinas, ROTINA_DRE);
+  // Todas as telas liberadas, na ordem do menu (DRE, Rentabilidade…).
+  const telas = modulosVisiveis(usuario.rotinas).flatMap((m) => m.telas);
 
   return (
     // A MESMA CASCA DAS ROTINAS (12/11/2026): a barra de módulos à esquerda é a navegação, e
@@ -42,19 +42,24 @@ export default async function Home() {
           </p>
         </div>
 
-        {temDre ? (
+        {telas.length > 0 ? (
           <>
             <h2 className="mb-3 text-[length:var(--fs-rotulo)] font-medium tracking-[0.14em] text-[var(--text-muted)] uppercase">
               Rotinas disponíveis
             </h2>
 
             <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-              <CartaoDeRotina
-                href="/dre-gerencial"
-                icone="dre"
-                nome="DRE Gerencial"
-                descricao="Demonstrativo de resultado por filial e período, em quatro dimensões de análise, com detalhamento por duplo clique e exportação."
-              />
+              <div className="flex flex-col gap-4">
+                {telas.map((tela) => (
+                  <CartaoDeRotina
+                    key={tela.codigo}
+                    href={tela.href}
+                    icone={tela.icone}
+                    nome={tela.nome}
+                    descricao={tela.descricao}
+                  />
+                ))}
+              </div>
 
               {/* O cartão de acesso ao lado da rotina, e não escondido no menu: a pergunta
                   "por que a filial 12 não aparece" nasce aqui, antes de a pessoa abrir o DRE

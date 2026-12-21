@@ -59,6 +59,22 @@ PCCONTROI (9815, controle 3, ACESSO='S') ├─ as três juntas  →  ABRE O DRE
 PCLIB     (CODTABELA = 1), ao menos uma  ┘
 ```
 
+### Login por tela — 21/12/2026
+
+A claim `rotina` passou a carregar o nome da **tela**, e a 9815 tem duas, cada uma com os seus
+controles em `PCCONTROI` (todas exigem também a 9815 em `PCCONTRO` e ao menos uma filial no
+`PCLIB`):
+
+| Tela | Valor da claim `rotina` | Política | Controles (`PCCONTROI`, 9815) |
+|---|---|---|---|
+| DRE Gerencial | `9815` | `rotina-9815` | **3** — GUIA 4-DRE |
+| Rentabilidade | `9815-rentabilidade` | `rotina-9815-rentabilidade` | **2** — aba 2-Vendas **E 19** — sub-aba 2.3-Rentabilidade |
+
+A Rentabilidade exige os **dois** controles, como a tela Delphi (UBase.pas:26391-26394): só a
+aba 2 sem a 2.3, ou o contrário, não abre. O 2 e o 19 vêm da tela da rotina 530, como o 3. Quem
+decide é `TelasDaSessao.De` (testado na `rt02`); o log do login diz qual condição faltou.
+No front, `ROTINA_RENTABILIDADE` e o módulo **Vendas** do menu (`lib/navegacao.ts`).
+
 ### Permissão não barra o login — 18/09/2026
 
 As duas metades acima eram uma só até 18/09: quem não tinha a 9815 era **recusado no login**
