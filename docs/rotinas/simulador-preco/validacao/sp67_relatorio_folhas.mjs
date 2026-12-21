@@ -472,7 +472,7 @@ if (rel) {
     const total = (fonteN.match(/function LinhasDoTotal[\s\S]*?\n\}\n/) ?? [""])[0];
     ok(total !== "" && !total.includes("RotulosDasColunas"), "o TOTAL vem sem rótulos");
     const cinza = (css.match(/\.rpc-produto tbody tr\.rpc-rotulos th \{[^}]*\}/) ?? [""])[0];
-    ok(/color: #6b7280/.test(cinza) && /font-size: 6pt/.test(cinza) && /font-weight: 400/.test(cinza), "rótulos em cinza, 6pt, sem negrito");
+    ok(/color: #000/.test(cinza) && /font-size: 6pt/.test(cinza) && /font-weight: 700/.test(cinza), "rótulos em preto, 6pt, em negrito (Gabriel, 21/12/2026)");
     const t2 = (bloco.match(/<tr className="rpc-total rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
     // O TOTAL MESCLADO (Gabriel, 21/12/2026): uma célula só, nas duas linhas do total e nas 6 colunas
     // antes do Atual / P.Pend, com o texto no meio.
@@ -480,9 +480,9 @@ if (rel) {
     ok(/^<tr className="rpc-total rpc-l1">\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<td colSpan=\{6\} rowSpan=\{2\} className="rpc-total-rotulo">\{rotulo\}<\/td>/.test(t1), "o TOTAL ocupa 6 colunas e as 2 linhas do total");
     ok(!/colSpan=\{6\}/.test(t2), "a linha 2 do total não repete as 6 colunas do rótulo");
     // AS ANOTAÇÕES (Gabriel, 21/12/2026): as células vazias do TOTAL viram duas caixas mescladas nas
-    // duas linhas — PV · MC até Tributação (4 colunas) e Preço da Compra até o fim da Reforma (8) —,
+    // duas linhas — PV · MC até %IPI (3 colunas; a %IVA leva os rótulos da Compra) e Preço da Compra até o fim da Reforma (8) —,
     // com "Anotações:" pequeno no canto de cima. A Qde / Bonif da Compra continua no meio.
-    ok((t1.match(/<td colSpan=\{4\} rowSpan=\{2\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/g) ?? []).length === 1, "TOTAL: caixa de Anotações de PV · MC até Tributação");
+    ok((t1.match(/<td colSpan=\{3\} rowSpan=\{2\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/g) ?? []).length === 1, "TOTAL: caixa de Anotações de PV · MC até %IPI");
     ok((t1.match(/<td colSpan=\{8\} rowSpan=\{2\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/g) ?? []).length === 1, "TOTAL: caixa de Anotações do Preço da Compra ao fim da Reforma");
     ok(!/colSpan=\{(4|8)\}/.test(t2), "a linha 2 do total não repete as caixas");
     const anot = (css.match(/\.rpc-produto \.rpc-total td\.rpc-anotacoes \{[^}]*\}/) ?? [""])[0];
@@ -493,5 +493,53 @@ if (rel) {
   }
 }
 
+// ── O TRAÇO NO ZERO (Gabriel, 21/12/2026): a célula que sairia zerada sai com "-"; a vazia continua vazia ──
+{
+  const papel = await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts");
+  if (papel) {
+    const { ouTraco, num, qtd } = papel;
+    eq(["0", "0,00", "0,0000", "0,00%", "0,000%", "-0,00", "−0,00", "+0,000%"].map(ouTraco), Array(8).fill("-"), "zero em qualquer formato vira -");
+    eq(["", "1", "0,01", "10,00", "−0,0826", "0,8 m", "s/vnd", "—", "09/10/26", "ST"].map(ouTraco),
+      ["", "1", "0,01", "10,00", "−0,0826", "0,8 m", "s/vnd", "—", "09/10/26", "ST"], "o resto fica como está (vazio, número, cobertura, data, texto)");
+    eq([ouTraco(num(0.001, 2)), ouTraco(qtd(0)), ouTraco(num(null, 2))], ["-", "-", ""], "zero depois de arredondar também; nulo continua vazio");
+  }
+  const { readFileSync } = await import("node:fs");
+  const bloco = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", import.meta.url), "utf8");
+  ok(/const num = \([^)]*\)[^\n]*ouTraco\(/.test(bloco) && /const qtd = \([^)]*\)[^\n]*ouTraco\(/.test(bloco), "no produto, num e qtd passam pelo traço");
+  ok(/const pct = [^\n]*ouTraco\(/.test(bloco) && /const v4 = [^\n]*ouTraco\(/.test(bloco), "no produto, pct e v4 passam pelo traço");
+  ok((bloco.match(/ouTraco\(textoDiferenca\(/g) ?? []).length === 2, "a Dif % e a Dif R$ zeradas também");
+  // O traço CENTRALIZADO (Gabriel, 21/12/2026): numa célula de número, alinhado à direita, o "-" ficava colado na borda.
+  ok(/const TRACO = <span className="rpc-traco">-<\/span>/.test(bloco), "o traço sai num span próprio");
+  const cssTraco = readFileSync(new URL("../../../../client-new-kpi/app/globals.css", import.meta.url), "utf8").match(/\.rpc-produto td \.rpc-traco \{[^}]*\}/)?.[0] ?? "";
+  ok(/display: block/.test(cssTraco) && /text-align: center/.test(cssTraco), "o traço fica no meio da célula");
+  // COMPRA E VERBA sem nada digitado também com o traço (Gabriel, 21/12/2026: antes, em branco).
+  for (const campo of ["l.compra.qde", "l.compra.preco", "l.verba.pct", "l.verba.valor", "l.compra.bonif"]) {
+    ok(new RegExp(`semDado\\([^)]*${campo.replace(/\./g, "\\.")}`).test(bloco), `${campo} sem valor sai com o traço`);
+  }
+  ok(!bloco.includes("t.compraQde || null") && !bloco.includes("t.compraBonif || null"), "no TOTAL, a Compra zerada também sai com o traço");
+}
+// ── TUDO CENTRALIZADO (Gabriel, 21/12/2026): os dados das células do produto e do TOTAL no meio ──
+{
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../../../client-new-kpi/app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const regra = css.match(/\n\.relatorio-pre-compra \.rpc-produto td \{[^}]*\}/)?.[0] ?? "";
+  ok(/text-align: center/.test(regra), "as células do produto ficam centralizadas");
+  // Mais forte que o .relatorio-pre-compra .rpc-num (à direita), que segue valendo no resumo do fornecedor.
+  ok(/\.relatorio-pre-compra \.rpc-num \{\s*text-align: right;/.test(css), "o resumo do fornecedor continua com os números à direita");
+  ok(/\.rpc-produto \.rpc-total td\.rpc-anotacoes \{[^}]*text-align: left/.test(css), "as Anotações continuam no canto esquerdo");
+}
+// ── RÓTULOS DA COMPRA NO TOTAL (Gabriel, 21/12/2026): "Qde" e "Bonif" pequenos, na mesma célula da soma ──
+{
+  const { readFileSync } = await import("node:fs");
+  const bloco = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", import.meta.url), "utf8");
+  const total = bloco.slice(bloco.indexOf("export function LinhasDoTotal"));
+  // Não cabem DENTRO da célula da soma (11mm): vão na coluna ao lado, a %IVA, que sai da 1ª caixa de Anotações.
+  ok(/<td className="rpc-total-legenda">Qde<\/td>\s*<td[^>]*>\{qtd\(t\.compraQde\)\}<\/td>/.test(total), "o rótulo Qde logo à esquerda da soma da Qde");
+  ok(/<td className="rpc-total-legenda">Bonif<\/td>\s*<td[^>]*>\{qtd\(t\.compraBonif\)\}<\/td>/.test(total), "o rótulo Bonif logo à esquerda da soma da Bonif");
+  ok(/colSpan=\{3\} rowSpan=\{2\} className="rpc-anotacoes"/.test(total) && /colSpan=\{8\} rowSpan=\{2\} className="rpc-anotacoes"/.test(total), "a 1ª caixa de Anotações fica com 3 colunas (PV·MC a %IPI); a 2ª, com 8");
+  const css = readFileSync(new URL("../../../../client-new-kpi/app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const regra = css.match(/\.rpc-total td\.rpc-total-legenda \{[^}]*\}/)?.[0] ?? "";
+  ok(/text-align: right/.test(regra) && /color: #6b7280/.test(regra) && /font-size: 5\.5pt/.test(regra), "o rótulo cinza, 5,5pt, colado à direita (na soma)");
+}
 console.log(`sp67: ${conferencias - falhas}/${conferencias} conferências OK`);
 process.exit(falhas === 0 ? 0 : 1);

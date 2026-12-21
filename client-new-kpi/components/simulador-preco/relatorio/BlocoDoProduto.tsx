@@ -12,7 +12,25 @@ import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { coberturaNoRitmo, textoDaCobertura, textoDoRitmo } from "@/lib/coberturaDoEstoque";
 import { textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { cn } from "@/lib/cn";
-import { ETAPAS_DAS_COLUNAS, LARGURAS_MM, dataCurta, num, qtd } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+import {
+  ETAPAS_DAS_COLUNAS,
+  LARGURAS_MM,
+  dataCurta,
+  num as numero,
+  ouTraco,
+  qtd as quantidade,
+} from "@/components/simulador-preco/relatorio/formatoDoPapel";
+
+// O traço no zero (Gabriel, 21/12/2026): todo número do produto e do TOTAL passa por aqui. O traço sai
+// num span próprio, CENTRALIZADO na célula (o CSS em .rpc-traco): alinhado à direita como os números,
+// ficava colado na borda.
+const TRACO = <span className="rpc-traco">-</span>;
+const noPapel = (texto: string): ReactNode => (texto === "-" ? TRACO : texto);
+const num = (v: number | null | undefined, casas: number) => noPapel(ouTraco(numero(v, casas)));
+const qtd = (v: number | null | undefined) => noPapel(ouTraco(quantidade(v)));
+/** Compra e Verba: sem nada digitado também sai o traço (Gabriel, 21/12/2026; antes, em branco). */
+const semDado = (texto: string): ReactNode => (texto === "" ? TRACO : noPapel(ouTraco(texto)));
+const v4Texto = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
 
 /**
  * As colunas da folha (larguras e etapas em `formatoDoPapel`). A cor da etapa e o fio mais grosso
@@ -181,8 +199,8 @@ function CelulaDoRitmo({ texto, meses }: { texto: string; meses: number | null }
   return <td className={cn("rpc-num", cor(sinalDaCobertura(meses)))}>{texto}</td>;
 }
 
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${formatarPercentualLivre(v)}%`);
-const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "" : noPapel(ouTraco(`${formatarPercentualLivre(v)}%`)));
+const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : noPapel(ouTraco(formatarValor4(v))));
 
 /**
  * As 4 linhas da filial: rótulos e números da linha 1, rótulos e números da linha 2 (Gabriel,
@@ -222,10 +240,10 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
         <td className={cn("rpc-num", cor(sinalDoPreco(l.simulado.futuro, x?.prVenda)))}>{v4(l.simulado.futuro)}</td>
         <td className="rpc-num">{num(p.percIpi, 2)}</td>
         <td className="rpc-num">{num(p.percIva, 2)}</td>
-        <td className={cn("rpc-num", DIGITADO)}>{qtd(l.compra.qde)}</td>
-        <td className={cn("rpc-num", DIGITADO)}>{v4(l.compra.preco)}</td>
-        <td className={cn("rpc-num", DIGITADO)}>{num(l.verba.pct, 2)}</td>
-        <td className={cn("rpc-num", DIGITADO)}>{v4(l.verba.valor)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{semDado(quantidade(l.compra.qde))}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{semDado(v4Texto(l.compra.preco))}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{semDado(numero(l.verba.pct, 2))}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{semDado(v4Texto(l.verba.valor))}</td>
         {"motivo" in r ? null : (
           <>
             <td className="rpc-num rpc-reforma">{pct(r.cbsPct)}</td>
@@ -233,7 +251,7 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
             <td className="rpc-num rpc-reforma">{v4(r.net)}</td>
             <td className="rpc-num rpc-reforma">{v4(r.gross)}</td>
             <td className={cn("rpc-num rpc-reforma", cor(sinalDaDiferenca(r.difPct)))}>
-              {r.difPct === null ? "" : textoDiferenca(r.difPct, "%")}
+              {r.difPct === null ? "" : noPapel(ouTraco(textoDiferenca(r.difPct, "%")))}
             </td>
           </>
         )}
@@ -256,7 +274,7 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
         <td className={cn("rpc-num", cor(sinalDoPreco(l.simulado.final, x?.prVenda)))}>{v4(l.simulado.final)}</td>
         <td className="rpc-num">{num(p.percSt, 2)}</td>
         <td />
-        <td className={cn("rpc-num", DIGITADO)}>{qtd(l.compra.bonif)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{semDado(quantidade(l.compra.bonif))}</td>
         <td />
         <td />
         <td />
@@ -267,7 +285,7 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
             <td className="rpc-reforma" />
             <td className="rpc-reforma" />
             <td className={cn("rpc-num rpc-reforma", cor(sinalDaDiferenca(r.difValor)))}>
-              {r.difValor === null ? "" : textoDiferenca(r.difValor)}
+              {r.difValor === null ? "" : noPapel(ouTraco(textoDiferenca(r.difValor)))}
             </td>
           </>
         )}
@@ -337,12 +355,15 @@ export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string
             <td className="rpc-num">{qtd(t.qtDisp)}</td>
             <CelulaDaCobertura meses={t.cobertura} />
             {/* AS ANOTAÇÕES (Gabriel, 21/12/2026): o que o TOTAL não preenche vira duas caixas para
-                escrever à mão, nas duas linhas do total — PV · MC até Tributação e Preço da Compra
-                até o fim da Reforma. A Qde / Bonif da Compra fica no meio, com a soma. */}
-            <td colSpan={4} rowSpan={2} className="rpc-anotacoes">
+                escrever à mão, nas duas linhas do total — PV · MC até %IPI e Preço da Compra até o fim
+                da Reforma. A Qde / Bonif da Compra fica no meio, com a soma. */}
+            <td colSpan={3} rowSpan={2} className="rpc-anotacoes">
               <small>Anotações:</small>
             </td>
-            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde || null)}</td>
+            {/* Os rótulos da soma da Compra (Gabriel, 21/12/2026): sem eles não se via qual soma é a Qde e
+                qual é a Bonif. Dentro da célula da soma (11mm) não cabem; vão na %IVA, ao lado. */}
+            <td className="rpc-total-legenda">Qde</td>
+            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde)}</td>
             <td colSpan={8} rowSpan={2} className="rpc-anotacoes">
               <small>Anotações:</small>
             </td>
@@ -355,7 +376,8 @@ export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string
             <CelulaDoRitmo texto={t.coberturaRitmo === null ? "—" : textoDaCobertura(t.coberturaRitmo)} meses={t.coberturaRitmo} />
             <td className="rpc-num">{qtd(t.qtAvaria)}</td>
             <td className="rpc-num">{qtd(t.qtVencido)}</td>
-            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif || null)}</td>
+            <td className="rpc-total-legenda">Bonif</td>
+            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif)}</td>
           </tr>
     </>
   );
