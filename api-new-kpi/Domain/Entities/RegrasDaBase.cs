@@ -105,6 +105,32 @@ public sealed class RegrasDaBase
     public List<string> CentrosDepoisDoOperacional { get; set; } = [];
 
     /// <summary>
+    /// Linhas do bloco pós-operacional (<c>AntesRo = 'N'</c>, entre <c>RESULTADO OPERACIONAL</c>
+    /// e <c>LUCRO LIQUIDO</c>) que sobem para as <b>despesas operacionais</b>, por dimensão: a
+    /// chave é o código da análise (<c>ccusto-principal</c>, <c>conta-gerencial</c>,
+    /// <c>grupo-contas</c>, <c>centro-custo</c>) e o valor, as chaves de linha daquela dimensão.
+    ///
+    /// <para>Época: a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c> — <c>9701</c> em C. Custo
+    /// Principal, <c>3000165</c> em Conta Gerencial e Grupo de Contas —, a pedido do Gabriel em
+    /// 21/12/2026. Minas Rural: nenhuma. <b>Muda o Sub-Total, o RESULTADO OPERACIONAL e o
+    /// LUCRO LIQUIDO</b>. Ver <c>docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md §25</c>.</para>
+    /// </summary>
+    public Dictionary<string, List<string>> PosOperacionaisAntesDoSubTotal { get; set; } = [];
+
+    /// <summary>As dimensões que <see cref="PosOperacionaisAntesDoSubTotal"/> aceita como chave.</summary>
+    private static readonly HashSet<string> Dimensoes =
+        new(StringComparer.OrdinalIgnoreCase) { "ccusto-principal", "conta-gerencial", "grupo-contas", "centro-custo" };
+
+    /// <summary>As chaves de <see cref="PosOperacionaisAntesDoSubTotal"/> de uma dimensão; vazio se não houver.</summary>
+    public IReadOnlyCollection<string> PosOperacionaisAntesDoSubTotalDa(string? analise) =>
+        analise is null
+            ? []
+            : PosOperacionaisAntesDoSubTotal
+                .Where(p => string.Equals(p.Key, analise, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(p => p.Value)
+                .ToList();
+
+    /// <summary>
     /// Derruba o boot com a mensagem certa quando a configuração está errada.
     ///
     /// <para><b>Código de filial é só dígito.</b> Esse valor entra no SQL por texto — não
@@ -146,6 +172,26 @@ public sealed class RegrasDaBase
                 throw new InvalidOperationException(
                     $"Bases:{baseId}:Regras:CentrosDepoisDoOperacional tem \"{centro}\". Use o " +
                     "código do centro de custo principal, só dígitos.");
+            }
+        }
+
+        foreach (var (dimensao, chaves) in PosOperacionaisAntesDoSubTotal)
+        {
+            if (!Dimensoes.Contains(dimensao))
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:PosOperacionaisAntesDoSubTotal tem a dimensão " +
+                    $"\"{dimensao}\". Use uma destas: {string.Join(", ", Dimensoes)}.");
+            }
+
+            foreach (var chave in chaves)
+            {
+                if (chave.Length == 0 || !chave.All(char.IsAsciiDigit))
+                {
+                    throw new InvalidOperationException(
+                        $"Bases:{baseId}:Regras:PosOperacionaisAntesDoSubTotal:{dimensao} tem " +
+                        $"\"{chave}\". Use a chave da linha naquela dimensão, só dígitos.");
+                }
             }
         }
 
