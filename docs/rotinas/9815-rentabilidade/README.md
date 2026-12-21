@@ -1,0 +1,27 @@
+# 9815 — GERENCIAL / Rentabilidade
+
+A aba **2-Vendas › 2.3-Rentabilidade** da 9815: receita, desconto, devolução, CMV, lucro bruto e
+markup abertos por até 37 dimensões (RCA, cliente, produto, fornecedor, região…), em modo linear
+ou comparativo, com curva ABC.
+
+Segue o molde da [9815 — DRE](../9815-dre-gerencial/README.md): **levantamento antes de código**,
+e o critério de aceite é o mesmo — bater com a rotina Delphi, inclusive nos pontos que parecem
+defeito, salvo divergência aprovada.
+
+| Documento | O que é |
+|---|---|
+| [LEVANTAMENTO_FONTE.md](LEVANTAMENTO_FONTE.md) | as regras lidas no `UBase.pas`, com linha — **rascunho, a confirmar por medição** |
+| [ROTEIRO_DE_CENARIOS.md](ROTEIRO_DE_CENARIOS.md) | os cenários a rodar na rotina, o protocolo de coleta e o que cada um prova |
+| [DIVERGENCIAS.md](DIVERGENCIAS.md) | o que a web faz diferente da rotina, com a medida e a decisão |
+| [MEDICOES.md](MEDICOES.md) | o que cada cenário rodado provou, com números |
+| `referencia-oficial/` | prints, exportações e logs do monitor, um diretório por cenário |
+
+## Estado
+
+| Fase | Situação |
+|---|---|
+| Leitura do fonte | ✅ 16/12/2026 |
+| Reconhecimento da tela (R00) | ✅ 17/12/2026 |
+| Cenários R01–R59 | em andamento — R01 a R16, R18 a R26 e R28 a R58 ✅ · R59 ◐ (Minas Rural sem monitor; regras pelo fonte) · R27 ➖ (Exclusivo sem cadastro na Época) · R17 ❌ (a rotina dá erro; OFF fora da web — DIVERGENCIAS §1) — 21/12/2026 |
+| Levantamento definitivo e especificação | ⬜ |
+| Implementação | ⬜ |

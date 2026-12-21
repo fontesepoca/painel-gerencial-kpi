@@ -132,6 +132,12 @@ precaução".
 | `AgrupaIcms` | não existe | não | sim |
 | `FiliaisForaDoFiltro` | `NOT IN ('20','31','91')` (a 35 voltou ao filtro em 06/11/2026) | esses três | nenhuma, por ora |
 | `FiliaisForaDaPermissao` | `NOT IN (2, 99)` no `PCLIB` | 2 e 99 | nenhuma, por ora |
+| `DepartamentoForaDoEstoque` | 9815 Rentabilidade: `codepto <> 16` no estoque, sem FCont | 16 | 14 |
+| `FornecedorForaDoEstoque` | 9815 Rentabilidade: `CODFORNEC <> 3478` (pallet) no estoque, só na Época | 3478 | nenhum |
+
+A Rentabilidade usa também o `SecaoSemCusto` (1601/1401), no CMV e no filtro do faturamento. O
+inventário com as linhas do fonte está em
+[9815-rentabilidade/LEVANTAMENTO_FONTE.md §9](../rotinas/9815-rentabilidade/LEVANTAMENTO_FONTE.md#9-bifurcações-por-base).
 
 **Como entram no SQL.** Os `1601` estão em cinco constantes (`FaturamentoPorMes`,
 `ReceitaPorCliente`, `DevolucaoPorMotivo`, `NotasDaDevolucao`, `ImpostoPorProduto`), todas

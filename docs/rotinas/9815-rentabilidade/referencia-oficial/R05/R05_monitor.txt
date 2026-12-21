@@ -1,0 +1,340 @@
+﻿--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:15
+
+ select f.codfil, e.dblepcti, count(distinct e.dblepcti) over (partition by null) as qde_link  
+   from filiais f, empresa e where f.empresa = e.empresa AND f.codfil IN ('7')
+
+
+Elapsed time: 0.016
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:15
+
+ select e.empresa, f.codfil, f.label, e.descricao || ' - ' || f.descricao as UNIDADE, nvl(fw.UF,'MG') as UF, f.dblepcti  
+  from filiais f, empresa e, pcfilial fw 
+  where f.empresa = e.empresa 
+    and f.codfil  = fw.codigo (+) 
+    AND f.codfil IN ('7')
+ order by  f.ordem_processa 
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:15
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'PCNFSAID') ORDER BY 7
+
+
+:BAS=['PCNFSAID']
+
+
+Elapsed time: 0.058
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:15
+
+ SELECT decode(Sum(NVL(VLVENDA,0) - NVL(VLDEVOLUCAO,0)),0,0,  (sum(DESPESAS) / Sum(NVL(VLVENDA,0) - NVL(VLDEVOLUCAO,0))) * 100 ) as Perc_Desp 
+  FROM ( 
+  SELECT SUM( DECODE(PCNFSAID.CONDVENDA, 8, PCNFSAID.VLTOTAL, PCNFSAID.VLTOTGER) ) VLVENDA, 0 as VLDEVOLUCAO, 0 as DESPESAS 
+   FROM PCNFSAID, PCCLIENT 
+  WHERE PCNFSAID.CODCLI =  PCCLIENT.CODCLI 
+    AND PCNFSAID.DTCANCEL IS NULL 
+    And (( PCCLIENT.CodCliPrinc not in (select 0 as codcli from dual union select codcli from cliente_especial where codfil = '7' AND mostra_dre = 'N')) OR ( PCCLient.CodCliPrinc is null )) 
+    AND PCNFSAID.CONDVENDA IN (1,3,5,6,8) 
+    AND PCNFSAID.DTSAIDA between To_Date('01/11/2026','dd/mm/yyyy') AND To_Date('30/11/2026','dd/mm/yyyy') 
+    AND PCNFSAID.CODFISCAL NOT IN (522,622,722,532,632,732) 
+    AND PCNFSAID.CODFILIAL IN ('7') 
+  UNION ALL 
+      SELECT 0 as VLVENDA,  SUM(NVL(PCESTCOM.VLDEVOLUCAO,0)) VLDEVOLUCAO, 0 as DESPESAS 
+       FROM PCNFENT,PCESTCOM, PCCLIENT 
+      WHERE PCNFENT.NUMTRANSENT = PCESTCOM.NUMTRANSENT 
+        AND PCNFENT.codfornec = PCCLient.codCli 
+        AND (( PCCLIENT.CodCliPrinc not in (select 0 as codcli from dual union select codcli from cliente_especial where codfil = '7' AND mostra_dre = 'N')) OR ( PCCLient.CodCliPrinc is null )) 
+        AND PCNFENT.TIPODESCARGA IN ('6','7') 
+        AND PCNFENT.CODFISCAL IN (131,132,231,232,199,299) 
+        AND PCNFENT.CODFILIAL IN ('7') 
+        AND PCNFENT.DTENT between To_Date('01/11/2026','dd/mm/yyyy') AND To_Date('30/11/2026','dd/mm/yyyy') 
+  UNION ALL 
+      SELECT  0 as VLVENDA, 0 as VLDEVOLUCAO, SUM(VPAGO) as DESPESAS 
+      FROM 
+      ( 
+      SELECT L.VPAGO 
+        FROM  PCLANC L, PCCONTA C 
+       WHERE  L.DTPAGTO between To_Date('01/11/2026','dd/mm/yyyy') AND To_Date('30/11/2026','dd/mm/yyyy') 
+         AND  L.CODCONTA = C.CODCONTA 
+         AND  C.CODCONTA IN (select CODGRUCONTA from EPCPARDRE 
+                   where ID < (select ID from EPCPARDRE where UPPER(Grupo) = 'TOTAL DAS DESPESAS') 
+                     and CODGRUCONTA > 0) 
+         AND  L.CODFILIAL in ('7') 
+      ) 
+) 
+
+
+Elapsed time: 9.587
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ SELECT PCLIB.CODIGON FROM PCLIB, PCSUPERV WHERE PCLIB.CODIGON = PCSUPERV.CODSUPERVISOR
+ AND PCLIB.CODTABELA = 7 AND PCLIB.CODFUNC = 4893 and codigon = 9999 
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ SELECT DECODE(TRIM(SUBSTR(formula,1,6)),'COUNT','FORM_', '(' ||formula || ') as ' || 'FORM_') || codformula as field 
+   FROM tab_ger_formula  WHERE ativo = 'S' AND codrotina = 9815 AND matricula = 4893
+
+
+Elapsed time: 0.015
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ SELECT 'FORM_' || codformula as field 
+   FROM tab_ger_formula  WHERE ativo = 'S' AND TRIM(SUBSTR(formula,1,6)) = 'COUNT' AND codrotina = 9815 AND matricula = 4893
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ SELECT '(' ||formula || ') as ' || 'FORM_' || codformula as field 
+   FROM tab_ger_formula  WHERE ativo = 'S' AND TRIM(SUBSTR(formula,1,6)) = 'COUNT' AND codrotina = 9815 AND matricula = 4893
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ select f.codfil, e.dblepcti, count(distinct e.dblepcti) over (partition by null) as qde_link  
+   from filiais f, empresa e where f.empresa = e.empresa AND f.codfil IN ('7')
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:25
+
+ select 
+        '' as Rank, 
+CODRCA, RCA,
+RECEITA_BRUTA,ABAT_DESC,Perc_Desc,DEVOLUCAO,Perc_Dev,RECEITA_LIQUIDA,Perc_Part,  VLST_LIQ, CMV, CMV_DEV, CMV_LIQ,LB, PERC_LB,MKP,PzMedio, QDE,QDE_DEV,QDE_BNF 
+   ,liv_deb, Decode(qtunit,0,0, DECODE( (QDE-QDE_DEV),0,0, ( (RECEITA_LIQUIDA / (QDE-QDE_DEV)) / qtunit ) ) ) AS PUNIT_MED, 
+   pesobruto, DECODE((QDE-QDE_DEV),0,0, (RECEITA_LIQUIDA / (QDE-QDE_DEV) ) )  AS PUNIT_MED_CX, QDECX, 
+   Case when RECEITA_LIQUIDA <= 0 then 0 else (PERC_LB - 33.516) end as LB_DE 
+ FROM ( 
+ select 
+A.CODRCA, A.RCA,
+        vltabela as RECEITA_BRUTA 
+        ,vldesconto as ABAT_DESC 
+        ,ROUND((CASE WHEN vltabela > 0 THEN ( vldesconto / vltabela ) * 100 ELSE 0 END  ),5)  Perc_Desc 
+        ,vldevolucao as DEVOLUCAO 
+        ,ROUND((CASE WHEN vltabela > 0 THEN ( vldevolucao / vltabela ) * 100 ELSE 0 END  ),5)  Perc_Dev 
+        ,Venda_Liq as RECEITA_LIQUIDA 
+        ,ROUND((CASE WHEN sum(Venda_Liq) over (partition by '') > 0 THEN ( Venda_Liq / sum(Venda_Liq) over (partition by '') ) * 100 ELSE 0 END  ),5)  Perc_Part 
+        ,VLST_LIQ, VLPIS_LIQ,  VLCOFINS_LIQ 
+        ,vlcustofin as CMV 
+        ,vlcmvdevol as CMV_DEV 
+        ,(vlcustofin - vlcmvdevol) CMV_LIQ 
+        ,( ( vltabela - vldevolucao - vldesconto) - vlcustofin + vlcmvdevol - VLST_LIQ ) LB 
+        ,( CASE 
+            WHEN Venda_Liq > 0.0099 THEN ROUND( (( ( vltabela - vldevolucao - vldesconto) - vlcustofin + vlcmvdevol  - VLST_LIQ ) / Venda_Liq) * 100 , 5) 
+            WHEN Venda_Liq < 0 THEN ROUND( (( ( vltabela - vldevolucao - vldesconto) - vlcustofin + vlcmvdevol  - VLST_LIQ ) / Venda_Liq) * -100 , 5) 
+            WHEN (Venda_Liq between 0 and 0.0099)  AND (vlcustofin > 0) THEN -100 
+            WHEN (Venda_Liq between 0 and 0.0099)  AND (vlcustofin < 0) THEN 100 
+            ELSE 0 END )  PERC_LB 
+        ,( CASE WHEN (vlcustofin - vlcmvdevol) > 0 THEN 
+            ROUND((( ( vltabela - vldevolucao - vldesconto) - vlcustofin + vlcmvdevol  - VLST_LIQ - VLPIS_LIQ - VLCOFINS_LIQ ) / (vlcustofin - vlcmvdevol))*100,5) ELSE 0 END ) MKP 
+        ,( CASE WHEN vltabela > 0 THEN ROUND((NUMDIAS / vltabela),0) ELSE 0 END )  PzMedio 
+        , QDE, QDECX, QDE_DEV, QDE_BNF 
+      ,vlbonific as liv_deb, pesobruto, qtunit, qtunitcx 
+ FROM ( 
+         select 
+CODRCA, RCA, 
+                sum(NVL(NUMDIAS,0)) NUMDIAS, 
+                sum(NVL(vlcustofin,0)) vlcustofin, sum(NVL(vlvenda,0)) vlvenda, sum(NVL(vltabela,0)) vltabela, 
+                sum(NVL(vldevolucao,0)) vldevolucao, sum(NVL(vlcmvdevol,0)) vlcmvdevol, 
+                ( sum(NVL(vltabela,0)) - sum(NVL(vldevolucao,0)) - (sum(NVL(vltabela,0)) - sum(NVL(vlvenda,0))) - (sum(NVL(VLST,0)) - sum(NVL(VLST_DEV,0))) ) Venda_Liq, 
+                (sum(NVL(vltabela,0)) - sum(NVL(vlvenda,0))) vldesconto, 
+                sum(NVL(VLST,0))     - sum(NVL(VLST_DEV,0))      as VLST_LIQ, 
+                sum(NVL(VLPIS,0))    - sum(NVL(VLPIS_dev,0))     as VLPIS_LIQ, 
+                sum(NVL(vlcofins,0)) - sum(NVL(vlcofins_dev,0))  as VLCOFINS_LIQ, 
+                sum(nvl(vlbonific,0)) vlbonific, 
+                sum(nvl(QDE,0)) QDE, sum(nvl(QDECX,0)) QDECX, sum(nvl(QDE_DEV,0)) QDE_DEV, sum(nvl(QDE_BNF,0)) QDE_BNF, sum(nvl(pesobruto,0)) as pesobruto, max(nvl(qtunit,0)) as qtunit, max(nvl(qtunitcx,0)) as qtunitcx 
+         FROM (   
+                   (    SELECT NFE.codfilial, 
+                               NFE.DTENT as DATA, DECODE (TO_CHAR (NFE.DTENT, 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM, 
+                               Extract( MONTH FROM To_Date(NFE.DTENT)) as REF, 
+                               Extract( YEAR FROM To_Date(NFE.DTENT)) ano, 
+                               MV.numped, NFE.numnota, PED.NUMCAR, NFE.codfunclanc as codemitente, EMIT.nome EMITENTE, 
+                               COMPR.matricula COD_COMPRADOR, COMPR.nome COMPRADOR, FORN.codfornec, FORN.fornecedor, 
+                               CLIPRINC.codcli CODCLIPRINC, CLIPRINC.cliente CLIENTEPRINC, CLI.codcli, CLI.cliente, Cli.CGCENT, CLI.LISTAPLPAG as CODCATCLI, CATCLI.Descricao as CategCli, Cli.BAIRROENT, 
+                               RAMO.codativ CODRAMO, RAMO.ramo, CID.codcidade, CID.nomecidade, PCA.codpraca, PCA.praca, 
+                               CAR.codmotorista, MOT.nome AS MOTORISTA, REG.numregiao, REG.regiao, CID.uf, ROTA.codrota, ROTA.descricao ROTA, 
+                               GA.codsupervisor AS CODGA, GA.nome GA, RCA.codusur AS CODRCA, RCA.nome RCA, RCA.CPF, 
+                               DEP.codepto, DEP.descricao DEPARTAMENTO, SEC.codsec, SEC.descricao AS SECAO, CAT.codcategoria, CAT.categoria, SUBCAT.codsubcategoria, SUBCAT.subcategoria, 
+                               MV.codprod, PROD.descricao PRODUTO, 
+                               nvl(PF.CLASSE,PROD.classe) as classe, COB.CODCOB, COB.COBRANCA, PED.CONDVENDA, 
+                               PL.CODPLPAG, PL.descricao PLANOPG, 
+                               DECODE(NVL(PED.ORIGEMPED,''),'R','BALCAO RESERVA','T','TELEMARKETING','F','FORCA DE VENDAS','B','BALCAO','W','WEB','NAO IDENTIFICADO') AS ORIGEMPED, 
+                               0 AS NUMDIAS, 0 AS VLCUSTOFIN,    
+                               0 as VLST, ( (nvl(MV.st,0)+nvl(MVC.vlfecp,0)) * MV.qt) as VLST_DEV, 
+                               0 as VLPIS, (  ( mv.VLPIS - (mv.custocont * mv.PERPIS/100) ) * MV.qt  ) AS VLPIS_dev, 
+                               0 as vlcofins, (  ( mv.vlcofins - (mv.custocont * mv.PERCOFINS/100) ) * MV.qt ) AS vlcofins_dev, 
+                               0 AS VLVENDA, 0 AS VLTABELA, 
+                               ( (DECODE(PED.CONDVENDA , 5, MV.pbonific*MV.qt, 6, MV.pbonific*MV.qt, 11, MV.pbonific*MV.qt, 12,MV.pbonific*MV.qt, 0))*-1 ) AS VLBONIFIC, 
+                               ( round( NVL(nvl(MV.QT,mv.QTCONT),0)*NVL(nvl(MV.punit,mv.punitcont),0) ,2)) VLDEVOLUCAO, 
+                               case when PROD.CODSEC = 1601 then 0 else ( (decode(MV.custofin,0,MV.custofinest, MV.custofin)-nvl(MV.st,0)) * MV.qt) end VLCMVDEVOL, 0 as VLCUSTOREP, 
+                               FORNECPRINC.codfornec AS COD_FORN_PRINC, FORNECPRINC.fornecedor FORNEC_PRINC, 
+                               DIST.coddistrib, DIST.descricao as DESC_DISTRIB, 
+                               ger.codgerente, ger.nomegerente, MOTIVO.CODDEVOL as CODMOTIVO, MOTIVO.MOTIVO, MOTIVO.ESTORNACOMISSAO as CULPARCA,  CLI.TIPOFJ, 
+                               0 AS QDE, 0 as QDECX, nvl((NVL(MV.QT,mv.qtcont)),0) as QDE_DEV, 0 as QDE_BNF, 0 as QDE_EST, ((NVL(MV.QT,0))*PROD.pesobruto*-1) as pesobruto , PROD.qtunit, PROD.qtunitcx 
+                          FROM PCNFENT  NFE,PCUSUARI  RCA, PCSUPERV  GA, pcclient  CLI, PCATIVI  RAMO, 
+                               PCMOV MV, PCMOVCOMPLE MVC, PCPRODUT  PROD, PCPRODFILIAL  PF, PCFORNEC  FORN, PCEMPR  COMPR, PCEMPR  EMIT, 
+                               PCDEPTO  DEP, PCSECAO  SEC, PCCATEGORIA  CAT, PCSUBCATEGORIA  SUBCAT, 
+                               PCCLIENT  CLIPRINC, PCCIDADE  cid, PCPRACA  PCA, PCREGIAO  REG, 
+                               PCROTAEXP  ROTA, PCCARREG  CAR, PCEMPR  MOT, PCTABDEV MOTIVO, 
+                               PCPEDC  PED, PCCOB  COB,  PCPLPAG   PL, 
+                               PCFORNEC  FORNECPRINC, PCDISTRIB  dist, PCGERENTE  GER, TAB_CATEGORIA_CLI CATCLI, 
+                               (select clie.codcli, ce.codfil, ce.mostra_dre from cliente_especial ce, pcclient clie where clie.codcliprinc = ce.codcli) esp 
+                         WHERE NFE.CODUSURDEVOL  = RCA.CODUSUR 
+                           AND MV.codprod        = PROD.codprod     (+) 
+                           AND PROD.codfornec    = FORN.codfornec   (+) 
+                           AND nvl(PF.CODCOMPRADOR,FORN.codcomprador) = COMPR.matricula 
+                           AND MV.CODPROD        = PF.CODPROD 
+                           AND NFE.CODFILIAL     = PF.CODFILIAL 
+                           AND NFE.codfunclanc   = EMIT.matricula (+) 
+                           and NFE.codfornec     = CLI.codcli 
+                           AND NFE.CODDEVOL      = MOTIVO.CODDEVOL (+) 
+                           AND CLI.codcliprinc   = CLIPRINC.codcli 
+                           AND CLI.codcidade     = CID.codcidade 
+                           AND CLI.codpraca      = PCA.codpraca 
+                           AND CLI.codatv1       = RAMO.codativ 
+                           AND MV.numregiao     = REG.numregiao 
+                           AND PCA.rota          = ROTA.codrota 
+                           AND NFE.numnota       = MV.numnota      (+) 
+                           AND NFE.numtransent   = MV.numtransent  (+) 
+                           AND mv.numtransitem   = mvc.numtransitem (+) 
+                           AND RCA.CODSUPERVISOR = GA.CODSUPERVISOR 
+                           AND FORN.codfornecprinc = FORNECPRINC.codfornec (+) 
+                           AND PROD.coddistrib    = DIST.coddistrib (+) 
+                           AND GA.codgerente      = GER.codgerente (+) 
+                           AND MV.numcar         = CAR.numcar    (+) 
+                           AND CAR.codmotorista  = MOT.matricula (+) 
+                           AND MV.numped         = PED.numped    (+) 
+                           AND PED.CodPlPag      = PL.CodPlPag   (+) 
+                           AND PED.codcob        = COB.codcob    (+) 
+                           AND PROD.codepto      = DEP.codepto   (+) 
+                           AND PROD.codsec       = SEC.codsec (+) 
+                           AND PROD.codcategoria = CAT.codcategoria (+) 
+                           AND PROD.codsubcategoria = SUBCAT.codsubcategoria (+) 
+                           AND PROD.codcategoria = SUBCAT.codcategoria (+) 
+                           AND CLI.LISTAPLPAG    = CATCLI.SIGLA (+) 
+                           AND NFE.codfornec     = esp.codcli (+) 
+                           AND NFE.CODFILIAL     = esp.codfil (+) 
+                           AND nvl(esp.mostra_dre,'S') = 'S' 
+                           AND NFE.CODFILIAL IN ('7')
+                           AND NFE.TIPODESCARGA IN ('6','7') 
+                           AND MV.DTCANCEL IS NULL AND (NVL(NFE.OBS,'X') <> 'NF CANCELADA') 
+                         AND nvl(PED.CONDVENDA,1) IN ('1','3','5','6','8')
+ AND NFE.DTENT >= To_Date('01/11/2026','dd/mm/yyyy')
+ AND NFE.DTENT <= To_Date('30/11/2026','dd/mm/yyyy')
+ AND MV.CODFISCAL IN (1202,1411,1949,2202,2411,2949)
+                    ) 
+              ) 
+         group by CODRCA, RCA
+      ) A 
+ )  
+ ORDER BY RECEITA_LIQUIDA desc
+
+
+Elapsed time: 6.767
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:34
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'TAB_GRID_CONTROL') ORDER BY 7
+
+
+:BAS=['TAB_GRID_CONTROL']
+
+
+Elapsed time: 0.031
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:34
+
+ SELECT field, indice, largura, visivel FROM tab_grid_control 
+ WHERE ROTINA = 9815 AND NOME_FORM = '䉆獡e됐Β' AND NOME_GRID = '硣慆䝴牥' AND USUARIO = 4893 
+
+
+:PROTINA=[9815]
+:PNOME_FORM=['䉆獡e됐Β']
+:PNOME_GRID=['硣慆䝴牥']
+:PUSUARIO=[4893]
+
+
+Elapsed time: 0.015
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'ALL_TABLES') ORDER BY 7
+
+
+:BAS=['ALL_TABLES']
+
+
+Elapsed time: 0.031
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+ select  table_name from all_tables where table_name = 'TAB_LOG_EXEC_ROTINA' 
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+SELECT TO_NUMBER(NULL) AS RECNO, TO_CHAR(NULL) AS CATALOG_NAME, INDEX_OWNER AS SCHEMA_NAME, TABLE_NAME, INDEX_NAME, SUBSTR(COLUMN_NAME, 1, 128) AS COLUMN_NAME, COLUMN_POSITION, DECODE(DESCEND, 'ASC', 'A', 'D') AS SORT_ORDER, TO_CHAR(NULL) AS FILTER FROM SYS.ALL_IND_COLUMNS WHERE (INDEX_OWNER, INDEX_NAME, TABLE_OWNER, TABLE_NAME) = (SELECT NVL(C.INDEX_OWNER, C.OWNER), C.INDEX_NAME, NVL(C.INDEX_OWNER, C.OWNER), C.TABLE_NAME FROM SYS.ALL_CONSTRAINTS C WHERE C.CONSTRAINT_TYPE = 'P' AND NVL(C.INDEX_OWNER, C.OWNER) = 'EPCTI' AND C.TABLE_NAME = 'TAB_LOG_EXEC_ROTINA') ORDER BY 7
+
+
+:BAS=['TAB_LOG_EXEC_ROTINA']
+
+
+Elapsed time: 0.031
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+ SELECT NVL(max(codlog),0)+1 as prox_chave FROM tab_log_exec_rotina 
+
+
+Elapsed time: 0.000
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+ INSERT INTO tab_log_exec_rotina (CODLOG,ROTINA,DTINICIO,DTFIM,DESCRICAO,USUARIO) VALUES ( 
+993588,9815,to_date('18/12/2026 16:41:15','DD/MM/RRRR HH24:MI:SS'),to_date('18/12/2026 16:41:35','DD/MM/RRRR HH24:MI:SS'),'Ult Processamento: 2-Vendas / 2.3-Rentabilidade - Agrupamentos: CODRCA, RCA     Condições:  WHERE 1 = 1  AND CODFILIAL IN (''7'') AND CONDVENDA IN (''1'',''3'',''5'',''6'',''8'') AND DATA >= To_Date(''01/11/2026'',''dd/mm/yyyy'') AND DATA <= To_Date(''30/11/2026'',''dd/mm/yyyy'') And ( ( (CODFILIAL,CODCLIPRINC) not in (select ''0'' as codfil, 0 as codcli from dual union select codfil, codcli from cliente_especial )) OR ( CodCliPrinc is null )) ','4893 - GABRIEL HENRIQUE COELHO FREITAS'
+ ) 
+
+
+Elapsed time: 0.016
+
+--------------------------------------------------------------------------------
+Timestamp: 18/12/2026 16:41:35
+
+ COMMIT 
+
+
+Elapsed time: 0.000
+

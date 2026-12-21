@@ -1,0 +1,130 @@
+# 9815 — Rentabilidade · Divergências entre a web e a rotina Delphi
+
+Toda diferença entre o que a web mostra e o que a aba 2.3-Rentabilidade da 9815 mostra está aqui:
+medida, explicada e com a decisão do Gabriel. **O que não estiver aqui é defeito, não escolha.**
+O princípio é o mesmo da [DRE](../9815-dre-gerencial/DIVERGENCIAS.md): a web reproduz a rotina,
+inclusive nos pontos que parecem defeito.
+
+## Índice
+
+| # | Divergência | Tamanho | Situação |
+|---|---|---|---|
+| [1](#1-sem-o-modo-período-off) | A web não tem o botão Tempo Real / Período OFF: apura sempre em Tempo Real | nenhum número: o modo OFF da rotina não apura | **decidida** em 17/12/2026 |
+| [2](#2-só-as-filiais-do-banco-local) | Só as filiais do banco local, sem dblink, como na DRE | as filiais 1, 13, 16, 17, 18 e 22 não aparecem | **decidida** em 17/12/2026 |
+| [3](#3-resultado-limitado-às-filiais-liberadas-ao-usuário) | No RESULTADO, a nota de outra filial só entra se o usuário tiver acesso à filial da nota | nenhum para quem tem acesso a todas as filiais; para acesso restrito, só as notas de filial bloqueada (novembro, filiais 7 e 12: uma nota, R$ 77,43) | **decidida** em 21/12/2026 |
+| [4](#4-mostra-cli-esp-apenas-filtra-também-a-devolução) | Com Mostra cli. esp. = APENAS, a devolução também fica só com os clientes especiais | na filial 7, em novembro, sai da grade a devolução de R$ 961.455,64 dos outros clientes; fica só a dos clientes especiais (não medida) | **decidida** em 21/12/2026 |
+| [5](#5-comparativa-com-as-mesmas-contas-da-linear) | Na COMPARATIVA, Lucro Bruto, %LB e %MKP descontam o ST como na LINEAR, e a % Part Receita Liq. é dentro de cada período | filial 7, novembro: LB 7.414.377,11 na web contra 11.191.131,11 na 9815 (−3.776.754,00, o ST líquido); % Part de cada mês soma 100% na web, contra 52,98% + 47,02% na 9815 | **decidida** em 21/12/2026 |
+| [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
+
+---
+
+## 1. Sem o modo Período OFF
+
+**Medida:** no [R17](MEDICOES.md#r17--tempo-real-desligado), com o Tempo Real desligado, a rotina
+falha com `ORA-00904: "VLCOFINS_DEV": invalid identifier`. Os blocos OFF não projetam ST, PIS e
+COFINS, mas o agregador soma essas colunas (levantamento §10.1). Não existe número OFF a reproduzir.
+
+**Decisão do Gabriel, em 17/12/2026:** "pode deixar só o Tempo Real na web". A tela web não tem o
+botão On/Off nem o rótulo "Período OFF". Tudo o que só existe no OFF (`tab_ger_fato_*`,
+`tab_est_ger`, a variação OFF do filtro de cliente especial) fica fora do escopo. O que só existe no
+Tempo Real fica sempre disponível: CFOP, %ICMS, Tributação e Carregamento.
+
+---
+
+## 2. Só as filiais do banco local
+
+**Medida:** em 17/12/2026, o `empresa.dblepcti` pôs em outra base, por database link, as filiais
+22 (GB), 13 (MRURAL), 16, 17 e 18 (SUP) e 1 (VALE). A rotina apura essas filiais lendo
+`PC*@<dblink>`, num bloco por filial ligado por `union all`. O banco da web não tem o movimento
+delas (levantamento §9).
+
+**Decisão do Gabriel, em 17/12/2026:** "pode seguir sem dblink, igual a DRE". A lista de filiais é a
+mesma da DRE web (`AND F.DBLEPCTI IS NULL`, em `DreGerencialQueries.cs`, desde 31/08/2026).
+Com isso saem do escopo o caminho com vários dblinks e os dois defeitos que só aparecem nele:
+o cursor de dblink errado no %Desp e no estoque (§10.2) e o `NFS.CONDVENDA` sem alias (§10.5).
+
+---
+
+## 3. RESULTADO limitado às filiais liberadas ao usuário
+
+**Medida:** no [R06](MEDICOES.md#r06--resultado-filiais-7-e-12), o tipo de análise RESULTADO troca a
+filial da nota pela do RCA **no filtro também**: sai `RCA.CODFILIAL IN (...)` e nenhum filtro por
+`NFS.CODFILIAL` ou `NFE.CODFILIAL`. Entra nota de qualquer filial, inclusive de filial não marcada e
+não liberada ao usuário. Em novembro de 2026, com as filiais 7 e 12, foi **uma** nota: a devolução
+95673, da filial 27, do RCA 35 (filial 7), com R$ 77,43 de devolução e R$ 59,68 de CMV dev.
+(conferida por consulta em 21/12/2026). Na 9815 o número não depende do usuário.
+
+**Decisão do Gabriel, em 21/12/2026:** opção C — a web mantém o filtro pela filial do RCA (as
+filiais marcadas, como na 9815) e **acrescenta** o filtro da filial da nota pelas filiais
+**liberadas ao usuário** (as mesmas da trava de acesso da API), nos blocos de venda e de devolução.
+
+- Usuário com acesso a todas as filiais envolvidas: **mesmo número da 9815**, nota cruzada incluída.
+- Usuário com acesso restrito: deixa de ver as notas emitidas em filial que ele não pode ver. A
+  diferença é intencional, por segurança, e **depende do usuário**.
+- **Homologação:** comparar com a 9815 usando um usuário com acesso a todas as filiais. Com usuário
+  restrito, diferença nas notas cruzadas é esta divergência, não defeito.
+- Os outros tipos de análise já filtram pela filial da nota e não mudam.
+
+---
+
+## 4. Mostra cli. esp. APENAS filtra também a devolução
+
+**Medida:** no [R11](MEDICOES.md#r11--mostra-cli-esp--apenas), o APENAS troca o filtro da venda para
+`CLI.CodCliPrinc in (cliente_especial ... mostra_dre = N)`, mas a devolução continua com
+`nvl(esp.mostra_dre,S) = S` — traz a devolução de **todos os outros** clientes. Com os dados de
+novembro (filial 7), a venda veio vazia e a grade ficou igual ao SÓ DEVOLUÇÃO (R05): devolução
+961.455,64, receita líquida −860.024,05. O resultado não representa os clientes especiais nem a
+empresa (levantamento §10.8).
+
+**Decisão do Gabriel, em 21/12/2026:** no APENAS, a web aplica à devolução o mesmo filtro de cliente
+especial da venda (só os clientes principais de `cliente_especial` com `mostra_dre = N` da filial).
+O **SIM** e o **NÃO** ficam como na 9815, porque neles a devolução já é coerente.
+
+- **Homologação:** com APENAS, a web **não** bate com a 9815 na devolução: a 9815 mostra a devolução
+  dos outros clientes; a web, só a dos clientes especiais.
+- A exceção dos tipos 5 e 10 que o NÃO tem não existe no APENAS, nem na 9815 nem na web.
+
+## 5. Comparativa com as mesmas contas da linear
+
+**Medida:** no [R51](MEDICOES.md#r51--comparativa-por-mês-outubro-e-novembro2026-agrupado-por-rca)
+(filial 7, outubro E novembro/2026, por RCA), a comparativa monta as métricas com fórmulas
+próprias, diferentes das da apuração LINEAR da mesma aba:
+
+- **Lucro Bruto sem ST:** `(RB − Dev − Desc) − CMV + CMV dev`, sem `− VLST_LIQ` (572 de 572
+  células). Em novembro, **11.191.131,11** na comparativa contra **7.414.377,11** na linear (R01) — a
+  diferença é o ST líquido, 3.776.754,00. Ex.: RCA 42 em novembro, 35.802,38 contra 25.195,76.
+- **%LB** sem ST, e **%MKP** sem ST, PIS e COFINS. A **Receita Líquida** continua descontando o ST,
+  então na comparativa `RL − CMV líq.` não dá o Lucro Bruto mostrado.
+- **% Part Receita Liq.** dividida pela receita líquida **dos dois períodos juntos**: outubro somou
+  52,98% e novembro 47,02%.
+
+O mesmo RCA, no mesmo mês, mostrava dois lucros brutos na mesma aba, conforme o tipo de pesquisa.
+O Col Calculada não muda isso: só acrescenta colunas, e o ST líquido nem é campo da fórmula
+([R00d](MEDICOES.md#r00d--janela-do-col-calculada-sem-gravar-nada)).
+
+**Decisão do Gabriel, em 21/12/2026:** alinhar a comparativa com a linear.
+
+- **Lucro Bruto** = Receita Líquida − CMV líq. (com o ST descontado), **%LB** e **%MKP** com as
+  fórmulas da linear (o %MKP também tira PIS e COFINS, e o %LB tem a faixa de 0,0099 da linear).
+- **% Part Receita Liq.** calculada **dentro de cada período**: cada mês soma 100%.
+- As demais métricas da comparativa (RB, desconto, devolução, quantidades, RL, CMV, CMV dev., CMV
+  líq., prazo, bonificação, peso) ficam como na 9815 — e já batem com a linear (novembro do R51 =
+  R01 nos 275 RCAs).
+
+**Homologação:** na comparativa, a web **não** bate com a 9815 em Lucro Bruto, %LB, %MKP e % Part
+Receita Liq.; bate com a apuração LINEAR do mesmo período. Conferir cada mês da comparativa contra
+a linear daquele mês, não contra a comparativa da 9815.
+
+## 6. Comparativa por ano com o ano final inteiro
+
+**Medida:** no [R54](MEDICOES.md#r54--comparativa-por-ano-2025-e-2026) (filial 7, 2025 E 2026, por
+RCA), a 9815 monta o 1º período de 01/01/2025 a 31/12/2025 e o 2º de **01/12/2026** a 31/12/2026.
+A banda "2026" é só o dezembro: RB 27.472.774,32 contra 511.192.519,68 de 2025, e a % Part RL sai
+94,75 × 5,25. A devolução da banda bate ao centavo com o dezembro derivado do R53 (789.366,48).
+O levantamento já apontava o defeito (LEVANTAMENTO_FONTE §10 nº 10).
+
+**Decisão do Gabriel, em 21/12/2026:** na web, o 2º período da comparativa por ano é o **ano final
+inteiro**, de 01/01 a 31/12. O 1º período continua de 01/01 a 31/12 do ano inicial.
+
+**Homologação:** na comparativa por ano, a banda do ano final **não** bate com a 9815. Conferir cada
+ano contra uma apuração LINEAR de 01/01 a 31/12 daquele ano (com as fórmulas do nº 5).
