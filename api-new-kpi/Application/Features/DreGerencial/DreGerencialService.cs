@@ -627,7 +627,8 @@ public sealed class DreGerencialService
         var apuracao = MontadorDre.Montar(
             estrutura, colunas, filtro, cronometro.ElapsedMilliseconds,
             _baseAtual.Base.Regras.ContasSubidasParaOperacional,
-            _baseAtual.Base.Regras.CentrosDepoisDoOperacional);
+            _baseAtual.Base.Regras.CentrosDepoisDoOperacional,
+            _baseAtual.Base.Regras.PosOperacionaisAntesDoSubTotalDa(filtro.Analise));
 
         // O MESMO DRE SEM AS BAIXAS ESTORNADAS E AS DA ROTINA 737 (30/10/2026, pedido do
         // Gabriel): a tela mostra este por padrão e troca para o de cima ao desmarcar o
@@ -637,7 +638,8 @@ public sealed class DreGerencialService
         var semEstornos = MontadorDre.Montar(
             estrutura, colunas.Select(c => c.SemBaixasOcultaveis()).ToList(), filtro,
             cronometro.ElapsedMilliseconds, _baseAtual.Base.Regras.ContasSubidasParaOperacional,
-            _baseAtual.Base.Regras.CentrosDepoisDoOperacional);
+            _baseAtual.Base.Regras.CentrosDepoisDoOperacional,
+            _baseAtual.Base.Regras.PosOperacionaisAntesDoSubTotalDa(filtro.Analise));
 
         return Result<ApuracaoDto>.Ok(apuracao with { LinhasSemEstornos = semEstornos.Linhas });
     }
