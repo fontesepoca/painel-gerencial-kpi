@@ -346,6 +346,109 @@ public static class BlocosDaRentabilidade
           )  
         """;
 
+    // ── Estoque (R22) ────────────────────────────────
+
+    /// <summary>As colunas do estoque no SELECT externo, depois do QDE_BNF e antes do resto das métricas (UBase.pas:15869-15870). <c>R22/consulta.sql</c> 5.</summary>
+    public const string EstoqueDoSelectExterno = """
+          ,vlestoque, QDE_EST, Perc_Part_est 
+        """;
+
+    /// <summary>As colunas do estoque no SELECT médio, com o % de participação (<c>R22/consulta.sql</c> 34).</summary>
+    public const string EstoqueDoSelectMedio = """
+          ,vlestoque, QDE_EST, ROUND((CASE WHEN sum(vlestoque) over (partition by '') > 0 THEN ( vlestoque / sum(vlestoque) over (partition by '') ) * 100 ELSE 0 END  ),5) as Perc_Part_est 
+        """;
+
+    /// <summary>As somas do estoque no agregador (UBase.pas:16188-16189). <c>R22/consulta.sql</c> 49.</summary>
+    public const string EstoqueDoAgregador = """
+                   , sum(nvl(VLCUSTOREP,0)) as vlestoque, sum(nvl(QDE_EST,0)) as QDE_EST 
+        """;
+
+    /// <summary>
+    /// O ramo de estoque (PCHISTEST), com o <c>union all</c> que o liga ao anterior. <c>R22/consulta.sql</c>
+    /// 213–262 (UBase.pas:16296-16430). Varia: a data (a final do pedido), as filiais e as regras de base —
+    /// o departamento e o fornecedor fora do estoque entram como marcador, e a seção sem custo
+    /// não aparece neste ramo. A projeção não depende do agrupamento: o R01, o R19 e o R22 diferem só
+    /// pelas quatro inserções do estoque.
+    /// </summary>
+    public static string RamoDeEstoque(string data, string filiais) => $$"""
+         union all  
+         select CODFILIAL, To_Date('{{data}}','dd/mm/yyyy') as DATA, 
+                DECODE(TO_CHAR (To_Date('{{data}}','dd/mm/yyyy'), 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM, 
+           Extract( MONTH FROM To_Date('{{data}}','dd/mm/yyyy')) as REF, 
+           Extract( YEAR FROM To_Date('{{data}}','dd/mm/yyyy')) ano, 
+                null as  NUMPED, null as  NUMNOTA, NULL as NUMCAR, null as  CODEMITENTE, null as EMITENTE, 
+                COD_COMPRADOR,COMPRADOR,CODFORNEC,FORNECEDOR, null as CODCLIPRINC, null as CLIENTEPRINC, null as CODCLI, null as CLIENTE, null as CGCENT, 
+                null as CODCATCLI, null as CATEGCLI, null as BAIRROENT, 
+                null as CODRAMO, null as RAMO, null as CODCIDADE, null as NOMECIDADE, null as CODPRACA, null as PRACA, null as CODMOTORISTA, 
+                null as MOTORISTA, null as  NUMREGIAO, null as REGIAO, null as UF, null as CODROTA, null as ROTA, null as CODGA, null as GA, 
+                null as  CODRCA, null as RCA, null as CPF, CODEPTO,DEPARTAMENTO, CODSEC,SECAO,CODCATEGORIA,CATEGORIA,CODSUBCATEGORIA,SUBCATEGORIA,CODPROD,PRODUTO,CLASSE, 
+                null as CODCOB,null as COBRANCA,null as CONDVENDA,null as CODPLPAG,null as PLANOPG,null as ORIGEMPED,null as NUMDIAS, 
+                0 as VLCUSTOFIN,  0 as VLST, 0 as VLST_DEV, 0 as VLPIS, 0 AS VLPIS_dev, 0 as vlcofins, 0 AS vlcofins_dev,  
+                0 as VLVENDA,0 as VLTABELA,0 as VLBONIFIC,0 as VLDEVOLUCAO,0 as VLCMVDEVOL, VLCUSTOREP, 
+                COD_FORN_PRINC, FORNEC_PRINC, null as CODDISTRIB, null as DESC_DISTRIB, null as CODGERENTE, null as NOMEGERENTE, 
+                null as CODMOTIVO,  null as MOTIVO,  null as CULPARCA, null as TIPOFJ, 
+                0 AS QDE, 0 AS QDECX, 0 as QDE_DEV, 0 as QDE_BNF, QDE_EST, 0 as pesobruto, 0 as qtunit, 0 as qtunitcx 
+                from  
+         ( 
+                  SELECT est.codfilial, PROD.codprod, prod.codprodprinc, PROD.descricao produto, PROD.codfornec, forn.fornecedor, 
+                         COMPR.matricula as COD_COMPRADOR, compr.nome comprador, DEP.codepto, 
+                         DEP.descricao DEPARTAMENTO, SEC.codsec, SEC.descricao AS SECAO, CAT.codcategoria, CAT.categoria, SUBCAT.codsubcategoria, 
+                         SUBCAT.subcategoria, 
+                         DECODE(NVL(PROD.obs2,''),'FL','N','S') ativo, sysdate as DATA, 0 as dia, 0 as mes, 0 as bimestre, 0 as trimestre, 0 as semestre, 0 as ano,  prod.dtcadastro, 
+                         nvl(PF.CLASSE,PROD.classe) AS CLASSE, PF.CHAVENATURAL as TRIBUTACAO, 
+                         prod.revenda,  prod.pesobruto, 
+                         NVL(est.qtestger, 0) qtestger,  NVL(est.custofin, 0) custorep, (NVL(est.qtestger, 0) * NVL(est.custofin, 0)) vlcustorep, 
+                         FORNECPRINC.codfornec AS COD_FORN_PRINC, FORNECPRINC.fornecedor FORNEC_PRINC, EST.QTESTGER as QDE_EST 
+                    FROM pcprodut PROD, pcprodFilial PF, pcfornec forn, PCDEPTO DEP, PCSECAO SEC, 
+                         PCCATEGORIA CAT, PCSUBCATEGORIA SUBCAT, PCEMPR COMPR, PCFORNEC FORNECPRINC, 
+                         pchistest est 
+                   WHERE PROD.codprod         = est.codprod 
+                     AND PROD.codepto         = dep.codepto 
+                     AND nvl(PF.CODCOMPRADOR,FORN.codcomprador) = COMPR.matricula 
+                     AND EST.CODPROD          = PF.CODPROD 
+                     AND EST.CODFILIAL        = PF.CODFILIAL 
+                     AND FORN.codfornecprinc  = FORNECPRINC.codfornec  (+) 
+                     AND PROD.codsec          = SEC.codsec             (+) 
+                     AND PROD.codcategoria    = CAT.codcategoria       (+) 
+                     AND PROD.codsubcategoria = SUBCAT.codsubcategoria (+) 
+                     AND PROD.codcategoria    = SUBCAT.codcategoria    (+) 
+                     AND PROD.codfornec       = forn.codfornec         (+) 
+                     @@FORNECEDORES_FORA_DO_ESTOQUE@@PROD.codfornec@@ 
+          AND DEP.codepto <> @@DEPTO_FORA_DO_ESTOQUE@@ 
+                     AND NVL(est.QTESTGER,0)  > 0 
+                     AND (NVL(est.qtestger, 0) * NVL(est.custofin, 0)) > 0
+                     AND est.codfilial IN ({{filiais}})
+              AND EST.DATA = To_Date('{{data}}','dd/mm/yyyy')
+                     AND dep.tipomerc NOT IN ('IM', 'CI') 
+         ) 
+        """;
+
+    // ── Tempo Real: CFOP, %ICMS e Tributação (R40) ────────────────────────────────
+
+    /// <summary>
+    /// A coluna que o Tempo Real acrescenta no fim da projeção do ramo de devolução, por dimensão
+    /// (<c>R40/consulta*.sql</c> linha 75; UBase.pas:14816-14821). <c>null</c> = a dimensão não acrescenta nada.
+    /// </summary>
+    public static string? ColunaDoTempoRealNaDevolucao(string chave) => chave switch
+    {
+        CatalogoDeDimensoes.ChaveCfop => "                               , MV.CODFISCAL as CFOP  ",
+        CatalogoDeDimensoes.ChaveIcms => "                               , MV.percicm ",
+        CatalogoDeDimensoes.ChaveTributacao => "                             , PF.CHAVENATURAL as TRIBUTACAO ",
+        _ => null,
+    };
+
+    /// <summary>
+    /// O mesmo no ramo de faturamento (<c>R40/consulta*.sql</c> linha 161). A 9815 escreve a Tributação
+    /// aqui com a caixa <c>Tributacao</c>; o Oracle a lê como <c>TRIBUTACAO</c>.
+    /// </summary>
+    public static string? ColunaDoTempoRealNoFaturamento(string chave) => chave switch
+    {
+        CatalogoDeDimensoes.ChaveCfop => "                             , MV.CODFISCAL as CFOP  ",
+        CatalogoDeDimensoes.ChaveIcms => "                             , MV.percicm ",
+        CatalogoDeDimensoes.ChaveTributacao => "                             , PF.CHAVENATURAL as Tributacao ",
+        _ => null,
+    };
+
     // ── Fechamento ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Fecha o FROM do agregador; o estoque, quando entra, vem antes (R19). <c>R01/consulta.sql</c> 210 (monitor 763).</summary>

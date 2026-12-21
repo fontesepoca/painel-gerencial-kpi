@@ -40,6 +40,12 @@ public sealed record Dimensao(
 /// </summary>
 public static class CatalogoDeDimensoes
 {
+    // As chaves que o montador consulta por nome: renomear uma aqui quebra a compilação, e não o SQL em silêncio.
+    public const string ChaveData = "data";
+    public const string ChaveCfop = "cfop";
+    public const string ChaveIcms = "icms";
+    public const string ChaveTributacao = "tributacao";
+
     private static readonly IReadOnlyDictionary<Ramo, string> SemFiltro = new Dictionary<Ramo, string>();
 
     private static IReadOnlyDictionary<Ramo, string> Em(string faturamento, string? venda = null,
@@ -106,7 +112,7 @@ public static class CatalogoDeDimensoes
             Em("PROD.codprod", "PROD.codprod", "PROD.codprod", "PROD.codprod"), false),
         Cod("ramo", 23, "Ramo de atividade", 26, ["CODRAMO", "RAMO"],
             Em("CLI.codatv1", "CLI.codatv1", "CLI.codatv1"), true),
-        Sem("data", 24, "Data", 27, ["DATA"], true),
+        Sem(ChaveData, 24, "Data", 27, ["DATA"], true),
         Sem("diasemana", 25, "Dia da semana", 28, ["DIASEM"], true),
         Sem("classe", 8, "Classe", 29, ["CLASSE"], false),
         Sem("emitente", 26, "Emitente", 30, ["CODEMITENTE", "EMITENTE"], true),
@@ -122,11 +128,11 @@ public static class CatalogoDeDimensoes
         // O tipo de venda é filtrado pelo combo da tela (CONDVENDA IN ...), não por este campo.
         Sem("tipovenda", 33, "Tipo de venda", 37, ["CONDVENDA"], true),
         // CFOP e %ICMS: só Tempo Real, e só faturamento e devolução (a venda não os filtra).
-        Cod("cfop", 35, "CFOP", 38, ["CFOP"],
+        Cod(ChaveCfop, 35, "CFOP", 38, ["CFOP"],
             Em("MV.CODFISCAL", devolucao: "MV.CODFISCAL"), true),
-        D("icms", 36, "%ICMS", 39, ["PERCICM"], TipoDeFiltro.Decimal,
+        D(ChaveIcms, 36, "%ICMS", 39, ["PERCICM"], TipoDeFiltro.Decimal,
             Em("MV.percicm", devolucao: "MV.percicm"), true),
-        Sem("tributacao", 37, "Tributação", 40, ["TRIBUTACAO"], true),
+        Sem(ChaveTributacao, 37, "Tributação", 40, ["TRIBUTACAO"], true),
     ];
 
     private static readonly Dictionary<string, Dimensao> PorChave =

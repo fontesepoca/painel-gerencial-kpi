@@ -1,0 +1,4 @@
+# Só este arquivo foge da regra de salvar sem espaço no fim da linha: o texto do SQL é cópia do que
+# a 9815 manda ao Oracle, com os espaços do monitor.
+[api-new-kpi/Application/Features/Rentabilidade/BlocosDaRentabilidade.cs]
+trim_trailing_whitespace = false

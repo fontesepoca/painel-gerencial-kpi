@@ -99,7 +99,7 @@ public sealed record PedidoRentabilidade(
         if (dto.FornecedorExclusivo && !agrupamentos.Any(d => d.Chave == "fornecprinc"))
             return Recusa("A opção Exclusivo só vale com o agrupamento Fornec. princ. marcado.");
 
-        if (tipo == TipoAnalise.Venda && agrupamentos.Any(d => d.Chave is "cfop" or "icms" or "tributacao"))
+        if (tipo == TipoAnalise.Venda && agrupamentos.Any(d => d.Chave is CatalogoDeDimensoes.ChaveCfop or CatalogoDeDimensoes.ChaveIcms or CatalogoDeDimensoes.ChaveTributacao))
             return Recusa("Com Tipo análise VENDA não há agrupamento por CFOP, %ICMS ou Tributação: a venda não tem esses dados (na 9815 este pedido termina em erro do Oracle).");
 
         // "Mostra estoque" = nenhum agrupamento o esconde.
