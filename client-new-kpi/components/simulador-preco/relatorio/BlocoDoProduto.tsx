@@ -329,7 +329,7 @@ export function BlocoDoProduto({
           {produto.linhas.map((l, i) => (
             <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} meses={meses} />
           ))}
-          <LinhasDoTotal t={t} rotulo="TOTAL" />
+          <LinhasDoTotal t={t} rotulo="TOTAL" meses={meses} />
         </tbody>
       </table>
     </div>
@@ -337,48 +337,81 @@ export function BlocoDoProduto({
 }
 
 /**
- * As duas linhas de total, no desenho das colunas do produto: o TOTAL de cada produto e, no fim do
- * fornecedor, o TOTAL FORNECEDOR (spec 2026-12-18), que soma os produtos impressos.
+ * OS TÍTULOS DO TOTAL (Gabriel, 21/12/2026): como em cada filial, uma linha de rótulos acima de cada
+ * linha de somas — só nas colunas que o TOTAL soma. Os títulos não cabem dentro das células (as colunas
+ * são estreitas). O rótulo TOTAL (`children`) e as duas caixas de Anotações ocupam as 4 linhas e
+ * nascem aqui, na 1ª.
  */
-export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string }) {
+function RotulosDoTotal({ linha, meses, children }: { linha: 1 | 2; meses: string[]; children?: ReactNode }) {
+  if (linha === 1) {
+    return (
+      <tr className="rpc-total rpc-rotulos rpc-r1">
+        {children}
+        {meses.map((m) => (
+          <th key={m}>{m}</th>
+        ))}
+        <th>Res</th>
+        <th>Disp</th>
+        <th>Cobe</th>
+        {/* AS ANOTAÇÕES (Gabriel, 21/12/2026): o que o TOTAL não preenche vira duas caixas para escrever à
+            mão — PV · MC até Tributação e Preço da Compra até o fim da Reforma. A Qde / Bonif da Compra
+            fica no meio, com a soma. */}
+        <td colSpan={4} rowSpan={4} className="rpc-anotacoes">
+          <small>Anotações:</small>
+        </td>
+        <th>Qde</th>
+        <td colSpan={8} rowSpan={4} className="rpc-anotacoes">
+          <small>Anotações:</small>
+        </td>
+      </tr>
+    );
+  }
+  return (
+    <tr className="rpc-total rpc-rotulos rpc-r2">
+      <th>P.Pend</th>
+      <th>Tr:</th>
+      <th>G. Mês</th>
+      <th />
+      <th>Cobe.R</th>
+      <th>Avar</th>
+      <th>Venc</th>
+      <th>Bonif</th>
+    </tr>
+  );
+}
+
+/**
+ * As linhas de total, no desenho das colunas do produto: o TOTAL de cada produto e, no fim do
+ * fornecedor, o TOTAL FORNECEDOR (spec 2026-12-18), que soma os produtos impressos. Rótulos e somas
+ * alternados, como nas filiais.
+ */
+export function LinhasDoTotal({ t, rotulo, meses }: { t: TotalDoProduto; rotulo: string; meses: string[] }) {
   return (
     <>
-          <tr className="rpc-total rpc-l1">
-            {/* Uma célula só para o rótulo, nas duas linhas e nas 6 colunas antes do Atual / P.Pend,
-                centralizado (Gabriel, 21/12/2026). */}
-            <td colSpan={6} rowSpan={2} className="rpc-total-rotulo">{rotulo}</td>
-            <td className="rpc-num">{qtd(t.qtVendMes)}</td>
-            <td className="rpc-num">{qtd(t.qtVendMes1)}</td>
-            <td className="rpc-num">{qtd(t.qtVendMes2)}</td>
-            <td className="rpc-num">{qtd(t.qtVendMes3)}</td>
-            <td className="rpc-num">{qtd(t.qtReserv)}</td>
-            <td className="rpc-num">{qtd(t.qtDisp)}</td>
-            <CelulaDaCobertura meses={t.cobertura} />
-            {/* AS ANOTAÇÕES (Gabriel, 21/12/2026): o que o TOTAL não preenche vira duas caixas para
-                escrever à mão, nas duas linhas do total — PV · MC até %IPI e Preço da Compra até o fim
-                da Reforma. A Qde / Bonif da Compra fica no meio, com a soma. */}
-            <td colSpan={3} rowSpan={2} className="rpc-anotacoes">
-              <small>Anotações:</small>
-            </td>
-            {/* Os rótulos da soma da Compra (Gabriel, 21/12/2026): sem eles não se via qual soma é a Qde e
-                qual é a Bonif. Dentro da célula da soma (11mm) não cabem; vão na %IVA, ao lado. */}
-            <td className="rpc-total-legenda">Qde</td>
-            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde)}</td>
-            <td colSpan={8} rowSpan={2} className="rpc-anotacoes">
-              <small>Anotações:</small>
-            </td>
-          </tr>
-          <tr className="rpc-total rpc-l2">
-            <td className="rpc-num">{qtd(t.pendente)}</td>
-            <td className="rpc-num">{qtd(t.transito)}</td>
-            <td className="rpc-num">{qtd(t.giroMes)}</td>
-            <td />
-            <CelulaDoRitmo texto={t.coberturaRitmo === null ? "—" : textoDaCobertura(t.coberturaRitmo)} meses={t.coberturaRitmo} />
-            <td className="rpc-num">{qtd(t.qtAvaria)}</td>
-            <td className="rpc-num">{qtd(t.qtVencido)}</td>
-            <td className="rpc-total-legenda">Bonif</td>
-            <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif)}</td>
-          </tr>
+      <RotulosDoTotal linha={1} meses={meses}>
+        <td colSpan={6} rowSpan={4} className="rpc-total-rotulo">{rotulo}</td>
+      </RotulosDoTotal>
+      <tr className="rpc-total rpc-l1">
+        <td className="rpc-num">{qtd(t.qtVendMes)}</td>
+        <td className="rpc-num">{qtd(t.qtVendMes1)}</td>
+        <td className="rpc-num">{qtd(t.qtVendMes2)}</td>
+        <td className="rpc-num">{qtd(t.qtVendMes3)}</td>
+        <td className="rpc-num">{qtd(t.qtReserv)}</td>
+        <td className="rpc-num">{qtd(t.qtDisp)}</td>
+        <CelulaDaCobertura meses={t.cobertura} />
+        <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde)}</td>
+      </tr>
+      <RotulosDoTotal linha={2} meses={meses} />
+      <tr className="rpc-total rpc-l2">
+        <td className="rpc-num">{qtd(t.pendente)}</td>
+        <td className="rpc-num">{qtd(t.transito)}</td>
+        <td className="rpc-num">{qtd(t.giroMes)}</td>
+        <td />
+        <CelulaDoRitmo texto={t.coberturaRitmo === null ? "—" : textoDaCobertura(t.coberturaRitmo)} meses={t.coberturaRitmo} />
+        <td className="rpc-num">{qtd(t.qtAvaria)}</td>
+        <td className="rpc-num">{qtd(t.qtVencido)}</td>
+        <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif)}</td>
+      </tr>
     </>
   );
 }

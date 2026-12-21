@@ -31,22 +31,25 @@ import {
 /*
  * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (21/12/2026, com os rótulos em cada
  * filial). A folha A4 deitada tem 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada
- * produto leva a margem e o fio de cima, o título, a faixa dos grupos e o TOTAL (15,93), mais, por
- * filial, os rótulos e os números das duas linhas (12,06). Sem aperto: 3 produtos de até 3 filiais
- * por folha; de 4 a 7, 2; de 8 em diante, 1. Com o APERTO ({@link PASSO_DO_APERTO}), 4 filiais
- * também cabem 3 por folha. (Até 18/12 a conta não tinha os rótulos em cada filial: com 6 filiais
+ * produto leva a margem e o fio de cima, o título, a faixa dos grupos e o TOTAL com os títulos de
+ * cada soma (20,97), mais, por filial, os rótulos e os números das duas linhas (12,06). 3 produtos de
+ * até 3 filiais por folha; de 4 a 6, 2 (com 6, só com o APERTO, {@link PASSO_DO_APERTO}); de 7 em
+ * diante, 1. (Até 18/12 a conta não tinha os rótulos em cada filial: com 6 filiais
  * punha 3 por folha e o terceiro saía sozinho na página seguinte.)
  */
 /** O que sobra para os produtos: 194 − 12 do cabeçalho da folha − 2 de folga. */
 export const ALTURA_UTIL_DA_FOLHA_MM = 180;
-/** A linha dupla do TOTAL (duas linhas de 8pt × 1,15 e os fios). Medido: 7,02. */
-export const ALTURA_DA_LINHA_DUPLA_MM = 7;
-/** O que todo produto leva além das filiais: margem e fio, título, faixa dos grupos e TOTAL. Medido: 15,93. */
-export const ALTURA_FIXA_DO_PRODUTO_MM = 16;
+/**
+ * O TOTAL: rótulos e somas das duas linhas, como uma filial (Gabriel, 21/12/2026: o título de cada soma).
+ * Medido: 12,06. Até 21/12 era a linha dupla sem rótulos, 7,02.
+ */
+export const ALTURA_DO_TOTAL_MM = 12.1;
+/** O que todo produto leva além das filiais: margem e fio, título, faixa dos grupos e TOTAL. Medido: 20,97. */
+export const ALTURA_FIXA_DO_PRODUTO_MM = 21;
 /** Uma filial: rótulos da linha 1, números da linha 1, rótulos da linha 2, números da linha 2. Medido: 12,06. */
 export const ALTURA_DA_FILIAL_MM = 12.1;
-/** O fixo do produto com o aperto máximo (entrelinha 1,0). Medido: 15,09. */
-export const ALTURA_FIXA_APERTADA_MM = 15.1;
+/** O fixo do produto com o aperto máximo (entrelinha 1,0). Medido: 19,33. */
+export const ALTURA_FIXA_APERTADA_MM = 19.4;
 /** Uma filial com o aperto máximo (entrelinha 1,0 e sem a folga de cima dos rótulos). Medido: 10,41. */
 export const ALTURA_DA_FILIAL_APERTADA_MM = 10.45;
 /**
@@ -481,7 +484,7 @@ function blocosDoResumo(r: ResumoDoFornecedor, produtos: ProdutoDoRelatorio[]): 
   const porFilial = Math.max(1, r.faturamento.length) + (r.faturamento.length > 0 ? 1 : 0);
   return [
     {
-      bloco: "total", codFornec: r.codFornec, cabeca: ACIMA_DO_TOTAL_DO_FORNECEDOR_MM, pe: 0, linhas: 1, alturaDaLinha: ALTURA_DA_LINHA_DUPLA_MM,
+      bloco: "total", codFornec: r.codFornec, cabeca: ACIMA_DO_TOTAL_DO_FORNECEDOR_MM, pe: 0, linhas: 1, alturaDaLinha: ALTURA_DO_TOTAL_MM,
       cortes: null, totalDoFornecedor: totalDoFornecedor(produtos),
     },
     { bloco: "faturamento", codFornec: r.codFornec, cabeca: CABECA_DO_BLOCO_MM, pe: 0, linhas: porFilial, alturaDaLinha: ALTURA_DA_LINHA_DO_RESUMO_MM, cortes: null },

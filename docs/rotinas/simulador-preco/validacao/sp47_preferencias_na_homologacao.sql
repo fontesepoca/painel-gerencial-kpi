@@ -13,6 +13,12 @@
 --   bloco 2 — como EPCTI, na HOMOLOGAÇÃO (DDL: cria a tabela);
 --   bloco 3 — como EPCTI, na HOMOLOGAÇÃO (confere e termina em ROLLBACK).
 -- CONFIRA NA BARRA DE CONEXÃO EM QUE BASE ESTÁ antes de cada bloco.
+--
+-- RODADA 2 — HOMOLOGAÇÃO NOVA (21/12/2026, serviço EPOCAP_HML; a produção também se chama EPOCAP,
+-- o serviço é que distingue). Pelo Gabriel, como EPCTI:
+--   bloco 1 (produção): o DDL e os comentários iguais aos de 09/12 — nada mudou na produção.
+--   2a (homologação nova): TS_DADOS com cota ilimitada. 2b: tabela e comentários criados.
+--   bloco 3: {"exibicao":{"confirmados":true},"ordem":{"grupo-contas":["a","b"]}} — CONFERE; ROLLBACK feito.
 -- ============================================================================
 
 

@@ -9,7 +9,7 @@ import {
 } from "@/lib/resumoDoFornecedor";
 import type { ResumoDoFornecedor as Resumo } from "@/types/simulador-preco";
 import { ColunasDoRelatorio, LinhasDoTotal } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
-import { num } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+import { num, rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
 
 /**
  * Um pedaço do resumo do fornecedor no papel (spec 2026-12-18-simulador-resumo-do-fornecedor): os
@@ -63,7 +63,7 @@ export function ResumoDoFornecedor({
         <table className="rpc-colunas">
           <ColunasDoRelatorio />
           <tbody>
-            <LinhasDoTotal t={pedaco.totalDoFornecedor} rotulo="TOTAL FORNECEDOR:" />
+            <LinhasDoTotal t={pedaco.totalDoFornecedor} rotulo="TOTAL FORNECEDOR:" meses={rotulosDosMeses(emissao)} />
           </tbody>
         </table>
       </div>
