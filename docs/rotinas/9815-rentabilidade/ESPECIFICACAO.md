@@ -1,0 +1,282 @@
+# 9815 — Rentabilidade · Especificação da fatia 1 (linear)
+
+> **Estado:** aprovada em conversa em 21/12/2026, aguardando revisão do texto pelo Gabriel.
+> Desenho feito sobre o [LEVANTAMENTO_FONTE.md](LEVANTAMENTO_FONTE.md) e as medições R01–R59
+> ([MEDICOES.md](MEDICOES.md)). Onde esta spec diz "como a 9815", a regra exata, com linha do
+> fonte e cenário que a prova, está no levantamento: aqui não se repete fórmula.
+
+## 1. Objetivo e critério de aceite
+
+Levar para a web a apuração **linear** da aba 2-Vendas › 2.3-Rentabilidade da 9815, com os
+mesmos números da rotina Delphi — **inclusive nos pontos que parecem defeito** (regra do projeto,
+27/08/2026) —, salvo o que está decidido no [DIVERGENCIAS.md](DIVERGENCIAS.md).
+
+**Aceite:** para cada cenário linear medido, o SQL gerado pela web é o do monitor (por `diff`
+normalizado) e a grade da web bate com a exportação da 9815 ao meio centavo, linha a linha e no
+rodapé.
+
+## 2. Escopo
+
+### Entra nesta fatia
+
+| Área | O que entra |
+|---|---|
+| Opções | 1 Tipo análise (FATURAMENTO, VENDA, SÓ DEVOLUÇÃO, RESULTADO) · 2 Situação da venda · 5 Período (só linear) · 6 Mostra cli. esp. (SIM / NÃO / APENAS) com FCont · 7 Deduzir devolução com CKT · 8 Tipo cliente · 33 Tipo de venda (as 15 condições) · 10 Limite de colunas do gráfico |
+| Filiais | as da sessão, só do banco local (DIVERGENCIAS nº 2) |
+| Agrupamentos | os 37, com as subopções 7.1 CNPJ, 7.2 Categoria do cliente, CPF do RCA e Exclusivo do fornecedor principal |
+| Filtros por dimensão | os que a 9815 tem (levantamento §4), valendo **mesmo sem o agrupamento marcado** |
+| Grade | as 27 colunas, rodapé com as contas da 9815, %Despesas no cabeçalho, estoque quando cabe |
+| Gráfico | colunas da receita líquida dos N primeiros, só com menos de dois agrupamentos (como a 9815) |
+| Exportação | `.xlsx` da grade, com cabeçalho de filtros e rodapé |
+| Acessos | 10, 15, 17, 20, 21, 22, 48 do `PCCONTROI` e PCLIB 3 e 7, aplicados na API |
+| Login | por tela: entra quem tem a DRE **ou** a Rentabilidade |
+
+### Fica para as próximas fatias
+
+Comparativa (com as divergências nº 5 e nº 6), curva ABC, impressão, colunas calculadas,
+preferências de coluna (o equivalente da `tab_grid_control`).
+
+### Não entra (decidido)
+
+| | Por quê |
+|---|---|
+| Período OFF / Tempo Real desligado | DIVERGENCIAS nº 1; na 9815 dá erro (R17) |
+| Filiais de outra base, por dblink | DIVERGENCIAS nº 2 |
+| `tab_log_exec_rotina` | a web roda com usuário Oracle somente-leitura, como a DRE (ESPECIFICACAO da DRE, item 4) |
+
+## 3. Arquitetura
+
+Módulo novo no molde da DRE, descoberto por reflexão
+([ARQUITETURA.md](../../plataforma/ARQUITETURA.md)).
+
+```
+api-new-kpi/
+├── Application/Features/Rentabilidade/
+│   ├── RentabilidadeModule.cs
+│   ├── RentabilidadeService.cs
+│   ├── CatalogoDeDimensoes.cs        as 37 dimensões, uma lista só
+│   ├── MontadorRentabilidade.cs      pedido → SQL + binds (função pura)
+│   ├── AcessosDaRentabilidade.cs     PCCONTROI + PCLIB, lidos a cada apuração
+│   ├── RodapeDaRentabilidade.cs      totais com as contas da 9815
+│   └── Dtos/RentabilidadeDtos.cs
+├── Domain/Interfaces/IRentabilidadeRepository.cs
+├── Infrastructure/Persistence/
+│   ├── Queries/RentabilidadeQueries.cs
+│   └── Repositories/RentabilidadeRepository.cs
+└── Controllers/RentabilidadeController.cs
+
+client-new-kpi/
+├── app/rentabilidade/page.tsx (+ componentes da rota)
+├── hooks/useRentabilidade.ts
+├── lib/ (montagem do pedido, formato, exportação, janela da grade)
+└── types/rentabilidade.ts
+```
+
+### 3.1 Catálogo de dimensões
+
+Uma entrada por dimensão, e é a **única** lista: o montador, a validação, o endpoint de opções e a
+tela leem dela. Cada entrada declara:
+
+| Campo | Exemplo (17 - RCA) |
+|---|---|
+| Código e rótulo da 9815 | `17`, "RCA" |
+| Colunas de agrupamento | `CODRCA, RCA` |
+| Posição fixa na grade | a ordem do levantamento §4 (Filial → … → Tributação), **não a do clique** |
+| Filtro | lista de códigos (com lupa), texto, combo ou nenhum |
+| Esconde o estoque? | sim para cliente, geografia, data, RCA (`:15332-15697`) |
+| Acesso que restringe | 22 (sem ele, só o próprio `codusur`) |
+| Subopções | CPF |
+
+### 3.2 Montador
+
+Função pura `(pedido, acessos, regras da base, %Desp) → (sql, binds)`, sem banco. Reproduz a
+montagem da 9815 em Tempo Real: blocos de faturamento, venda e devolução, o bloco de estoque, o
+agregador e o SELECT externo das 27 colunas (levantamento §2 e §3).
+
+- **Regras por base** entram como marcadores (`@@SECAO_SEM_CUSTO@@`, `@@DEPTO_FORA_DO_ESTOQUE@@`,
+  `@@FORNECEDOR_FORA_DO_ESTOQUE@@`), trocados pelo `RegrasDaBase` antes de executar; marcador que
+  sobrar dá erro de sintaxe no Oracle, nunca um `1601` calado
+  ([BIFURCACAO_DE_BASES.md §5](../../plataforma/BIFURCACAO_DE_BASES.md)).
+- **Divergências** viram trechos isolados e nomeados: nº 3 (RESULTADO só com as filiais liberadas)
+  e nº 4 (APENAS filtra também a devolução).
+- **O %Desp entra como literal de três casas** (`PERC_LB - 33.516`), como na 9815 — é número que
+  o servidor calculou, não texto do usuário.
+- **Texto do usuário só por bind.** Códigos de filtro validados como só dígitos antes de chegar
+  ao montador.
+
+### 3.3 Percentual de despesas
+
+Consulta própria, como na 9815: um bloco por filial, **um** percentual para todas (§10 nº 27),
+sempre no período linear, ignorando o "Deduzir devolução" (§10 nº 25) e os filtros (§10 nº 18).
+Só roda com o acesso 17.
+
+### 3.4 Acessos
+
+Lidos a cada apuração (`PCCONTROI` com `codrotina = 9815`, e `PCLIB`), não do token: mudança
+de acesso vale na próxima apuração, sem novo login.
+
+| Acesso | Na API |
+|---|---|
+| 10 | sem ele, `CODFORNEC IN` os do PCLIB 3; lista vazia → apuração recusada com a razão |
+| 15 | sem ele, CMV, CMV dev., CMV líq., LB, %LB e %MKP não vêm nas `colunas`; FCont recusado |
+| 17 | sem ele, sem %Despesas e sem %LB−%DE; a consulta do %Desp nem roda |
+| 20 | sem ele, sem o bloco de estoque |
+| 21 | sem ele, `COD_COMPRADOR = matrícula` |
+| 22 | sem ele, `CODRCA = codusur`, filtro de RCA travado |
+| 48 | sem ele, CKT recusado |
+| PCLIB 7 | `codigon = 9999` = todos; senão restringe `CODGA` — **só com o filtro de RCA vazio** (§10 nº 16, reproduzido) |
+
+A tela recebe em `/opcoes` o que pode mostrar; a API **não confia** nisso e reaplica tudo na
+apuração.
+
+### 3.5 Rodapé
+
+Calculado na API, para a tela e a exportação lerem o mesmo número (levantamento §3 "Rodapé",
+medido no R01):
+
+- somas nas colunas de valor e quantidade;
+- %Desc = ΣDesc/ΣRB · %Dev = ΣDev/ΣRB · %LB = ΣLB/ΣRL · %P.RL = 100;
+- **%MKP = ΣLB / ΣCMV Dev. × 100** (§10 nº 7 — o defeito é reproduzido);
+- **Pz. Médio = média simples das linhas** (§10 nº 14);
+- Pr.Unit, Pr.CX e %LB−%DE em branco.
+
+### 3.6 Combinações que a 9815 não apura
+
+A 9815 monta SQL inválido e mostra o erro do Oracle. A web **recusa antes de consultar**, com a
+razão em português — o resultado é o mesmo (nenhum número), sem o erro técnico:
+
+| Combinação | Na 9815 | Fonte |
+|---|---|---|
+| RESULTADO + deduzir NÃO + estoque | falta `union all` | §10 nº 3 |
+| VENDA + agrupar por CFOP, %ICMS ou Tributação | `ORA-01789` (R43) | §10 nº 17 |
+
+Entra no DIVERGENCIAS como forma, não como número.
+
+## 4. API
+
+Rotas sob `api/rentabilidade`, com `[Authorize(Policy = Politicas.Rentabilidade)]` e
+`[FiliaisDaSessao]`.
+
+| Rota | Devolve |
+|---|---|
+| `GET /opcoes` | filiais da sessão (agrupadas como na janela da 9815), os 15 tipos de venda, o catálogo de dimensões, o que o usuário pode ver e usar, os padrões da tela (FATURAMENTO, NÃO, SIM, `CPF,CNPJ`, `1,3,5,6,8`, 10) |
+| `GET /busca/{dimensao}?q=` | código e nome para a lupa, já restrito pelos acessos 10, 21 e 22 |
+| `POST /apuracao` | fluxo NDJSON |
+
+### 4.1 Fluxo da apuração
+
+Como o lote da DRE (`LoteDeDetalhe`): cada pacote sai com `FlushAsync`, cabeçalho
+`no-transform`.
+
+| Pacote | Quando | Conteúdo |
+|---|---|---|
+| `inicio` | na hora | base, momento de início |
+| `aguarde` | a cada 15 s | segundos decorridos |
+| `resultado` | no fim | ver 4.2 |
+| `falha` | erro | mensagem para a tela; detalhe técnico só no log |
+
+Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Oracle.
+
+### 4.2 `resultado`
+
+```jsonc
+{
+  "colunas": [{ "chave": "RECEITA_BRUTA", "rotulo": "Receita Bruta", "tipo": "valor", "casas": 2 }],
+  "linhas": [["", 6890, "WAGNER LUIZ PACHECO- DIST.CAPITAL", 5341475.53, /* … */]],
+  "rodape": [null, null, null, 38903669.88, /* … */],
+  "percentualDespesas": 33.516,        // null sem o acesso 17
+  "estoqueApuradoEm": "2026-11-30",    // null quando o estoque não entra
+  "filtroAplicado": { /* o pedido normalizado, para o resumo e a exportação */ },
+  "base": { /* BaseDto */ }
+}
+```
+
+- `linhas` são **arrays alinhados às `colunas`**, não objetos: com milhares de linhas, repetir
+  os nomes dos campos dobra o tráfego.
+- Só as colunas permitidas vêm, já na ordem fixa.
+- Valores com a precisão do Oracle; o arredondamento é só de exibição.
+
+### 4.3 Validação (400 com a razão)
+
+Período obrigatório e fim ≥ início · pelo menos um agrupamento · dimensões e filtros só do
+catálogo · códigos só com dígitos · filiais dentro da sessão (`[FiliaisDaSessao]`) · as
+combinações da 3.6.
+
+## 5. Login por tela
+
+- A `AutenticacaoService` aceita quem tem a 9815 (`PCCONTRO`), ao menos uma filial no `PCLIB` e
+  **ao menos uma tela**: DRE = controle 3; Rentabilidade = controles 2 **e** 19
+  (`UBase.pas:26391-26394`).
+- O token leva a claim `tela` com as telas liberadas; `Politicas.DreGerencial` e
+  `Politicas.Rentabilidade` cobram cada uma a sua.
+- A barra de módulos mostra só as telas da claim; a Rentabilidade entra num módulo **Vendas**.
+- Atualizar [AUTENTICACAO.md](../../plataforma/AUTENTICACAO.md).
+
+## 6. Tela
+
+Segue o [PADROES_DE_TELA.md](../../plataforma/PADROES_DE_TELA.md): `<ControlesDeExibicao />`
+pela casca, tokens de cor nos dois temas.
+
+### 6.1 Painel de filtros (topo, recolhível)
+
+- **Aberto:** três blocos — Opções; Filiais; Agrupar por, com as 37 dimensões em grupos com
+  título (Cliente, Produto, Geografia, Equipe, Documento, Fiscal), cada uma com caixa de marcar e
+  o filtro ao lado.
+- Subopções só aparecem com o pai marcado. O que o usuário não tem acesso não aparece; filtro
+  forçado aparece preenchido e travado, com a razão.
+- Situação da venda só habilitada em VENDA, como na 9815.
+- **Apurar · Limpar filtros · Exportar.** O Apurar avisa antes quando a combinação é pesada (mais
+  de uma filial em mais de um mês, ou agrupamento por pedido ou NF).
+- **Recolhido após apurar:** uma linha de resumo — "Filial 7 · 01/11 a 30/11/2026 · Faturamento
+  · por RCA · %Despesas 33,516 · estoque de 30/11/2026". Clicar reabre.
+
+### 6.2 Durante a apuração
+
+Aviso com o tempo decorrido e **Cancelar**. A grade anterior fica esmaecida até a nova chegar; se
+a apuração falhar, ela continua utilizável.
+
+### 6.3 Grade
+
+- Ocupa a tela; cabeçalho e rodapé fixos; colunas de agrupamento presas na rolagem horizontal.
+- **Desenha só as linhas visíveis** (linhas de altura fixa), escrito no projeto, **sem
+  biblioteca nova**.
+- Números com `tabular-nums`, negativos entre parênteses, as casas decimais da grade Delphi.
+- Rodapé com largura que caiba o total (a 9815 corta: R58, `5.113.796,59` no lugar de
+  15.113.796,59).
+- Ordem padrão: receita líquida decrescente (o `ORDER BY` da 9815). Clicar no cabeçalho reordena,
+  localmente; o Rank é a posição na ordem atual.
+
+### 6.4 Gráfico
+
+Painel recolhível abaixo da grade: colunas da receita líquida dos N primeiros (opção 10), em
+**SVG próprio**, só com menos de dois agrupamentos (`:16521-16529`).
+
+### 6.5 Exportação
+
+ExcelJS (aprovado em 16/10/2026): colunas visíveis na ordem e formato da tela, rodapé na última
+linha, cabeçalho com base, filiais, período, tipo de análise, agrupamentos, filtros, %Despesas e
+emissão. Nome `rentabilidade_<agrupamento>_<periodo>.xlsx`.
+
+## 7. Testes e homologação
+
+| Camada | Como | Contra |
+|---|---|---|
+| Catálogo | unitário: 37 dimensões, posições únicas, toda dimensão com colunas | levantamento §4 |
+| Montador | **golden test**: o SQL gerado para cada cenário linear com log comparado ao `referencia-oficial/Rnn/monitor.txt`, normalizando espaços; os trechos das divergências nº 3 e nº 4 contra SQL esperado escrito à mão | R01–R16, R18–R50, R55, R58 |
+| Acessos | unitário: cada acesso ausente muda o pedido e as colunas como na tabela 3.4 | levantamento §8 |
+| Rodapé | unitário com as linhas do R01: %MKP 1.109,508, Pz. Médio 25,4182 | R01 |
+| Validação | as combinações da 3.6 recusadas antes do banco | R43 |
+| Números | script por cenário (como os `dc*.mjs` da DRE) chamando a API e comparando com o `.xlsx` da 9815, tolerância de meio centavo | exportações dos cenários |
+| Tela | no navegador: painel, recolher, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
+
+**Nunca conectar no Oracle:** os scripts de números chamam a API que o Gabriel sobe; consultas de
+apoio são escritas e entregues a ele.
+
+## 8. Riscos
+
+| Risco | Mitigação |
+|---|---|
+| A base muda entre a exportação da 9815 e a chamada da web (produção viva) | comparar meses fechados (novembro/2026); registrar a hora das duas |
+| Agrupamento por NF ou pedido em período longo gera centenas de milhares de linhas | aviso antes de apurar (6.1); tamanho medido no primeiro teste e, se preciso, limite com mensagem |
+| Golden test frágil a espaços e quebras | normalização única, testada; o `diff` mostra a primeira linha diferente |
+| Consulta de minutos atrás de proxy | batimento de 15 s (4.1), já provado no lote da DRE |
