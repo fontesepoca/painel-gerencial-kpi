@@ -14,6 +14,11 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// <para><b>A seção sem custo</b> é regra de base: entra como <c>@@SECAO_SEM_CUSTO@@</c> (três
 /// lugares) e o <c>RegrasDaBase.Aplicar</c> a expande. O literal da Época não pode aparecer aqui.</para>
 ///
+/// <para><b>O que varia por opção da tela</b> (tarefa 7) é cortado do texto do monitor de duas formas: a linha
+/// que muda vira um método com o valor, ou o texto do cenário-base é trocado por <see cref="Trocar"/>, que
+/// confere que o trecho existe exatamente uma vez — a constante continua sendo a cópia fiel do R01 e uma
+/// edição que a desencontre falha alto, em vez de gerar um SQL calado.</para>
+///
 /// <para>Os espaços no fim das linhas são os do monitor. O editor pode apagá-los ao salvar, e
 /// não faz mal: a quebra de linha continua separando os termos, e o golden ignora espaço.</para>
 /// </summary>
@@ -122,8 +127,24 @@ public static class BlocosDaRentabilidade
 
     // ── Ramo de devolução ──────────────────────────────────────────────────────────────────
 
-    /// <summary>Ramo de devolução (PCNFENT): a projeção. O Tempo Real acrescenta colunas depois dela (UBase.pas:14816-14821). <c>R01/consulta.sql</c> 48–74 (monitor 601–627).</summary>
-    public const string ProjecaoDevolucao = """
+    /// <summary>
+    /// Ramo de devolução (PCNFENT): a projeção. O Tempo Real acrescenta colunas depois dela (UBase.pas:14816-14821).
+    /// O RESULTADO troca a filial da nota pela do RCA (UBase.pas:14769-14772; R06) e o FCont, o CMV da devolução
+    /// pelo custo contábil (UBase.pas:14803-14804; R08).
+    /// </summary>
+    public static string ProjecaoDevolucao(bool resultado, bool fCont)
+    {
+        var texto = ProjecaoDevolucaoDoR01;
+        if (resultado) texto = Trocar(texto, "SELECT NFE.codfilial,", "SELECT RCA.codfilial,");
+        if (fCont)
+            texto = Trocar(texto,
+                "case when PROD.CODSEC = @@SECAO_SEM_CUSTO@@ then 0 else ( (decode(MV.custofin,0,MV.custofinest, MV.custofin)-nvl(MV.st,0)) * MV.qt) end VLCMVDEVOL, 0 as VLCUSTOREP,",
+                "(NVL(MV.QT,0)*NVL(MV.CUSTOCONT,0)) VLCMVDEVOL, 0 as VLCUSTOREP,");
+        return texto;
+    }
+
+    /// <summary>O texto do R01, de onde a projeção parte: <c>R01/consulta.sql</c> 48–74 (monitor 601–627).</summary>
+    private const string ProjecaoDevolucaoDoR01 = """
                            (    SELECT NFE.codfilial, 
                                        NFE.DTENT as DATA, DECODE (TO_CHAR (NFE.DTENT, 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM, 
                                        Extract( MONTH FROM To_Date(NFE.DTENT)) as REF, 
@@ -153,7 +174,7 @@ public static class BlocosDaRentabilidade
                                        0 AS QDE, 0 as QDECX, nvl((NVL(MV.QT,mv.qtcont)),0) as QDE_DEV, 0 as QDE_BNF, 0 as QDE_EST, ((NVL(MV.QT,0))*PROD.pesobruto*-1) as pesobruto , PROD.qtunit, PROD.qtunitcx 
         """;
 
-    /// <summary>Ramo de devolução: o FROM e o WHERE até antes da filial. A última linha (<c>mostra_dre</c>) sai com o FCont (UBase.pas:14865-14866). <c>R01/consulta.sql</c> 75–118 (monitor 628–671).</summary>
+    /// <summary>Ramo de devolução: o FROM e o WHERE até antes do cliente especial. <c>R01/consulta.sql</c> 75–117 (monitor 628–670).</summary>
     public const string FromWhereDevolucao = """
                                   FROM PCNFENT  NFE,PCUSUARI  RCA, PCSUPERV  GA, pcclient  CLI, PCATIVI  RAMO, 
                                        PCMOV MV, PCMOVCOMPLE MVC, PCPRODUT  PROD, PCPRODFILIAL  PF, PCFORNEC  FORN, PCEMPR  COMPR, PCEMPR  EMIT, 
@@ -198,12 +219,26 @@ public static class BlocosDaRentabilidade
                                    AND CLI.LISTAPLPAG    = CATCLI.SIGLA (+) 
                                    AND NFE.codfornec     = esp.codcli (+) 
                                    AND NFE.CODFILIAL     = esp.codfil (+) 
+        """;
+
+    /// <summary>
+    /// Linha 118: a devolução ignora o combo de cliente especial e tira sempre os de <c>mostra_dre = 'N'</c>
+    /// (SIM e NÃO); só o FCont a omite (UBase.pas:14865-14866). O APENAS usa <see cref="SoClientesEspeciais"/> no lugar
+    /// (DIVERGENCIAS nº 4).
+    /// </summary>
+    public const string SemClientesEspeciaisNaDevolucao = """
                                    AND nvl(esp.mostra_dre,'S') = 'S' 
         """;
 
-    /// <summary>Linha 119. O RESULTADO troca por <c>RCA.CODFILIAL</c> (UBase.pas:14876-14882; DIVERGENCIAS nº 3).</summary>
-    public static string FiliaisNaDevolucao(string filiais) =>
-        $"                           AND NFE.CODFILIAL IN ({filiais})";
+    /// <summary>
+    /// Linha 119. O RESULTADO filtra por <c>RCA.CODFILIAL</c> (UBase.pas:14876-14882) e a DIVERGENCIAS nº 3 acrescenta
+    /// o filtro da filial da nota. <paramref name="filiaisDaNota"/> são as filiais liberadas ao usuário (o serviço as
+    /// garante); no golden são as do pedido.
+    /// </summary>
+    public static string FiliaisNaDevolucao(string filiais, bool resultado, string filiaisDaNota) =>
+        resultado
+            ? $"                         AND RCA.CODFILIAL     IN ({filiais})\n                         AND NFE.CODFILIAL     IN ({filiaisDaNota})"
+            : $"                           AND NFE.CODFILIAL IN ({filiais})";
 
     /// <summary>Ramo de devolução: tipo de descarga e notas canceladas. <c>R01/consulta.sql</c> 120–121 (monitor 673–674).</summary>
     public const string DescargaDaDevolucao = """
@@ -220,10 +255,37 @@ public static class BlocosDaRentabilidade
         $" AND NFE.DTENT >= To_Date('{inicio}','dd/mm/yyyy')\n" +
         $" AND NFE.DTENT <= To_Date('{fim}','dd/mm/yyyy')";
 
-    /// <summary>Ramo de devolução: o CFOP de devolução (some com o FCont, UBase.pas:14956-14957) e o fechamento do ramo. Os filtros da tela entram ANTES dele (UBase.pas:14910-14954), menos os de CFOP e %ICMS, que vêm DEPOIS do CFOP de devolução, com o tipo de cliente e a situação, antes do fechamento (UBase.pas:14959-14982). <c>R01/consulta.sql</c> 125–126 (monitor 678–679).</summary>
-    public const string FimDoWhereDevolucao = """
+    /// <summary>
+    /// O CFOP de devolução (linha 125). Some com o FCont, que o troca pela lista de CFOPs de SAÍDA — também na devolução
+    /// (UBase.pas:14956-14957 e 22687; R08, levantamento §10 nº 4, reproduzido). Os filtros da tela (UBase.pas:14910-14954)
+    /// entram ANTES dele; os de CFOP e %ICMS (14959-14963), o tipo de cliente e a situação, DEPOIS.
+    /// </summary>
+    public const string CfopDeDevolucao = """
          AND MV.CODFISCAL IN (1202,1411,1949,2202,2411,2949)
-                            ) 
+        """;
+
+    /// <summary>
+    /// Os CFOPs de saída que o FCont escreve no campo de CFOP da tela (UBase.pas:22687), usados no ramo de faturamento
+    /// e no de devolução. <c>R08/consulta.sql</c> 123 e 203.
+    /// </summary>
+    public const string CfopDeSaidaDoFCont = """
+         AND MV.CODFISCAL IN (5102,5502,5114,5115,5403,6403,5405,5117,5119,5922,6108,6922,6102,6114,6115,6117,6119,6404)
+        """;
+
+    /// <summary>
+    /// O tipo de cliente na devolução: a 9815 o escreve DUAS vezes, porque o laço <c>for I := 0 to Items.Count - 1</c>
+    /// repete o <c>if</c> a cada item (UBase.pas:14967-14973; R12, R13). <paramref name="tipo"/> é <c>F</c> ou <c>J</c>.
+    /// </summary>
+    public static string TipoDeClienteNaDevolucao(string tipo) =>
+        $" AND NVL(CLI.TIPOFJ,'') = '{tipo}' \n AND NVL(CLI.TIPOFJ,'') = '{tipo}' ";
+
+    /// <summary>A situação da venda na devolução (UBase.pas:14976-14982): só o faturado ou só o não faturado.</summary>
+    public static string SituacaoNaDevolucao(bool soFaturado) =>
+        soFaturado ? " AND NFE.numnota IS NOT NULL " : " AND NFE.numnota IS NULL ";
+
+    /// <summary>Fecha o ramo de devolução. <c>R01/consulta.sql</c> 126 (monitor 679).</summary>
+    public const string FechamentoDaDevolucao = """
+                           ) 
         """;
 
     /// <summary>O UNION ALL entre a devolução e o faturamento (UBase.pas:13468). <c>R01/consulta.sql</c> 127 (monitor 680).</summary>
@@ -233,8 +295,33 @@ public static class BlocosDaRentabilidade
 
     // ── Ramo de faturamento ────────────────────────────────────────────────────────────────
 
-    /// <summary>Ramo de faturamento (PCNFSAID): a projeção. O FCont troca o VLCUSTOFIN e o CKT, o VLVENDA e o VLTABELA (R08, R09). <c>R01/consulta.sql</c> 128–159 (monitor 681–712).</summary>
-    public const string ProjecaoFaturamento = """
+    /// <summary>
+    /// Ramo de faturamento (PCNFSAID): a projeção. O RESULTADO troca a filial da nota pela do RCA (UBase.pas:13943-13946;
+    /// R06), o FCont troca o VLCUSTOFIN pelo custo contábil (UBase.pas:13971-13972; R08) e o CKT, o VLVENDA e o VLTABELA
+    /// (UBase.pas:13986-13997; R09 — o mesmo cálculo, só sem os parênteses de fora).
+    /// </summary>
+    public static string ProjecaoFaturamento(bool resultado, bool fCont, bool ckt)
+    {
+        var texto = ProjecaoFaturamentoDoR01;
+        if (resultado) texto = Trocar(texto, "SELECT NFS.CODFILIAL,", "SELECT RCA.CODFILIAL,");
+        if (fCont)
+            texto = Trocar(texto,
+                "case when PROD.CODSEC = @@SECAO_SEM_CUSTO@@ then 0 else  ( (decode(MV.custofin,0,MV.custofinest, MV.custofin)-nvl(MV.st,0)-nvl(MVC.vlfecp,0)) * MV.qt) end VLCUSTOFIN,",
+                "(MV.custocont * MV.qt) VLCUSTOFIN,");
+        if (ckt)
+        {
+            texto = Trocar(texto,
+                "( ROUND(  DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.punit * MV.qt))  ,2) ) as VLVENDA,",
+                "ROUND(  DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.punit * MV.qt) )  ,2) as VLVENDA,");
+            texto = Trocar(texto,
+                "( DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) ) as VLTABELA,",
+                "DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) as VLTABELA,");
+        }
+        return texto;
+    }
+
+    /// <summary>O texto do R01, de onde a projeção parte: <c>R01/consulta.sql</c> 128–159 (monitor 681–712).</summary>
+    private const string ProjecaoFaturamentoDoR01 = """
                            (  SELECT NFS.CODFILIAL,   
                                      NFS.DTSAIDA as data, DECODE (TO_CHAR (NFS.DTSAIDA, 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM, 
                                      Extract( MONTH FROM To_Date(NFS.DTSAIDA)) as REF, 
@@ -305,18 +392,32 @@ public static class BlocosDaRentabilidade
                                  AND PCA.rota          = ROTA.codrota 
         """;
 
-    /// <summary>Linha 192.</summary>
-    public static string FiliaisNoFaturamento(string filiais) =>
-        $"                         AND NFS.CODFILIAL     IN ({filiais})";
+    /// <summary>
+    /// Linha 192. O RESULTADO filtra por <c>RCA.CODFILIAL</c> (UBase.pas:14046-14059) e a DIVERGENCIAS nº 3 acrescenta o
+    /// filtro da filial da nota, pelas filiais liberadas ao usuário (<paramref name="filiaisDaNota"/>).
+    /// </summary>
+    public static string FiliaisNoFaturamento(string filiais, bool resultado, string filiaisDaNota) =>
+        resultado
+            ? $"                         AND RCA.CODFILIAL     IN ({filiais})\n                         AND NFS.CODFILIAL     IN ({filiaisDaNota})"
+            : $"                         AND NFS.CODFILIAL     IN ({filiais})";
 
     /// <summary>
     /// Linha 193: cliente especial = NÃO, que tira os clientes com <c>mostra_dre = 'N'</c> nas
-    /// filiais do pedido. O SIM não escreve a linha e o APENAS a inverte (R10, R11).
+    /// filiais do pedido (UBase.pas:14061-14085). O SIM não escreve nada (R10), o APENAS usa
+    /// <see cref="SoClientesEspeciais"/> (R11, UBase.pas:14061-14085) e o FCont não escreve nenhum dos três (R08).
     /// </summary>
     public static string SemClientesEspeciaisNoFaturamento(string filiais) =>
         $"                         And (( CLI.CodCliPrinc not in (select 0 as codcli from dual union select codcli from cliente_especial where codfil IN ({filiais}) AND mostra_dre = 'N')) OR ( CLI.CodCliPrinc is null ) OR (NFS.CONDVENDA in (5,10)) )";
 
-    /// <summary>Ramo de faturamento: do departamento ao CFOP de venda (o CFOP sai com o FCont, R08). <c>R01/consulta.sql</c> 194–204 (monitor 747–757).</summary>
+    /// <summary>
+    /// O APENAS: só os clientes de <c>cliente_especial</c> com <c>mostra_dre = 'N'</c> (UBase.pas:14061-14085; R11). É o
+    /// filtro do faturamento — e, pela DIVERGENCIAS nº 4, também o da devolução, no lugar de
+    /// <see cref="SemClientesEspeciaisNaDevolucao"/>.
+    /// </summary>
+    public static string SoClientesEspeciais(string filiais) =>
+        $"                         And ( CLI.CodCliPrinc in (select 0 as codcli from dual union select codcli from cliente_especial where codfil IN ({filiais}) AND mostra_dre = 'N')) ";
+
+    /// <summary>Ramo de faturamento: do departamento à data de cancelamento da nota (o CFOP de venda vem depois e sai com o FCont, R08). <c>R01/consulta.sql</c> 194–204 (monitor 747–757).</summary>
     public const string MeioDoWhereFaturamento = """
                                  AND PROD.codepto      = DEP.codepto 
                                  AND PROD.codsec       = SEC.codsec (+) 
@@ -328,6 +429,10 @@ public static class BlocosDaRentabilidade
                                  AND ( (NVL(NFS.VLTABELA,0) > 0) OR (NVL(NFS.VLTOTGER,0) > 0)  OR (NVL(NFS.VLTOTAL,0) > 0) OR (NVL(NFS.VLCUSTOFIN,0) > 0) ) 
                                  AND MV.DTCANCEL  IS NULL 
                                  AND NFS.DTCANCEL IS NULL 
+        """;
+
+    /// <summary>O CFOP de venda (linha 204). O FCont o troca por <see cref="CfopDeSaidaDoFCont"/>, no fim do WHERE (UBase.pas:14100-14101 e 14173-14174).</summary>
+    public const string CfopDeVenda = """
                                  AND MV.CODFISCAL IN (5102,5502,5114,5115,5403,6403,5405,5117,5119,5910,5922,6108,6922,6102,6114,6115,6117,6119,6404,6910) 
         """;
 
@@ -340,11 +445,161 @@ public static class BlocosDaRentabilidade
         $"                         AND NFS.DTSAIDA >= To_Date('{inicio}','dd/mm/yyyy')\n" +
         $"                         AND NFS.DTSAIDA <= To_Date('{fim}','dd/mm/yyyy')";
 
-    /// <summary>Ramo de faturamento: a seção sem custo (sai com o FCont, R08) e o fechamento do ramo. Os filtros da tela e o tipo de cliente entram ANTES dela (UBase.pas:14128-14182; R44–R46, R12); a situação, entre ela e o fechamento (UBase.pas:14192-14199). <c>R01/consulta.sql</c> 208–209 (monitor 761–762).</summary>
-    public const string FimDoWhereFaturamento = """
+    /// <summary>
+    /// O tipo de cliente no faturamento: UMA vez só (UBase.pas:14179-14182; R12, R13), antes da seção sem custo. Os filtros
+    /// da tela (R44–R46) entram antes dele.
+    /// </summary>
+    public static string TipoDeClienteNoFaturamento(string tipo) => $" AND NVL(CLI.TIPOFJ,'') = '{tipo}' ";
+
+    /// <summary>A seção sem custo no faturamento (linha 208); sai com o FCont (UBase.pas:14184-14189; R08). <c>R01/consulta.sql</c> 208 (monitor 761).</summary>
+    public const string SecaoSemCustoNoFaturamento = """
           AND prod.CODSEC <> @@SECAO_SEM_CUSTO@@ 
+        """;
+
+    /// <summary>Fecha o ramo de faturamento. <c>R01/consulta.sql</c> 209 (monitor 762).</summary>
+    public const string FechamentoDoFaturamento = """
           )  
         """;
+
+    // ── Ramo de venda (PCPEDC/PCPEDI) ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ramo de venda (MontaSQLFATGER_VENDA, Tempo Real, UBase.pas:13102-13194): a projeção, do pedido e do item de pedido.
+    /// Copiada do <c>R02/consulta.sql</c> 128–160. O FCont troca o VLCUSTOFIN pelo custo contábil (UBase.pas:13126-13134).
+    /// A venda não projeta CFOP, %ICMS nem Tributação, e PIS e COFINS saem zerados.
+    /// </summary>
+    public static string ProjecaoVenda(bool fCont) => fCont
+        ? Trocar(ProjecaoVendaDoR02,
+            "case when PROD.CODSEC = @@SECAO_SEM_CUSTO@@ then 0 else  ROUND( ((IPED.vlcustofin-nvl(IPED.st,0)-nvl(IPED.vlfecp,0)) * IPED.qt) ,2) end as VLCUSTOFIN,",
+            "ROUND( (IPED.vlcustocont * IPED.qt) ,2) VLCUSTOFIN,")
+        : ProjecaoVendaDoR02;
+
+    private const string ProjecaoVendaDoR02 = """
+                           ( 
+                                	 SELECT PED.CodFilial, ped.data, DECODE(TO_CHAR (PED.DATA, 'D'),1, 'Domingo',2, 'Segunda',3, 'Terça',4, 'Quarta',5, 'Quinta',6, 'Sexta',7, 'Sábado') as DIASEM,  
+                                          Extract( MONTH FROM To_Date(PED.data)) as REF, 
+                                          Extract( YEAR FROM To_Date(PED.data)) ano, 
+                                          ped.numped, ped.numnota, PED.NUMCAR, PED.codemitente, EMIT.nome EMITENTE, 
+                                          COMPR.matricula COD_COMPRADOR, COMPR.nome COMPRADOR, FORN.codfornec, FORN.fornecedor, 
+                                          CLIPRINC.codcli CODCLIPRINC, CLIPRINC.cliente CLIENTEPRINC, CLI.codcli, CLI.cliente, Cli.CGCENT, CLI.LISTAPLPAG as CODCATCLI, CATCLI.Descricao as CategCli, Cli.BAIRROENT,  
+                                          RAMO.codativ CODRAMO, RAMO.ramo,  CID.codcidade, CID.nomecidade, 
+                                          PCA.codpraca, PCA.praca, CAR.codmotorista, MOT.nome AS MOTORISTA, 
+                                          REG.numregiao, REG.regiao, CID.uf, ROTA.codrota, ROTA.descricao ROTA,  
+                                          GA.codsupervisor AS CODGA, GA.nome GA, RCA.codusur AS CODRCA, RCA.nome RCA, RCA.CPF, 
+                                          DEP.codepto, DEP.descricao DEPARTAMENTO, SEC.codsec, SEC.descricao AS SECAO, CAT.codcategoria, CAT.categoria, SUBCAT.codsubcategoria, SUBCAT.subcategoria, 
+                                          IPED.codprod, PROD.descricao PRODUTO, nvl(PF.CLASSE,PROD.classe) AS CLASSE, COB.CODCOB, COB.COBRANCA, PED.condvenda, 
+                                          PL.CODPLPAG, PL.descricao PLANOPG, 
+                                          DECODE(NVL(PED.ORIGEMPED,''),'R','BALCAO RESERVA','T','TELEMARKETING','F','FORCA DE VENDAS','B','BALCAO','W','WEB','NAO IDENTIFICADO') AS ORIGEMPED, 
+                                          (NVL(PL.NUMDIAS,0)*  (NVL(IPED.pvenda,0) * NVL(IPED.qt,0))) NUMDIAS, 
+                                         case when PROD.CODSEC = @@SECAO_SEM_CUSTO@@ then 0 else  ROUND( ((IPED.vlcustofin-nvl(IPED.st,0)-nvl(IPED.vlfecp,0)) * IPED.qt) ,2) end as VLCUSTOFIN, 
+                                          ( (nvl(IPED.st,0) + nvl(IPED.vlfecp,0) ) * IPED.qt) VLST, 0 as VLST_DEV, 
+                                          /*(  ( mv.VLPIS - (mv.custocont * mv.PERPIS/100) ) * IPED.qt  )*/ 0 as VLPIS, 0 AS VLPIS_dev, 
+                                          /*(  ( mv.vlcofins - (mv.custocont * mv.PERCOFINS/100) ) * IPED.qt )*/ 0 as vlcofins, 0 AS vlcofins_dev, 
+                                          ( ROUND( DECODE(PED.CONDVENDA,5, 0, IPED.pvenda * IPED.qt)  ,2) ) VLVENDA , 
+                                          ( IPED.ptabela * IPED.qt ) VLTABELA, 
+                                          (DECODE(PED.CONDVENDA,5,(NVL(IPED.QT,0)*NVL(IPED.PVENDA,0)), 
+                                                                      6,(NVL(IPED.QT,0)*NVL(IPED.PVENDA,0)), 
+                                                                     11,(NVL(IPED.QT,0)*NVL(IPED.PVENDA,0)), 
+                                                                     12,(NVL(IPED.QT,0)*NVL(IPED.PVENDA,0)), 0))VLBONIFIC, 
+                                          0 AS VLDEVOLUCAO, 0 AS VLCMVDEVOL, 0 as VLCUSTOREP, 
+                                          FORNECPRINC.codfornec AS COD_FORN_PRINC, FORNECPRINC.fornecedor FORNEC_PRINC, 
+                                          DIST.coddistrib, DIST.descricao as DESC_DISTRIB, ger.codgerente, ger.nomegerente, 
+                                          null as CODMOTIVO, null as MOTIVO, null as CULPARCA, CLI.TIPOFJ,  
+                                          ( IPED.qt ) AS QDE, (IPED.qt/PROD.qtunitcx) as QDECX, 0 as QDE_DEV, 
+                                          (DECODE(PED.CONDVENDA,5,(NVL(IPED.QT,0)),  6,(NVL(IPED.QT,0)), 11,(NVL(IPED.QT,0)), 12,(NVL(IPED.QT,0)), 0)) QDE_BNF,  0 as QDE_EST, 
+                                          (( IPED.qt ) * PROD.pesobruto) as pesobruto , PROD.qtunit, PROD.qtunitcx 
+        """;
+
+    /// <summary>Ramo de venda: o FROM e o WHERE até antes da filial. <c>R02/consulta.sql</c> 161–194.</summary>
+    public const string FromWhereVenda = """
+                                    FROM  PCSUPERV  GA, PCUSUARI   RCA, PCPedC PED, PCPEDI  IPED, PCPLPAG   PL, PCPRODUT  PROD, PCPRODFILIAL  PF, PCFORNEC  FORN, PCEMPR  COMPR, 
+                                          PCCLIENT  CLI, PCCLIENT  CLIPRINC, PCEMPR  EMIT, PCATIVI  RAMO, PCCIDADE  cid, PCPRACA  PCA, PCREGIAO  REG,  PCROTAEXP  ROTA, 
+                                          PCDEPTO   DEP, PCSECAO   SEC, PCCATEGORIA  CAT, PCSUBCATEGORIA  SUBCAT, PCCOB  COB, 
+                                          PCCARREG  CAR, PCEMPR    MOT, 
+                                          PCFORNEC  FORNECPRINC, PCDISTRIB  dist, PCGERENTE  GER, TAB_CATEGORIA_CLI CATCLI 
+                                    WHERE RCA.CodSupervisor  = GA.CodSupervisor 
+                                      AND PED.CodUsur        = RCA.CodUsur 
+                                      AND PED.CodPlPag       = PL.CodPlPag 
+                                      AND FORN.codfornecprinc = FORNECPRINC.codfornec (+) 
+                                      AND PROD.coddistrib    = DIST.coddistrib (+) 
+                                      AND GA.codgerente      = GER.codgerente (+) 
+                                      AND IPED.numped        = PED.numped 
+                                      AND IPED.codprod       = PROD.codprod 
+                                      AND PROD.codfornec     = FORN.codfornec 
+                                      AND nvl(PF.CODCOMPRADOR,FORN.codcomprador) = COMPR.matricula 
+                                      AND IPED.CODPROD       = PF.CODPROD 
+                                      AND PED.CODFILIAL      = PF.CODFILIAL 
+                                      AND PED.codcli         = CLI.codcli 
+                                      AND CLI.codcliprinc    = CLIPRINC.codcli 
+                                      AND CLI.codatv1        = RAMO.codativ 
+                                      AND CLI.codcidade      = CID.codcidade 
+                                      AND CLI.codpraca       = PCA.codpraca 
+                                      AND PED.numregiao      = REG.numregiao 
+                                      AND PCA.rota           = ROTA.codrota 
+                                      AND PED.codemitente    = EMIT.matricula (+) 
+                                      AND PED.NUMCAR         = CAR.numcar (+) 
+                                      AND CAR.codmotorista   = MOT.matricula (+) 
+                                      AND PROD.codepto       = DEP.codepto 
+                                      AND PROD.codsec        = SEC.codsec (+) 
+                                      AND PROD.codcategoria  = CAT.codcategoria (+) 
+                                      AND PROD.codsubcategoria = SUBCAT.codsubcategoria (+) 
+                                      AND PROD.codcategoria  = SUBCAT.codcategoria (+) 
+                                      AND PED.codcob         = COB.codcob 
+                                      AND CLI.LISTAPLPAG     = CATCLI.SIGLA (+) 
+        """;
+
+    /// <summary>Linha 195 do <c>R02/consulta.sql</c>: a filial do pedido (venda e RESULTADO não se misturam: o RESULTADO só chama o faturamento).</summary>
+    public static string FiliaisNaVenda(string filiais) =>
+        $"                                      AND PED.CODFILIAL     IN ({filiais})";
+
+    /// <summary>Linha 196: pedido não cancelado (UBase.pas:13195).</summary>
+    public const string PedidosNaoCancelados = """
+                                    	 AND PED.DTCANCEL IS NULL  AND PED.POSICAO <> 'C' 
+        """;
+
+    /// <summary>
+    /// Linha 197: o cliente especial NA VENDA tem regra própria (UBase.pas:13208-13226; levantamento §10 nº 8): o NÃO tira
+    /// TODOS os de <c>cliente_especial</c> (R02), o APENAS deixa só eles, e o SIM tira só os de <c>mostra_dre = 'N'</c>. As
+    /// três ressalvam os tipos de venda 5 e 10. O FCont não escreve nenhuma (a decisão é do montador).
+    /// </summary>
+    public static string ClientesEspeciaisNaVenda(ClienteEspecial opcao, string filiais) => opcao switch
+    {
+        ClienteEspecial.Nao => $"                         And (( CLI.CodCliPrinc not in (select 0 as codcli from dual union select codcli from cliente_especial where codfil IN ({filiais}) )) OR ( CLI.CodCliPrinc is null ) OR (PED.CONDVENDA in (5,10)) )",
+        ClienteEspecial.Apenas => $"                         And CLI.CodCliPrinc in (select 0 as codcli from dual union select codcli from cliente_especial where codfil IN ({filiais}) )",
+        _ => $"                         And (( CLI.CodCliPrinc not in (select 0 as codcli from dual union select codcli from cliente_especial where codfil IN ({filiais}) AND mostra_dre = 'N')) OR ( CLI.CodCliPrinc is null ) OR (PED.CONDVENDA in (5,10)) )",
+    };
+
+    /// <summary>Linha 198.</summary>
+    public static string TiposDeVendaNaVenda(string tipos) => $" AND PED.CONDVENDA IN ({tipos})";
+
+    /// <summary>Linhas 199–200.</summary>
+    public static string PeriodoNaVenda(string inicio, string fim) =>
+        $" AND PED.DATA >= To_Date('{inicio}','dd/mm/yyyy')\n" +
+        $" AND PED.DATA  <= To_Date('{fim}','dd/mm/yyyy')";
+
+    /// <summary>O tipo de cliente na venda: uma vez (UBase.pas:13303-13307).</summary>
+    public static string TipoDeClienteNaVenda(string tipo) => $" AND NVL(CLI.TIPOFJ,'') = '{tipo}' ";
+
+    /// <summary>A situação da venda no ramo de venda (UBase.pas:13309-13315): o não faturado ainda exclui o pedido em posição F.</summary>
+    public static string SituacaoNaVenda(bool soFaturado) =>
+        soFaturado ? " AND ped.numnota IS NOT NULL " : " AND ped.numnota IS NULL AND PED.POSICAO <> 'F' ";
+
+    /// <summary>Fecha o ramo de venda. <c>R02/consulta.sql</c> 201.</summary>
+    public const string FechamentoDaVenda = """
+                          ) 
+        """;
+
+    /// <summary>
+    /// Troca um trecho do texto copiado do monitor, conferindo que ele existe EXATAMENTE uma vez. Se alguém editar a
+    /// constante e desencontrar o trecho, a montagem falha em vez de devolver o SQL do cenário-base com outro rótulo.
+    /// </summary>
+    private static string Trocar(string texto, string de, string para)
+    {
+        var achados = texto.Split(de).Length - 1;
+        return achados == 1
+            ? texto.Replace(de, para)
+            : throw new InvalidOperationException($"O trecho esperado aparece {achados} vez(es) no bloco, e deveria aparecer uma: {de}");
+    }
 
     // ── Estoque (R22) ────────────────────────────────
 

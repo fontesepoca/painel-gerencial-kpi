@@ -86,48 +86,109 @@ public static class MontadorRentabilidade
     }
 
     /// <summary>
-    /// Os ramos do UNION ALL, na ordem da 9815 (UBase.pas:16192-16206): a devolução, quando se
-    /// deduz a devolução, e depois o faturamento (FATURAMENTO e RESULTADO) ou a venda (VENDA).
-    /// Hoje só o par do cenário-base — a tarefa 7 passa o pedido e escolhe os ramos por ele (R05:
-    /// só a devolução; R07: só o faturamento; R02: a venda no lugar do faturamento).
+    /// Os ramos do UNION ALL, na ordem da 9815 (UBase.pas:16192-16206): a devolução, quando se deduz a devolução, e depois
+    /// o faturamento (FATURAMENTO e RESULTADO) ou a venda (VENDA). O SÓ DEVOLUÇÃO não chama nenhum dos dois.
     /// </summary>
     private static IEnumerable<string> Ramos(PedidoRentabilidade pedido, Literais literais)
     {
-        yield return RamoDeDevolucao(pedido, literais);
-        yield return RamoDeFaturamento(pedido, literais);
+        if (pedido.DeduzirDevolucao) yield return RamoDeDevolucao(pedido, literais);
+        switch (pedido.Tipo)
+        {
+            case TipoAnalise.Faturamento or TipoAnalise.Resultado: yield return RamoDeFaturamento(pedido, literais); break;
+            case TipoAnalise.Venda: yield return RamoDeVenda(pedido, literais); break;
+        }
     }
 
     /// <summary>O ramo de devolução (MontaSQLFATGER_DEVOLUCAO, UBase.pas:14221).</summary>
-    private static string RamoDeDevolucao(PedidoRentabilidade p, Literais l) => string.Join("\n", new List<string>(
-    [
-        Blocos.ProjecaoDevolucao,
-        // O Tempo Real acrescenta uma coluna por dimensão marcada (R40; UBase.pas:14816-14821).
-        ..p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNaDevolucao(d.Chave)).OfType<string>(),
-        Blocos.FromWhereDevolucao,
-        Blocos.FiliaisNaDevolucao(l.Filiais),
-        Blocos.DescargaDaDevolucao,
-        Blocos.TiposDeVendaNaDevolucao(l.TiposVenda),
-        Blocos.PeriodoNaDevolucao(l.Inicio, l.Fim),
-        // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14910-14954
-        // (R44-R46) — menos os de CFOP e %ICMS, que vão depois do CFOP de devolução (UBase.pas:14959-14963).
-        Blocos.FimDoWhereDevolucao,
-    ]));
+    private static string RamoDeDevolucao(PedidoRentabilidade p, Literais l)
+    {
+        var resultado = p.Tipo == TipoAnalise.Resultado;
+        List<string?> partes =
+        [
+            Blocos.ProjecaoDevolucao(resultado, p.FCont),
+            // O Tempo Real acrescenta uma coluna por dimensão marcada (R40; UBase.pas:14816-14821).
+            .. p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNaDevolucao(d.Chave)),
+            Blocos.FromWhereDevolucao,
+            // A devolução ignora o combo de cliente especial; o FCont não escreve a linha, e o APENAS usa o filtro
+            // da venda (DIVERGENCIAS nº 4).
+            p.FCont ? null : p.ClienteEspecial == ClienteEspecial.Apenas ? Blocos.SoClientesEspeciais(l.Filiais) : Blocos.SemClientesEspeciaisNaDevolucao,
+            Blocos.FiliaisNaDevolucao(l.Filiais, resultado, l.Filiais),
+            Blocos.DescargaDaDevolucao,
+            // O FCont esconde o combo de tipo de venda e não filtra por ele (UBase.pas:14887).
+            p.FCont ? null : Blocos.TiposDeVendaNaDevolucao(l.TiposVenda),
+            Blocos.PeriodoNaDevolucao(l.Inicio, l.Fim),
+            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14910-14954 (R44-R46).
+            // O CFOP e o %ICMS da tela (14959-14963) vêm depois do CFOP fixo, abaixo; com o FCont o CFOP da tela é a
+            // lista de saída, que ocupa o lugar do CFOP de devolução.
+            p.FCont ? Blocos.CfopDeSaidaDoFCont : Blocos.CfopDeDevolucao,
+            p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNaDevolucao(tipo) : null,
+            SituacaoDaVenda(p) is { } sit ? Blocos.SituacaoNaDevolucao(sit) : null,
+            Blocos.FechamentoDaDevolucao,
+        ];
+        return string.Join("\n", partes.Where(x => x is not null));
+    }
 
     /// <summary>O ramo de faturamento (MontaSQLFATGER_FATURAMENTO, UBase.pas:13415).</summary>
-    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l) => string.Join("\n", new List<string>(
-    [
-        Blocos.ProjecaoFaturamento,
-        // O Tempo Real acrescenta uma coluna por dimensão marcada (R40).
-        ..p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNoFaturamento(d.Chave)).OfType<string>(),
-        Blocos.FromWhereFaturamento,
-        Blocos.FiliaisNoFaturamento(l.Filiais),
-        Blocos.SemClientesEspeciaisNoFaturamento(l.Filiais),
-        Blocos.MeioDoWhereFaturamento,
-        Blocos.TiposDeVendaNoFaturamento(l.TiposVenda),
-        Blocos.PeriodoNoFaturamento(l.Inicio, l.Fim),
-        // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14128-14176 (R44-R46).
-        Blocos.FimDoWhereFaturamento,
-    ]));
+    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l)
+    {
+        var resultado = p.Tipo == TipoAnalise.Resultado;
+        List<string?> partes =
+        [
+            Blocos.ProjecaoFaturamento(resultado, p.FCont, p.Ckt),
+            // O Tempo Real acrescenta uma coluna por dimensão marcada (R40).
+            .. p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNoFaturamento(d.Chave)),
+            Blocos.FromWhereFaturamento,
+            Blocos.FiliaisNoFaturamento(l.Filiais, resultado, l.Filiais),
+            // Cliente especial no faturamento (UBase.pas:14061-14085): o FCont ignora; SIM não escreve; NÃO tira os
+            // mostra_dre = 'N'; APENAS deixa só eles.
+            p.FCont ? null : p.ClienteEspecial switch
+            {
+                ClienteEspecial.Nao => Blocos.SemClientesEspeciaisNoFaturamento(l.Filiais),
+                ClienteEspecial.Apenas => Blocos.SoClientesEspeciais(l.Filiais),
+                _ => null,
+            },
+            Blocos.MeioDoWhereFaturamento,
+            // O CFOP de venda e o tipo de venda saem com o FCont (UBase.pas:14100-14106).
+            p.FCont ? null : Blocos.CfopDeVenda,
+            p.FCont ? null : Blocos.TiposDeVendaNoFaturamento(l.TiposVenda),
+            Blocos.PeriodoNoFaturamento(l.Inicio, l.Fim),
+            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:14128-14176 (R44-R46);
+            // o CFOP e o %ICMS da tela são os últimos deles (14173-14176). Com o FCont a lista de saída é o CFOP da tela.
+            p.FCont ? Blocos.CfopDeSaidaDoFCont : null,
+            p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNoFaturamento(tipo) : null,
+            p.FCont ? null : Blocos.SecaoSemCustoNoFaturamento,
+            // A situação da venda não entra aqui: ela só vale no tipo Venda (UBase.pas:22459), que não chama o faturamento.
+            Blocos.FechamentoDoFaturamento,
+        ];
+        return string.Join("\n", partes.Where(x => x is not null));
+    }
+
+    /// <summary>O ramo de venda (MontaSQLFATGER_VENDA em Tempo Real, UBase.pas:12562).</summary>
+    private static string RamoDeVenda(PedidoRentabilidade p, Literais l)
+    {
+        List<string?> partes =
+        [
+            Blocos.ProjecaoVenda(p.FCont),
+            Blocos.FromWhereVenda,
+            Blocos.FiliaisNaVenda(l.Filiais),
+            Blocos.PedidosNaoCancelados,
+            p.FCont ? null : Blocos.ClientesEspeciaisNaVenda(p.ClienteEspecial, l.Filiais),
+            p.FCont ? null : Blocos.TiposDeVendaNaVenda(l.TiposVenda),
+            Blocos.PeriodoNaVenda(l.Inicio, l.Fim),
+            // tarefa 8 (e 9): os filtros e as restrições de acesso aqui, na ordem de UBase.pas:13237-13302.
+            p.TipoCliente is { } tipo ? Blocos.TipoDeClienteNaVenda(tipo) : null,
+            SituacaoDaVenda(p) is { } sit ? Blocos.SituacaoNaVenda(sit) : null,
+            Blocos.FechamentoDaVenda,
+        ];
+        return string.Join("\n", partes.Where(x => x is not null));
+    }
+
+    /// <summary>
+    /// A situação da venda como a 9815 a lê: o combo só vale no tipo Venda (<c>ckcbSitVenFatVen.Enabled</c>,
+    /// UBase.pas:22459). <c>true</c> = só faturado, <c>false</c> = só não faturado, <c>null</c> = sem filtro.
+    /// </summary>
+    private static bool? SituacaoDaVenda(PedidoRentabilidade p) =>
+        p.Tipo != TipoAnalise.Venda ? null : p.SoFaturado ? true : p.SoNaoFaturado ? false : null;
 
     /// <summary>
     /// O que este montador ainda não sabe montar. Cada linha sai quando a tarefa dona a
@@ -138,13 +199,8 @@ public static class MontadorRentabilidade
     {
         (bool Falta, string Oque)[] pendencias =
         [
-            (p.Tipo != TipoAnalise.Faturamento, $"o tipo de análise {p.Tipo} (tarefa 7)"),
-            (p.SoFaturado || p.SoNaoFaturado, "a situação da venda (tarefa 7)"),
-            (p.ClienteEspecial != ClienteEspecial.Nao, $"o cliente especial {p.ClienteEspecial} (tarefa 7)"),
-            (p.FCont, "o FCont (tarefa 7)"),
-            (!p.DeduzirDevolucao, "a apuração sem deduzir a devolução (tarefa 7)"),
-            (p.Ckt, "o CKT (tarefa 7)"),
-            (p.TipoCliente is not null, "o tipo de cliente (tarefa 7)"),
+            // Sem o ramo de devolução, o SÓ DEVOLUÇÃO não tem ramo nenhum: a 9815 monta um FROM vazio (UBase.pas:16192-16206).
+            (p.Tipo == TipoAnalise.SoDevolucao && !p.DeduzirDevolucao, "o tipo Só devolução sem deduzir a devolução (não há ramo a apurar)"),
             (p.Filtros.Count > 0, "os filtros de dimensão (tarefa 8)"),
             (p.FornecedorExclusivo, "o Exclusivo do fornecedor principal (sem medição: na Época o R27 saiu igual ao R26)"),
             (!a.TodosFornecedores || !a.TodosCompradores || !a.TodosRcas || !a.SupervisoresLiberados.Contains("9999"),
@@ -179,15 +235,15 @@ public static class MontadorRentabilidade
     private static IEnumerable<Coluna> ComEstoque(List<Coluna> metricas)
     {
         var (valor, quantidade, percentual) = (CatalogoDeColunas.Estoque[0], CatalogoDeColunas.Estoque[1], CatalogoDeColunas.Estoque[2]);
-        var caixas = metricas.Single(c => c.Chave == "QDECX");
+        var caixas = metricas.Single(c => c.Chave == CatalogoDeColunas.ChaveQdeCx);
         yield return valor;
         yield return caixas;
         yield return percentual;
         foreach (var c in metricas)
         {
-            if (c.Chave == "QDECX") continue;
+            if (c.Chave == CatalogoDeColunas.ChaveQdeCx) continue;
             yield return c;
-            if (c.Chave == "QDE_BNF") yield return quantidade;
+            if (c.Chave == CatalogoDeColunas.ChaveQdeBnf) yield return quantidade;
         }
     }
 

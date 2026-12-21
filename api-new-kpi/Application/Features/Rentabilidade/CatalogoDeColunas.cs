@@ -23,10 +23,14 @@ public static class CatalogoDeColunas
     private static Coluna Q(string chave, string rotulo, int casas)
         => new(chave, rotulo, TipoDeColuna.Quantidade, casas, null);
 
+    /// <summary>As chaves de que o montador depende para encaixar o estoque na grade (<c>ComEstoque</c>).</summary>
+    public const string ChaveQdeCx = "QDECX";
+    public const string ChaveQdeBnf = "QDE_BNF";
+
     public static IReadOnlyList<Coluna> Metricas { get; } =
     [
         V("RECEITA_BRUTA", "Receita Bruta"),
-        Q("QDECX", "QDE CX Fat.", 2),
+        Q(ChaveQdeCx, "QDE CX Fat.", 2),
         Q("QDE", "QDE Fat.", 0),
         V("ABAT_DESC", "Abat./Desc."),
         P("Perc_Desc", "% Desc."),
@@ -43,7 +47,7 @@ public static class CatalogoDeColunas
         P("PERC_LB", "% LB", 15),
         P("MKP", "% MKP", 15),
         new("PzMedio", "Pz. Médio", TipoDeColuna.Dias, 0, null),
-        Q("QDE_BNF", "QDE BNF", 0),
+        Q(ChaveQdeBnf, "QDE BNF", 0),
         V("liv_deb", "Bonificação"),
         V("PUNIT_MED", "Preço unit."),
         Q("pesobruto", "Peso Br.", 2),
