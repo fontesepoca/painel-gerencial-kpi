@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Epoca.Kpi.Api.Domain.Entities;
 
@@ -35,6 +36,22 @@ public sealed class RegrasDaBase
     /// </summary>
     public const string MarcadorContaSubida = "@@CONTA_SUBIDA@@";
 
+    /// <summary>O departamento que o estoque da Rentabilidade deixa de fora, como número.</summary>
+    public const string MarcadorDeptoForaDoEstoque = "@@DEPTO_FORA_DO_ESTOQUE@@";
+
+    /// <summary>
+    /// Os fornecedores que o estoque da Rentabilidade deixa de fora. <b>É paramétrico</b>: a
+    /// coluna vem dentro do marcador (<c>@@FORNECEDORES_FORA_DO_ESTOQUE@@PROD.codfornec@@</c>),
+    /// porque o bloco de estoque usa aliases diferentes nos dois ramos (UBase.pas:16306,
+    /// :16424). Vira <c>AND &lt;coluna&gt; NOT IN (3478)</c>, ou nada se a lista é vazia.
+    ///
+    /// <para><b>Fica FORA de <see cref="Marcadores"/></b>: aquela lista é de marcadores nus, que
+    /// <see cref="Aplicar"/> expande sozinhos — o <c>verificar_regras.cs</c> chama
+    /// <c>Aplicar(marcador)</c> para cada item, e este, sem a coluna e o <c>@@</c> final, não
+    /// casaria a regex e cairia na exceção de "marcador sobrando".</para>
+    /// </summary>
+    public const string MarcadorFornecedoresForaDoEstoque = "@@FORNECEDORES_FORA_DO_ESTOQUE@@";
+
     // O grupo e a conta agrupadora do ICMS, como o Delphi os fixa (UBase.pas GetValorGrupo e
     // ULanc.pas): conta cujo nome tem ICMS e cujo grupo é 303 passa a ser a 3003007.
     private const int GrupoDeContasDoIcms = 303;
@@ -67,10 +84,19 @@ public sealed class RegrasDaBase
         MarcadorCodcontaLanc,
         MarcadorOuContaSubida,
         MarcadorContaSubida,
+        MarcadorDeptoForaDoEstoque,
     ];
 
     /// <summary>Código da seção cujo custo o DRE zera. Época: 1601. Minas Rural (fonte): 1401.</summary>
     public int SecaoSemCusto { get; set; } = 1601;
+
+    /// <summary>Departamento que o estoque da Rentabilidade deixa de fora (Época 16, Minas Rural 14;
+    /// UBase.pas:16311, :16428). Não vale com o FCont.</summary>
+    public int DepartamentoForaDoEstoque { get; set; } = 16;
+
+    /// <summary>Fornecedores que o estoque da Rentabilidade deixa de fora (Época: 3478; Minas
+    /// Rural: nenhum; UBase.pas:16306, :16424).</summary>
+    public List<int> FornecedoresForaDoEstoque { get; set; } = [];
 
     /// <summary>Se as contas de ICMS (grupo 303) viram uma conta só. Ver BASE_MINAS_RURAL.md.</summary>
     public bool AgrupaIcms { get; set; }
@@ -143,6 +169,23 @@ public sealed class RegrasDaBase
             throw new InvalidOperationException(
                 $"Bases:{baseId}:Regras:SecaoSemCusto está {SecaoSemCusto}. " +
                 "Use o código da seção, que é positivo.");
+        }
+
+        if (DepartamentoForaDoEstoque <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Bases:{baseId}:Regras:DepartamentoForaDoEstoque está {DepartamentoForaDoEstoque}. " +
+                "Use o código do departamento, que é positivo.");
+        }
+
+        foreach (var fornecedor in FornecedoresForaDoEstoque)
+        {
+            if (fornecedor <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:FornecedoresForaDoEstoque tem {fornecedor}. Use o " +
+                    "código do fornecedor, que é positivo: o valor entra no SQL por texto.");
+            }
         }
 
         foreach (var filial in FiliaisForaDoFiltro)
@@ -256,6 +299,17 @@ public sealed class RegrasDaBase
                     ? "cast(null as varchar2(20))"
                     : $"case when FIN.CODCONTA in ({subidas}) then to_char(FIN.CODCONTA) end",
                 StringComparison.Ordinal);
+
+        // O departamento é número validado; o fornecedor traz a coluna dentro do marcador e vira
+        // `AND <coluna> NOT IN (...)` — lista vazia vira nada, pelo mesmo motivo das filiais.
+        pronto = pronto.Replace(
+            MarcadorDeptoForaDoEstoque,
+            DepartamentoForaDoEstoque.ToString(CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+        pronto = Regex.Replace(pronto, @"@@FORNECEDORES_FORA_DO_ESTOQUE@@([A-Za-z_.]+)@@", m =>
+            FornecedoresForaDoEstoque.Count == 0
+                ? string.Empty
+                : $"AND {m.Groups[1].Value} NOT IN ({string.Join(",", FornecedoresForaDoEstoque)})");
 
         if (pronto.Contains("@@", StringComparison.Ordinal))
         {
