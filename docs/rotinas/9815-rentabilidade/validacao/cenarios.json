@@ -1,0 +1,380 @@
+{
+  "R01": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R02": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "venda", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R03": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "venda", "situacaoVenda": ["faturado"], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R04": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "venda", "situacaoVenda": ["nao-faturado"], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R05": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "so-devolucao", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R06": {
+    "filiais": ["7", "12"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "resultado", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["filial", "rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R07": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": false, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R08": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": true, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R09": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": true,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R10": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "sim",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R11": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "apenas",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R12": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": ["F"], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R13": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": ["J"], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R14": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R15": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [5, 6],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R16": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R18": {
+    "filiais": ["7"], "inicio": "2026-12-01", "fim": "2026-12-21",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R19": {
+    "filiais": ["7", "12", "27"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["filial"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R20": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["clienteprinc"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R21": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["cliente", "cnpj", "categoriacliente"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R22": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["produto"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R23": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["departamento"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R24": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["secao"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R25": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["categoria", "subcategoria"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R26": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["fornecprinc"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R27": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["fornecprinc"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R28": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["fornecedor"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R29": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["comprador"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R30": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["uf"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R31": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["regiao"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R32": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["praca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R33": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rota"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R34": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["cidade", "bairro"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R35": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["gg", "ga"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R36a": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["data"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R36b": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["diasemana"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R37a": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-07",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["pedido"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R37b": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-07",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["nf"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R38": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["motivo"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R39a": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["cobranca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R39b": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["plano"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R39c": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["origem"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R39d": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["tipovenda"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R40a": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["cfop"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R40b": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["icms"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R40c": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["tributacao"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R41": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["filial", "rca"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R42": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["departamento", "secao", "produto"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R43": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "venda", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["cfop"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R44": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["produto"], "filtros": {"rca": "3381"}, "limiteGrafico": 10
+  },
+  "R45": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {"fornecedor": "197"}, "limiteGrafico": 10
+  },
+  "R46": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["rca"], "filtros": {"produto": "44621,4929,55044"}, "limiteGrafico": 10
+  },
+  "R55": {
+    "filiais": ["7"], "inicio": "2026-11-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["produto"], "filtros": {}, "limiteGrafico": 10
+  },
+  "R58": {
+    "filiais": ["7", "12", "24", "25", "27", "34", "35", "28"], "inicio": "2026-09-01", "fim": "2026-11-30",
+    "tipoAnalise": "faturamento", "situacaoVenda": [], "clienteEspecial": "nao",
+    "fCont": false, "deduzirDevolucao": true, "ckt": false,
+    "tiposCliente": [], "tiposVenda": [1, 3, 5, 6, 8],
+    "agrupamentos": ["produto"], "filtros": {}, "limiteGrafico": 10
+  }
+}
