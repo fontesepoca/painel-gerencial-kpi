@@ -42,7 +42,7 @@ export function RelatorioPreCompra({
           className="rpc-folha"
           // O respiro desta folha (os mm a mais por linha dupla) e o vão acima de cada produto (a
           // sobra depois do respiro): os produtos ocupam a altura.
-          style={{ "--rpc-respiro": `${folha.respiro}mm`, "--rpc-vao": `${folha.vao}mm` } as React.CSSProperties}
+          style={{ "--rpc-respiro": `${folha.respiro}mm`, "--rpc-vao": `${folha.vao}mm`, "--rpc-aperto": String(folha.aperto) } as React.CSSProperties}
         >
           <CabecalhoDoRelatorio folha={folha} cenario={cenario} emissao={emissao} regiao={regiao} />
           {folha.produtos.map((produto) => (

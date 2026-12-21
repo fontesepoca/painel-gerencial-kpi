@@ -29,19 +29,34 @@ import {
  */
 
 /*
- * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (16/12/2026). A folha A4 deitada tem
- * 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada produto leva o título (4,2), o SEU
- * cabeçalho das colunas (8,9; Gabriel, 16/12/2026: acima de cada produto, para ninguém se perder) e o
- * fio com a margem (1,9), mais uma linha dupla (6,62) por filial e uma pelo TOTAL. Com as folgas:
- * 3 produtos de até 5 filiais por folha; de 6 a 10 filiais, 2. (A 7pt e sem o cabeçalho por produto
- * eram 30 linhas duplas; com 32 o último produto saltava para uma página em branco.)
+ * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (21/12/2026, com os rótulos em cada
+ * filial). A folha A4 deitada tem 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada
+ * produto leva a margem e o fio de cima, o título, a faixa dos grupos e o TOTAL (15,93), mais, por
+ * filial, os rótulos e os números das duas linhas (12,06). Sem aperto: 3 produtos de até 3 filiais
+ * por folha; de 4 a 7, 2; de 8 em diante, 1. Com o APERTO ({@link PASSO_DO_APERTO}), 4 filiais
+ * também cabem 3 por folha. (Até 18/12 a conta não tinha os rótulos em cada filial: com 6 filiais
+ * punha 3 por folha e o terceiro saía sozinho na página seguinte.)
  */
 /** O que sobra para os produtos: 194 − 12 do cabeçalho da folha − 2 de folga. */
 export const ALTURA_UTIL_DA_FOLHA_MM = 180;
-/** Uma filial (ou o TOTAL): duas linhas de 8pt × 1,15 e o fio. Medido: 6,62. */
-export const ALTURA_DA_LINHA_DUPLA_MM = 6.7;
-/** O que todo produto leva além das linhas: título 4,2 + cabeçalho das colunas 8,9 + fio e margem 1,9. */
-export const ALTURA_FIXA_DO_PRODUTO_MM = 15.5;
+/** A linha dupla do TOTAL (duas linhas de 8pt × 1,15 e os fios). Medido: 7,02. */
+export const ALTURA_DA_LINHA_DUPLA_MM = 7;
+/** O que todo produto leva além das filiais: margem e fio, título, faixa dos grupos e TOTAL. Medido: 15,93. */
+export const ALTURA_FIXA_DO_PRODUTO_MM = 16;
+/** Uma filial: rótulos da linha 1, números da linha 1, rótulos da linha 2, números da linha 2. Medido: 12,06. */
+export const ALTURA_DA_FILIAL_MM = 12.1;
+/** O fixo do produto com o aperto máximo (entrelinha 1,0). Medido: 15,09. */
+export const ALTURA_FIXA_APERTADA_MM = 15.1;
+/** Uma filial com o aperto máximo (entrelinha 1,0 e sem a folga de cima dos rótulos). Medido: 10,41. */
+export const ALTURA_DA_FILIAL_APERTADA_MM = 10.45;
+/**
+ * O APERTO (Gabriel, 21/12/2026: "reduzir aos poucos o espaço ao inserir mais filiais, para os
+ * produtos caberem, sem alterar a visualização"). Quando o próximo produto só cabe apertado, a folha
+ * leva um aperto entre 0 e 1, de 5 em 5% para cima: o CSS encolhe a entrelinha de 1,15 até 1,0 na
+ * mesma proporção (`--rpc-aperto`). A letra, as cores e as larguras não mudam. Folha apertada não
+ * tem respiro nem vão.
+ */
+export const PASSO_DO_APERTO = 0.05;
 /**
  * O respiro (Gabriel, 16/12/2026: os 3 produtos têm de ocupar a folha, sem o branco embaixo). A letra
  * não cresce mais (a largura das colunas é o limite), então a sobra de altura da folha vira espaço em
@@ -176,6 +191,8 @@ export interface Folha {
   respiro: number;
   /** Os mm a mais acima de cada produto, com a sobra depois do respiro (até 3), antes do respiro. */
   vao: number;
+  /** De 0 a 1: quanto a entrelinha desta folha encolhe para os produtos caberem ({@link PASSO_DO_APERTO}). */
+  aperto: number;
 }
 
 const positivo = (v: number | null | undefined): number | null => (v !== null && v !== undefined && v > 0 ? v : null);
@@ -309,9 +326,28 @@ export function agruparProdutos(linhas: LinhaDoRelatorio[]): ProdutoDoRelatorio[
   return saida;
 }
 
-/** A altura de um produto com `filiais` linhas, em mm: o fixo + uma linha dupla por filial e o TOTAL. */
-const alturaDoProduto = (filiais: number): number =>
-  ALTURA_FIXA_DO_PRODUTO_MM + (filiais + 1) * ALTURA_DA_LINHA_DUPLA_MM;
+/** A altura de um produto com `filiais` linhas, em mm, com o `aperto` (0 a 1) da folha. */
+const alturaDoProduto = (filiais: number, aperto = 0): number =>
+  ALTURA_FIXA_DO_PRODUTO_MM -
+  aperto * (ALTURA_FIXA_DO_PRODUTO_MM - ALTURA_FIXA_APERTADA_MM) +
+  filiais * (ALTURA_DA_FILIAL_MM - aperto * (ALTURA_DA_FILIAL_MM - ALTURA_DA_FILIAL_APERTADA_MM));
+
+/** A altura de vários produtos juntos, com o mesmo aperto. */
+const alturaDosProdutos = (produtos: ProdutoDoRelatorio[], aperto = 0): number =>
+  produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length, aperto), 0);
+
+/**
+ * O aperto da folha: 0 se os produtos cabem soltos; senão, o menor múltiplo de {@link PASSO_DO_APERTO}
+ * que os faz caber nos 180mm, no máximo 1 (um produto maior que a folha sai sozinho, no aperto máximo).
+ */
+function apertoDaFolha(produtos: ProdutoDoRelatorio[]): number {
+  const solto = alturaDosProdutos(produtos);
+  if (solto <= ALTURA_UTIL_DA_FOLHA_MM + 1e-9) return 0;
+  const ganho = solto - alturaDosProdutos(produtos, 1);
+  if (ganho <= 0) return 1;
+  const passos = Math.ceil(((solto - ALTURA_UTIL_DA_FOLHA_MM) / ganho) / PASSO_DO_APERTO - 1e-9);
+  return Math.min(1, Math.round(passos * PASSO_DO_APERTO * 100) / 100);
+}
 
 /**
  * A sobra de altura da folha (174 = 180 − a folga, menos o que os produtos e os vãos usam) repartida
@@ -319,7 +355,7 @@ const alturaDoProduto = (filiais: number): number =>
  * {@link RESPIRO_MAXIMO_MM}. Para baixo: o produto nunca passa da folha. Sem sobra, zero.
  */
 function respiroDaFolha(produtos: ProdutoDoRelatorio[], vao: number): number {
-  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length) + vao, 0);
+  const usada = alturaDosProdutos(produtos) + produtos.length * vao;
   const linhas = produtos.reduce((s, p) => s + p.linhas.length + 1, 0);
   const sobra = ALTURA_PARA_ESTICAR_MM - usada;
   if (sobra <= 0 || linhas === 0) return 0;
@@ -332,7 +368,7 @@ function respiroDaFolha(produtos: ProdutoDoRelatorio[], vao: number): number {
  */
 function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
   if (produtos.length === 0) return 0;
-  const usada = produtos.reduce((s, p) => s + alturaDoProduto(p.linhas.length), 0);
+  const usada = alturaDosProdutos(produtos);
   const sobra = ALTURA_PARA_ESTICAR_MM - usada;
   if (sobra <= 0) return 0;
   return Math.min(VAO_MAXIMO_MM, Math.floor((sobra / produtos.length) * 10 + 1e-9) / 10);
@@ -340,7 +376,7 @@ function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
 
 /**
  * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 3 produtos ou quando o
- * próximo não cabe na altura da folha. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
+ * próximo não cabe na altura da folha nem com o aperto máximo. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
  * produtos por folha com muitas filiais — a fonte não diminui (D1).
  */
 export function montarFolhas(
@@ -353,24 +389,33 @@ export function montarFolhas(
       codFornec, fornecedor: "", contato: null, telRep: null, telFab: null, prazoPagamento: null,
     };
 
-  type Grupo = { fornecedor: FornecedorDoRelatorio; produtos: ProdutoDoRelatorio[]; pedacosDoResumo: PedacoDoResumo[]; usadas: number };
+  type Grupo = {
+    fornecedor: FornecedorDoRelatorio;
+    produtos: ProdutoDoRelatorio[];
+    pedacosDoResumo: PedacoDoResumo[];
+    usadas: number;
+    aperto: number;
+  };
   const grupos: Grupo[] = [];
   let atual: Grupo | null = null;
-  let usadas = 0;
   for (const p of produtos) {
+    // Cabe se a folha, com ele, fecha nos 180mm no aperto máximo; o aperto de verdade sai depois.
     const cabe =
       atual !== null &&
       atual.fornecedor.codFornec === p.codFornec &&
       atual.produtos.length < PRODUTOS_POR_FOLHA &&
-      usadas + alturaDoProduto(p.linhas.length) <= ALTURA_UTIL_DA_FOLHA_MM;
+      alturaDosProdutos([...atual.produtos, p], 1) <= ALTURA_UTIL_DA_FOLHA_MM + 1e-9;
     if (!cabe || atual === null) {
-      atual = { fornecedor: cabecalho(p.codFornec), produtos: [], pedacosDoResumo: [], usadas: 0 };
+      atual = { fornecedor: cabecalho(p.codFornec), produtos: [], pedacosDoResumo: [], usadas: 0, aperto: 0 };
       grupos.push(atual);
-      usadas = 0;
     }
     atual.produtos.push(p);
-    usadas += alturaDoProduto(p.linhas.length);
-    atual.usadas = usadas;
+  }
+  // O aperto de cada folha (o menor que basta) e a altura que ela usa com ele: o resumo do
+  // fornecedor só entra na sobra de verdade.
+  for (const g of grupos) {
+    g.aperto = apertoDaFolha(g.produtos);
+    g.usadas = alturaDosProdutos(g.produtos, g.aperto);
   }
 
   // O resumo de cada fornecedor, logo depois da ÚLTIMA folha dos produtos dele.
@@ -383,7 +428,7 @@ export function montarFolhas(
     const dosProdutos = grupos.filter((x) => x.fornecedor.codFornec === g.fornecedor.codFornec).flatMap((x) => x.produtos);
     let folha = g;
     const novaFolha = (): Grupo => {
-      folha = { fornecedor: g.fornecedor, produtos: [], pedacosDoResumo: [], usadas: 0 };
+      folha = { fornecedor: g.fornecedor, produtos: [], pedacosDoResumo: [], usadas: 0, aperto: 0 };
       comResumo.push(folha);
       return folha;
     };
@@ -394,7 +439,8 @@ export function montarFolhas(
 
   return comResumo.map((g, i) => {
     const temResumo = g.pedacosDoResumo.length > 0;
-    const vao = temResumo ? 0 : vaoDaFolha(g.produtos);
+    const solta = !temResumo && g.aperto === 0;
+    const vao = solta ? vaoDaFolha(g.produtos) : 0;
     return {
       fornecedor: g.fornecedor,
       produtos: g.produtos,
@@ -402,8 +448,9 @@ export function montarFolhas(
       alturaUsada: g.usadas,
       numero: i + 1,
       total: comResumo.length,
-      respiro: temResumo ? 0 : respiroDaFolha(g.produtos, vao),
+      respiro: solta ? respiroDaFolha(g.produtos, vao) : 0,
       vao,
+      aperto: g.aperto,
     };
   });
 }
@@ -536,18 +583,4 @@ export function sinalDoPreco(simulado: number | null | undefined, pv: number | n
 export function sinalDaDiferenca(dif: number | null | undefined): "barateia" | "encarece" | null {
   if (dif === null || dif === undefined || dif === 0) return null;
   return dif > 0 ? "encarece" : "barateia";
-}
-
-/**
- * Quantas folhas, para o quadro de antes de imprimir (sem a resposta da API ainda). Com
- * `fornecedores`, soma as folhas do resumo de cada um, estimando 3 combinações de tributação por filial
- * no Estoque e no Impostos.
- */
-export function estimarFolhas(totalProdutos: number, filiais: number, fornecedores = 0): number {
-  if (totalProdutos <= 0) return 0;
-  const porFolha = Math.max(1, Math.min(PRODUTOS_POR_FOLHA, Math.floor(ALTURA_UTIL_DA_FOLHA_MM / alturaDoProduto(filiais))));
-  const f = Math.max(1, filiais);
-  const linhas = 2 * (f + 1) + 2 * (3 * f + f + 1);
-  const resumo = ALTURA_DA_LINHA_DUPLA_MM + 4 * CABECA_DO_BLOCO_MM + ALTURA_DO_PE_MM + linhas * ALTURA_DA_LINHA_DO_RESUMO_MM;
-  return Math.ceil(totalProdutos / porFolha) + Math.max(0, fornecedores) * Math.ceil(resumo / ALTURA_UTIL_DA_FOLHA_MM);
 }

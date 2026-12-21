@@ -3220,11 +3220,8 @@ col.rpc-inicio-etapa {
   vertical-align: middle;
 }
 
+/* Desde 21/12/2026 o cabeçalho do produto tem só a faixa dos grupos: o fio forte vem logo abaixo dela. */
 .rpc-colunas .rpc-grupos th {
-  border-bottom: 0.15mm solid #000;
-}
-
-.rpc-colunas .rpc-rotulos-fim th {
   border-bottom: 0.3mm solid #000;
 }
 
@@ -3247,6 +3244,9 @@ col.rpc-inicio-etapa {
 .rpc-produto tbody td {
   padding-top: calc(var(--rpc-respiro, 0mm) / 4);
   padding-bottom: calc(var(--rpc-respiro, 0mm) / 4);
+  /* O APERTO (Gabriel, 21/12/2026): numa folha cheia, a entrelinha encolhe de 1,15 até 1,0 na medida
+     do `--rpc-aperto` (0 a 1, calculado em `montarFolhas`) para o próximo produto caber. A letra não muda. */
+  line-height: calc(1.15 - 0.15 * var(--rpc-aperto, 0));
 }
 
 /* COR POR LINHA (Gabriel, 18/12/2026; substitui as filiais alternadas de 16/12): a linha 1 — no título
@@ -3254,9 +3254,23 @@ col.rpc-inicio-etapa {
    "Cob." (título, escuro) ao número da Cob. (escuro), e "Venc" (claro) ao seu. O escuro é
    SEMITRANSPARENTE: o fundo da etapa (Simulado, Compra, Reforma…) continua aparecendo por baixo.
    Um fio fino separa a linha 1 da 2; um fio mais forte separa as filiais, que não alternam mais cor. */
-.rpc-colunas .rpc-rotulos:not(.rpc-rotulos-fim) th {
+/* RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): rótulo da linha 1, números da linha 1, rótulo da linha 2,
+   números da linha 2. O rótulo é cinza, pequeno e sem negrito, colado no número logo abaixo; o
+   rótulo da linha 1 leva o mesmo fundo escuro dos números da linha 1. Sem respiro: o respiro da
+   folha (`--rpc-respiro`) só abre as linhas de número, que são `td`. */
+.rpc-produto tbody tr.rpc-rotulos th {
+  color: #6b7280;
+  font-size: 6pt;
+  font-weight: 400;
+  /* O aperto da folha (ver `.rpc-produto tbody td`) também chega aqui: entrelinha até 1,0, sem a folga de cima. */
+  line-height: calc(1.05 - 0.05 * var(--rpc-aperto, 0));
+  padding-top: calc(0.3mm * (1 - var(--rpc-aperto, 0)));
+  padding-bottom: 0;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.rpc-produto tbody tr.rpc-r1 th {
   background: rgb(0 0 0 / 0.07);
-  border-bottom: 0.2mm solid #b8bec6;
 }
 .rpc-produto tbody tr.rpc-l1 td {
   background: rgb(0 0 0 / 0.07);
@@ -3266,7 +3280,7 @@ col.rpc-inicio-etapa {
   border-bottom: 0.3mm solid #6b7280;
 }
 
-/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): a célula ocupa as duas linhas da filial, com o número maior,
+/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): a célula ocupa as 4 linhas da filial (rótulos e números), com o número maior,
    em negrito e no meio. Sem o fundo escuro da linha 1: ela é das duas linhas. O "#2" vai embaixo. */
 .rpc-produto td.rpc-fil {
   font-size: 10pt;
@@ -3274,7 +3288,7 @@ col.rpc-inicio-etapa {
   vertical-align: middle;
   text-align: center;
 }
-.rpc-produto tbody tr.rpc-l1 td.rpc-fil {
+.rpc-produto tbody tr.rpc-r1 td.rpc-fil {
   background: none;
   border-bottom: 0.3mm solid #6b7280;
 }
@@ -3286,6 +3300,30 @@ col.rpc-inicio-etapa {
 
 .rpc-produto .rpc-total td {
   font-weight: 700;
+}
+
+/* O TOTAL MESCLADO (Gabriel, 21/12/2026): o rótulo ocupa as duas linhas do total, no meio. Como a Fil,
+   sem o fundo escuro da linha 1 e com o fio forte de baixo: a célula é das duas linhas. */
+.rpc-produto .rpc-total td.rpc-total-rotulo {
+  text-align: center;
+  vertical-align: middle;
+  background: none;
+  border-bottom: 0.3mm solid #6b7280;
+}
+
+/* AS ANOTAÇÕES (Gabriel, 21/12/2026): as células vazias do TOTAL viram caixas em branco para escrever à
+   mão, com "Anotações:" pequeno no canto de cima. Em branco por cima do fundo das etapas e da linha 1. */
+.rpc-produto .rpc-total td.rpc-anotacoes {
+  vertical-align: top;
+  text-align: left;
+  background: #fff;
+  padding-top: 0.3mm;
+  border-bottom: 0.3mm solid #6b7280;
+}
+.rpc-produto .rpc-total td.rpc-anotacoes small {
+  font-size: 5.5pt;
+  font-weight: 400;
+  color: #6b7280;
 }
 
 .rpc-produto .rpc-total.rpc-l1 td {

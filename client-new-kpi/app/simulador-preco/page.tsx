@@ -32,7 +32,6 @@ import { TEXTO_DO_SELO } from "@/components/simulador-preco/SeloDoCenario";
 import { useRelatorioPreCompra } from "@/hooks/useRelatorioPreCompra";
 import {
   agruparProdutos,
-  estimarFolhas,
   linhaDoRelatorio,
   montarFolhas,
   regiaoNoPapel,
@@ -817,27 +816,23 @@ function Simulador() {
   const geracao = useRef<AbortController | null>(null);
   /** A falha ao montar as folhas (depois da resposta): aparece no quadro, como a da API. */
   const [erroDoPapel, setErroDoPapel] = useState<string | null>(null);
-  const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<{
+  type PapelMontado = {
     folhas: Folha[];
     /** Os resumos de cada fornecedor (spec 2026-12-18): os pedaços das folhas apontam para eles. */
     resumos: ResumoDoFornecedor[];
     cenario: CenarioNoPapel;
     emissao: Date;
     regiao: string;
-  } | null>(null);
-  const abrirRelatorio = () => {
-    relatorio.limpar();
-    setErroDoPapel(null);
-    setQuadroDoRelatorio(true);
   };
-  const fecharRelatorio = () => {
-    geracao.current?.abort();
-    geracao.current = null;
-    relatorio.limpar();
-    setErroDoPapel(null);
-    setQuadroDoRelatorio(false);
-  };
-  const imprimirRelatorio = async () => {
+  const [folhasDoRelatorio, setFolhasDoRelatorio] = useState<PapelMontado | null>(null);
+  /**
+   * A CONTA EXATA (Gabriel, 21/12/2026: o quadro dizia 76 folhas e o papel saía com 69). Abrir o quadro
+   * já gera o relatório e monta as folhas; o quadro mostra "Contando as folhas…" e depois o número
+   * montado, o mesmo do diálogo de impressão. Imprimir usa estas folhas. Só na memória da tela:
+   * Cancelar (ou fechar o quadro) descarta.
+   */
+  const [preparado, setPreparado] = useState<PapelMontado | null>(null);
+  const prepararRelatorio = async () => {
     if (pedido === null) return;
     geracao.current?.abort();
     const controle = new AbortController();
@@ -849,16 +844,34 @@ function Simulador() {
     } catch {
       return; // a mensagem fica no quadro (relatorio.erro); cancelado, o quadro já fechou
     }
-    // Cancelado enquanto a resposta chegava: nada de impressão.
+    // Cancelado enquanto a resposta chegava: nada de folhas.
     if (controle.signal.aborted || geracao.current !== controle) return;
     geracao.current = null;
-    let folhasProntas;
     try {
-      folhasProntas = montarOPapel(resposta);
+      setPreparado(montarOPapel(resposta));
     } catch (e) {
       setErroDoPapel(e instanceof Error ? `Não foi possível montar as folhas: ${e.message}` : "Não foi possível montar as folhas.");
-      return;
     }
+  };
+  const abrirRelatorio = () => {
+    relatorio.limpar();
+    setErroDoPapel(null);
+    setPreparado(null);
+    setQuadroDoRelatorio(true);
+    void prepararRelatorio();
+  };
+  const fecharRelatorio = () => {
+    geracao.current?.abort();
+    geracao.current = null;
+    relatorio.limpar();
+    setErroDoPapel(null);
+    setPreparado(null);
+    setQuadroDoRelatorio(false);
+  };
+  const imprimirRelatorio = () => {
+    if (preparado === null) return;
+    const folhasProntas = { ...preparado, emissao: new Date() };
+    setPreparado(null);
     flushSync(() => {
       setQuadroDoRelatorio(false);
       setFolhasDoRelatorio(folhasProntas);
@@ -1265,12 +1278,12 @@ function Simulador() {
       {quadroDoRelatorio && (
         <QuadroDoRelatorio
           produtos={dados?.totalItens ?? 0}
-          // O resumo de cada fornecedor soma folhas; "todos os fornecedores" conta como um.
-          folhas={estimarFolhas(dados?.totalItens ?? 0, regioesDaResposta.length, Math.max(1, aplicado?.fornecedores.length ?? 0))}
+          // As folhas já montadas (com o resumo de cada fornecedor); nada enquanto conta.
+          folhas={preparado?.folhas.length ?? null}
           cenario={definicaoDoCenario.rotulo}
           gerando={relatorio.gerando}
           erro={relatorio.erro ?? erroDoPapel}
-          onImprimir={() => void imprimirRelatorio()}
+          onImprimir={imprimirRelatorio}
           onCancelar={fecharRelatorio}
         />
       )}

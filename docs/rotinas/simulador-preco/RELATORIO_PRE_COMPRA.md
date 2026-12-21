@@ -1,9 +1,31 @@
 # Relatório Pré-Compra — o que cada campo do papel quer dizer
 
-O relatório sai em **Exportar ▸ Imprimir** no Simulador de Preço. Ele leva todos os produtos da consulta,
-de todas as páginas: até 3 produtos por folha A4 deitada (2 quando o produto tem 6 filiais ou mais).
-Cada produto traz o seu título, o **seu cabeçalho das colunas** (repetido em todo produto, para ninguém
-se perder), uma **linha dupla por filial** e uma linha de **TOTAL**. Os números saem em 8pt. A sobra de
+O relatório sai em **Exportar ▸ Imprimir** no Simulador de Preço. Ao abrir o quadro, o simulador já gera o
+relatório e mostra "contando as folhas…" por alguns segundos; depois, o número exato de folhas, o mesmo do
+diálogo de impressão (Gabriel, 21/12/2026; antes o quadro mostrava uma estimativa, que errava com várias
+filiais). Imprimir usa essas folhas, sem pedir de novo. Ele leva todos os produtos da consulta,
+de todas as páginas: até 3 produtos por folha A4 deitada. Cada produto traz o seu título, a **faixa dos
+grupos** (Últ. compra, Estoque, Compra, Reforma…), **4 linhas por filial** e uma linha de **TOTAL**.
+As 4 linhas da filial (Gabriel, 21/12/2026) são: os **rótulos da linha 1** (cinza, 6pt, sem negrito),
+os **números da linha 1**, os **rótulos da linha 2** e os **números da linha 2** — o olho lê o nome da
+coluna logo acima do número. O TOTAL vem sem rótulos, logo abaixo da última filial. Os números saem
+em 8pt.
+
+**Quantos produtos por folha.** Medido em 21/12/2026: um produto leva 16mm mais 12,1mm por filial, e a
+folha tem 180mm para os produtos. Quando o próximo produto quase cabe, a folha leva um **aperto**: a
+entrelinha encolhe de 1,15 até 1,0, de 5 em 5%, só o necessário para ele entrar (Gabriel, 21/12/2026:
+"reduzir aos poucos, sem alterar a visualização"). A letra, as cores e as larguras não mudam. Com isso:
+
+| Filiais do produto | Produtos por folha |
+|---|---|
+| 1 a 3 | 3 |
+| 4 | 3 (com aperto de 60%) |
+| 5 a 7 | 2 (com 7, aperto de 90%) |
+| 8 ou mais | 1 |
+
+Com produtos de filiais diferentes na mesma folha, a conta é a soma das alturas. Até 18/12/2026 a conta
+não tinha os rótulos em cada filial: com 6 filiais ela punha 3 produtos por folha e o terceiro saía
+sozinho na página seguinte (2, 1, 2, 1…). A sobra de
 altura de cada folha (Gabriel, 17/12/2026, rascunho com 3 retângulos) vai primeiro para um vão
 pequeno e igual acima de cada produto (até 3mm), e o resto para as linhas das filiais (até 15mm por
 filial; era 2,5): cada produto ocupa o seu pedaço da folha. Uma folga de 6mm fica sempre embaixo,
@@ -63,7 +85,7 @@ leitura (ver a seção 5).
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| **Fil** | Filial | Código da filial, em negrito e 10pt, numa célula que ocupa as duas linhas da filial (Gabriel, 18/12/2026; antes ficava só na linha 1). **#2, #3…** embaixo do número, menor, marca a mesma filial de novo com outra tributação, como na grade; o TOTAL conta a filial uma vez. |
+| **Fil** | Filial | Código da filial, em negrito e 10pt, numa célula que ocupa as 4 linhas da filial, rótulos e números (Gabriel, 18 e 21/12/2026; antes ficava só na linha 1). **#2, #3…** embaixo do número, menor, marca a mesma filial de novo com outra tributação, como na grade; o TOTAL conta a filial uma vez. |
 | **ICMS** (linha 1) | Situação do ICMS | A chave natural do produto na filial (`PCPRODFILIAL.CHAVENATURAL`), por exemplo ST. Da 9815. |
 | **%CKT** (linha 2) | Percentual CKT | `PCPRODFILIAL.PERC_CKT`, o mesmo percentual que a 9815 mostra. Da 9815. |
 | **Cla** (grupo "Últ. compra") | Classe do produto | A classe do produto na filial; se a filial não tiver, a classe geral do produto (`NVL(PCPRODFILIAL.CLASSE, PCPRODUT.CLASSE)`). Da 9815. |

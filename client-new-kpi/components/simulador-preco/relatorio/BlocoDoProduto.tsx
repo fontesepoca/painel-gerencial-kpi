@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   coberturaEmMeses,
   sinalDaCobertura,
@@ -33,11 +34,11 @@ export function ColunasDoRelatorio() {
 }
 
 /**
- * O cabeçalho das colunas, uma vez por folha: os grupos da 9815 na ordem dela, o "Simulado" depois
- * de PV/MC (D7) e a faixa da Reforma no fim. Cada grupo tem duas linhas de rótulos, como cada filial
- * tem duas linhas de números.
+ * O cabeçalho das colunas, em cada produto: os grupos da 9815 na ordem dela, o "Simulado" depois de
+ * PV/MC (D7) e a faixa da Reforma no fim. Os rótulos de cada coluna vão em cada filial, logo acima
+ * dos números ({@link RotulosDasColunas}).
  */
-function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: string }) {
+function CabecalhoDasColunas({ cenario }: { cenario: string }) {
   return (
     <thead>
       <tr className="rpc-grupos">
@@ -54,8 +55,31 @@ function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: str
         <th colSpan={2} className="rpc-e-negociacao">Verba</th>
         <th colSpan={5} className="rpc-e-reforma">Reforma · {cenario}</th>
       </tr>
-      <tr className="rpc-rotulos">
-        <th />
+    </thead>
+  );
+}
+
+/**
+ * RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): cada filial tem 4 linhas — os rótulos da linha 1 (cor
+ * apagada, no CSS), os números da linha 1, os rótulos da linha 2 e os números da linha 2. O olho lê o
+ * rótulo logo acima do número. A Fil (`children`) e, sem Reforma, o motivo ocupam as 4 linhas e
+ * nascem aqui, na 1ª. Os rótulos são `<th>`: a Tabela gabarito (sp78) os lê deste lugar.
+ */
+function RotulosDasColunas({
+  linha,
+  meses,
+  motivo,
+  children,
+}: {
+  linha: 1 | 2;
+  meses: string[];
+  motivo: string | null;
+  children?: ReactNode;
+}) {
+  if (linha === 1) {
+    return (
+      <tr className="rpc-rotulos rpc-r1">
+        {children}
         <th>ICMS</th>
         <th>Cla</th>
         <th>Ult.Pr</th>
@@ -75,41 +99,54 @@ function CabecalhoDasColunas({ meses, cenario }: { meses: string[]; cenario: str
         <th>Preço</th>
         <th>%</th>
         <th>R$</th>
-        <th className="rpc-reforma">CBS %</th>
-        <th className="rpc-reforma">IBS %</th>
-        <th className="rpc-reforma">NET</th>
-        <th className="rpc-reforma">GROSS</th>
-        <th className="rpc-reforma">Dif %</th>
+        {motivo !== null ? (
+          <td colSpan={5} rowSpan={4} className="rpc-reforma rpc-motivo">
+            — {motivo}
+          </td>
+        ) : (
+          <>
+            <th className="rpc-reforma">CBS %</th>
+            <th className="rpc-reforma">IBS %</th>
+            <th className="rpc-reforma">NET</th>
+            <th className="rpc-reforma">GROSS</th>
+            <th className="rpc-reforma">Dif %</th>
+          </>
+        )}
       </tr>
-      <tr className="rpc-rotulos rpc-rotulos-fim">
-        <th />
-        <th>%CKT</th>
-        <th />
-        <th />
-        <th>Data</th>
-        <th>C.Méd.F</th>
-        <th>P.Pend</th>
-        <th>Tr:</th>
-        <th>G. Mês</th>
-        <th />
-        <th>Cobe.R</th>
-        <th>Avar</th>
-        <th>Venc</th>
-        <th>MC</th>
-        <th>Fin</th>
-        <th>%ST</th>
-        <th />
-        <th>Bonif</th>
-        <th />
-        <th />
-        <th />
-        <th className="rpc-reforma">CBS R$</th>
-        <th className="rpc-reforma">IBS R$</th>
-        <th className="rpc-reforma">dep.</th>
-        <th className="rpc-reforma">dep.</th>
-        <th className="rpc-reforma">Dif R$</th>
-      </tr>
-    </thead>
+    );
+  }
+  return (
+    <tr className="rpc-rotulos rpc-r2">
+      <th>%CKT</th>
+      <th />
+      <th />
+      <th>Data</th>
+      <th>C.Méd.F</th>
+      <th>P.Pend</th>
+      <th>Tr:</th>
+      <th>G. Mês</th>
+      <th />
+      <th>Cobe.R</th>
+      <th>Avar</th>
+      <th>Venc</th>
+      <th>MC</th>
+      <th>Fin</th>
+      <th>%ST</th>
+      <th />
+      <th>Bonif</th>
+      <th />
+      <th />
+      <th />
+      {motivo !== null ? null : (
+        <>
+          <th className="rpc-reforma">CBS R$</th>
+          <th className="rpc-reforma">IBS R$</th>
+          <th className="rpc-reforma">dep.</th>
+          <th className="rpc-reforma">dep.</th>
+          <th className="rpc-reforma">Dif R$</th>
+        </>
+      )}
+    </tr>
   );
 }
 
@@ -147,23 +184,28 @@ function CelulaDoRitmo({ texto, meses }: { texto: string; meses: number | null }
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${formatarPercentualLivre(v)}%`);
 const v4 = (v: number | null | undefined) => (v === null || v === undefined ? "" : formatarValor4(v));
 
-/** As duas linhas de uma filial. */
-/** As duas linhas da filial. A cor é por LINHA, não por filial (Gabriel, 18/12/2026): ver o CSS. */
-function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
+/**
+ * As 4 linhas da filial: rótulos e números da linha 1, rótulos e números da linha 2 (Gabriel,
+ * 21/12/2026). A cor é por LINHA, não por filial (Gabriel, 18/12/2026): ver o CSS.
+ */
+function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) {
   const p = l.produto;
   const x = l.extra;
   const r = l.reforma;
   const cobertura = coberturaEmMeses(p.estoqueDisponivel, l.giroMes);
   const noRitmo = coberturaNoRitmo(p.estoqueDisponivel, l.ritmo);
+  const motivo = "motivo" in r ? r.motivo : null;
   return (
     <>
-      <tr className="rpc-l1">
-        {/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): uma célula para as duas linhas da filial, número maior
+      <RotulosDasColunas linha={1} meses={meses} motivo={motivo}>
+        {/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): uma célula para as 4 linhas da filial, número maior
             e em negrito no meio; o "#2" (a mesma filial com outra tributação) embaixo, menor. */}
-        <td rowSpan={2} className="rpc-fil">
+        <td rowSpan={4} className="rpc-fil">
           {(p.codFilial ?? "").trim()}
           {p.ocorrencia > 1 ? <small>#{l.produto.ocorrencia}</small> : null}
         </td>
+      </RotulosDasColunas>
+      <tr className="rpc-l1">
         <td>{x?.icms ?? ""}</td>
         <td>{x?.classe ?? ""}</td>
         <td className="rpc-num">{num(p.vlUltPCompra, 2)}</td>
@@ -184,11 +226,7 @@ function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
         <td className={cn("rpc-num", DIGITADO)}>{v4(l.compra.preco)}</td>
         <td className={cn("rpc-num", DIGITADO)}>{num(l.verba.pct, 2)}</td>
         <td className={cn("rpc-num", DIGITADO)}>{v4(l.verba.valor)}</td>
-        {"motivo" in r ? (
-          <td colSpan={5} rowSpan={2} className="rpc-reforma rpc-motivo">
-            — {r.motivo}
-          </td>
-        ) : (
+        {"motivo" in r ? null : (
           <>
             <td className="rpc-num rpc-reforma">{pct(r.cbsPct)}</td>
             <td className="rpc-num rpc-reforma">{pct(r.ibsPct)}</td>
@@ -200,6 +238,7 @@ function LinhasDaFilial({ l }: { l: LinhaDoRelatorio }) {
           </>
         )}
       </tr>
+      <RotulosDasColunas linha={2} meses={meses} motivo={motivo} />
       <tr className="rpc-l2">
         <td className="rpc-num">{num(x?.percCkt, 2)}</td>
         <td />
@@ -267,10 +306,10 @@ export function BlocoDoProduto({
       </div>
       <table className="rpc-colunas">
         <ColunasDoRelatorio />
-        <CabecalhoDasColunas meses={meses} cenario={cenario} />
+        <CabecalhoDasColunas cenario={cenario} />
         <tbody>
           {produto.linhas.map((l, i) => (
-            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} />
+            <LinhasDaFilial key={`${l.produto.codFilial}-${l.produto.ocorrencia}-${i}`} l={l} meses={meses} />
           ))}
           <LinhasDoTotal t={t} rotulo="TOTAL" />
         </tbody>
@@ -287,7 +326,9 @@ export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string
   return (
     <>
           <tr className="rpc-total rpc-l1">
-            <td colSpan={6}>{rotulo}</td>
+            {/* Uma célula só para o rótulo, nas duas linhas e nas 6 colunas antes do Atual / P.Pend,
+                centralizado (Gabriel, 21/12/2026). */}
+            <td colSpan={6} rowSpan={2} className="rpc-total-rotulo">{rotulo}</td>
             <td className="rpc-num">{qtd(t.qtVendMes)}</td>
             <td className="rpc-num">{qtd(t.qtVendMes1)}</td>
             <td className="rpc-num">{qtd(t.qtVendMes2)}</td>
@@ -295,12 +336,18 @@ export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string
             <td className="rpc-num">{qtd(t.qtReserv)}</td>
             <td className="rpc-num">{qtd(t.qtDisp)}</td>
             <CelulaDaCobertura meses={t.cobertura} />
-            <td colSpan={4} />
+            {/* AS ANOTAÇÕES (Gabriel, 21/12/2026): o que o TOTAL não preenche vira duas caixas para
+                escrever à mão, nas duas linhas do total — PV · MC até Tributação e Preço da Compra
+                até o fim da Reforma. A Qde / Bonif da Compra fica no meio, com a soma. */}
+            <td colSpan={4} rowSpan={2} className="rpc-anotacoes">
+              <small>Anotações:</small>
+            </td>
             <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraQde || null)}</td>
-            <td colSpan={8} />
+            <td colSpan={8} rowSpan={2} className="rpc-anotacoes">
+              <small>Anotações:</small>
+            </td>
           </tr>
           <tr className="rpc-total rpc-l2">
-            <td colSpan={6} />
             <td className="rpc-num">{qtd(t.pendente)}</td>
             <td className="rpc-num">{qtd(t.transito)}</td>
             <td className="rpc-num">{qtd(t.giroMes)}</td>
@@ -308,9 +355,7 @@ export function LinhasDoTotal({ t, rotulo }: { t: TotalDoProduto; rotulo: string
             <CelulaDoRitmo texto={t.coberturaRitmo === null ? "—" : textoDaCobertura(t.coberturaRitmo)} meses={t.coberturaRitmo} />
             <td className="rpc-num">{qtd(t.qtAvaria)}</td>
             <td className="rpc-num">{qtd(t.qtVencido)}</td>
-            <td colSpan={4} />
             <td className={cn("rpc-num", DIGITADO)}>{qtd(t.compraBonif || null)}</td>
-            <td colSpan={8} />
           </tr>
     </>
   );

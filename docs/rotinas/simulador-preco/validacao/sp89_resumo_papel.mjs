@@ -89,7 +89,7 @@ if (rs) {
 // ── B. As folhas ──
 const rel = await importar("@/lib/relatorioPreCompra.ts");
 if (rel && rs) {
-  const { montarFolhas, estimarFolhas, ALTURA_UTIL_DA_FOLHA_MM } = rel;
+  const { montarFolhas, ALTURA_UTIL_DA_FOLHA_MM } = rel;
   ok(typeof rel.ALTURA_DA_LINHA_DO_RESUMO_MM === "number", "as alturas do resumo existem (Task 4)");
 
   const fornecedor = (codFornec) => ({ codFornec, fornecedor: "F" + codFornec, contato: null, telRep: null, telFab: null, prazoPagamento: null });
@@ -142,9 +142,6 @@ if (rel && rs) {
   ok(primeiraDo2 > 0 && dois[primeiraDo2].produtos[0]?.codFornec === 2, "o fornecedor seguinte começa numa folha nova, pelos produtos");
   ok(dois.slice(0, primeiraDo2).some((f) => f.pedacosDoResumo.some((p) => p.bloco === "impostos")), "o resumo do primeiro termina antes do segundo");
 
-  // A estimativa do quadro antes de imprimir.
-  ok(estimarFolhas(132, 4, 1) > estimarFolhas(132, 4), "a estimativa conta as folhas do resumo");
-  ok(estimarFolhas(132, 4, 2) > estimarFolhas(132, 4, 1), "cada fornecedor soma as folhas do seu resumo");
 }
 
 // ── C. O desenho ──

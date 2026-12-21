@@ -30,7 +30,8 @@ const grade = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx
 // das duas linhas tem de ser = rótulos lidos + células vazias + os meses dinâmicos. O que o leitor não
 // entender quebra o teste, em vez de passar calado.
 function rotulosDoPapel(fonte) {
-  const cab = (fonte.match(/function CabecalhoDasColunas[\s\S]*?<\/thead>/) ?? [""])[0];
+  // Desde 21/12/2026 os rótulos vão em cada filial (RotulosDasColunas), não mais no cabeçalho.
+  const cab = (fonte.match(/function RotulosDasColunas[\s\S]*?\n\}\n/) ?? [""])[0];
   const linhas = cab.split(/<tr className="rpc-rotulos/).slice(1).map((l) => l.split("</tr>")[0]);
   const rotulos = [];
   let vazias = 0;
@@ -49,9 +50,11 @@ function rotulosDoPapel(fonte) {
   return { rotulos, fecha: rotulos.length + vazias + dinamicas === total, total };
 }
 {
-  const falso = `function CabecalhoDasColunas() { return (<thead><tr className="rpc-rotulos"><th />
+  const falso = `function RotulosDasColunas() { return (<tr className="rpc-rotulos"><th />
     <th title="x">Furo</th><th className={cn("a")}>Emb</th><th className="rpc-reforma" title="y">ICBS</th>
-    <th key={m}>{m}</th></tr></thead>`;
+    <th key={m}>{m}</th></tr>);
+}
+`;
   const r = rotulosDoPapel(falso);
   eq(r.rotulos, ["Furo", "Emb", "ICBS"], "o leitor acha rótulo com title= e com className={cn(...)}");
   ok(r.fecha, "o leitor fecha a conta dos <th> no exemplo");
