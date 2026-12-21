@@ -1,5 +1,6 @@
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.Autenticacao;
+using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
 
 namespace Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 
@@ -85,3 +86,77 @@ public sealed record PacoteDaApuracao(string Tipo, object? Dados = null)
 
 /// <summary>Uma linha da busca da lupa: o código (como texto, para os códigos com zero à esquerda não mudarem) e o nome.</summary>
 public sealed record ItemDeBusca(string Codigo, string Nome);
+
+/// <summary>Um dos 15 tipos de venda do combo da 9815 (<c>TV 1</c> a <c>TV 15</c>, como no print R00c).</summary>
+public sealed record TipoDeVendaDto(int Codigo, string Rotulo);
+
+/// <summary>
+/// Uma dimensão do catálogo como a tela a lê: o que agrupa e filtra, sem as expressões de SQL (essas ficam na API).
+/// <c>Filtro</c> é <c>nenhum</c>, <c>codigos</c> ou <c>decimal</c> (%ICMS).
+/// </summary>
+public sealed record DimensaoDto(string Chave, int Codigo, string Rotulo, int Posicao, string? Pai, bool TemLupa, string Filtro);
+
+/// <summary>
+/// O que a sessão pode ver e usar (ESPECIFICACAO §3.4), já traduzido dos controles do PCCONTROI.
+/// </summary>
+/// <param name="VeCusto">acesso 15: as colunas de custo e a opção FCont.</param>
+/// <param name="VeDespesas">acesso 17: o %Desp e o %LB−%DE.</param>
+/// <param name="VeEstoque">acesso 20: o bloco de estoque.</param>
+/// <param name="VeCkt">acesso 48: a opção CKT.</param>
+/// <param name="FiltrosTravados">dimensão → códigos (separados por vírgula) que a API impõe e a tela mostra preenchidos e
+/// travados: <c>rca</c> sem o acesso 22, <c>comprador</c> sem o 21, <c>fornecedor</c> sem o 10 (PCLIB 3) e <c>ga</c> sem o
+/// PCLIB 7 total.</param>
+public sealed record AcessosDaTelaDto(
+    bool VeCusto, bool VeDespesas, bool VeEstoque, bool VeCkt,
+    IReadOnlyDictionary<string, string> FiltrosTravados);
+
+/// <summary>
+/// Os valores com que a 9815 abre a tela (R00), nos mesmos formatos do <see cref="ApuracaoRentabilidadeDto"/>. Tipo de cliente
+/// <c>&lt; TODOS &gt;</c> é <c>["F","J"]</c> (CPF, CNPJ).
+/// </summary>
+public sealed record PadroesDaTelaDto(
+    string TipoAnalise, string ClienteEspecial, bool DeduzirDevolucao,
+    IReadOnlyList<string> TiposCliente, IReadOnlyList<int> TiposVenda, int LimiteGrafico);
+
+/// <summary>A resposta do <c>GET /opcoes</c> (ESPECIFICACAO §4).</summary>
+/// <param name="Filiais">as da sessão, com a empresa e a unidade da janela de filiais da 9815 para a tela agrupar.</param>
+public sealed record OpcoesRentabilidadeDto(
+    IReadOnlyList<FilialDto> Filiais,
+    IReadOnlyList<TipoDeVendaDto> TiposVenda,
+    IReadOnlyList<DimensaoDto> Dimensoes,
+    AcessosDaTelaDto Acessos,
+    PadroesDaTelaDto Padroes)
+{
+    /// <summary>
+    /// Monta as opções sem tocar no banco (as filiais e os acessos já vêm lidos). Filial da sessão que o cadastro não devolveu entra
+    /// só com o código, para a pessoa não perder uma filial liberada por um cadastro incompleto.
+    /// </summary>
+    public static OpcoesRentabilidadeDto Montar(
+        AcessosDaRentabilidade acessos, IReadOnlyList<string> filiaisDaSessao, IReadOnlyList<FilialDto> cadastro)
+    {
+        var liberadas = filiaisDaSessao.Select(FiliaisDaSessao.Normalizar).ToHashSet();
+        var filiais = cadastro.Where(f => liberadas.Contains(FiliaisDaSessao.Normalizar(f.CodFilial))).ToList();
+        var conhecidas = filiais.Select(f => FiliaisDaSessao.Normalizar(f.CodFilial)).ToHashSet();
+        foreach (var codigo in filiaisDaSessao.Select(FiliaisDaSessao.Normalizar).Distinct())
+            if (!conhecidas.Contains(codigo))
+                filiais.Add(new FilialDto(codigo, codigo, "", "", "", "", null));
+
+        var travados = new Dictionary<string, string>();
+        if (!acessos.TodosCompradores) travados["comprador"] = acessos.Matricula.ToString();
+        if (!acessos.TodosFornecedores) travados["fornecedor"] = string.Join(",", acessos.FornecedoresLiberados);
+        if (!acessos.TodosRcas) travados["rca"] = acessos.CodUsur.ToString();
+        // O GA só é imposto com o RCA livre e ao menos um supervisor liberado (MontadorRentabilidade.ComOsFiltrosDosAcessos).
+        else if (!acessos.TodosSupervisores && acessos.SupervisoresLiberados.Count > 0)
+            travados["ga"] = string.Join(",", acessos.SupervisoresLiberados);
+
+        return new OpcoesRentabilidadeDto(
+            filiais,
+            [.. Enumerable.Range(1, 15).Select(n => new TipoDeVendaDto(n, $"TV {n}"))],
+            [.. CatalogoDeDimensoes.Todas.Select(d => new DimensaoDto(
+                d.Chave, d.Codigo, d.Rotulo, d.Posicao, d.Pai,
+                RentabilidadeService.DimensoesComBusca.Contains(d.Chave),
+                d.Filtro.ToString().ToLowerInvariant()))],
+            new AcessosDaTelaDto(acessos.VeCusto, acessos.VeDespesas, acessos.VeEstoque, acessos.VeCkt, travados),
+            new PadroesDaTelaDto("faturamento", "nao", true, ["F", "J"], [1, 3, 5, 6, 8], 10));
+    }
+}

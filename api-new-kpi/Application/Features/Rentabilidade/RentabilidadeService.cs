@@ -208,7 +208,8 @@ public sealed class RentabilidadeService
                 [.. colunas.Select(ColunaDto.De)],
                 linhas,
                 rodape,
-                acessos.VeDespesas ? percentual ?? 0m : null,
+                // Com as 3 casas que o SQL recebeu ("0.000"): a tela mostra o número que entrou no %LB−%DE, não a divisão inteira.
+                acessos.VeDespesas ? Math.Round(percentual ?? 0m, 3, MidpointRounding.AwayFromZero) : null,
                 consulta.EstoqueApuradoEm,
                 FiltroAplicado(pedido, dto.FornecedorExclusivo),
                 baseDaSessao));

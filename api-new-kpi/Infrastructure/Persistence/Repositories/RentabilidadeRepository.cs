@@ -85,7 +85,9 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
             sql, commandTimeout: FolegoDaApuracao, cancellationToken: cancellationToken));
         // A 9815 (UBase.pas:15284-15297) usa a primeira linha; sem linha, "0" — que o serviço decide, pelo null.
         if (!await leitor.ReadAsync(cancellationToken) || await leitor.IsDBNullAsync(0, cancellationToken)) return null;
-        return Convert.ToDecimal(leitor.GetValue(0), CultureInfo.InvariantCulture);
+        // GetDecimal, como a apuração: o SQL do %Desp é uma divisão sem ROUND, e o NUMBER passa das 28 casas do decimal; com o
+        // ArredondarNumeroLongo da conexão o ODP.NET arredonda em vez de lançar.
+        return leitor.GetDecimal(0);
     }
 
     public async Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)

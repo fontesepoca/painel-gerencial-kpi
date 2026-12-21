@@ -200,6 +200,16 @@ Console.WriteLine("F — %Desp: só com o acesso 17");
     Afirmar(repo2.Chamadas.IndexOf("percentual") < repo2.Chamadas.IndexOf("apurar"), "o %Desp roda antes da apuração, como na 9815");
     Afirmar(Resultado(p2)?.PercentualDespesas == 33.516m && repo2.SqlDaApuracao?.Contains("PERC_LB - 33.516") == true, "o valor vai ao resultado e ao LB_DE");
 
+    // O valor do pacote é o que o SQL recebeu: 3 casas, meio para cima ("0.000"). O Oracle devolve a divisão sem ROUND.
+    var (s2b, repo2b, _) = Montar(new RepositorioFalso { Percentual = 33.51649999m });
+    var (p2b, _) = await Coletar(s2b.ApurarAsync(Pedido(), sessao));
+    Afirmar(Resultado(p2b)?.PercentualDespesas == 33.516m && repo2b.SqlDaApuracao?.Contains("PERC_LB - 33.516)") == true,
+        "33,51649999 sai 33,516 no pacote e no SQL");
+    var (s2c, repo2c, _) = Montar(new RepositorioFalso { Percentual = 33.5165m });
+    var (p2c, _) = await Coletar(s2c.ApurarAsync(Pedido(), sessao));
+    Afirmar(Resultado(p2c)?.PercentualDespesas == 33.517m && repo2c.SqlDaApuracao?.Contains("PERC_LB - 33.517)") == true,
+        "33,5165 sai 33,517 (meio para cima) no pacote e no SQL");
+
     var (s3, repo3, _) = Montar(new RepositorioFalso { Percentual = null });
     var (p3, _) = await Coletar(s3.ApurarAsync(Pedido(), sessao));
     Afirmar(repo3.SqlDaApuracao?.Contains("(PERC_LB - 0)") == true && Resultado(p3)?.PercentualDespesas == 0m,
