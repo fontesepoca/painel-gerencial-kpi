@@ -117,7 +117,25 @@ public sealed class RegrasDaBase
     /// </summary>
     public Dictionary<string, List<string>> PosOperacionaisAntesDoSubTotal { get; set; } = [];
 
-    /// <summary>As dimensões que <see cref="PosOperacionaisAntesDoSubTotal"/> aceita como chave.</summary>
+    /// <summary>
+    /// Linhas que ficam <b>sempre logo abaixo de outra</b>, por dimensão: a chave da linha e a
+    /// chave da linha de cima. Só muda a ordem, e só dentro do mesmo bloco — <b>nenhum valor
+    /// muda</b>. Sem a linha de cima no bloco, a de baixo fica onde já estava.
+    ///
+    /// <para>Época: em C. Custo Principal, a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c>
+    /// (<c>9701</c>) abaixo da <c>COMPRAS - RAT</c> (<c>1101</c>), a pedido do Gabriel em
+    /// 22/12/2026. As outras dimensões não têm a <c>COMPRAS - RAT</c>. Minas Rural: nenhuma.
+    /// Ver <c>docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md §26</c>.</para>
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> LinhasLogoAbaixoDe { get; set; } = [];
+
+    /// <summary>Os pares de <see cref="LinhasLogoAbaixoDe"/> de uma dimensão; vazio se não houver.</summary>
+    public IReadOnlyDictionary<string, string> LinhasLogoAbaixoDa(string? analise) =>
+        LinhasLogoAbaixoDe
+            .FirstOrDefault(p => string.Equals(p.Key, analise, StringComparison.OrdinalIgnoreCase))
+            .Value ?? [];
+
+    /// <summary>As dimensões que as regras por dimensão aceitam como chave.</summary>
     private static readonly HashSet<string> Dimensoes =
         new(StringComparer.OrdinalIgnoreCase) { "ccusto-principal", "conta-gerencial", "grupo-contas", "centro-custo" };
 
@@ -193,6 +211,28 @@ public sealed class RegrasDaBase
                         $"\"{chave}\". Use a chave da linha naquela dimensão, só dígitos.");
                 }
             }
+        }
+
+        foreach (var (dimensao, pares) in LinhasLogoAbaixoDe)
+        {
+            if (!Dimensoes.Contains(dimensao))
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:LinhasLogoAbaixoDe tem a dimensão " +
+                    $"\"{dimensao}\". Use uma destas: {string.Join(", ", Dimensoes)}.");
+            }
+
+            foreach (var (linha, deCima) in pares)
+            {
+                if (!SoDigitos(linha) || !SoDigitos(deCima) || linha == deCima)
+                {
+                    throw new InvalidOperationException(
+                        $"Bases:{baseId}:Regras:LinhasLogoAbaixoDe:{dimensao} tem " +
+                        $"\"{linha}\": \"{deCima}\". Use duas chaves de linha diferentes, só dígitos.");
+                }
+            }
+
+            static bool SoDigitos(string? s) => !string.IsNullOrEmpty(s) && s.All(char.IsAsciiDigit);
         }
 
         foreach (var conta in ContasSubidasParaOperacional)

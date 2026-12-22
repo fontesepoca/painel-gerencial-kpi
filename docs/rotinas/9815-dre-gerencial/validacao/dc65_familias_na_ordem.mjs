@@ -18,6 +18,10 @@
  *   quem não conferisse conta por conta — o mesmo tipo de erro que o `ADMINISTRATIVO` quase
  *   causou na regra do `- RAT` (administ**RAT**ivo).
  *
+ * A LINHA PRESA A OUTRA FICA DE FORA DAS FAMÍLIAS (22/12/2026)
+ *   A INDENIZACAO DE MERC. VENC. E AVARIA fica sempre logo abaixo da COMPRAS - RAT, no meio das
+ *   de rateio (divergência 26). As conferências de família a ignoram, e a 5 confere a posição.
+ *
  * USO
  *   node docs/rotinas/9815-dre-gerencial/validacao/dc65_familias_na_ordem.mjs
  */
@@ -59,14 +63,15 @@ const blocos = [];
 let atual = [];
 for (const l of j.dados.linhas) {
   if (l.calculada) { if (atual.length) blocos.push(atual); atual = []; continue; }
-  atual.push({ rotulo: norm(l.descricao), chave: String(l.detalhe?.chave ?? ''), valor: l.total?.valor ?? 0 });
+  atual.push({ rotulo: norm(l.descricao), chave: String(l.detalhe?.chave ?? ''), valor: l.total?.valor ?? 0, preso: Boolean(l.logoAbaixoDe) });
 }
 if (atual.length) blocos.push(atual);
 
 afirmar(blocos.length > 0, 'a apuração devolveu blocos de conta', `${blocos.length} blocos`);
 
 // ── 1. Dentro de cada bloco, a família nunca regride ────────────────────────
-for (const [i, bloco] of blocos.entries()) {
+for (const [i, inteiro] of blocos.entries()) {
+  const bloco = inteiro.filter((l) => !l.preso);
   const fams = bloco.map((l) => familia(l.rotulo));
   const ordenado = fams.every((v, k) => k === 0 || fams[k - 1] <= v);
   const fora = ordenado ? null : bloco[fams.findIndex((v, k) => k > 0 && fams[k - 1] > v)];
@@ -77,7 +82,7 @@ for (const [i, bloco] of blocos.entries()) {
 // ── 2. As de TRANSPORTE T vêm logo depois das de rateio ─────────────────────
 // O pedido foi "logo após", e não "em algum lugar acima do resto": entre a última `- RAT` e a
 // primeira `TRANSPORTE T` não pode haver conta de outra família.
-const blocoComAsDuas = blocos.find((b) => b.some((l) => ehRateio(l.rotulo)) && b.some((l) => ehTransporteT(l.rotulo)));
+const blocoComAsDuas = blocos.map((b) => b.filter((l) => !l.preso)).find((b) => b.some((l) => ehRateio(l.rotulo)) && b.some((l) => ehTransporteT(l.rotulo)));
 if (blocoComAsDuas) {
   const ultimaRat = blocoComAsDuas.map((l) => ehRateio(l.rotulo)).lastIndexOf(true);
   const primeiraT = blocoComAsDuas.findIndex((l) => ehTransporteT(l.rotulo));
@@ -112,6 +117,14 @@ afirmar(vinteOito.length > 0 && vinteOito.every((l) => ehTransporteT(l.rotulo)),
 const totalLinhas = blocos.reduce((s, b) => s + b.length, 0);
 afirmar(totalLinhas === j.dados.linhas.filter((l) => !l.calculada).length,
   'toda linha de conta continua dentro de algum bloco', `${totalLinhas} linhas`);
+
+// ── 5. A indenização logo abaixo da COMPRAS - RAT ───────────────────────────
+const doBloco = blocos.find((b) => b.some((l) => l.rotulo.startsWith('INDENIZACAO DE MERC')));
+const iInd = doBloco?.findIndex((l) => l.rotulo.startsWith('INDENIZACAO DE MERC')) ?? -1;
+const temCompras = doBloco?.some((l) => l.rotulo === 'COMPRAS - RAT') ?? false;
+afirmar(iInd >= 0 && (!temCompras || doBloco[iInd - 1]?.rotulo === 'COMPRAS - RAT'),
+  temCompras ? 'a indenização vem logo abaixo da COMPRAS - RAT' : 'sem COMPRAS - RAT no bloco: a indenização fica onde estava',
+  iInd > 0 ? `acima dela: ${doBloco[iInd - 1].rotulo}` : '');
 
 console.log(falhas === 0
   ? '\n✓ dc65 passou — rateio, transporte T e o resto, nessa ordem, em todo bloco\n'

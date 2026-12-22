@@ -227,6 +227,12 @@ export interface LinhaDre {
    * mostra. Espelha `LinhaDreDto.Composicao`.
    */
   composicao: Parcela[];
+  /**
+   * A `chaveOrdem` da linha logo acima, quando a base prende uma à outra; `null` nas demais.
+   * A linha presa não se arrasta. Espelha `LinhaDreDto.LogoAbaixoDe`; opcional porque uma API
+   * mais velha que este front não a manda.
+   */
+  logoAbaixoDe?: string | null;
 }
 
 export type TipoDetalhe =
