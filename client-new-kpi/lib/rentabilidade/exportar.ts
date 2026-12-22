@@ -1,7 +1,14 @@
 import { baixar, gerarPlanilha as escreverXlsx, type Celula, type Estilo, type Planilha } from "@/lib/excel";
 import { formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { ordenar, resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
-import { cadeiaDeAgrupamento, etiquetasDeFiltro, rotuloDoTipo, textoDoFiltro } from "@/lib/rentabilidade/painel";
+import {
+  cadeiaDeAgrupamento,
+  etiquetasDeFiltro,
+  opcoesDiferentes,
+  rotuloDoTipo,
+  textoDoFiltro,
+} from "@/lib/rentabilidade/painel";
+import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
 import { dataBr, periodo } from "@/lib/rentabilidade/resumo";
 import type {
   CelulaRentabilidade,
@@ -20,11 +27,8 @@ import type {
 
 /** O que a planilha precisa da tela, além do resultado. */
 export interface ContextoDaExportacao {
-  /** Os rótulos das dimensões e quais filtros são travados. */
-  opcoes: {
-    dimensoes: OpcoesRentabilidade["dimensoes"];
-    acessos: Pick<OpcoesRentabilidade["acessos"], "filtrosTravados">;
-  };
+  /** Os rótulos das dimensões, os filtros travados e o padrão das Opções (`/opcoes`). */
+  opcoes: Pick<OpcoesRentabilidade, "dimensoes" | "filiais" | "acessos" | "padroes">;
   /** A ordem escolhida na grade; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
 }
@@ -67,13 +71,9 @@ function cabecalho(
       .filter((chave) => filtro.filtros[chave] !== undefined)
       .map((chave) => [chave, filtro.filtros[chave]!]),
   );
-  const filtros = etiquetasDeFiltro(opcoes.dimensoes, filtro, {
-    veCusto: false,
-    veDespesas: false,
-    veEstoque: false,
-    veCkt: false,
-    filtrosTravados: travados,
-  });
+  const filtros = etiquetasDeFiltro(opcoes.dimensoes, filtro, { ...opcoes.acessos, filtrosTravados: travados });
+  // A mesma regra do balão do campo Opções, sobre o pedido aplicado.
+  const alteradas = opcoesDiferentes(filtro, pedidoPadrao(opcoes));
   const agrupamentos = cadeiaDeAgrupamento(opcoes.dimensoes, filtro.agrupamentos, filtro.fornecedorExclusivo);
 
   const efetiva = resolverOrdem(ordem, resultado.colunas);
@@ -91,6 +91,7 @@ function cabecalho(
     `Tipo de análise: ${rotuloDoTipo(filtro.tipoAnalise)}`,
     `Agrupado por: ${agrupamentos.map((a) => a.rotulo).join(" › ")}`,
     `Filtros: ${filtros.length === 0 ? "nenhum" : filtros.map(textoDoFiltro).join(" · ")}`,
+    `Opções: ${alteradas.length === 0 ? "no padrão" : alteradas.join(" · ")}`,
     ...(resultado.percentualDespesas === null
       ? []
       : [`%Despesas: ${formatar(resultado.percentualDespesas, { chave: "", rotulo: "", tipo: "percentual", casas: 3 })}`]),

@@ -351,29 +351,60 @@ function mesmoFiltroDeTodos(a: readonly string[], b: readonly string[], todos: r
   return ehTodos(a) && ehTodos(b) ? true : mesmoConjunto(a, b);
 }
 
+const CLIENTE_ESPECIAL: Readonly<Record<string, string>> = { nao: "Não", sim: "Sim", apenas: "Apenas" };
+const SITUACAO: Readonly<Record<string, string>> = { faturado: "Faturado", "nao-faturado": "Não faturado" };
+const TIPO_DE_CLIENTE: Readonly<Record<string, string>> = { F: "CPF", J: "CNPJ" };
+
 /**
- * Quantas opções do modal "Opções" diferem do padrão do `/opcoes` — o balão azul do campo
- * Opções (`ContagemDeAlteracoes`). Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
- * por quê. Cada campo conta uma vez; listas são comparadas como conjuntos (a ordem do clique não é
- * mudança). O tipo de análise não entra (o campo o mostra), nem o que está nos outros campos do
- * cabeçalho (filial, período, agrupamentos e filtros).
+ * As opções do modal "Opções" que diferem do padrão do `/opcoes`, cada uma como
+ * "rótulo do modal: valor escolhido". É a regra única do balão azul do campo Opções
+ * (`opcoesAlteradas`) e da linha "Opções:" da planilha, para as duas nunca discordarem: sem elas,
+ * uma opção mexida mudaria os números sem nada dizendo por quê. Listas são comparadas como
+ * conjuntos (a ordem do clique não é mudança). O tipo de análise não entra (o campo o mostra, e a
+ * planilha tem a linha dele), nem o que está nos outros campos do cabeçalho (filial, período,
+ * agrupamentos e filtros).
  *
  * **Compara o significado, não a lista** (decisão do controlador, 22/12/2026): nos tipos de
  * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não conta.
  * Nos tipos de venda não: `[]` são os 15, e o padrão da 9815 é 1, 3, 5, 6, 8.
  */
-export function opcoesAlteradas(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): number {
-  const diferentes = [
-    !mesmoFiltroDeTodos(pedido.situacaoVenda, padrao.situacaoVenda, SITUACOES_DA_VENDA),
-    pedido.clienteEspecial !== padrao.clienteEspecial,
-    pedido.fCont !== padrao.fCont,
-    pedido.deduzirDevolucao !== padrao.deduzirDevolucao,
-    pedido.ckt !== padrao.ckt,
-    !mesmoFiltroDeTodos(pedido.tiposCliente, padrao.tiposCliente, TIPOS_DE_CLIENTE),
-    !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
-    pedido.limiteGrafico !== padrao.limiteGrafico,
+export function opcoesDiferentes(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): string[] {
+  const simNao = (v: boolean) => (v ? "Sim" : "Não");
+  const marcados = (lista: readonly string[], rotulos: Readonly<Record<string, string>>) =>
+    lista.length === 0 ? "todos" : Object.keys(rotulos).filter((c) => lista.includes(c)).map((c) => rotulos[c]).join(", ");
+
+  const opcoes: [difere: boolean, rotulo: string, valor: () => string][] = [
+    [
+      !mesmoFiltroDeTodos(pedido.situacaoVenda, padrao.situacaoVenda, SITUACOES_DA_VENDA),
+      "Situação da venda",
+      () => marcados(pedido.situacaoVenda, SITUACAO),
+    ],
+    [
+      pedido.clienteEspecial !== padrao.clienteEspecial,
+      "Cliente especial",
+      () => CLIENTE_ESPECIAL[pedido.clienteEspecial] ?? pedido.clienteEspecial,
+    ],
+    [pedido.fCont !== padrao.fCont, "FCont", () => simNao(pedido.fCont)],
+    [pedido.deduzirDevolucao !== padrao.deduzirDevolucao, "Deduzir devolução", () => simNao(pedido.deduzirDevolucao)],
+    [pedido.ckt !== padrao.ckt, "CKT", () => simNao(pedido.ckt)],
+    [
+      !mesmoFiltroDeTodos(pedido.tiposCliente, padrao.tiposCliente, TIPOS_DE_CLIENTE),
+      "Tipo cliente",
+      () => marcados(pedido.tiposCliente, TIPO_DE_CLIENTE),
+    ],
+    [
+      !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
+      "Tipos de venda",
+      () => (pedido.tiposVenda.length === 0 ? "todos" : [...pedido.tiposVenda].sort((a, b) => a - b).join(", ")),
+    ],
+    [pedido.limiteGrafico !== padrao.limiteGrafico, "Colunas no gráfico", () => String(pedido.limiteGrafico)],
   ];
-  return diferentes.filter(Boolean).length;
+  return opcoes.filter(([difere]) => difere).map(([, rotulo, valor]) => `${rotulo}: ${valor()}`);
+}
+
+/** Quantas opções diferem do padrão — o balão azul do campo Opções (`ContagemDeAlteracoes`). */
+export function opcoesAlteradas(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): number {
+  return opcoesDiferentes(pedido, padrao).length;
 }
 
 /** Sem maiúsculas e sem acento: "Praça" → "praca". */

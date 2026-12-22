@@ -12,7 +12,9 @@ import type { ApuracaoRentabilidade, OpcoesRentabilidade } from "@/types/rentabi
  * - **Filtros:** os travados pelos acessos, já preenchidos (a API os impõe de qualquer jeito).
  * - FCont, CKT, fornecedor exclusivo e situação da venda: desligados.
  */
-export function pedidoPadrao(opcoes: OpcoesRentabilidade): ApuracaoRentabilidade {
+export function pedidoPadrao(
+  opcoes: Pick<OpcoesRentabilidade, "padroes" | "acessos" | "filiais">,
+): ApuracaoRentabilidade {
   const { padroes, acessos, filiais } = opcoes;
   return {
     filiais: filiais.length === 1 ? filiais.map((f) => f.codFilial) : [],

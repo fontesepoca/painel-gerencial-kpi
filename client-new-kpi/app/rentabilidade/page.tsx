@@ -332,10 +332,24 @@ function AreaDoResultado({
 }
 
 /**
+ * Resolve depois de o navegador pintar o que está pendente. O temporizador cobre a aba em segundo
+ * plano, onde o `requestAnimationFrame` não roda.
+ */
+function proximaPintura(): Promise<void> {
+  return new Promise((resolver) => {
+    requestAnimationFrame(() => setTimeout(resolver, 0));
+    setTimeout(resolver, 100);
+  });
+}
+
+/**
  * O Exportar da barra, no desenho do da DRE, mas direto: aqui só há o Excel (a grade virtual não
  * se imprime), e um menu de um item só seria um clique a mais. Exporta o que está na tela — o
  * resultado exibido, na ordem da grade —, por isso fica desabilitado enquanto apura (a grade é a
  * anterior) e sem linhas. A falha ao gerar fica escrita ao lado, como na DRE.
+ *
+ * `aria-disabled`, e não `disabled`, como no Limpar: ele se desabilita logo após o clique, e um
+ * botão `disabled` jogaria o foco para o `<body>`. Assim o foco fica, e o `title` diz o porquê.
  */
 function BotaoExportar({
   resultado,
@@ -347,19 +361,27 @@ function BotaoExportar({
   apurando: boolean;
 }) {
   const [gerando, setGerando] = useState(false);
+  /** A mesma marca, lida na hora: dois cliques antes do redesenho ainda veriam `gerando` falso. */
+  const emCurso = useRef(false);
   /** A falha, presa ao resultado em que aconteceu: com outro resultado ela não vale mais. */
   const [falha, setFalha] = useState<{ de: ResultadoRentabilidade; mensagem: string } | null>(null);
   const semLinhas = resultado.linhas.length === 0;
   const desabilitado = apurando || gerando || semLinhas;
 
   const exportar = async () => {
+    if (emCurso.current) return;
+    emCurso.current = true;
     setGerando(true);
     setFalha(null);
     try {
+      // O "Gerando…" tem de ser pintado antes: ordenar e montar a planilha ocupam a linha
+      // principal, e da segunda vez em diante não há `import()` no meio para ceder a vez.
+      await proximaPintura();
       await exportarRentabilidade(resultado, contexto);
     } catch (e) {
       setFalha({ de: resultado, mensagem: e instanceof Error ? e.message : "erro desconhecido" });
     } finally {
+      emCurso.current = false;
       setGerando(false);
     }
   };
@@ -368,8 +390,8 @@ function BotaoExportar({
     <div className="flex shrink-0 flex-col items-end gap-1">
       <button
         type="button"
-        onClick={() => void exportar()}
-        disabled={desabilitado}
+        onClick={desabilitado ? undefined : () => void exportar()}
+        aria-disabled={desabilitado}
         aria-busy={gerando}
         title={
           apurando

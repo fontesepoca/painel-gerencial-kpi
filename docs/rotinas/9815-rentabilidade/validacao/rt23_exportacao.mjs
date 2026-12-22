@@ -74,7 +74,9 @@ const contexto = {
   opcoes: {
     dimensoes: [dimensao("comprador", "Comprador", 1), dimensao("fornecedor", "Fornecedor", 2), dimensao("rca", "RCA", 3)],
     // O "ga" travado não foi no pedido aplicado (RCA preenchido): não pode aparecer.
-    acessos: { filtrosTravados: { comprador: "99", ga: "3" } },
+    acessos: { veCusto: true, veDespesas: true, veEstoque: true, veCkt: true, filtrosTravados: { comprador: "99", ga: "3" } },
+    filiais: [{ codFilial: "7" }],
+    padroes: { tipoAnalise: "faturamento", clienteEspecial: "nao", deduzirDevolucao: true, tiposCliente: ["F", "J"], tiposVenda: [1], limiteGrafico: 10 },
   },
   ordem: null,
 };
@@ -115,6 +117,7 @@ eq(
     "Tipo de análise: Faturamento",
     "Agrupado por: RCA",
     "Filtros: Comprador 12 (travado) · Fornecedor 5,8",
+    "Opções: no padrão",
     "%Despesas: 33,516",
     "Estoque de: 30/11/2026",
     "Ordem: Receita Líq., do maior para o menor",
@@ -144,7 +147,31 @@ eq(folha.getCell(fim, 4).numFmt, "#,##0.00;(#,##0.00)", "rodapé com as casas");
 ok(!folha.getCell(titulos + 1, 4).font?.bold, "as linhas não são negrito");
 eq(folha.views[0].ySplit, titulos, "congela até os títulos");
 eq(folha.views[0].xSplit, 3, "congela Rank e agrupamentos");
-ok(folha.getColumn(3).width >= 6, "largura definida");
+// A largura é o maior entre o título e o texto mais comprido, com folga de 3 e piso de 10
+// (o ExcelJS não grava a largura 9).
+eq(
+  [1, 2, 3, 4, 5, 6].map((c) => folha.getColumn(c).width),
+  [7, 10, 10, 15, 10, 11],
+  "larguras",
+);
+
+// ── as Opções que mudam os números (a mesma regra do balão do campo Opções) ────────────────
+const opcoesDe = async (mudancas) =>
+  cabecalhoDe(await abrir(await gerarPlanilha({ ...resultado, filtroAplicado: { ...filtroAplicado, ...mudancas } }, todas, emitido, contexto))).find(
+    (l) => l.startsWith("Opções:"),
+  );
+eq(await opcoesDe({}), "Opções: no padrão", "padrão");
+// A API devolve [] quando CPF e CNPJ valem os dois: é o mesmo filtro, não é mudança.
+eq(await opcoesDe({ tiposCliente: [] }), "Opções: no padrão", "nenhum tipo de cliente = os dois");
+eq(await opcoesDe({ clienteEspecial: "apenas" }), "Opções: Cliente especial: Apenas", "cliente especial");
+eq(await opcoesDe({ tiposVenda: [5, 1, 8] }), "Opções: Tipos de venda: 1, 5, 8", "tipos de venda trocados");
+eq(await opcoesDe({ tiposVenda: [] }), "Opções: Tipos de venda: todos", "todos os tipos de venda");
+eq(await opcoesDe({ tiposCliente: ["J"] }), "Opções: Tipo cliente: CNPJ", "só CNPJ");
+eq(
+  await opcoesDe({ tipoAnalise: "venda", situacaoVenda: ["nao-faturado"], fCont: true, deduzirDevolucao: false, ckt: true, limiteGrafico: 30 }),
+  "Opções: Situação da venda: Não faturado · FCont: Sim · Deduzir devolução: Não · CKT: Sim · Colunas no gráfico: 30",
+  "as demais",
+);
 
 // ── a ordem da tela e as colunas visíveis ─────────────────────────────────────────────────
 const porNome = await abrir(
