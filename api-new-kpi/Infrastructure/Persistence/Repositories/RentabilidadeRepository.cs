@@ -80,23 +80,23 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     public async Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken cancellationToken)
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-        ArredondarNumeroLongo(conexao);
         using var leitor = await ((DbConnection)conexao).ExecuteReaderAsync(new CommandDefinition(
             sql, commandTimeout: FolegoDaApuracao, cancellationToken: cancellationToken));
+        ArredondarNumeroLongo(leitor);
         // A 9815 (UBase.pas:15284-15297) usa a primeira linha; sem linha, "0" — que o serviço decide, pelo null.
         if (!await leitor.ReadAsync(cancellationToken) || await leitor.IsDBNullAsync(0, cancellationToken)) return null;
         // GetDecimal, como a apuração: o SQL do %Desp é uma divisão sem ROUND, e o NUMBER passa das 28 casas do decimal; com o
-        // ArredondarNumeroLongo da conexão o ODP.NET arredonda em vez de lançar.
+        // ArredondarNumeroLongo do leitor (ligado após o ExecuteReader; na conexão aberta o ODP.NET lança ORA-50090) o ODP.NET arredonda em vez de lançar.
         return leitor.GetDecimal(0);
     }
 
     public async Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-        ArredondarNumeroLongo(conexao);
         // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
         using var leitor = await ((DbConnection)conexao).ExecuteReaderAsync(new CommandDefinition(
             sql, commandTimeout: FolegoDaApuracao, cancellationToken: cancellationToken));
+        ArredondarNumeroLongo(leitor);
         return await LerLinhasAsync(leitor, colunas, cancellationToken);
     }
 
@@ -190,12 +190,12 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
 
     /// <summary>
     /// O NUMBER do Oracle guarda até 38 dígitos; o <see cref="decimal"/>, 28 ou 29. As colunas sem <c>ROUND</c> da 9815 — o preço
-    /// médio é uma divisão — passam disso, e o ODP.NET lançaria <see cref="InvalidCastException"/> ao ler a linha. Com esta marca
-    /// ele arredonda para o que cabe no <see cref="decimal"/>: a 28ª casa não aparece em tela nenhuma, e o Delphi lia o mesmo
+    /// médio é uma divisão — passam disso, e o ODP.NET lançaria <see cref="InvalidCastException"/> ao ler a linha. Com esta marca, ligada no
+    /// leitor (na conexão aberta o ODP.NET lança ORA-50090), ele arredonda para o que cabe no <see cref="decimal"/>: a 28ª casa não aparece em tela nenhuma, e o Delphi lia o mesmo
     /// valor como <c>Double</c>, com 15 dígitos.
     /// </summary>
-    private static void ArredondarNumeroLongo(IDbConnection conexao)
+    private static void ArredondarNumeroLongo(DbDataReader leitor)
     {
-        if (conexao is OracleConnection oracle) oracle.SuppressGetDecimalInvalidCastException = true;
+        if (leitor is OracleDataReader oracle) oracle.SuppressGetDecimalInvalidCastException = true;
     }
 }
