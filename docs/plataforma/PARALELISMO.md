@@ -194,6 +194,31 @@ mesmas listas. A dc34 (o `LUCRO LIQUIDO` igual nas três análises) e a dc35 con
 **Como voltar à fila**, se o banco reclamar: em `DreGerencialService.ApurarAsync`, `await` em cada
 `Task` logo depois de criá-la, na ordem estrutura → despesas → faturamento.
 
+## Na Rentabilidade (rotina 9815, sub-aba 2.3)
+
+Duas chaves próprias, **as duas desligadas por padrão**:
+
+```json
+"Rentabilidade": {
+  "PercentualEmParalelo": false,
+  "MesesParaParalelizar": 0
+}
+```
+
+- **`MesesParaParalelizar`** — com N ≥ 1, o `SELECT` do ramo de faturamento leva o hint quando o período toca N
+  meses-calendário ou mais; `0` desliga. O grau continua sendo o de `Oracle:GrauDeParalelismo`, e `0` ou `1` lá desliga
+  aqui também (assim como o `Oracle:MesesParaParalelizar`, se um dia passar do período apurado). O limiar é próprio porque,
+  num mês com o banco quente, o hint atrasa a consulta. O valor a homologar é `2`.
+- **`PercentualEmParalelo`** — o %Desp roda ao mesmo tempo que a consulta principal (duas conexões por apuração), e o
+  %LB−%DE, que entrava no SQL como literal, passa a ser calculado na API (`LbMenosDespesas`). Se uma das consultas falha, a
+  outra é cancelada. Sem o acesso 17 não há %Desp, e nada muda.
+
+As medições estão em [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Onde vai o tempo".
+
+**Para reverter:** `false` e `0` no appsettings e reinicie a API; o SQL e a ordem das consultas voltam a ser os de antes. O
+`docker-compose.yml` ainda não repassa essas chaves ao container. Para arrancar o `OpcoesDeParalelismo` (abaixo), tire antes o
+uso dele no `RentabilidadeService`.
+
 ## O que NÃO funcionou, e por quê
 
 Fica registrado para ninguém tentar de novo.

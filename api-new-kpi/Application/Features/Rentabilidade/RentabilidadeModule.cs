@@ -17,6 +17,9 @@ public sealed class RentabilidadeModule : IModuleInstaller
         // O relógio do "hoje" de Brasília (pcest ou pchistest) e do aguarde. TryAdd: se outro módulo já o registrou, é o mesmo.
         services.TryAddSingleton(TimeProvider.System);
 
+        // Lida uma vez no boot, como a seção Oracle: mudar exige reiniciar.
+        services.AddSingleton(configuration.GetSection(OpcoesDaRentabilidade.Secao).Get<OpcoesDaRentabilidade>() ?? new OpcoesDaRentabilidade());
+
         services.AddScoped<IRentabilidadeRepository, RentabilidadeRepository>();
         services.AddScoped<RentabilidadeService>();
     }

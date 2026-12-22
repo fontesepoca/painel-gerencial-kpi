@@ -11,6 +11,14 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// ou o último dia do mês da data final (<c>pchistest</c>); <c>null</c> sem o bloco de estoque.</param>
 public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, bool TemEstoque, DateOnly? EstoqueApuradoEm = null);
 
+/// <summary>O que muda na montagem sem mudar número (<see cref="OpcoesDaRentabilidade"/>).</summary>
+/// <param name="PercentualNoSql">o %Desp que entra no LB_DE como literal; <c>null</c> sem o acesso 17 ou com
+/// <paramref name="LbDeNaApi"/>.</param>
+/// <param name="LbDeNaApi">o LB_DE sai do SQL (só com o acesso 17) e o chamador o calcula com o <see cref="LbMenosDespesas"/>; a
+/// coluna continua nas <see cref="ConsultaMontada.Colunas"/>.</param>
+/// <param name="Hint">o texto do hint do SELECT de faturamento, ou vazio.</param>
+public sealed record OpcoesDaMontagem(decimal? PercentualNoSql, bool LbDeNaApi, string Hint);
+
 /// <summary>
 /// Pedido → o SQL FIEL da apuração: o mesmo texto que a 9815 manda ao Oracle (UBase.pas:15855-16503
 /// e os <c>MontaSQLFATGER_*</c>), provado contra o monitor pelos golden tests (<c>rt05</c> em
@@ -38,7 +46,12 @@ public static class MontadorRentabilidade
     /// (<c>pchistest</c>). Vem de fora para o montador continuar puro.</param>
     /// <param name="percentualDespesas">o %Desp do período (tarefa 10); <c>null</c> sem o acesso 17,
     /// e então o LB_DE sai <c>0</c>, como na 9815.</param>
-    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, decimal? percentualDespesas, DateOnly hoje)
+    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, decimal? percentualDespesas, DateOnly hoje) =>
+        Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentualDespesas, LbDeNaApi: false, Hint: ""));
+
+    /// <summary>A mesma montagem, com as <see cref="OpcoesDaMontagem"/>. O <c>hoje</c> vem antes delas para um %Desp <c>null</c> na outra
+    /// sobrecarga não ficar ambíguo.</summary>
+    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, DateOnly hoje, OpcoesDaMontagem opcoes)
     {
         var permitido = acessos.Permitir(pedido);
         if (permitido.Falha)
@@ -56,6 +69,7 @@ public static class MontadorRentabilidade
         var agrupar = pedido.Agrupamentos.SelectMany(d => d.Colunas).ToList();
         var colunas = string.Join(", ", agrupar);
         var literais = Literais.De(pedido, acessos);
+        var lbDeNaApi = opcoes.LbDeNaApi && acessos.VeDespesas;
 
         var partes = new List<string?>
         {
@@ -63,12 +77,14 @@ public static class MontadorRentabilidade
             Blocos.AgrupamentoDoSelectExterno(colunas),
             Blocos.MetricasDoSelectExterno,
             temEstoque ? Blocos.EstoqueDoSelectExterno : null,
-            Blocos.MetricasFinaisDoSelectExterno,
+            // Sem o LB_DE depois dela, a lista do SELECT não pode terminar em vírgula.
+            lbDeNaApi ? Blocos.MetricasFinaisDoSelectExterno.TrimEnd().TrimEnd(',') : Blocos.MetricasFinaisDoSelectExterno,
             // Com o acesso 17: PERC_LB - %Desp; a consulta do %Desp sem linha vira o literal '0' (sPercDesp := '0', UBase.pas:15293-15294).
             // Sem o acesso 17: "0 as LB_DE" (UBase.pas:15874-15877).
-            acessos.VeDespesas
-                ? Blocos.LbMenosDespesas(percentualDespesas is { } desp ? Percentual(desp) : "0")
-                : Blocos.LbMenosDespesasSemPercentual,
+            lbDeNaApi ? null
+                : acessos.VeDespesas
+                    ? Blocos.LbMenosDespesas(opcoes.PercentualNoSql is { } desp ? Percentual(desp) : "0")
+                    : Blocos.LbMenosDespesasSemPercentual,
 
             Blocos.SelectMedio,
             Blocos.AgrupamentoDoSelectMedio(string.Join(", ", agrupar.Select(c => "A." + c))),
@@ -81,7 +97,7 @@ public static class MontadorRentabilidade
             Blocos.SomasDoAgregador,
             temEstoque ? Blocos.EstoqueDoAgregador : null,
             Blocos.AberturaDosRamos,
-            string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais, acessos)),
+            string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais, acessos, opcoes.Hint)),
             // O estoque é o último ramo; o RamoDeEstoque já traz o seu "union all" (R19, linhas 213-262).
             temEstoque ? RamoDeEstoque(pedido, literais, acessos, hoje) : null,
             Blocos.FechamentoDosRamos,
@@ -112,12 +128,12 @@ public static class MontadorRentabilidade
     /// Os ramos do UNION ALL, na ordem da 9815 (UBase.pas:16192-16206): a devolução, quando se deduz a devolução, e depois
     /// o faturamento (FATURAMENTO e RESULTADO) ou a venda (VENDA). O SÓ DEVOLUÇÃO não chama nenhum dos dois.
     /// </summary>
-    private static IEnumerable<string> Ramos(PedidoRentabilidade pedido, Literais literais, AcessosDaRentabilidade acessos)
+    private static IEnumerable<string> Ramos(PedidoRentabilidade pedido, Literais literais, AcessosDaRentabilidade acessos, string hint)
     {
         if (pedido.DeduzirDevolucao) yield return RamoDeDevolucao(pedido, literais, acessos);
         switch (pedido.Tipo)
         {
-            case TipoAnalise.Faturamento or TipoAnalise.Resultado: yield return RamoDeFaturamento(pedido, literais, acessos); break;
+            case TipoAnalise.Faturamento or TipoAnalise.Resultado: yield return RamoDeFaturamento(pedido, literais, acessos, hint); break;
             case TipoAnalise.Venda: yield return RamoDeVenda(pedido, literais, acessos); break;
         }
     }
@@ -154,12 +170,12 @@ public static class MontadorRentabilidade
     }
 
     /// <summary>O ramo de faturamento (MontaSQLFATGER_FATURAMENTO, UBase.pas:13415).</summary>
-    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a)
+    private static string RamoDeFaturamento(PedidoRentabilidade p, Literais l, AcessosDaRentabilidade a, string hint)
     {
         var resultado = p.Tipo == TipoAnalise.Resultado;
         List<string?> partes =
         [
-            Blocos.ProjecaoFaturamento(resultado, p.FCont, p.Ckt),
+            Blocos.ProjecaoFaturamento(resultado, p.FCont, p.Ckt, hint),
             // O Tempo Real acrescenta uma coluna por dimensão marcada (R40).
             .. p.Agrupamentos.Select(d => Blocos.ColunaDoTempoRealNoFaturamento(d.Chave)),
             Blocos.FromWhereFaturamento,

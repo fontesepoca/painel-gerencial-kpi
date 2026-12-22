@@ -301,7 +301,7 @@ public static class BlocosDaRentabilidade
     /// R06), o FCont troca o VLCUSTOFIN pelo custo contábil (UBase.pas:13971-13972; R08) e o CKT, o VLVENDA e o VLTABELA
     /// (UBase.pas:13986-13997; R09 — o mesmo cálculo, só sem os parênteses de fora).
     /// </summary>
-    public static string ProjecaoFaturamento(bool resultado, bool fCont, bool ckt)
+    public static string ProjecaoFaturamento(bool resultado, bool fCont, bool ckt, string hint)
     {
         var texto = ProjecaoFaturamentoDoR01;
         if (resultado) texto = Trocar(texto, "SELECT NFS.CODFILIAL,", "SELECT RCA.CODFILIAL,");
@@ -318,6 +318,8 @@ public static class BlocosDaRentabilidade
                 "( DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) ) as VLTABELA,",
                 "DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) as VLTABELA,");
         }
+        // O hint vai no SELECT deste ramo, o que domina o tempo (docs/plataforma/PARALELISMO.md).
+        if (hint.Length > 0) texto = Trocar(texto, "(  SELECT ", $"(  SELECT {hint} ");
         return texto;
     }
 
