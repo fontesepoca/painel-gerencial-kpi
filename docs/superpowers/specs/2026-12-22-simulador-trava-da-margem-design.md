@@ -81,8 +81,8 @@ nenhum, não há com o que comparar.
 ## Conferência
 
 - `sp93_permissao_margem_reduzida.sql` (Gabriel roda): quantos têm a permissão e como está a margem na tabela.
-- `dc86` compara o SQL do login com um commit fixo: fica vermelho até o commit desta mudança, e o `COMMIT_BASE`
-  dele é apontado para esse commit no seguinte, como o próprio teste manda.
+- `dc86` compara o SQL do login com um commit fixo: o `COMMIT_BASE` dele passou a ser o desta mudança (`5456881`), no
+  commit seguinte, como o próprio teste manda.
 - Testes antes do código: a regra (abaixo, igual, acima, vazia, zero, negativa, produto novo, com e sem
   permissão), a permissão no login e no token, e a recusa na gravação.
 - Na tela, nos dois temas e nas duas leituras, com e sem a permissão.
