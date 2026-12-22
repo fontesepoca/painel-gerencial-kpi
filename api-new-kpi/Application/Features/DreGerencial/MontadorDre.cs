@@ -244,7 +244,8 @@ public static class MontadorDre
         long duracaoMs,
         IReadOnlyCollection<long>? contasSubidasParaOperacional = null,
         IReadOnlyCollection<string>? centrosDepoisDoOperacional = null,
-        IReadOnlyCollection<string>? posOperacionaisAntesDoSubTotal = null)
+        IReadOnlyCollection<string>? posOperacionaisAntesDoSubTotal = null,
+        IReadOnlyDictionary<string, string>? linhasLogoAbaixoDe = null)
     {
         var avisos = new List<string>();
 
@@ -367,24 +368,27 @@ public static class MontadorDre
 
         // A ordem destes elos importa. `RemoverTotalDespesas` e `DescerAsInformativas`
         // mexem em quais linhas existem e onde; `AgruparFamilias` só reordena o que sobrou,
-        // e por isso vem por último — ordenar antes de mover seria ordenar uma lista que
-        // ainda vai mudar.
-        var linhas = AgruparFamilias(
-            DescerAsInformativas(
-                RemoverTotalDespesas(
-                    PromoverCreditos(
-                        MarcarInformativas(
-                            SubirDoPosOperacional(
-                                SubirParaOperacional(
-                                    DescerParaPosOperacional(
-                                        estrutura
-                                            .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
-                                            .ToList(),
-                                        descidas),
-                                    subidas),
-                                subidasDoPos),
-                            filtro.Analise),
-                        filtro.Analise))));
+        // e por isso vem depois — ordenar antes de mover seria ordenar uma lista que ainda vai
+        // mudar. `PorLogoAbaixo` é a última: a linha de cima só está no lugar definitivo
+        // depois das famílias.
+        var linhas = PorLogoAbaixo(
+            AgruparFamilias(
+                DescerAsInformativas(
+                    RemoverTotalDespesas(
+                        PromoverCreditos(
+                            MarcarInformativas(
+                                SubirDoPosOperacional(
+                                    SubirParaOperacional(
+                                        DescerParaPosOperacional(
+                                            estrutura
+                                                .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
+                                                .ToList(),
+                                            descidas),
+                                        subidas),
+                                    subidasDoPos),
+                                filtro.Analise),
+                            filtro.Analise)))),
+            linhasLogoAbaixoDe);
 
         // Cada coluna é montada por inteiro, de forma independente — inclusive os
         // totalizadores, que dependem só das linhas daquela coluna.
@@ -536,7 +540,8 @@ public static class MontadorDre
                 Composicao: ResolverComposicao(l, linhas, chavesOrdem),
                 ComAberto: !l.Calculada && qtdAberto.GetValueOrDefault(
                     (l.Estrutura.CodGruConta, l.Estrutura.AntesRo,
-                     l.Estrutura.AntesLl, l.Estrutura.AntesLf)) > 0);
+                     l.Estrutura.AntesLl, l.Estrutura.AntesLf)) > 0,
+                LogoAbaixoDe: l.LogoAbaixoDe);
         }).ToList();
 
         return new ApuracaoDto(
@@ -947,6 +952,59 @@ public static class MontadorDre
             {
                 bloco.Add(linha);
             }
+        }
+
+        DespejarBloco();
+        return resultado;
+    }
+
+    /// <summary>
+    /// Põe cada linha de <c>RegrasDaBase.LinhasLogoAbaixoDe</c> logo abaixo da linha a que ela
+    /// está presa.
+    ///
+    /// <para>Pedido do Gabriel em 22/12/2026: a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c> fica
+    /// sempre abaixo da <c>COMPRAS - RAT</c>. É a divergência §26.</para>
+    ///
+    /// <para><b>Só dentro do mesmo bloco</b> — o trecho entre duas calculadas, como em
+    /// <see cref="AgruparFamilias"/> —, e por isso nenhum valor muda. A <c>COMPRAS - RAT</c>
+    /// existe nos dois blocos: a pós-operacional não serve de âncora para a linha operacional.
+    /// Sem a linha de cima no bloco, a de baixo fica onde estava.</para>
+    /// </summary>
+    private static List<LinhaEmMontagem> PorLogoAbaixo(
+        List<LinhaEmMontagem> linhas, IReadOnlyDictionary<string, string>? logoAbaixoDe)
+    {
+        if (logoAbaixoDe is not { Count: > 0 }) return linhas;
+
+        var resultado = new List<LinhaEmMontagem>(linhas.Count);
+        var bloco = new List<LinhaEmMontagem>();
+
+        void DespejarBloco()
+        {
+            foreach (var (chave, chaveDeCima) in logoAbaixoDe)
+            {
+                var de = bloco.FindIndex(l => l.Estrutura.CodGruConta == chave);
+                var deCima = bloco.Find(l => l.Estrutura.CodGruConta == chaveDeCima);
+                if (de < 0 || deCima is null) continue;
+
+                var linha = bloco[de] with { LogoAbaixoDe = Identidade(deCima.Estrutura) };
+                bloco.RemoveAt(de);
+                bloco.Insert(bloco.IndexOf(deCima) + 1, linha);
+            }
+
+            resultado.AddRange(bloco);
+            bloco.Clear();
+        }
+
+        foreach (var linha in linhas)
+        {
+            if (!linha.Calculada)
+            {
+                bloco.Add(linha);
+                continue;
+            }
+
+            DespejarBloco();
+            resultado.Add(linha);
         }
 
         DespejarBloco();
@@ -1650,5 +1708,10 @@ public static class MontadorDre
         /// subiu. Guardar o valor antigo, em vez de deduzir da lista de contas, mantém a
         /// regra certa no dia em que uma delas passar a ser operacional no cadastro.
         /// </summary>
-        string? BlocoDeDetalheOriginal = null);
+        string? BlocoDeDetalheOriginal = null,
+        /// <summary>
+        /// A identidade da linha logo acima, para quem está preso a ela, ou nulo. Ver
+        /// <see cref="PorLogoAbaixo"/>.
+        /// </summary>
+        string? LogoAbaixoDe = null);
 }

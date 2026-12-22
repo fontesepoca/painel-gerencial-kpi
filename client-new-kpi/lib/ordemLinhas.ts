@@ -19,6 +19,8 @@ export interface LinhaOrdenavel {
   chaveOrdem: string;
   descricao: string;
   calculada: boolean;
+  /** A linha de cima, quando esta fica sempre logo abaixo dela. Ver `fixarLogoAbaixo`. */
+  logoAbaixoDe?: string | null;
 }
 
 /**
@@ -99,6 +101,44 @@ export function mover<T>(lista: readonly T[], de: number, para: number): T[] {
 }
 
 /**
+ * Devolve cada linha presa para logo abaixo da linha a que ela está presa.
+ *
+ * A INDENIZACAO DE MERC. VENC. E AVARIA fica **sempre** abaixo da COMPRAS - RAT (22/12/2026,
+ * pedido do Gabriel). A API já a manda ali, mas a ordem salva no navegador venceria: quem um
+ * dia arrastou qualquer linha guardou a posição antiga da indenização junto.
+ *
+ * **Nenhum total muda por causa disso.** A posição manda no cálculo (`recalculoDoDre.ts`),
+ * então a linha presa nunca sai do bloco em que a API a mandou: se a pessoa levou a linha de
+ * cima para outro bloco, a presa fica no começo do dela. Acompanhar tiraria o valor dela do
+ * Sub-Total sem o aviso falar nela.
+ */
+export function fixarLogoAbaixo<T extends LinhaOrdenavel>(
+  canonicas: readonly T[],
+  lista: readonly T[],
+): T[] {
+  const resultado = [...lista];
+
+  canonicas.forEach((presa, iCanonico) => {
+    if (!presa.logoAbaixoDe) return;
+    const de = resultado.findIndex((l) => l.chaveOrdem === presa.chaveOrdem);
+    if (de < 0 || !resultado.some((l) => l.chaveOrdem === presa.logoAbaixoDe)) return;
+
+    const [linha] = resultado.splice(de, 1) as [T];
+    const deCima = resultado.findIndex((l) => l.chaveOrdem === presa.logoAbaixoDe);
+
+    // A calculada que abre o bloco da linha presa. As calculadas não se movem, então ela
+    // identifica o bloco nas duas listas.
+    const abre = ancoras(canonicas, iCanonico).acima?.chaveOrdem ?? null;
+    const mesmoBloco = (ancoras(resultado, deCima).acima?.chaveOrdem ?? null) === abre;
+
+    const depoisDe = mesmoBloco ? deCima : resultado.findIndex((l) => l.chaveOrdem === abre);
+    resultado.splice(depoisDe + 1, 0, linha);
+  });
+
+  return resultado;
+}
+
+/**
  * Aplica uma ordem salva sobre as linhas que a API acabou de devolver.
  *
  * Os dois conjuntos quase nunca coincidem: linha sem movimento não vem, e um período
@@ -108,6 +148,8 @@ export function mover<T>(lista: readonly T[], de: number, para: number): T[] {
  * Chave salva que não veio é ignorada. Linha que veio e não estava salva é inserida
  * logo depois da vizinha canônica dela — assim ela aparece perto de onde o cadastro a
  * colocou, e não empilhada no fim da tabela.
+ *
+ * A linha presa a outra (`fixarLogoAbaixo`) é recolocada por último, por cima da ordem salva.
  */
 export function aplicarOrdem<T extends LinhaOrdenavel>(
   canonicas: readonly T[],
@@ -144,7 +186,7 @@ export function aplicarOrdem<T extends LinhaOrdenavel>(
     presentes.add(linha.chaveOrdem);
   });
 
-  return resultado;
+  return fixarLogoAbaixo(canonicas, resultado);
 }
 
 /**
