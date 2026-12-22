@@ -9,12 +9,12 @@ function partes(iso: string): [string, string, string] {
   return [d, m, a];
 }
 
-function dataBr(iso: string): string {
+export function dataBr(iso: string): string {
   return partes(iso).join("/");
 }
 
 /** "01/11 a 30/11/2026"; com anos diferentes, os dois inteiros; um dia só, a data. */
-function periodo(inicio: string, fim: string): string {
+export function periodo(inicio: string, fim: string): string {
   if (inicio.slice(0, 10) === fim.slice(0, 10)) return dataBr(fim);
   const [di, mi, ai] = partes(inicio);
   return ai === partes(fim)[2] ? `${di}/${mi} a ${dataBr(fim)}` : `${dataBr(inicio)} a ${dataBr(fim)}`;

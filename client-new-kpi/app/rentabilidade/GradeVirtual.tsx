@@ -29,7 +29,8 @@ import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade }
  * - **Cabeçalho e rodapé** fixos (`sticky`); o Rank e as colunas de agrupamento presas na rolagem
  *   lateral até a metade da largura (`colunasPresas`).
  * - **Ordem:** a da 9815 (RL decrescente) ao abrir; o clique no cabeçalho alterna a direção. O
- *   Rank é a posição na ordem atual.
+ *   Rank é a posição na ordem atual. A escolha mora em quem usa a grade (`ordem` / `aoMudarOrdem`),
+ *   porque a exportação sai na mesma ordem.
  */
 
 const CELULA = "px-[var(--celula-x)] py-[var(--celula-y)] whitespace-nowrap";
@@ -68,7 +69,16 @@ interface Presa {
  * `memo`: a página se redesenha a cada segundo da apuração (o relógio do aviso), e o resultado
  * na tela é o mesmo objeto — a grade não tem por que se desenhar de novo.
  */
-export const GradeVirtual = memo(function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade }) {
+export const GradeVirtual = memo(function GradeVirtual({
+  resultado,
+  ordem,
+  aoMudarOrdem,
+}: {
+  resultado: ResultadoRentabilidade;
+  /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
+  ordem: Ordem | null;
+  aoMudarOrdem: (ordem: Ordem) => void;
+}) {
   const { colunas, linhas, rodape } = resultado;
   const total = linhas.length;
 
@@ -76,8 +86,6 @@ export const GradeVirtual = memo(function GradeVirtual({ resultado }: { resultad
   const cabecalho = useRef<HTMLTableRowElement>(null);
   const corpo = useRef<HTMLTableSectionElement>(null);
 
-  /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
-  const [ordem, setOrdem] = useState<Ordem | null>(null);
   const efetiva = resolverOrdem(ordem, colunas);
   const indiceDaOrdem = efetiva?.indice ?? -1;
   const direcao: Direcao = efetiva?.direcao ?? "desc";
@@ -189,7 +197,7 @@ export const GradeVirtual = memo(function GradeVirtual({ resultado }: { resultad
 
   const aoOrdenar = (coluna: ColunaRentabilidade) => {
     const atual = efetiva ? { chave: colunas[efetiva.indice]?.chave ?? "", direcao: efetiva.direcao } : null;
-    setOrdem(proximaOrdem(atual, coluna));
+    aoMudarOrdem(proximaOrdem(atual, coluna));
     // A ordem nova se lê do começo: quem ordena por Lucro Bruto procura o maior.
     if (rolagem.current) rolagem.current.scrollTop = 0;
   };

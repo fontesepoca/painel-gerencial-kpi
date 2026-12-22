@@ -324,6 +324,12 @@ export function etiquetasDeFiltro(
   return etiquetas.sort((a, b) => a.posicao - b.posicao).map((e) => e.etiqueta);
 }
 
+/** O filtro em texto, como no `title` do "Agrupar e filtrar" e no cabeçalho da planilha. */
+export function textoDoFiltro(e: EtiquetaDeFiltro): string {
+  if (e.tipo === "sem-fornecedor") return `${e.rotulo}: nenhum liberado (travado)`;
+  return `${e.rotulo} ${e.valor}${e.tipo === "travado" ? " (travado)" : ""}`;
+}
+
 /** Duas listas com os mesmos itens, em qualquer ordem e sem contar repetição. */
 function mesmoConjunto<T>(a: readonly T[], b: readonly T[]): boolean {
   const sa = new Set(a);
@@ -518,12 +524,7 @@ export function resumoDoAgrupamento(
 
   const linhas = [cadeia === "" ? "Nenhuma dimensão marcada" : cadeia];
   if (filtros.length > 0) {
-    const lista = filtros.map((e) =>
-      e.tipo === "sem-fornecedor"
-        ? `${e.rotulo}: nenhum liberado (travado)`
-        : `${e.rotulo} ${e.valor}${e.tipo === "travado" ? " (travado)" : ""}`,
-    );
-    linhas.push(`Filtros: ${lista.join(" · ")}`);
+    linhas.push(`Filtros: ${filtros.map(textoDoFiltro).join(" · ")}`);
   }
 
   return {

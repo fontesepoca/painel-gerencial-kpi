@@ -10,10 +10,12 @@ import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
 import { complementoDaLegenda } from "@/lib/rentabilidade/formato";
+import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
+import type { Ordem } from "@/lib/rentabilidade/ordenacao";
 import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import { resumo } from "@/lib/rentabilidade/resumo";
-import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
  * A Rentabilidade (9815, aba 2-Vendas, sub-aba 2.3). ESPECIFICACAO §6.
@@ -28,8 +30,7 @@ import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rent
  *   apuração, sem toast — e a grade anterior continua utilizável.
  * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
  * - **O gráfico** (tarefa 22, `GraficoDeColunas`) num painel recolhível abaixo da grade.
- *
- * A exportação é da tarefa 23; o lugar dela é `AreaDoResultado`.
+ * - **A exportação** (tarefa 23, `lib/rentabilidade/exportar`): o que está na tela, na ordem da grade.
  */
 export default function RentabilidadePage() {
   const opcoes = useOpcoesRentabilidade();
@@ -197,6 +198,7 @@ export default function RentabilidadePage() {
       {exibido ? (
         <AreaDoResultado
           resultado={exibido}
+          opcoes={dados}
           apurando={apurando}
           legenda={legenda ?? ""}
           complemento={complemento}
@@ -257,7 +259,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  *
  * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`, e com o resultado as
  *   linhas e quanto a apuração levou), o aviso quando os filtros já não são os que o produziram
- *   e o que impede apurar; à direita o Exportar, desabilitado até a tarefa 23.
+ *   e o que impede apurar; à direita o Exportar (`BotaoExportar`).
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
@@ -269,6 +271,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  */
 function AreaDoResultado({
   resultado,
+  opcoes,
   apurando,
   legenda,
   complemento,
@@ -276,6 +279,7 @@ function AreaDoResultado({
   motivo,
 }: {
   resultado: ResultadoRentabilidade;
+  opcoes: OpcoesRentabilidade;
   apurando: boolean;
   legenda: string;
   /** "7.289 linhas · apurado em 1 min 39 s"; `null` enquanto apura. */
@@ -283,6 +287,9 @@ function AreaDoResultado({
   filtrosMudaram: boolean;
   motivo: React.ReactNode;
 }) {
+  /** A ordem escolhida na grade. Mora aqui porque a exportação sai na mesma ordem. */
+  const [ordem, setOrdem] = useState<Ordem | null>(null);
+
   return (
     <section
       aria-label="Resultado da apuração"
@@ -301,17 +308,11 @@ function AreaDoResultado({
           {motivo}
         </div>
 
-        {/* A exportação é da tarefa 23: até lá o botão fica à vista e desabilitado, com o
-            motivo no `title` — no lugar e no desenho do Exportar da DRE. */}
-        <button
-          type="button"
-          disabled
-          title="A exportação ainda não está disponível nesta versão."
-          className="flex shrink-0 cursor-not-allowed items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5 text-[length:var(--fs-apoio)] font-medium text-[var(--text-muted)]"
-        >
-          <IconeExportar />
-          Exportar
-        </button>
+        <BotaoExportar
+          resultado={resultado}
+          contexto={{ opcoes, ordem }}
+          apurando={apurando}
+        />
       </div>
 
       <div
@@ -321,10 +322,78 @@ function AreaDoResultado({
           apurando && "resultado-anterior",
         )}
       >
-        <GradeVirtual resultado={resultado} />
+        <GradeVirtual resultado={resultado} ordem={ordem} aoMudarOrdem={setOrdem} />
         <GraficoDeColunas resultado={resultado} />
       </div>
     </section>
+  );
+}
+
+/**
+ * O Exportar da barra, no desenho do da DRE, mas direto: aqui só há o Excel (a grade virtual não
+ * se imprime), e um menu de um item só seria um clique a mais. Exporta o que está na tela — o
+ * resultado exibido, na ordem da grade —, por isso fica desabilitado enquanto apura (a grade é a
+ * anterior) e sem linhas. A falha ao gerar fica escrita ao lado, como na DRE.
+ */
+function BotaoExportar({
+  resultado,
+  contexto,
+  apurando,
+}: {
+  resultado: ResultadoRentabilidade;
+  contexto: ContextoDaExportacao;
+  apurando: boolean;
+}) {
+  const [gerando, setGerando] = useState(false);
+  /** A falha, presa ao resultado em que aconteceu: com outro resultado ela não vale mais. */
+  const [falha, setFalha] = useState<{ de: ResultadoRentabilidade; mensagem: string } | null>(null);
+  const semLinhas = resultado.linhas.length === 0;
+  const desabilitado = apurando || gerando || semLinhas;
+
+  const exportar = async () => {
+    setGerando(true);
+    setFalha(null);
+    try {
+      await exportarRentabilidade(resultado, contexto);
+    } catch (e) {
+      setFalha({ de: resultado, mensagem: e instanceof Error ? e.message : "erro desconhecido" });
+    } finally {
+      setGerando(false);
+    }
+  };
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={() => void exportar()}
+        disabled={desabilitado}
+        aria-busy={gerando}
+        title={
+          apurando
+            ? "Espere a apuração terminar para exportar."
+            : semLinhas
+              ? "Não há linhas para exportar."
+              : "Baixar em Excel (.xlsx) o que está na tela, na ordem da grade"
+        }
+        className={cn(
+          "flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
+          "text-[length:var(--fs-apoio)] font-medium",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          desabilitado
+            ? "cursor-not-allowed text-[var(--text-muted)]"
+            : "cursor-pointer text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+        )}
+      >
+        <IconeExportar />
+        {gerando ? "Gerando…" : "Exportar"}
+      </button>
+      {falha?.de === resultado && (
+        <p role="alert" className="text-[length:var(--fs-apoio)] text-[var(--negative)]">
+          Não foi possível exportar: {falha.mensagem}
+        </p>
+      )}
+    </div>
   );
 }
 
