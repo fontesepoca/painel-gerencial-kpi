@@ -60,9 +60,10 @@ export interface FatoDoResumo {
 const FILIAIS_LISTADAS = 5;
 
 /**
- * Os trechos do `resumo` separados em rótulo e valor, para a barra do resultado: lida em pares
- * ("PERÍODO / 01/11 a 30/11/2026"), cada trecho quebra inteiro, em vez de uma frase longa cortada
- * no meio. Os agrupamentos vão como cadeia (`›`), como no campo "Agrupar e filtrar".
+ * Os trechos do `resumo` separados em rótulo e valor ("Período" / "01/11 a 30/11/2026"). Os
+ * agrupamentos vão como cadeia (`›`), como no campo "Agrupar e filtrar". Esteve na barra do
+ * resultado até 22/12/2026, quando o Gabriel pediu a barra sem o que foi pedido (está no cabeçalho);
+ * hoje é a base do `resumo`.
  */
 export function fatosDoResumo(
   filtro: ApuracaoRentabilidade,

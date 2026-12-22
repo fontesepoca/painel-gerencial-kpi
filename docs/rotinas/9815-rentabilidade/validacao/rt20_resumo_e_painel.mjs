@@ -164,6 +164,10 @@ eq(fatosDoResumo(r01, opcoes, 33.516, "2026-11-30").map((x) => x.texto).join(" �
   "o resumo é a junção dos textos dos fatos");
 eq(par(fatosDoResultado(12086, 69_000)), "Linhas=12.086 | Apurado em=1 min 9 s", "linhas e duração");
 eq(par(fatosDoResultado(0, null)), "Linhas=nenhuma", "sem duração conhecida, só as linhas");
+eq(par(fatosDoResultado(275, 64_000, 33.516, "2026-11-30T00:00:00")),
+  "%Despesas=33,516 | Estoque de=30/11/2026 | Linhas=275 | Apurado em=1 min 4 s",
+  "com %Desp e estoque, eles vêm antes das linhas");
+eq(par(fatosDoResultado(275, null, 0, null)), "%Despesas=0,000 | Linhas=275", "%Desp zero aparece");
 eq(resumo({ ...r01, tipoAnalise: "venda", agrupamentos: ["xyz"] }, opcoes, null, null),
   "Filial 7 · 01/11 a 30/11/2026 · Venda · por xyz",
   "agrupamento fora do catálogo: a chave, em vez de sumir");

@@ -138,12 +138,27 @@ export function complementoDaLegenda(linhas: number, duracaoMs: number | null): 
   return duracaoMs === null ? quantas : `${quantas} · apurado em ${formatarDuracao(duracaoMs)}`;
 }
 
+const TRES_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
 /**
- * O mesmo que `complementoDaLegenda`, em rótulo e valor, para a barra do resultado: o que a
- * apuração devolveu (quantas linhas, quanto levou), à direita, separado do que foi pedido.
+ * O que a apuração devolveu, em rótulo e valor, para a barra do resultado: o %Despesas e a data
+ * do estoque (quando vêm), quantas linhas e quanto levou. O que foi PEDIDO (filiais, período,
+ * tipo, agrupamentos) não vai à barra — pedido do Gabriel em 22/12/2026: está à vista no
+ * cabeçalho de filtros, e a grade abaixo já diz como foi agrupada.
  */
-export function fatosDoResultado(linhas: number, duracaoMs: number | null): { rotulo: string; valor: string }[] {
-  const fatos = [{ rotulo: "Linhas", valor: linhas === 0 ? "nenhuma" : INTEIRO.format(linhas) }];
+export function fatosDoResultado(
+  linhas: number,
+  duracaoMs: number | null,
+  percentualDespesas: number | null = null,
+  estoqueApuradoEm: string | null = null,
+): { rotulo: string; valor: string }[] {
+  const fatos: { rotulo: string; valor: string }[] = [];
+  if (percentualDespesas !== null) fatos.push({ rotulo: "%Despesas", valor: TRES_CASAS.format(percentualDespesas) });
+  if (estoqueApuradoEm) {
+    const [a = "", m = "", d = ""] = estoqueApuradoEm.slice(0, 10).split("-");
+    fatos.push({ rotulo: "Estoque de", valor: `${d}/${m}/${a}` });
+  }
+  fatos.push({ rotulo: "Linhas", valor: linhas === 0 ? "nenhuma" : INTEIRO.format(linhas) });
   if (duracaoMs !== null) fatos.push({ rotulo: "Apurado em", valor: formatarDuracao(duracaoMs) });
   return fatos;
 }

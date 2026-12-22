@@ -5,9 +5,10 @@ import { AppShell } from "@/components/layout/AppShell";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
-import { FiltrosRentabilidade } from "@/app/rentabilidade/FiltrosRentabilidade";
+import { FiltrosRentabilidade, OPCOES_CARREGANDO } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
+import { BotaoExpandir } from "@/components/ui/BotaoExpandir";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
@@ -15,7 +16,6 @@ import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabil
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
 import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
-import { fatosDoResumo, type FatoDoResumo } from "@/lib/rentabilidade/resumo";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -97,24 +97,35 @@ export default function RentabilidadePage() {
   }
   const envioDoExibido = exibido !== null && origem?.resultado === exibido ? origem.envio : null;
 
-  if (opcoes.isPending) {
+  // Sem o `/opcoes` (carregando ou com erro), o cabeçalho de filtros já aparece, fixo e travado,
+  // como o da DRE enquanto as filiais carregam: a tela não pula quando as opções chegam.
+  if (opcoes.isPending || opcoes.isError || !opcoes.data || !pedido) {
+    const carregando = opcoes.isPending;
     return (
       <Casca>
-        <p role="status" className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-          Carregando as opções da Rentabilidade…
-        </p>
-      </Casca>
-    );
-  }
-
-  if (opcoes.isError || !opcoes.data || !pedido) {
-    return (
-      <Casca>
-        <Aviso>
-          Não foi possível carregar as opções da Rentabilidade
-          {opcoes.error instanceof Error ? `: ${opcoes.error.message}` : "."} Verifique se a API está no ar e
-          recarregue a página.
-        </Aviso>
+        <CartaoDeFiltros>
+          <FiltrosRentabilidade
+            opcoes={OPCOES_CARREGANDO}
+            pedido={pedidoPadrao(OPCOES_CARREGANDO)}
+            onMudar={() => {}}
+            apurando={false}
+            motivo={carregando ? "Carregando as opções da Rentabilidade…" : "As opções da Rentabilidade não carregaram."}
+            idMotivo={undefined}
+            onApurar={() => {}}
+            onLimpar={() => {}}
+            refApurar={refApurar}
+            carregando
+          />
+        </CartaoDeFiltros>
+        {carregando ? (
+          <Inicial motivo={null} />
+        ) : (
+          <Aviso>
+            Não foi possível carregar as opções da Rentabilidade
+            {opcoes.error instanceof Error ? `: ${opcoes.error.message}` : "."} Verifique se a API está no ar e
+            recarregue a página.
+          </Aviso>
+        )}
       </Casca>
     );
   }
@@ -136,22 +147,16 @@ export default function RentabilidadePage() {
     else executar(envio);
   };
 
-  // A legenda: enquanto apura, o pedido enviado (sem %Desp e estoque, que só a resposta traz);
-  // com resultado, o `filtroAplicado` dele. É o que a grade mostra, não o que a barra tem agora.
-  const legenda =
-    apurando && enviado
-      ? fatosDoResumo(enviado, dados, null, null)
-      : exibido
-        ? fatosDoResumo(exibido.filtroAplicado, dados, exibido.percentualDespesas, exibido.estoqueApuradoEm)
-        : null;
-  // Quantas linhas e quanto levou — só com o resultado na tela: enquanto apura, a legenda
-  // descreve o pedido em curso, e a contagem e a duração seriam as da grade anterior. Fora da
-  // apuração, a `duracao` do hook é a do resultado na tela (volta com ele ao cancelar ou falhar).
-  const complemento = !apurando && exibido ? fatosDoResultado(exibido.linhas.length, apuracao.duracao) : [];
-  // O que a legenda descreve, como envio: o em curso, ou o que produziu o resultado na tela.
+  // O que a apuração devolveu (%Desp, estoque, linhas e duração) — só com o resultado na tela:
+  // enquanto apura, seriam os da grade anterior. Fora da apuração, a `duracao` do hook é a do
+  // resultado na tela (volta com ele ao cancelar ou falhar).
+  const devolvido =
+    !apurando && exibido
+      ? fatosDoResultado(exibido.linhas.length, apuracao.duracao, exibido.percentualDespesas, exibido.estoqueApuradoEm)
+      : [];
+  // O envio que a tela representa: o em curso, ou o que produziu o resultado na tela.
   const referencia = apurando ? enviado : envioDoExibido;
-  const filtrosMudaram =
-    legenda !== null && referencia !== null && !mesmoPedido(pedidoParaEnvio(pedido, dados.acessos), referencia);
+  const filtrosMudaram = referencia !== null && !mesmoPedido(pedidoParaEnvio(pedido, dados.acessos), referencia);
 
   /**
    * O que impede apurar, à vista UMA vez: na barra do resultado quando há resultado, no bloco
@@ -173,7 +178,7 @@ export default function RentabilidadePage() {
 
   return (
     <Casca>
-      <div className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-[var(--shadow-card)]">
+      <CartaoDeFiltros>
         <FiltrosRentabilidade
           opcoes={dados}
           pedido={pedido}
@@ -185,7 +190,7 @@ export default function RentabilidadePage() {
           onLimpar={() => setEditado(null)}
           refApurar={refApurar}
         />
-      </div>
+      </CartaoDeFiltros>
 
       {apuracao.estado === "falhou" && apuracao.erro && (
         <Aviso>
@@ -203,8 +208,7 @@ export default function RentabilidadePage() {
             resultado={exibido}
             opcoes={dados}
             apurando={apurando}
-            legenda={legenda ?? []}
-            complemento={complemento}
+            devolvido={devolvido}
             filtrosMudaram={filtrosMudaram}
             motivo={textoDoMotivo}
           />
@@ -234,6 +238,15 @@ function Casca({ children }: { children: React.ReactNode }) {
     <AppShell trilha={["Época Analytics", "Vendas", "Rentabilidade"]}>
       <div className="mx-auto flex h-full min-h-0 w-full max-w-[110rem] flex-col gap-3">{children}</div>
     </AppShell>
+  );
+}
+
+/** O cartão do cabeçalho de filtros — o mesmo com e sem as opções carregadas. */
+function CartaoDeFiltros({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-[var(--shadow-card)]">
+      {children}
+    </div>
   );
 }
 
@@ -268,9 +281,10 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
 /**
  * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
- * - **A barra:** à esquerda o que está na tela, em pares rótulo/valor (`fatosDoResumo`), o aviso
- *   quando os filtros já não são os que o produziram e o que impede apurar; à direita, discretos,
- *   as linhas e quanto a apuração levou (`fatosDoResultado`), e o Exportar (`BotaoExportar`).
+ * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado e
+ *   o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
+ *   %Despesas, estoque, linhas e duração), a **Tela cheia** (como a da DRE; `Esc` volta) e o
+ *   Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
@@ -284,44 +298,57 @@ function AreaDoResultado({
   resultado,
   opcoes,
   apurando,
-  legenda,
-  complemento,
+  devolvido,
   filtrosMudaram,
   motivo,
 }: {
   resultado: ResultadoRentabilidade;
   opcoes: OpcoesRentabilidade;
   apurando: boolean;
-  legenda: FatoDoResumo[];
-  /** Linhas e duração ("7.289", "1 min 39 s"); vazio enquanto apura. */
-  complemento: { rotulo: string; valor: string }[];
+  /** %Despesas, estoque, linhas e duração (`fatosDoResultado`); vazio enquanto apura. */
+  devolvido: { rotulo: string; valor: string }[];
   filtrosMudaram: boolean;
   motivo: React.ReactNode;
 }) {
   /** A ordem escolhida na grade. Mora aqui porque a exportação sai na mesma ordem. */
   const [ordem, setOrdem] = useState<Ordem | null>(null);
+  /** A grade em tela cheia, como a tabela da DRE (`.tabela-expandida`). */
+  const [expandida, setExpandida] = useState(false);
+
+  // `Esc` sai da tela cheia — só sem modal aberto, como na DRE: o `<dialog>` fecha no `Esc`
+  // por conta própria, e um `Esc` não deve fechar os dois de uma vez.
+  useEffect(() => {
+    if (!expandida) return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      setExpandida(false);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [expandida]);
 
   // No celular a página é que rola: a seção toma a altura do conteúdo (`max-md:flex-none`).
   // Presa à altura que sobra, a grade (mínimo de 65svh) e o gráfico passavam da borda do cartão.
   return (
     <section
       aria-label="Resultado da apuração"
-      className="area-do-resultado flex min-h-0 flex-1 flex-col max-md:flex-none rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
+      className={cn(
+        "area-do-resultado flex min-h-0 flex-1 flex-col max-md:flex-none rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]",
+        expandida && "tabela-expandida",
+      )}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-b border-[var(--border)] px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <FatosDaBarra titulo="O que está na tela" fatos={legenda} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
           </p>
           {motivo}
         </div>
 
-        {/* O que a apuração devolveu, separado do que foi pedido, ao lado do Exportar. */}
-        <div className="flex items-center gap-6">
-          {complemento.length > 0 && (
-            <FatosDaBarra titulo="O que a apuração devolveu" fatos={complemento} discreto />
-          )}
+        {/* O que a apuração devolveu, ao lado da Tela cheia e do Exportar. */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {devolvido.length > 0 && <FatosDaBarra titulo="O que a apuração devolveu" fatos={devolvido} discreto />}
+          <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={resultado}
             contexto={{ opcoes, ordem }}

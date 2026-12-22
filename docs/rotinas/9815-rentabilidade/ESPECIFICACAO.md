@@ -306,15 +306,15 @@ primeira versão (tarefa 20).
     (com CKT só com o 48), tipo de cliente, tipos de venda (os 15) e colunas no gráfico.
 - Subopções só aparecem com o pai marcado. O que o usuário não tem acesso não aparece; filtro
   forçado aparece preenchido e travado, com a razão.
-- **A barra do resultado**, como a da tabela da DRE: à esquerda **o resumo**, a legenda do que
-  está na tela, em pares rótulo/valor (FILIAL 7 · PERÍODO 01/11 a 30/11/2026 · ANÁLISE
-  Faturamento · AGRUPADO POR RCA · %DESPESAS 33,516 · ESTOQUE DE 30/11/2026, o rótulo pequeno em
-  caixa alta sobre o valor; numa reapuração, o pedido enviado); à direita, discretos, o que a
-  apuração devolveu (LINHAS, APURADO EM); e, quando os filtros do cabeçalho
+- **A barra do resultado**, como a da tabela da DRE. O que foi pedido (filiais, período, tipo,
+  agrupamentos) **não** se repete nela — está no cabeçalho de filtros (Gabriel, 22/12/2026). À
+  direita, discretos e em pares rótulo/valor, o que a apuração devolveu (%DESPESAS, ESTOQUE DE,
+  LINHAS, APURADO EM), a **Tela cheia** — a grade cobre a página, como a tabela da DRE, e o mesmo
+  botão ou o `Esc` voltam — e o Exportar. À esquerda, quando os filtros do cabeçalho
   já não são os da apuração na tela, "Os filtros mudaram desde esta apuração. Apure de novo
   para atualizar." — comparando o significado, como o balão das opções (nos tipos de cliente e
   na situação da venda, nenhum marcado e todos marcados são o mesmo filtro e não acendem o
-  aviso); à direita o **Exportar** (desabilitado até a exportação, §6.5). Antes da
+  aviso). Antes da
   primeira apuração não há barra: o bloco inicial orienta, e durante ela o aviso da §6.2 ocupa
   o lugar.
 

@@ -14,6 +14,19 @@ import { SeletorDeFiliais } from "@/components/ui/SeletorDeFiliais";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade } from "@/types/rentabilidade";
 
 /**
+ * As opções de enquanto o `/opcoes` não chega: o cabeçalho é desenhado com elas, já no lugar e
+ * travado (`carregando`), como o da DRE enquanto as filiais carregam — e não um texto solto no
+ * lugar dele. Nada daqui chega à API: com `carregando`, nenhum controle responde.
+ */
+export const OPCOES_CARREGANDO: OpcoesRentabilidade = {
+  filiais: [],
+  tiposVenda: [],
+  dimensoes: [],
+  acessos: { veCusto: false, veDespesas: false, veEstoque: false, veCkt: false, filtrosTravados: {} },
+  padroes: { tipoAnalise: "", clienteEspecial: "", deduzirDevolucao: true, tiposCliente: [], tiposVenda: [], limiteGrafico: 10 },
+};
+
+/**
  * O cabeçalho da Rentabilidade (ESPECIFICACAO §6.1; tarefa 20c, aprovada pelo Gabriel em
  * 22/12/2026): **o cartão de filtros da DRE**, com as mesmas peças — o `Campo` com o rótulo em
  * cima, o seletor de filiais, o Período com o botão de modo e o relógio, o Apurar —, numa linha
@@ -46,6 +59,7 @@ export function FiltrosRentabilidade({
   onApurar,
   onLimpar,
   refApurar,
+  carregando = false,
 }: {
   opcoes: OpcoesRentabilidade;
   pedido: ApuracaoRentabilidade;
@@ -63,6 +77,12 @@ export function FiltrosRentabilidade({
   onLimpar: () => void;
   /** A página devolve o foco ao Apurar quando a apuração termina com o foco perdido. */
   refApurar: React.RefObject<HTMLButtonElement | null>;
+  /**
+   * O `/opcoes` ainda não chegou: o cabeçalho aparece fixo, com o seletor de filiais em
+   * "Carregando…" (como na DRE) e o resto travado por um `<fieldset disabled>` — que desabilita
+   * de uma vez todo controle dentro dele, inclusive os menus do Período.
+   */
+  carregando?: boolean;
 }) {
   const refAgrupar = useRef<HTMLButtonElement>(null);
   const refOpcoes = useRef<HTMLButtonElement>(null);
@@ -101,116 +121,120 @@ export function FiltrosRentabilidade({
     <>
       {/* O gabarito é o da DRE (`.grade-filtros`); `.grade-rentabilidade` troca as larguras
           da linha única pelas medidas desta tela. Ver o comentário no globals.css. */}
-      <section aria-label="Filtros da apuração" className="grade-filtros grade-rentabilidade">
-        <Campo rotulo="Filial">
-          <SeletorDeFiliais
-            filiais={opcoes.filiais.map((f) => ({
-              codFilial: f.codFilial,
-              label: f.label,
-              detalhe: [f.empresa, f.unidade, f.uf].filter(Boolean).join(" · ") || undefined,
-            }))}
-            carregando={false}
-            selecionadas={pedido.filiais}
-            onMudar={(filiais) => onMudar({ ...pedido, filiais })}
-          />
-        </Campo>
-
-        <CampoPeriodo pedido={pedido} onMudar={onMudar} />
-
-        <Campo rotulo="Opções">
-          <button
-            ref={refOpcoes}
-            type="button"
-            onClick={abrir("opcoes")}
-            aria-haspopup="dialog"
-            title={
-              alteradas > 0
-                ? `${rotuloDoTipo(pedido.tipoAnalise)} — ${textoAlteradas} em relação ao padrão`
-                : `${rotuloDoTipo(pedido.tipoAnalise)} — as outras opções no padrão`
-            }
-            className={cn(CAMPO, "flex items-center gap-2 text-left")}
-          >
-            <span className="min-w-0 flex-1 truncate">{rotuloDoTipo(pedido.tipoAnalise)}</span>
-            {/* Opção do modal fora do padrão muda os números sem nada à vista dizer por quê; o
-                balão diz, com o modal fechado. A frase inteira vai no `title`. */}
-            <ContagemDeAlteracoes numero={alteradas} singular="opção alterada" plural="opções alteradas" />
-            <IconeAjustes />
-          </button>
-        </Campo>
-
-        <Campo rotulo="Agrupar e filtrar">
-          <button
-            ref={refAgrupar}
-            type="button"
-            onClick={abrir("agrupar")}
-            aria-haspopup="dialog"
-            title={tituloAgrupar}
-            className={cn(CAMPO, "flex items-center gap-2 text-left")}
-          >
-            <span className={cn("min-w-0 flex-1 truncate", agrupamento.vazio && "text-[var(--text-muted)]")}>
-              {agrupamento.texto}
-            </span>
-            {/* Quantos filtros a pessoa digitou: só se veem abrindo o modal (a lista vai no
-                `title`). Os travados não contam — o cadeado ao lado os mostra. */}
-            <ContagemDeAlteracoes
-              numero={agrupamento.filtrosAlterados}
-              singular="filtro alterado"
-              plural="filtros alterados"
+      <fieldset disabled={carregando} aria-busy={carregando} className="m-0 min-w-0 border-0 p-0">
+        <section aria-label="Filtros da apuração" className="grade-filtros grade-rentabilidade">
+          <Campo rotulo="Filial">
+            <SeletorDeFiliais
+              filiais={opcoes.filiais.map((f) => ({
+                codFilial: f.codFilial,
+                label: f.label,
+                detalhe: [f.empresa, f.unidade, f.uf].filter(Boolean).join(" · ") || undefined,
+              }))}
+              carregando={carregando}
+              selecionadas={pedido.filiais}
+              onMudar={(filiais) => onMudar({ ...pedido, filiais })}
             />
-            {/* O cadeado: um filtro é fixado pelos acessos. As razões vão no `title` e, por
-                extenso, dentro do modal; o fornecedor sem liberação, que impede apurar, em
-                vermelho. */}
-            {agrupamento.travas.length > 0 && (
-              <span className={agrupamento.semFornecedor ? "text-[var(--negative)]" : "text-[var(--warning)]"}>
-                <IconeCadeado />
-                <span className="sr-only">(com filtro travado pelos seus acessos)</span>
-              </span>
-            )}
-            <IconeAjustes />
-          </button>
-        </Campo>
+          </Campo>
 
-        <Campo>
-          {/* O limpar à esquerda do Apurar (pedido do Gabriel, 22/12/2026). O Apurar ocupa a
-              altura da célula, como na DRE (o `h-full` dele). Em duas colunas a célula fica
-              sozinha na última fileira e não tem de onde herdar altura: o mínimo é o de um
-              controle. */}
-          <div className="flex min-h-[var(--altura-controle)] flex-1 gap-2">
-            {/* `aria-disabled`, e não `disabled`: depois do clique ele se desabilita (tudo voltou
-                ao padrão), e um botão `disabled` jogaria o foco para o `<body>`. Assim o foco
-                fica onde estava, e o `title` diz por que ele está apagado. */}
+          <CampoPeriodo pedido={pedido} onMudar={onMudar} />
+
+          <Campo rotulo="Opções">
             <button
+              ref={refOpcoes}
               type="button"
-              onClick={limpavel ? onLimpar : undefined}
-              aria-disabled={!limpavel}
-              aria-label="Limpar filtros"
+              onClick={abrir("opcoes")}
+              aria-haspopup="dialog"
               title={
-                limpavel
-                  ? "Limpar filtros (volta ao padrão)"
-                  : apurando
-                    ? "Limpar filtros: espere a apuração terminar"
-                    : "Limpar filtros: tudo já está no padrão"
+                alteradas > 0
+                  ? `${rotuloDoTipo(pedido.tipoAnalise)} — ${textoAlteradas} em relação ao padrão`
+                  : `${rotuloDoTipo(pedido.tipoAnalise)} — as outras opções no padrão`
               }
-              className={cn(
-                "grid h-full w-[var(--altura-controle)] shrink-0 place-items-center rounded-[var(--radius-md)]",
-                "border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-[var(--dur-fast)]",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                "text-[var(--text-secondary)]",
-                limpavel ? "cursor-pointer hover:text-[var(--negative)]" : "cursor-not-allowed opacity-50",
-              )}
+              className={cn(CAMPO, "flex items-center gap-2 text-left")}
             >
-              <IconeLimpar />
+              <span className={cn("min-w-0 flex-1 truncate", carregando && "text-[var(--text-muted)]")}>
+                {carregando ? "Carregando…" : rotuloDoTipo(pedido.tipoAnalise)}
+              </span>
+              {/* Opção do modal fora do padrão muda os números sem nada à vista dizer por quê; o
+                  balão diz, com o modal fechado. A frase inteira vai no `title`. */}
+              <ContagemDeAlteracoes numero={alteradas} singular="opção alterada" plural="opções alteradas" />
+              <IconeAjustes />
             </button>
-            <BotaoApurar
-              ref={refApurar}
-              motivo={motivo}
-              apurando={apurando}
-              onApurar={onApurar}
-              descritoPor={idMotivo}
-            />
-          </div>
-        </Campo>
-      </section>
+          </Campo>
+
+          <Campo rotulo="Agrupar e filtrar">
+            <button
+              ref={refAgrupar}
+              type="button"
+              onClick={abrir("agrupar")}
+              aria-haspopup="dialog"
+              title={tituloAgrupar}
+              className={cn(CAMPO, "flex items-center gap-2 text-left")}
+            >
+              <span className={cn("min-w-0 flex-1 truncate", (carregando || agrupamento.vazio) && "text-[var(--text-muted)]")}>
+                {carregando ? "Carregando…" : agrupamento.texto}
+              </span>
+              {/* Quantos filtros a pessoa digitou: só se veem abrindo o modal (a lista vai no
+                  `title`). Os travados não contam — o cadeado ao lado os mostra. */}
+              <ContagemDeAlteracoes
+                numero={agrupamento.filtrosAlterados}
+                singular="filtro alterado"
+                plural="filtros alterados"
+              />
+              {/* O cadeado: um filtro é fixado pelos acessos. As razões vão no `title` e, por
+                  extenso, dentro do modal; o fornecedor sem liberação, que impede apurar, em
+                  vermelho. */}
+              {agrupamento.travas.length > 0 && (
+                <span className={agrupamento.semFornecedor ? "text-[var(--negative)]" : "text-[var(--warning)]"}>
+                  <IconeCadeado />
+                  <span className="sr-only">(com filtro travado pelos seus acessos)</span>
+                </span>
+              )}
+              <IconeAjustes />
+            </button>
+          </Campo>
+
+          <Campo>
+            {/* O limpar à esquerda do Apurar (pedido do Gabriel, 22/12/2026). O Apurar ocupa a
+                altura da célula, como na DRE (o `h-full` dele). Em duas colunas a célula fica
+                sozinha na última fileira e não tem de onde herdar altura: o mínimo é o de um
+                controle. */}
+            <div className="flex min-h-[var(--altura-controle)] flex-1 gap-2">
+              {/* `aria-disabled`, e não `disabled`: depois do clique ele se desabilita (tudo voltou
+                  ao padrão), e um botão `disabled` jogaria o foco para o `<body>`. Assim o foco
+                  fica onde estava, e o `title` diz por que ele está apagado. */}
+              <button
+                type="button"
+                onClick={limpavel ? onLimpar : undefined}
+                aria-disabled={!limpavel}
+                aria-label="Limpar filtros"
+                title={
+                  limpavel
+                    ? "Limpar filtros (volta ao padrão)"
+                    : apurando
+                      ? "Limpar filtros: espere a apuração terminar"
+                      : "Limpar filtros: tudo já está no padrão"
+                }
+                className={cn(
+                  "grid h-full w-[var(--altura-controle)] shrink-0 place-items-center rounded-[var(--radius-md)]",
+                  "border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-[var(--dur-fast)]",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+                  "text-[var(--text-secondary)]",
+                  limpavel ? "cursor-pointer hover:text-[var(--negative)]" : "cursor-not-allowed opacity-50",
+                )}
+              >
+                <IconeLimpar />
+              </button>
+              <BotaoApurar
+                ref={refApurar}
+                motivo={motivo}
+                apurando={apurando}
+                onApurar={onApurar}
+                descritoPor={idMotivo}
+              />
+            </div>
+          </Campo>
+        </section>
+      </fieldset>
 
       {/* Montados sempre, para o `<dialog>` existir quando o campo o abre; o conteúdo só é
           desenhado aberto. O rascunho, fechado, é o próprio pedido (não é desenhado). */}
