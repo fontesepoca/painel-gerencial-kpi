@@ -2179,3 +2179,71 @@ html[data-tema="claro"] .cartao-login {
 @media (prefers-reduced-motion: reduce) {
   .painel-de-modulo { animation: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   RENTABILIDADE — PAINEL DE FILTROS (tarefa 20, 22/12/2026)
+
+   Três blocos: Opções e Filiais lado a lado, e o Agrupar por embaixo,
+   na largura toda, com os seis grupos em colunas. Cor nenhuma aqui:
+   tudo vem dos tokens, e os dois temas valem sem regra própria.
+   As regras de tela estreita ficam no fim desta seção — e esta seção
+   no fim do arquivo (PADROES_DE_TELA §2).
+   ═══════════════════════════════════════════════════════════════ */
+
+.painel-rentabilidade {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+  gap: 0.75rem;
+}
+
+.painel-rentabilidade .bloco-agrupar {
+  grid-column: 1 / -1;
+}
+
+/* A lista de filiais rola por dentro: com dezenas de filiais o bloco não
+   empurra o Agrupar por para fora da tela. */
+.lista-de-filiais {
+  max-height: 22rem;
+}
+
+.grupos-de-dimensoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+/* O filtro ao lado da dimensão: largura fixa, para os campos alinharem em
+   coluna dentro do grupo. Em leitura ampliada cresce com a fonte (em). */
+.filtro-da-dimensao {
+  width: 10.5em;
+  flex-shrink: 0;
+}
+
+/* O resumo do painel recolhido quebra em vez de cortar: texto cortado
+   esconderia justamente o %Despesas e a data do estoque, que vêm no fim. */
+.resumo-da-rentabilidade {
+  overflow-wrap: anywhere;
+}
+
+/* A grade anterior durante a apuração (ESPECIFICACAO §6.2). */
+.resultado-anterior {
+  opacity: 0.45;
+}
+
+@media (max-width: 767px) {
+  .painel-rentabilidade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grupos-de-dimensoes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filtro-da-dimensao {
+    width: 45vw;
+  }
+
+  .lista-de-filiais {
+    max-height: 14rem;
+  }
+}

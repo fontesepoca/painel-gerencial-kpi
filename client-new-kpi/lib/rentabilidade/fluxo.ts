@@ -1,5 +1,5 @@
 import { ApiError } from "@/services/apiClient";
-import { lerNdjson, SilencioDoServidor } from "@/lib/loteDeDetalhe";
+import { lerNdjson, SILENCIO_MAXIMO_MS, SilencioDoServidor } from "@/lib/loteDeDetalhe";
 import type {
   ApuracaoRentabilidade,
   PacoteDaApuracao,
@@ -53,11 +53,22 @@ async function razaoDaResposta(resposta: Response): Promise<string> {
  * Os pacotes da apuração, um a um. Recusa antes do fluxo vira `ErroDaApuracao`; cancelar
  * (`signal`) aborta o fetch — é o que faz o BFF e a API cancelarem o comando no Oracle — e o
  * erro de aborto sobe como veio, para `resultadoDoFluxo` tratar.
+ *
+ * **O vigia de silêncio começa no fetch, não só na leitura** (o padrão do `pedirLote` da DRE;
+ * carry da revisão da tarefa 19): a API manda o cabeçalho antes de consultar, então esperar mais
+ * que `silencioMaximoMs` por ele é conexão perdida, e a tela sai de "apurando" com a razão. O
+ * limite vale só até o cabeçalho chegar; dali em diante quem vigia é o `lerNdjson` (a API manda
+ * um `aguarde` a cada 15 s), e o fetch não pode mais ser abortado por ele, senão o corpo cairia
+ * junto.
  */
 export async function* apurar(
   pedido: ApuracaoRentabilidade,
   signal: AbortSignal,
+  silencioMaximoMs = SILENCIO_MAXIMO_MS,
 ): AsyncGenerator<PacoteDaApuracao> {
+  const limite = new AbortController();
+  const relogio = setTimeout(() => limite.abort(new SilencioDoServidor()), silencioMaximoMs);
+
   let resposta: Response;
   try {
     resposta = await fetch("/api/rentabilidade/apuracao", {
@@ -66,11 +77,14 @@ export async function* apurar(
       body: JSON.stringify(pedido),
       // Dado financeiro nunca sai de cache.
       cache: "no-store",
-      signal,
+      signal: AbortSignal.any([signal, limite.signal]),
     });
   } catch (e) {
     if (signal.aborted) throw e;
+    if (limite.signal.aborted) throw new SilencioDoServidor();
     throw new ErroDaApuracao("Não foi possível conectar à API.", 0);
+  } finally {
+    clearTimeout(relogio);
   }
 
   if (!resposta.ok || !resposta.body) {
@@ -81,8 +95,8 @@ export async function* apurar(
     throw new ErroDaApuracao(await razaoDaResposta(resposta), resposta.status);
   }
 
-  // O vigia de silêncio do `lerNdjson` vale: a API manda um `aguarde` a cada 15 s.
-  yield* lerNdjson<PacoteDaApuracao>(resposta.body);
+  // Daqui em diante, o vigia do `lerNdjson`: a API manda um `aguarde` a cada 15 s.
+  yield* lerNdjson<PacoteDaApuracao>(resposta.body, silencioMaximoMs);
 }
 
 /**
