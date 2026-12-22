@@ -4,17 +4,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
+import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
 import { FiltrosRentabilidade } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
-import { complementoDaLegenda } from "@/lib/rentabilidade/formato";
+import { fatosDoResultado } from "@/lib/rentabilidade/formato";
 import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
 import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
-import { resumo } from "@/lib/rentabilidade/resumo";
+import { fatosDoResumo, type FatoDoResumo } from "@/lib/rentabilidade/resumo";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -24,8 +25,8 @@ import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade
  *   "Agrupar e filtrar" e "Opções" abrindo modais (`FiltrosRentabilidade`).
  * - **Barra do resultado**, como a da tabela da DRE: à esquerda o `resumo` do que está na tela,
  *   com o aviso quando os filtros já não são os que o produziram; à direita o Exportar.
- * - **Durante a apuração:** `AvisoDeApuracao` com o relógio e o Cancelar; a grade anterior fica
- *   esmaecida e com `aria-busy`.
+ * - **Durante a apuração:** `AvisoDeApuracao`, no desenho da espera da DRE, com o relógio e o
+ *   Cancelar — centralizado sobre a grade anterior esmaecida (`aria-busy`), ou no lugar dela.
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
  *   apuração, sem toast — e a grade anterior continua utilizável.
  * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
@@ -139,14 +140,14 @@ export default function RentabilidadePage() {
   // com resultado, o `filtroAplicado` dele. É o que a grade mostra, não o que a barra tem agora.
   const legenda =
     apurando && enviado
-      ? resumo(enviado, dados, null, null)
+      ? fatosDoResumo(enviado, dados, null, null)
       : exibido
-        ? resumo(exibido.filtroAplicado, dados, exibido.percentualDespesas, exibido.estoqueApuradoEm)
+        ? fatosDoResumo(exibido.filtroAplicado, dados, exibido.percentualDespesas, exibido.estoqueApuradoEm)
         : null;
   // Quantas linhas e quanto levou — só com o resultado na tela: enquanto apura, a legenda
   // descreve o pedido em curso, e a contagem e a duração seriam as da grade anterior. Fora da
   // apuração, a `duracao` do hook é a do resultado na tela (volta com ele ao cancelar ou falhar).
-  const complemento = !apurando && exibido ? complementoDaLegenda(exibido.linhas.length, apuracao.duracao) : null;
+  const complemento = !apurando && exibido ? fatosDoResultado(exibido.linhas.length, apuracao.duracao) : [];
   // O que a legenda descreve, como envio: o em curso, ou o que produziu o resultado na tela.
   const referencia = apurando ? enviado : envioDoExibido;
   const filtrosMudaram =
@@ -186,8 +187,6 @@ export default function RentabilidadePage() {
         />
       </div>
 
-      {apurando && <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} />}
-
       {apuracao.estado === "falhou" && apuracao.erro && (
         <Aviso>
           <strong className="font-semibold">Não foi possível apurar.</strong> {apuracao.erro}
@@ -196,17 +195,29 @@ export default function RentabilidadePage() {
       )}
 
       {exibido ? (
-        <AreaDoResultado
-          resultado={exibido}
-          opcoes={dados}
-          apurando={apurando}
-          legenda={legenda ?? ""}
-          complemento={complemento}
-          filtrosMudaram={filtrosMudaram}
-          motivo={textoDoMotivo}
-        />
+        // A espera, no desenho da DRE, flutua centralizada sobre a grade anterior esmaecida: a
+        // grade continua montada (ordem, rolagem e gráfico de quem a usava voltam ao cancelar).
+        // No celular a página rola e a área é alta: o cartão fica no topo dela, à vista.
+        <div className="relative flex min-h-0 flex-1 flex-col max-md:flex-none">
+          <AreaDoResultado
+            resultado={exibido}
+            opcoes={dados}
+            apurando={apurando}
+            legenda={legenda ?? []}
+            complemento={complemento}
+            filtrosMudaram={filtrosMudaram}
+            motivo={textoDoMotivo}
+          />
+          {apurando && (
+            <div className="pointer-events-none absolute inset-0 z-40 flex items-center-safe justify-center p-4 max-md:items-start max-md:pt-16">
+              <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior />
+            </div>
+          )}
+        </div>
+      ) : apurando ? (
+        <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior={false} />
       ) : (
-        !apurando && <Inicial motivo={textoDoMotivo} />
+        <Inicial motivo={textoDoMotivo} />
       )}
 
       <ConfirmarPedidoPesado
@@ -257,9 +268,9 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
 /**
  * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
- * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`, e com o resultado as
- *   linhas e quanto a apuração levou), o aviso quando os filtros já não são os que o produziram
- *   e o que impede apurar; à direita o Exportar (`BotaoExportar`).
+ * - **A barra:** à esquerda o que está na tela, em pares rótulo/valor (`fatosDoResumo`), o aviso
+ *   quando os filtros já não são os que o produziram e o que impede apurar; à direita, discretos,
+ *   as linhas e quanto a apuração levou (`fatosDoResultado`), e o Exportar (`BotaoExportar`).
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
@@ -281,9 +292,9 @@ function AreaDoResultado({
   resultado: ResultadoRentabilidade;
   opcoes: OpcoesRentabilidade;
   apurando: boolean;
-  legenda: string;
-  /** "7.289 linhas · apurado em 1 min 39 s"; `null` enquanto apura. */
-  complemento: string | null;
+  legenda: FatoDoResumo[];
+  /** Linhas e duração ("7.289", "1 min 39 s"); vazio enquanto apura. */
+  complemento: { rotulo: string; valor: string }[];
   filtrosMudaram: boolean;
   motivo: React.ReactNode;
 }) {
@@ -297,24 +308,26 @@ function AreaDoResultado({
       aria-label="Resultado da apuração"
       className="area-do-resultado flex min-h-0 flex-1 flex-col max-md:flex-none rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="resumo-da-rentabilidade tabular text-[length:var(--fs-base)] text-[var(--text-primary)]">
-            <span className="sr-only">Na tela: </span>
-            {legenda}
-            {complemento && <span className="text-[var(--text-muted)]"> · {complemento}</span>}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-b border-[var(--border)] px-4 py-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <FatosDaBarra titulo="O que está na tela" fatos={legenda} />
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
           </p>
           {motivo}
         </div>
 
-        <BotaoExportar
-          resultado={resultado}
-          contexto={{ opcoes, ordem }}
-          apurando={apurando}
-        />
+        {/* O que a apuração devolveu, separado do que foi pedido, ao lado do Exportar. */}
+        <div className="flex items-center gap-6">
+          {complemento.length > 0 && (
+            <FatosDaBarra titulo="O que a apuração devolveu" fatos={complemento} discreto />
+          )}
+          <BotaoExportar
+            resultado={resultado}
+            contexto={{ opcoes, ordem }}
+            apurando={apurando}
+          />
+        </div>
       </div>
 
       <div

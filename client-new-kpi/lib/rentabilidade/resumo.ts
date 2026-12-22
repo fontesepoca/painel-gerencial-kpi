@@ -41,23 +41,70 @@ export function resumo(
   percentualDespesas: number | null,
   estoqueApuradoEm: string | null,
 ): string {
-  const trechos: string[] = [];
+  return fatosDoResumo(filtro, opcoes, percentualDespesas, estoqueApuradoEm)
+    .map((f) => f.texto)
+    .join(" · ");
+}
 
-  const filiais = filtro.filiais.length;
-  trechos.push(filiais === 1 ? `Filial ${filtro.filiais[0]}` : filiais === 0 ? "Nenhuma filial" : `${filiais} filiais`);
+/** Um trecho da legenda, em duas formas: rótulo e valor (a barra do resultado) e a frase (o `resumo`). */
+export interface FatoDoResumo {
+  /** "Período", "Agrupado por"… — o que a barra mostra em cima, pequeno. */
+  rotulo: string;
+  /** "01/11 a 30/11/2026", "Filial › RCA"… — o que a barra mostra embaixo. */
+  valor: string;
+  /** "por Filial e RCA" — a frase do `resumo`, que continua a mesma. */
+  texto: string;
+}
 
-  if (filtro.inicio && filtro.fim) trechos.push(periodo(filtro.inicio, filtro.fim));
+/** Até quantas filiais a barra lista pelo código; acima disso, a quantidade. */
+const FILIAIS_LISTADAS = 5;
 
-  trechos.push(rotuloDoTipo(filtro.tipoAnalise));
+/**
+ * Os trechos do `resumo` separados em rótulo e valor, para a barra do resultado: lida em pares
+ * ("PERÍODO / 01/11 a 30/11/2026"), cada trecho quebra inteiro, em vez de uma frase longa cortada
+ * no meio. Os agrupamentos vão como cadeia (`›`), como no campo "Agrupar e filtrar".
+ */
+export function fatosDoResumo(
+  filtro: ApuracaoRentabilidade,
+  opcoes: Pick<OpcoesRentabilidade, "dimensoes">,
+  percentualDespesas: number | null,
+  estoqueApuradoEm: string | null,
+): FatoDoResumo[] {
+  const fatos: FatoDoResumo[] = [];
+
+  const filiais = filtro.filiais;
+  if (filiais.length === 1) fatos.push({ rotulo: "Filial", valor: filiais[0] ?? "", texto: `Filial ${filiais[0]}` });
+  else if (filiais.length === 0) fatos.push({ rotulo: "Filiais", valor: "nenhuma", texto: "Nenhuma filial" });
+  else
+    fatos.push({
+      rotulo: "Filiais",
+      valor: filiais.length <= FILIAIS_LISTADAS ? lista([...filiais]) : `${filiais.length} filiais`,
+      texto: `${filiais.length} filiais`,
+    });
+
+  if (filtro.inicio && filtro.fim) {
+    const p = periodo(filtro.inicio, filtro.fim);
+    fatos.push({ rotulo: "Período", valor: p, texto: p });
+  }
+
+  const tipo = rotuloDoTipo(filtro.tipoAnalise);
+  fatos.push({ rotulo: "Análise", valor: tipo, texto: tipo });
 
   const porChave = new Map(opcoes.dimensoes.map((d) => [d.chave, d]));
   const agrupamentos = [...filtro.agrupamentos]
     .sort((a, b) => (porChave.get(a)?.posicao ?? Infinity) - (porChave.get(b)?.posicao ?? Infinity))
     .map((c) => porChave.get(c)?.rotulo ?? c);
-  if (agrupamentos.length > 0) trechos.push(`por ${lista(agrupamentos)}`);
+  if (agrupamentos.length > 0)
+    fatos.push({ rotulo: "Agrupado por", valor: agrupamentos.join(" › "), texto: `por ${lista(agrupamentos)}` });
 
-  if (percentualDespesas !== null) trechos.push(`%Despesas ${TRES_CASAS.format(percentualDespesas)}`);
-  if (estoqueApuradoEm) trechos.push(`estoque de ${dataBr(estoqueApuradoEm)}`);
+  if (percentualDespesas !== null) {
+    const v = TRES_CASAS.format(percentualDespesas);
+    fatos.push({ rotulo: "%Despesas", valor: v, texto: `%Despesas ${v}` });
+  }
+  if (estoqueApuradoEm) {
+    const d = dataBr(estoqueApuradoEm);
+    fatos.push({ rotulo: "Estoque de", valor: d, texto: `estoque de ${d}` });
+  }
 
-  return trechos.join(" · ");
+  return fatos;
 }

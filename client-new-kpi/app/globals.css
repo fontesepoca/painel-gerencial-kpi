@@ -2337,12 +2337,6 @@ html[data-tema="claro"] .cartao-login {
   font-size: var(--fs-base);
 }
 
-/* A legenda do resultado quebra em vez de cortar: texto cortado
-   esconderia justamente o %Despesas e a data do estoque, que vêm no fim. */
-.resumo-da-rentabilidade {
-  overflow-wrap: anywhere;
-}
-
 /* O corpo do resultado durante a apuração (ESPECIFICACAO §6.2). */
 .resultado-anterior {
   opacity: 0.45;
@@ -2408,6 +2402,19 @@ html[data-tema="claro"] .cartao-login {
    rolagem, e a âncora puxaria a posição de volta: a grade tremeria. */
 .grade-virtual {
   overflow-anchor: none;
+
+  /* As barras de rolagem: finas, sem setas, com o trilho transparente. As do
+     sistema (largas, com setas e trilho cinza) se encontravam no canto de baixo
+     num quadrado cinza, entre o fim do total e a borda do cartão. Finas e sem
+     trilho, o encontro some: as duas terminam no fundo do cartão. O polegar tem
+     a cor das bordas e acende ao passar o mouse sobre a grade — à vista quando a
+     mão está nela, discreto quando a leitura é dos números. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.grade-virtual:hover {
+  scrollbar-color: var(--text-muted) transparent;
 }
 
 /* A largura da coluna, sem altura nem conteúdo (`Medida`). */

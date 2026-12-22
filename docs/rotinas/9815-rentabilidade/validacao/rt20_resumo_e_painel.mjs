@@ -20,7 +20,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resumo } from "../../../../client-new-kpi/lib/rentabilidade/resumo.ts";
+import { fatosDoResumo, resumo } from "../../../../client-new-kpi/lib/rentabilidade/resumo.ts";
+import { fatosDoResultado } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import {
   GRUPOS_DE_DIMENSOES,
   agruparDimensoes,
@@ -148,6 +149,21 @@ eq(resumo({ ...r01, inicio: "2025-12-15", fim: "2026-01-14", tipoAnalise: "so-de
 eq(resumo({ ...r01, inicio: "2026-11-30", fim: "2026-11-30", tipoAnalise: "resultado" }, opcoes, null, "2026-11-30T00:00:00"),
   "Filial 7 · 30/11/2026 · Resultado · por RCA · estoque de 30/11/2026",
   "um dia só; estoque com hora no ISO");
+
+// ── A barra do resultado em pares rótulo/valor (fatosDoResumo, fatosDoResultado) ──
+const par = (fatos) => fatos.map((x) => `${x.rotulo}=${x.valor}`).join(" | ");
+eq(par(fatosDoResumo(r01, opcoes, 33.516, "2026-11-30")),
+  "Filial=7 | Período=01/11 a 30/11/2026 | Análise=Faturamento | Agrupado por=RCA | %Despesas=33,516 | Estoque de=30/11/2026",
+  "R01 em pares: os mesmos trechos do resumo");
+eq(par(fatosDoResumo({ ...r01, filiais: ["7", "12", "25"], agrupamentos: ["produto", "rca", "filial"] }, opcoes, null, null)),
+  "Filiais=7, 12 e 25 | Período=01/11 a 30/11/2026 | Análise=Faturamento | Agrupado por=Filial › RCA › Produto",
+  "até cinco filiais pelo código; agrupamentos como cadeia, na ordem do catálogo");
+eq(fatosDoResumo({ ...r01, filiais: ["1", "2", "3", "4", "5", "6"] }, opcoes, null, null)[0].valor, "6 filiais",
+  "mais de cinco filiais: a quantidade");
+eq(fatosDoResumo(r01, opcoes, 33.516, "2026-11-30").map((x) => x.texto).join(" · "), resumo(r01, opcoes, 33.516, "2026-11-30"),
+  "o resumo é a junção dos textos dos fatos");
+eq(par(fatosDoResultado(12086, 69_000)), "Linhas=12.086 | Apurado em=1 min 9 s", "linhas e duração");
+eq(par(fatosDoResultado(0, null)), "Linhas=nenhuma", "sem duração conhecida, só as linhas");
 eq(resumo({ ...r01, tipoAnalise: "venda", agrupamentos: ["xyz"] }, opcoes, null, null),
   "Filial 7 · 01/11 a 30/11/2026 · Venda · por xyz",
   "agrupamento fora do catálogo: a chave, em vez de sumir");

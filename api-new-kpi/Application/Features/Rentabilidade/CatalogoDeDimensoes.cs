@@ -142,4 +142,27 @@ public static class CatalogoDeDimensoes
         Todas.ToDictionary(d => d.Chave, StringComparer.Ordinal);
 
     public static Dimensao? Por(string chave) => PorChave.GetValueOrDefault(chave);
+
+    /// <summary>Títulos das colunas que não são nem o código nem o nome da dimensão.</summary>
+    private static readonly Dictionary<string, string> TitulosAvulsos = new(StringComparer.Ordinal)
+    {
+        ["CULPARCA"] = "Culpa do RCA",
+    };
+
+    /// <summary>
+    /// O título que a grade, o gráfico e a planilha mostram para a coluna <paramref name="indice"/> da dimensão — o
+    /// nome da coluna no SQL (CODCLI, CGCENT) continua sendo a chave. Coluna única leva o rótulo da dimensão
+    /// ("CNPJ/CPF do cliente"); com código e nome, o código vira "Cód." e o nome leva o rótulo ("Cód." · "Cliente").
+    /// </summary>
+    public static string TituloDaColuna(Dimensao dimensao, int indice)
+    {
+        var nome = dimensao.Colunas[indice];
+        if (dimensao.Colunas.Count == 1) return dimensao.Rotulo;
+        return indice switch
+        {
+            0 => "Cód.",
+            1 => dimensao.Rotulo,
+            _ => TitulosAvulsos.GetValueOrDefault(nome, nome),
+        };
+    }
 }

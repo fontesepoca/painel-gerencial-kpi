@@ -307,8 +307,10 @@ primeira versão (tarefa 20).
 - Subopções só aparecem com o pai marcado. O que o usuário não tem acesso não aparece; filtro
   forçado aparece preenchido e travado, com a razão.
 - **A barra do resultado**, como a da tabela da DRE: à esquerda **o resumo**, a legenda do que
-  está na tela ("Filial 7 · 01/11 a 30/11/2026 · Faturamento · por RCA · %Despesas 33,516 ·
-  estoque de 30/11/2026"; numa reapuração, o pedido enviado) e, quando os filtros do cabeçalho
+  está na tela, em pares rótulo/valor (FILIAL 7 · PERÍODO 01/11 a 30/11/2026 · ANÁLISE
+  Faturamento · AGRUPADO POR RCA · %DESPESAS 33,516 · ESTOQUE DE 30/11/2026, o rótulo pequeno em
+  caixa alta sobre o valor; numa reapuração, o pedido enviado); à direita, discretos, o que a
+  apuração devolveu (LINHAS, APURADO EM); e, quando os filtros do cabeçalho
   já não são os da apuração na tela, "Os filtros mudaram desde esta apuração. Apure de novo
   para atualizar." — comparando o significado, como o balão das opções (nos tipos de cliente e
   na situação da venda, nenhum marcado e todos marcados são o mesmo filtro e não acendem o
@@ -318,7 +320,8 @@ primeira versão (tarefa 20).
 
 ### 6.2 Durante a apuração
 
-Aviso com o tempo decorrido e **Cancelar**. A grade anterior fica esmaecida até a nova chegar; se
+Aviso no desenho da espera da DRE (cartão centralizado: pontos, relógio, barra indeterminada e
+explicação), com **Cancelar**. A grade anterior fica esmaecida, com o aviso centralizado sobre ela, até a nova chegar; se
 a apuração falhar, ela continua utilizável.
 
 ### 6.3 Grade

@@ -137,3 +137,13 @@ export function complementoDaLegenda(linhas: number, duracaoMs: number | null): 
   const quantas = linhas === 0 ? "nenhuma linha" : `${INTEIRO.format(linhas)} ${linhas === 1 ? "linha" : "linhas"}`;
   return duracaoMs === null ? quantas : `${quantas} · apurado em ${formatarDuracao(duracaoMs)}`;
 }
+
+/**
+ * O mesmo que `complementoDaLegenda`, em rótulo e valor, para a barra do resultado: o que a
+ * apuração devolveu (quantas linhas, quanto levou), à direita, separado do que foi pedido.
+ */
+export function fatosDoResultado(linhas: number, duracaoMs: number | null): { rotulo: string; valor: string }[] {
+  const fatos = [{ rotulo: "Linhas", valor: linhas === 0 ? "nenhuma" : INTEIRO.format(linhas) }];
+  if (duracaoMs !== null) fatos.push({ rotulo: "Apurado em", valor: formatarDuracao(duracaoMs) });
+  return fatos;
+}

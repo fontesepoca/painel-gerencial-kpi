@@ -197,7 +197,8 @@ public sealed class RentabilidadeService
             // 9. A apuração: as colunas de agrupamento (texto) e as métricas que a sessão vê, lidas por nome.
             IReadOnlyList<Coluna> colunas =
             [
-                .. pedido.Agrupamentos.SelectMany(d => d.Colunas).Select(nome => new Coluna(nome, nome, TipoDeColuna.Texto, 0, null)),
+                .. pedido.Agrupamentos.SelectMany(d => d.Colunas.Select((nome, i) =>
+                    new Coluna(nome, CatalogoDeDimensoes.TituloDaColuna(d, i), TipoDeColuna.Texto, 0, null))),
                 .. consulta.Colunas,
             ];
             var linhas = await _repositorio.ApurarAsync(sql, colunas, cancellationToken);
