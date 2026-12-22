@@ -48,13 +48,14 @@ export class SilencioDoServidor extends Error {
 /**
  * Os pacotes do fluxo, um a um. Junta pacote partido entre pedaços (inclusive no meio de um
  * caractere acentuado) e procura a quebra só no trecho novo — um pacote de 8 MB chega em
- * centenas de pedaços. Ao sair, por fim, erro ou vigia, solta a conexão: cancelar o corpo é o
+ * centenas de pedaços. Genérico no tipo do pacote (a Rentabilidade lê o dela, `PacoteDaApuracao`);
+ * o padrão continua o do lote. Ao sair, por fim, erro ou vigia, solta a conexão: cancelar o corpo é o
  * que faz o BFF e a API desistirem da consulta.
  */
-export async function* lerNdjson(
+export async function* lerNdjson<T = PacoteDoLote>(
   corpo: ReadableStream<Uint8Array>,
   silencioMaximoMs = SILENCIO_MAXIMO_MS,
-): AsyncGenerator<PacoteDoLote> {
+): AsyncGenerator<T> {
   const leitor = corpo.getReader();
   const texto = new TextDecoder();
   /**
@@ -65,9 +66,9 @@ export async function* lerNdjson(
    */
   let trechos: string[] = [];
 
-  function* emitir(linha: string): Generator<PacoteDoLote> {
+  function* emitir(linha: string): Generator<T> {
     const limpa = linha.trim();
-    if (limpa) yield JSON.parse(limpa) as PacoteDoLote;
+    if (limpa) yield JSON.parse(limpa) as T;
   }
 
   try {

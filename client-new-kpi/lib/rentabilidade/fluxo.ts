@@ -1,0 +1,119 @@
+import { ApiError } from "@/services/apiClient";
+import { lerNdjson, SilencioDoServidor } from "@/lib/loteDeDetalhe";
+import type {
+  ApuracaoRentabilidade,
+  PacoteDaApuracao,
+  ResultadoRentabilidade,
+} from "@/types/rentabilidade";
+
+/**
+ * A apuração da Rentabilidade no navegador: abre o fluxo NDJSON pelo BFF e o lê.
+ *
+ * **A API tem dois caminhos de erro** (ESPECIFICACAO §4.1 e §4.3), e os dois acabam aqui como
+ * `ErroDaApuracao` com a razão para a tela:
+ *
+ * 1. **Antes do fluxo, em JSON:** pedido inválido (sem período, sem agrupamento…) é 400 com
+ *    `ApiResponse`; filial fora da sessão é 403; sessão morta é 401. `apurar` lança.
+ * 2. **Dentro do fluxo (200):** recusa por acesso e falha de consulta chegam como pacote
+ *    `falha`. `resultadoDoFluxo` lança com a mensagem do pacote.
+ */
+export class ErroDaApuracao extends Error {
+  constructor(
+    message: string,
+    /** O status HTTP; 200 quando a razão veio no pacote `falha`; 0 sem conexão. */
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ErroDaApuracao";
+  }
+}
+
+/** A razão de uma resposta de erro: o envelope da API, ou o 400 automático do MVC. */
+async function razaoDaResposta(resposta: Response): Promise<string> {
+  if (resposta.status === 401) return "A sessão expirou. Entre de novo e repita a apuração.";
+  try {
+    const corpo = (await resposta.json()) as {
+      mensagem?: string | null;
+      title?: string;
+      errors?: Record<string, string[]> | string[];
+    } | null;
+    if (corpo?.mensagem) return corpo.mensagem;
+    // ProblemDetails do MVC (corpo incompleto): a primeira mensagem de validação.
+    const erros = corpo?.errors;
+    const primeira = Array.isArray(erros) ? erros[0] : erros ? Object.values(erros)[0]?.[0] : undefined;
+    if (primeira) return primeira;
+    if (corpo?.title) return corpo.title;
+  } catch {
+    // Sem corpo JSON (erro de proxy): fica a mensagem com o status.
+  }
+  return `Erro ${resposta.status} ao apurar.`;
+}
+
+/**
+ * Os pacotes da apuração, um a um. Recusa antes do fluxo vira `ErroDaApuracao`; cancelar
+ * (`signal`) aborta o fetch — é o que faz o BFF e a API cancelarem o comando no Oracle — e o
+ * erro de aborto sobe como veio, para `resultadoDoFluxo` tratar.
+ */
+export async function* apurar(
+  pedido: ApuracaoRentabilidade,
+  signal: AbortSignal,
+): AsyncGenerator<PacoteDaApuracao> {
+  let resposta: Response;
+  try {
+    resposta = await fetch("/api/rentabilidade/apuracao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(pedido),
+      // Dado financeiro nunca sai de cache.
+      cache: "no-store",
+      signal,
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new ErroDaApuracao("Não foi possível conectar à API.", 0);
+  }
+
+  if (!resposta.ok || !resposta.body) {
+    if (resposta.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+      const volta = `${window.location.pathname}${window.location.search}`;
+      window.location.replace(`/login?destino=${encodeURIComponent(volta)}`);
+    }
+    throw new ErroDaApuracao(await razaoDaResposta(resposta), resposta.status);
+  }
+
+  // O vigia de silêncio do `lerNdjson` vale: a API manda um `aguarde` a cada 15 s.
+  yield* lerNdjson<PacoteDaApuracao>(resposta.body);
+}
+
+/**
+ * Consome o fluxo até o fim. Devolve o `resultado`; **`null` se foi cancelado** (sem erro:
+ * cancelar não é falha); lança `ErroDaApuracao` com a razão num pacote `falha`, num erro antes
+ * do fluxo, ou num fluxo que acabou sem nada (conexão cortada).
+ *
+ * @param aoAguardar chamado com os segundos de cada pacote `aguarde`.
+ * @param aoPacote chamado a cada pacote, antes de tratá-lo.
+ */
+export async function resultadoDoFluxo(
+  pacotes: AsyncGenerator<PacoteDaApuracao>,
+  signal: AbortSignal,
+  aoAguardar?: (segundos: number) => void,
+  aoPacote?: (pacote: PacoteDaApuracao) => void,
+): Promise<ResultadoRentabilidade | null> {
+  try {
+    for await (const pacote of pacotes) {
+      aoPacote?.(pacote);
+      if (signal.aborted) return null;
+      if (pacote.tipo === "aguarde") aoAguardar?.(pacote.dados.segundos);
+      else if (pacote.tipo === "resultado") return pacote.dados;
+      else if (pacote.tipo === "falha") throw new ErroDaApuracao(pacote.dados.mensagem, 200);
+    }
+  } catch (e) {
+    if (signal.aborted) return null;
+    if (e instanceof ErroDaApuracao) throw e;
+    if (e instanceof SilencioDoServidor) throw new ErroDaApuracao(e.message, 0);
+    if (e instanceof ApiError) throw new ErroDaApuracao(e.message, e.status);
+    throw new ErroDaApuracao("A conexão com a API foi interrompida antes do fim da apuração.", 0);
+  }
+  if (signal.aborted) return null;
+  throw new ErroDaApuracao("A conexão foi encerrada antes do fim da apuração. Tente de novo.", 0);
+}
