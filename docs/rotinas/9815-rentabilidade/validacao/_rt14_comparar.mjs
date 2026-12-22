@@ -21,17 +21,21 @@ import path from "node:path";
 // ───────────────────────── números e texto ─────────────────────────
 
 /**
- * Lê um número da planilha. Com vírgula é pt-BR (`1.109,508`, `7,117`): o ponto é milhar. Sem vírgula é o
- * decimal com ponto das linhas (`100.0001`). Vazio ou não numérico → `null`.
+ * Lê um número da planilha. Vazio → `null`; conteúdo que NÃO é número (`abc`) → `NaN`, e a comparação o reprova:
+ * uma célula suja nunca vira 0 em silêncio. Com vírgula é pt-BR (`1.109,508`, `7,117`): o ponto é milhar. Sem vírgula é o
+ * decimal com ponto das linhas (`100.0001`). Entre parênteses é negativo, como o Excel formata o rodapé (`(28,696)` = -28,696; R05).
  */
 export function parseNumero(texto) {
   if (texto === null || texto === undefined) return null;
   let t = String(texto).trim();
   if (t === "") return null;
+  let negativo = false;
+  const par = /^\((.*)\)$/.exec(t);
+  if (par) { negativo = true; t = par[1].trim(); }
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return null;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return NaN;
   const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? (negativo ? -n : n) : NaN;
 }
 
 /** Texto de um número, sem truncar e sem notação científica enganosa: `toFixed` com as casas pedidas. */
@@ -165,6 +169,16 @@ export function colunasDeAgrupamento(agrupamentos, dimensoes) {
 
 // ───────────────────────── a comparação ─────────────────────────
 
+/**
+ * As ÚNICAS colunas da planilha que a web não precisa devolver, e por quê:
+ *  • `Rank` (1ª coluna): a posição na grade; a tela a calcula pela ordem atual (ESPECIFICACAO §4.2, "Sem o Rank");
+ *  • coluna sem cabeçalho: o separador vazio que o Excel exporta, sem dado.
+ * Qualquer outra coluna NUMÉRICA da planilha sem par na web reprova o cenário (o rótulo mudou ou a coluna sumiu).
+ * Se uma coluna da 9815 não vier da web de propósito, entre aqui, nomeada e justificada.
+ */
+const COLUNAS_IGNORADAS = new Set(["rank"]);
+const SEM_CABECALHO = (titulo) => titulo.trim() === "";
+
 /** Tolerância de uma coluna: meia unidade da última casa quando há 3+ casas, senão meio centavo. */
 export function tolerancia(coluna) {
   return coluna.casas >= 3 ? 0.5 * 10 ** -coluna.casas : 0.005;
@@ -172,14 +186,20 @@ export function tolerancia(coluna) {
 
 const EPS = 1e-9;
 
+/** O valor da API como número: `null` se vazio, `NaN` se tiver conteúdo que não é número (nunca 0 em silêncio). */
 function numeroDaApi(v) {
   if (v === null || v === undefined) return null;
-  if (typeof v === "number") return v;
-  return parseNumero(String(v));
+  if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
+  if (typeof v === "string") return parseNumero(v);
+  return NaN;
 }
 
-/** Compara dois números (qualquer um pode faltar); devolve `null` se bate, ou a diferença (ou `NaN` se só um lado existe). */
+/**
+ * Compara dois números. Devolve `null` se bate, ou a diferença. Vazio de um lado vale 0 (a 9815 deixa em branco o que é zero).
+ * `NaN` em qualquer lado (célula não numérica) NUNCA bate: devolve `NaN`, e a divergência é reportada.
+ */
 function diferenca(web, ref, tol) {
+  if (Number.isNaN(web) || Number.isNaN(ref)) return NaN;
   if (web === null && ref === null) return null;
   const a = web ?? 0, b = ref ?? 0;
   const dif = a - b;
@@ -203,8 +223,8 @@ export function compararResultado(tsv, resultado, colunasDaChave) {
   const sobraNaPlanilha = [];
   const usadas = new Set();
   tsv.cabecalho.forEach((titulo, h) => {
-    if (h === 0 && titulo.trim().toLowerCase() === "rank") return;
-    if (titulo.trim() === "") return;
+    if (h === 0 && COLUNAS_IGNORADAS.has(titulo.trim().toLowerCase())) return;
+    if (SEM_CABECALHO(titulo)) return;
     const a = colunas.findIndex((c, i) => !usadas.has(i)
       && (c.tipo === "texto" ? normalizarDimensao(c.chave) === normalizarDimensao(titulo)
         : normalizarRotulo(c.rotulo) === normalizarRotulo(titulo)));
@@ -212,10 +232,16 @@ export function compararResultado(tsv, resultado, colunasDaChave) {
     usadas.add(a);
     pares.push({ h, a, coluna: colunas[a] });
   });
-  for (const t of sobraNaPlanilha) avisos.push(`coluna só na planilha (a web não a devolve): ${t}`);
+  // Coluna NUMÉRICA só na planilha = falha (não pode sair da conferência em silêncio); de texto, só aviso.
+  const falhas = [];
+  for (const t of sobraNaPlanilha) {
+    const h = tsv.cabecalho.indexOf(t);
+    const numerica = tsv.linhas.some((l) => { const n = parseNumero(l[h]); return n !== null && !Number.isNaN(n); });
+    if (numerica) falhas.push(`coluna numérica só na planilha (a web não a devolve, ou o rótulo mudou): ${t}`);
+    else avisos.push(`coluna de texto só na planilha (a web não a devolve): ${t}`);
+  }
   colunas.forEach((c, i) => { if (!usadas.has(i)) avisos.push(`coluna só na web (a planilha não a tem): ${c.rotulo}`); });
 
-  const falhas = [];
   const posChave = colunasDaChave.map((nome) => pares.find((p) => p.coluna.tipo === "texto" && normalizarDimensao(p.coluna.chave) === normalizarDimensao(nome)));
   const faltaChave = colunasDaChave.filter((_, i) => !posChave[i]);
   if (faltaChave.length) {
@@ -224,13 +250,14 @@ export function compararResultado(tsv, resultado, colunasDaChave) {
   }
   const textosNaoChave = pares.filter((p) => p.coluna.tipo === "texto" && !posChave.includes(p));
   const metricas = pares.filter((p) => p.coluna.tipo !== "texto");
+  if (metricas.length === 0) falhas.push("nenhuma coluna numérica casou entre a planilha e a web: nada foi comparado");
 
   // 2. O rodapé é a última linha da planilha, sem código nenhum.
   const linhasTsv = tsv.linhas.filter((l) => l.some((c) => c.trim() !== ""));
   const vazioNaChave = (l) => posChave.every((p) => (l[p.h] ?? "").trim() === "");
   let rodapeTsv = null;
   if (linhasTsv.length && vazioNaChave(linhasTsv[linhasTsv.length - 1])) rodapeTsv = linhasTsv.pop();
-  else avisos.push("a planilha não termina com a linha de rodapé");
+  else falhas.push("a planilha não termina com a linha de rodapé (a última linha deveria ter o código vazio): o rodapé não foi conferido");
 
   // 3. As linhas, pela chave. Chave repetida ganha #2, #3… na ordem em que aparece, nos dois lados.
   const chaveDe = (celula) => posChave.map((p) => normalizarChave(celula(p), p.coluna.chave.toUpperCase()));
@@ -265,7 +292,7 @@ export function compararResultado(tsv, resultado, colunasDaChave) {
       const ref = parseNumero(r.item[p.h]);
       const web = numeroDaApi(w.item[p.a]);
       const dif = diferenca(web, ref, tolerancia(p.coluna));
-      if (dif !== null) divergentes.push({ linha: rotulo, coluna: p.coluna.rotulo, web, ref, dif, casas: p.coluna.casas });
+      if (dif !== null) divergentes.push({ linha: rotulo, coluna: p.coluna.rotulo, web, ref, dif, casas: p.coluna.casas, webBruto: w.item[p.a], refBruto: r.item[p.h] });
     }
     for (const p of textosNaoChave) {
       const ref = normalizarChave(r.item[p.h], "").replace(/\s+/g, " ");
@@ -282,19 +309,22 @@ export function compararResultado(tsv, resultado, colunasDaChave) {
       const ref = parseNumero(rodapeTsv[p.h]);
       const web = numeroDaApi(resultado.rodape?.[p.a]);
       const dif = diferenca(web, ref, tolerancia(p.coluna));
-      if (dif !== null) rodape.push({ linha: "RODAPÉ", coluna: p.coluna.rotulo, web, ref, dif, casas: p.coluna.casas });
+      if (dif !== null) rodape.push({ linha: "RODAPÉ", coluna: p.coluna.rotulo, web, ref, dif, casas: p.coluna.casas, webBruto: resultado.rodape?.[p.a], refBruto: rodapeTsv[p.h] });
     }
   }
 
   const bate = !falhas.length && !falta.length && !sobra.length && !divergentes.length && !rodape.length;
-  return { status: bate ? "BATE" : "DIVERGE", falhas, avisos, falta, sobra, divergentes, rodape, linhasWeb: resultado.linhas.length, linhasRef: linhasTsv.length, comparadas, celulas };
+  // Nada para comparar nos dois lados: aprovar seria aprovar o vazio.
+  const vazio = comparadas === 0 && linhasTsv.length === 0 && resultado.linhas.length === 0;
+  if (vazio) falhas.push("zero linhas nos dois lados: nada foi comparado");
+  return { status: vazio ? "VAZIO" : bate ? "BATE" : "DIVERGE", falhas, avisos, falta, sobra, divergentes, rodape, linhasWeb: resultado.linhas.length, linhasRef: linhasTsv.length, comparadas, celulas };
 }
 
 /** Uma divergência numérica em uma linha de texto: `RCA 6890 — NOME · Receita Bruta: web 1.00 · 9815 1.01 · dif -0.01`. */
 export function textoDaDivergencia(d) {
   const c = Math.max(d.casas, 2) + 2;
-  const lado = (n) => (n === null ? "(vazio)" : fmt(n, c));
-  return `${d.linha} · ${d.coluna}: web ${lado(d.web)} · 9815 ${lado(d.ref)} · dif ${fmt(d.dif, c)}`;
+  const lado = (n, bruto) => (n === null ? "(vazio)" : Number.isNaN(n) ? `(não numérico: "${bruto}")` : fmt(n, c));
+  return `${d.linha} · ${d.coluna}: web ${lado(d.web, d.webBruto)} · 9815 ${lado(d.ref, d.refBruto)} · dif ${Number.isNaN(d.dif) ? "—" : fmt(d.dif, c)}`;
 }
 
 // ───────────────────────── os arquivos de referência ─────────────────────────

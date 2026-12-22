@@ -41,7 +41,8 @@
  * número sem zeros à esquerda); meio centavo nos valores; nos percentuais e colunas de 3+ casas, meia unidade da última casa
  * exibida. O rodapé que a API calculou também é comparado. Tempo: do envio do POST ao pacote `resultado`.
  *
- * Saída: 0 só se nenhum cenário divergir, for recusado, estourar o tempo ou der erro.
+ * Saída: 0 só se nenhum cenário divergir, vier VAZIO (zero linhas nos dois lados), for recusado, estourar o tempo ou der erro.
+ * Reprova também: coluna NUMÉRICA da planilha sem par na web, planilha sem linha de rodapé e célula não numérica.
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -168,6 +169,14 @@ process.env.API = API; // é a variável que o _autenticar.mjs lê
 await import("../../9815-dre-gerencial/validacao/_autenticar.mjs");
 const urlApuracao = new URL(`${API}/api/rentabilidade/apuracao`);
 
+// Entra uma vez, já, para um login recusado ou uma API fora do ar sair como mensagem curta (nunca com a senha).
+try {
+  await globalThis.__kpiObterToken();
+} catch (e) {
+  console.error(`Login falhou em ${API}: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ""}`);
+  process.exit(2);
+}
+
 // ── a chamada: NDJSON em node:http (o fetch do Node desiste sozinho em 300 s; o fluxo manda `aguarde` a cada 15 s, mas o http cru não tem esse relógio) ──
 async function apurar(corpo) {
   const token = await globalThis.__kpiObterToken();
@@ -196,7 +205,7 @@ async function apurar(corpo) {
               const j = JSON.parse(texto);
               msg = j.mensagem ?? j.title ?? (j.errors ? JSON.stringify(j.errors) : msg);
             } catch { /* fica o texto cru */ }
-            fim({ tipo: "recusado", razao: `HTTP ${res.statusCode}: ${msg}` });
+            fim({ tipo: "recusado", status: res.statusCode, razao: `HTTP ${res.statusCode}: ${msg}` });
           });
           return;
         }
@@ -242,6 +251,20 @@ if (desconhecidos.length) console.error(`Aviso: sem cenário para ${desconhecido
 console.log(`rt14 — ${selecionados.length} cenário(s) contra ${API}, base ${process.env.KPI_BASE ?? "Epoca"}, rótulo "${args.rotulo}"\n`);
 
 const resumo = [], tempos = [];
+
+// ── os tempos: grava (mesclando com o que já havia no rótulo); roda também quando o script aborta ──
+const arquivoTempos = path.join(TEMPOS, `${args.rotulo}.tsv`);
+function gravarTempos() {
+  fs.mkdirSync(TEMPOS, { recursive: true });
+  const acumulado = lerTemposWeb(args.rotulo);
+  for (const t of tempos) acumulado.set(t.chave, { segundos: t.segundos, linhas: t.linhas });
+  const corpoTsv = ["cenario\tsegundos\tlinhas",
+    ...chaves.filter((c) => acumulado.has(c)).map((c) => `${c}\t${acumulado.get(c).segundos.toFixed(1)}\t${acumulado.get(c).linhas}`)].join("\n") + "\n";
+  fs.writeFileSync(arquivoTempos, corpoTsv, "utf8");
+}
+process.on("SIGINT", () => { console.error("\nInterrompido: gravando os tempos já medidos."); if (tempos.length) gravarTempos(); process.exit(130); });
+
+try {
 for (const chave of selecionados) {
   const corpo = cenarios[chave];
   const ref = referenciaDe(REF, chave);
@@ -252,7 +275,13 @@ for (const chave of selecionados) {
   }
 
   process.stdout.write(`${chave.padEnd(5)} ${corpo.agrupamentos.join("+")} `);
-  const r = await apurar(corpo);
+  let r = await apurar(corpo);
+  if (r.tipo === "recusado" && r.status === 401) {
+    // O JWT venceu no meio da rodada: entra de novo, uma vez, e repete o cenário.
+    process.stdout.write(" (sessão expirada: renovando o login) ");
+    try { await globalThis.__kpiRenovarToken(); r = await apurar(corpo); }
+    catch (e) { r = { tipo: "erro", razao: `login não renovado: ${e.message}` }; }
+  }
 
   if (r.tipo !== "resultado") {
     const status = r.tipo === "tempo" ? "TEMPO ESGOTADO" : r.tipo === "erro" ? `ERRO: ${r.razao}` : `RECUSADO: ${r.razao}`;
@@ -265,40 +294,37 @@ for (const chave of selecionados) {
   const c = compararResultado(tsv, r.resultado, colunasChave(corpo.agrupamentos, dimensoes));
   tempos.push({ chave, segundos: r.segundos, linhas: r.resultado.linhas.length });
   const aberto = MES_ABERTO.has(chave);
-  const status = c.status === "BATE" ? "BATE" : aberto ? "ESPERADO (mês aberto)" : "DIVERGE";
+  const status = c.status === "BATE" ? "BATE" : c.status === "VAZIO" ? "VAZIO" : aberto ? "ESPERADO (mês aberto)" : "DIVERGE";
   console.log(`\n${chave.padEnd(5)} ${status}  ${s1(r.segundos)} s · ${c.linhasWeb} linhas na web, ${c.linhasRef} na planilha`);
-  if (aberto && c.status !== "BATE") console.log("    (dezembro ainda está aberto: a base continua mudando depois da exportação; não se força)");
+  if (aberto && c.status === "DIVERGE") console.log("    (dezembro ainda está aberto: a base continua mudando depois da exportação; não se força)");
   c.falhas.forEach((f) => console.log(`    ${f}`));
   imprimirLista("faltam na web (estão na planilha)", c.falta, args.detalhe);
   imprimirLista("a mais na web (não estão na planilha)", c.sobra, args.detalhe);
   imprimirLista("valores diferentes", c.divergentes, args.detalhe, textoDaDivergencia);
   imprimirLista("rodapé diferente", c.rodape, args.detalhe, textoDaDivergencia);
   imprimirLista("avisos (não contam)", c.avisos, args.detalhe);
-  resumo.push({ chave, status, falha: status === "DIVERGE", celulas: c.divergentes.length + c.rodape.length + c.falta.length + c.sobra.length });
+  resumo.push({ chave, status, falha: status === "DIVERGE" || status === "VAZIO", avisos: c.avisos.length,
+    celulas: c.divergentes.length + c.rodape.length + c.falta.length + c.sobra.length + c.falhas.length });
 }
-
-// ── os tempos: grava (mesclando com o que já havia no rótulo) ──
-fs.mkdirSync(TEMPOS, { recursive: true });
-const arquivoTempos = path.join(TEMPOS, `${args.rotulo}.tsv`);
-const acumulado = lerTemposWeb(args.rotulo);
-for (const t of tempos) acumulado.set(t.chave, { segundos: t.segundos, linhas: t.linhas });
-const corpoTsv = ["cenario\tsegundos\tlinhas",
-  ...chaves.filter((c) => acumulado.has(c)).map((c) => `${c}\t${acumulado.get(c).segundos.toFixed(1)}\t${acumulado.get(c).linhas}`)].join("\n") + "\n";
-fs.writeFileSync(arquivoTempos, corpoTsv, "utf8");
+} finally {
+  if (tempos.length) gravarTempos();
+}
 
 // ── o resumo ──
 console.log("\n══ Resumo ══");
-for (const r of resumo) console.log(`${r.chave.padEnd(5)} ${r.status}${r.celulas ? `  (${r.celulas} diferença(s))` : ""}`);
+for (const r of resumo) console.log(`${r.chave.padEnd(5)} ${r.status}${r.celulas ? `  (${r.celulas} diferença(s))` : ""}${r.avisos ? `  [${r.avisos} aviso(s)]` : ""}`);
 const contagem = (f) => resumo.filter(f).length;
-console.log(`\nBATE ${contagem((r) => r.status === "BATE")} · DIVERGE ${contagem((r) => r.status === "DIVERGE")}` +
+console.log(`\nBATE ${contagem((r) => r.status === "BATE")} · DIVERGE ${contagem((r) => r.status === "DIVERGE")} · VAZIO ${contagem((r) => r.status === "VAZIO")}` +
   ` · ESPERADO ${contagem((r) => r.status.startsWith("ESPERADO"))} · SEM REFERÊNCIA ${contagem((r) => r.status === "SEM REFERÊNCIA")}` +
-  ` · recusados/erro ${contagem((r) => r.falha && r.status !== "DIVERGE")}`);
+  ` · recusados/erro ${contagem((r) => r.falha && r.status !== "DIVERGE" && r.status !== "VAZIO")}`);
 
 console.log(`\n══ Tempos (${args.rotulo}) ══`);
 console.log("cenario  segundos  linhas");
 for (const t of tempos) console.log(`${t.chave.padEnd(7)}  ${s1(t.segundos).padStart(8)}  ${String(t.linhas).padStart(6)}`);
 if (tempos.length) console.log(`total    ${s1(tempos.reduce((s, t) => s + t.segundos, 0)).padStart(8)}`);
-console.log(`\nGravado: ${path.relative(RAIZ, arquivoTempos)}`);
+console.log(tempos.length ? `\nGravado: ${path.relative(RAIZ, arquivoTempos)}` : "\nNenhum tempo medido: nada gravado.");
+const totalAvisos = resumo.reduce((n, r) => n + (r.avisos ?? 0), 0);
+if (totalAvisos) console.log(`Avisos não contam como falha, mas leia-os: ${totalAvisos} no total (veja o [N aviso(s)] de cada cenário).`);
 console.log("Para atualizar o TEMPO_DE_RESPOSTA.md: node docs/rotinas/9815-rentabilidade/validacao/rt14_numeros_contra_9815.mjs --tempos-9815");
 
 process.exit(resumo.some((r) => r.falha) ? 1 : 0);

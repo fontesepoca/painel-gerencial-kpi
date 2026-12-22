@@ -41,9 +41,11 @@ function igual(real, esperado, mensagem) {
 igual(parseNumero("7,117"), 7.117, "rodapé pt-BR: 7,117");
 igual(parseNumero("1.109,508"), 1109.508, "rodapé pt-BR com milhar: 1.109,508");
 igual(parseNumero("100.0001"), 100.0001, "decimal com ponto");
+igual(parseNumero("(28,696)"), -28.696, "rodapé entre parênteses é negativo (R05)");
+igual(parseNumero("()"), NaN, "parênteses vazios não são número");
 igual(parseNumero("38903669.8841"), 38903669.8841, "decimal com ponto, valor grande");
 igual(parseNumero(""), null, "vazio é null");
-igual(parseNumero("Quarta"), null, "texto não é número");
+igual(parseNumero("abc"), NaN, "texto não é número: NaN (reprova), nunca 0");
 igual(normalizarChave("006890", "CODRCA"), "6890", "código sem zeros à esquerda");
 igual(normalizarChave(" 6890 ", "CODRCA"), "6890", "trim");
 igual(normalizarChave(12, "PERCICM"), "12", "número do JSON");
@@ -204,8 +206,8 @@ const col = (res, rotulo) => res.colunas.findIndex((c) => c.rotulo === rotulo);
   semPz.linhas.forEach((l) => l.splice(iPz, 1));
   semPz.rodape.splice(iPz, 1);
   const rp = compara(semPz);
-  igual(rp.status, "BATE", "web sem uma coluna: BATE");
-  confere(rp.avisos.some((a) => a === "coluna só na planilha (a web não a devolve): Pz. Médio"), "web sem uma coluna: avisa");
+  igual(rp.status, "DIVERGE", "web sem uma coluna numérica da planilha: DIVERGE");
+  igual(rp.falhas, ["coluna numérica só na planilha (a web não a devolve, ou o rótulo mudou): Pz. Médio"], "web sem a coluna: a mensagem nomeia a coluna");
   const extraCol = novo();
   extraCol.colunas.push({ chave: "X", rotulo: "Coluna Nova", tipo: "valor", casas: 2 });
   extraCol.linhas.forEach((l) => l.push(1));
@@ -217,6 +219,62 @@ const col = (res, rotulo) => res.colunas.findIndex((c) => c.rotulo === rotulo);
   const zeros = novo();
   zeros.linhas[0][0] = `00${zeros.linhas[0][0]}`;
   igual(compara(zeros).status, "BATE", "código com zeros à esquerda: BATE");
+}
+
+// ── as três maneiras de aprovar sem comparar, agora reprovadas (rodada de correção 1) ──
+{
+  // coluna renomeada na API: o rótulo mudou, a coluna sairia da conferência em silêncio
+  const ren = novo();
+  ren.colunas[col(ren, "Receita Bruta")].rotulo = "Faturamento Bruto";
+  const r = compara(ren);
+  igual(r.status, "DIVERGE", "coluna renomeada na API: DIVERGE");
+  confere(r.falhas.includes("coluna numérica só na planilha (a web não a devolve, ou o rótulo mudou): Receita Bruta"), `coluna renomeada: mensagem ${r.falhas}`);
+  confere(r.avisos.includes("coluna só na web (a planilha não a tem): Faturamento Bruto"), "coluna renomeada: a de fora aparece como aviso");
+
+  // zero linhas dos dois lados
+  const vazioTsv = { cabecalho: tsv01.cabecalho, linhas: [] };
+  const vazioWeb = novo();
+  vazioWeb.linhas = [];
+  const rv = compara(vazioWeb, vazioTsv);
+  igual(rv.status, "VAZIO", "zero linhas dos dois lados: VAZIO");
+  confere(rv.falhas.includes("zero linhas nos dois lados: nada foi comparado"), "zero linhas: a mensagem");
+  // só o rodapé na planilha e nenhuma linha na web também é vazio de dados, mas com o rodapé ainda conferido
+  const soRodape = { cabecalho: tsv01.cabecalho, linhas: [tsv01.linhas[tsv01.linhas.length - 1]] };
+  igual(compara(vazioWeb, soRodape).status, "VAZIO", "só o rodapé, sem linhas: VAZIO");
+
+  // planilha sem a linha de rodapé
+  const semRod = { cabecalho: tsv01.cabecalho, linhas: tsv01.linhas.slice(0, -1) };
+  const rs = compara(novo(), semRod);
+  igual(rs.status, "DIVERGE", "TSV sem rodapé: DIVERGE");
+  confere(rs.falhas.some((f) => f.startsWith("a planilha não termina com a linha de rodapé")), `TSV sem rodapé: ${rs.falhas}`);
+
+  // célula "abc" (planilha e web): não vira 0
+  const iRb = tsv01.cabecalho.indexOf("Receita Bruta");
+  const suja = { cabecalho: tsv01.cabecalho, linhas: tsv01.linhas.map((l) => [...l]) };
+  suja.linhas[2][iRb] = "abc";
+  const rt = compara(novo(), suja);
+  igual(rt.status, "DIVERGE", 'célula "abc" na planilha: DIVERGE');
+  igual(rt.divergentes.length, 1, 'célula "abc": uma célula só');
+  confere(textoDaDivergencia(rt.divergentes[0]).includes('9815 (não numérico: "abc")'), `célula abc: ${textoDaDivergencia(rt.divergentes[0])}`);
+  const sujaWeb = novo();
+  sujaWeb.linhas[2][col(sujaWeb, "Receita Bruta")] = "abc";
+  const rw = compara(sujaWeb);
+  igual(rw.status, "DIVERGE", 'célula "abc" na web: DIVERGE');
+  confere(textoDaDivergencia(rw.divergentes[0]).includes('web (não numérico: "abc")'), "célula abc na web: a mensagem");
+  // e no rodapé
+  const rodSujo = novo();
+  rodSujo.rodape[col(rodSujo, "Receita Bruta")] = "abc";
+  igual(compara(rodSujo).rodape.length, 1, 'rodapé "abc": reprova');
+
+  // uma planilha só com texto numa coluna de texto não vira falha (aviso)
+  const so = { cabecalho: [...tsv01.cabecalho, "Observação"], linhas: tsv01.linhas.map((l) => [...l, l.some((c) => c) ? "x" : ""]) };
+  const ro = compara(novo(), so);
+  igual(ro.status, "BATE", "coluna de TEXTO só na planilha: só aviso");
+  confere(ro.avisos.includes("coluna de texto só na planilha (a web não a devolve): Observação"), "coluna de texto: aviso");
+  // sem nenhuma métrica casada
+  const semMet = novo();
+  semMet.colunas = semMet.colunas.slice(0, 2); semMet.linhas = semMet.linhas.map((l) => l.slice(0, 2)); semMet.rodape = semMet.rodape.slice(0, 2);
+  confere(compara(semMet).falhas.includes("nenhuma coluna numérica casou entre a planilha e a web: nada foi comparado"), "sem métrica casada: falha");
 }
 
 // rótulo Ven.: o R02 (VENDA) vem da planilha com "Ven."; a web do tipo venda também; e a planilha "Ven." casa com a "Fat." do catálogo
