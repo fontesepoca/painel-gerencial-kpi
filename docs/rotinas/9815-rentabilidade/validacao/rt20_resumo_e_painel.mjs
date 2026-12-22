@@ -38,6 +38,8 @@ import {
   fechaOsPaineis,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
+import { itensDoMenuDePeriodo } from "../../../../client-new-kpi/lib/menuDePeriodo.ts";
+import { MODOS } from "../../../../client-new-kpi/lib/modosDePeriodo.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 
 let n = 0;
@@ -411,6 +413,29 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   eq(resumoDasFiliais([], [], false), "Nenhuma", "lista vazia e nada escolhido: Nenhuma");
   eq(tituloDasFiliais(filiais, ["12", "7"]), "7 — Época Matriz\n12 — Época Uberlândia", "o title leva os nomes, na ordem do cadastro");
   eq(tituloDasFiliais(filiais, []), "Nenhuma filial selecionada", "o title sem filial");
+}
+
+// ── 20c: o menu de modo do Período, compartilhado com a DRE ──────────────────────────────
+{
+  // A DRE: os três modos prontos, com os rótulos de sempre — nada muda lá.
+  const dre = itensDoMenuDePeriodo(MODOS, "anos");
+  eq(dre.map((i) => i.rotulo), MODOS.map((m) => m.rotulo), "DRE: os rótulos saem como estão, sem sufixo");
+  eq(dre.map((i) => i.explicacao), MODOS.map((m) => m.explicacao), "DRE: as explicações também");
+  eq(dre.map((i) => i.desabilitado), [false, false, false], "DRE: nenhum modo desabilitado");
+  eq(dre.map((i) => i.marcado), [false, true, false], "DRE: marcado só o modo atual");
+
+  // Um modo que ainda não está pronto: o sufixo da DRE ("— em breve", como nas análises) e
+  // desabilitado. A explicação continua a mesma: é ela que diz o que vem.
+  const lista = [
+    { valor: "a", rotulo: "Pronto", explicacao: "Já existe." },
+    { valor: "b", rotulo: "Depois", explicacao: "Ainda não.", pronto: false },
+    { valor: "c", rotulo: "Explícito", explicacao: "Pronto escrito.", pronto: true },
+  ];
+  eq(itensDoMenuDePeriodo(lista, "a"), [
+    { valor: "a", rotulo: "Pronto", explicacao: "Já existe.", marcado: true, desabilitado: false },
+    { valor: "b", rotulo: "Depois — em breve", explicacao: "Ainda não.", marcado: false, desabilitado: true },
+    { valor: "c", rotulo: "Explícito", explicacao: "Pronto escrito.", marcado: false, desabilitado: false },
+  ], "modo não pronto: '— em breve' e desabilitado; sem `pronto` vale pronto");
 }
 
 // ── Lupa: acrescentar o código escolhido ao filtro ───────────────────────────────────────

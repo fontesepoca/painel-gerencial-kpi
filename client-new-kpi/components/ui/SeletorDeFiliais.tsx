@@ -3,15 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { resumoDasFiliais, tituloDasFiliais, type FilialDoSeletor } from "@/lib/seletorDeFiliais";
-
-/**
- * O campo do seletor, como era na DRE. Constante própria do componente: as duas telas o usam com
- * a mesma cara, e a DRE não pode mudar de aparência por causa da Rentabilidade.
- */
-const CAMPO =
-  "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
-  "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
+import { CAMPO } from "@/components/ui/CampoDoFiltro";
 
 /**
  * Seta dos campos que abrem lista.
