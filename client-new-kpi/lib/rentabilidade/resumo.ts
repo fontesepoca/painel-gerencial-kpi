@@ -27,7 +27,8 @@ function lista(itens: string[]): string {
 }
 
 /**
- * A linha do painel recolhido depois de apurar (ESPECIFICACAO §6.1):
+ * A legenda da área do resultado, logo acima da grade (ESPECIFICACAO §6.1; até a tarefa 20b era a
+ * linha do painel recolhido):
  * `"Filial 7 · 01/11 a 30/11/2026 · Faturamento · por RCA · %Despesas 33,516 · estoque de 30/11/2026"`.
  *
  * Descreve o **`filtroAplicado`** do resultado, não o que está no painel agora: é o que a grade

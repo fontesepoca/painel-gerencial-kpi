@@ -1,8 +1,12 @@
 /**
- * rt20 — a página da Rentabilidade, sem navegador e sem API (tarefa 20): o `resumo` do painel
- * recolhido, os grupos do "Agrupar por" contra o catálogo REAL da API (lido do `.cs`), as regras
- * puras do painel (subopções, situação da venda, travas, o que impede apurar, o pedido que sai)
- * e o vigia de silêncio da apuração antes de os cabeçalhos chegarem.
+ * rt20 — a página da Rentabilidade, sem navegador e sem API (tarefa 20): o `resumo` (a legenda
+ * do resultado), os grupos do "Agrupar por" contra o catálogo REAL da API (lido do `.cs`), as
+ * regras puras do painel (subopções, situação da venda, travas, o que impede apurar, o pedido que
+ * sai) e o vigia de silêncio da apuração antes de os cabeçalhos chegarem.
+ *
+ * Tarefa 20b (a barra compacta): a cadeia de agrupamento na ordem do catálogo, o rótulo curto e
+ * as etiquetas de filtro, o selo de opções alteradas, a busca de dimensões, o `mesmoPedido` do
+ * aviso de filtros mudados, o resumo do seletor de filiais e o novo destino do foco.
  *
  *   node --experimental-transform-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt20_resumo_e_painel.mjs
  *
@@ -25,7 +29,14 @@ import {
   reconciliarTravas,
   limiteDoCampo,
   destinoDoFoco,
+  cadeiaDeAgrupamento,
+  rotuloCurto,
+  etiquetasDeFiltro,
+  opcoesAlteradas,
+  filtrarDimensoes,
+  mesmoPedido,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
+import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 
 let n = 0;
@@ -219,15 +230,164 @@ eq(limiteDoCampo("7,9", 10), 7, "decimal: a parte inteira");
 eq(limiteDoCampo("-3", 10), 0, "negativo: zero (a API recusa negativo)");
 eq(limiteDoCampo("0", 10), 0, "zero digitado é zero");
 
-// ── Para onde vai o foco quando a apuração termina (correção 1, item 1) ──────────────────
-// O Cancelar desmonta ao cancelar ou concluir; o foco que estava nele cairia no <body>.
-eq(destinoDoFoco("apurando", "pronto", true, true), "resumo", "concluiu com o foco perdido: o resumo (o painel está recolhido)");
-eq(destinoDoFoco("apurando", "parado", true, false), "apurar", "cancelou a primeira (sem grade, painel aberto): o Apurar");
-eq(destinoDoFoco("apurando", "falhou", true, false), "apurar", "falhou sem grade: o Apurar");
-eq(destinoDoFoco("apurando", "falhou", true, true), "resumo", "falhou com a grade anterior: o resumo");
-eq(destinoDoFoco("apurando", "pronto", false, true), null, "o foco estava em outro lugar (editando um filtro): não se rouba");
-eq(destinoDoFoco("pronto", "pronto", true, true), null, "sem transição de apurando: nada");
-eq(destinoDoFoco("parado", "apurando", true, true), null, "começar a apurar não mexe no foco");
+// ── Para onde vai o foco quando a apuração termina (correção 1, item 1; tarefa 20b) ──────
+// O Cancelar desmonta ao cancelar ou concluir; o foco que estava nele cairia no <body>. Desde a
+// 20b não há mais o botão do resumo (o painel não recolhe): o destino é sempre o Apurar.
+eq(destinoDoFoco("apurando", "pronto", true), "apurar", "concluiu com o foco perdido: o Apurar");
+eq(destinoDoFoco("apurando", "parado", true), "apurar", "cancelou a primeira (sem grade): o Apurar");
+eq(destinoDoFoco("apurando", "falhou", true), "apurar", "falhou: o Apurar");
+eq(destinoDoFoco("apurando", "pronto", false), null, "o foco estava em outro lugar (editando um filtro): não se rouba");
+eq(destinoDoFoco("pronto", "pronto", true), null, "sem transição de apurando: nada");
+eq(destinoDoFoco("parado", "apurando", true), null, "começar a apurar não mexe no foco");
+
+// ── 20b: a cadeia "Agrupar por", na ordem da 9815 ────────────────────────────────────────
+{
+  // A ordem de declaração no `.cs` é a da grade Delphi; `posicao` tem de contar a mesma história.
+  const naOrdemDoFonte = catalogo.map((d) => d.chave);
+  eq([...catalogo].sort((a, b) => a.posicao - b.posicao).map((d) => d.chave), naOrdemDoFonte,
+    "no .cs, a ordem de declaração é a de `posicao`");
+  const todas = catalogo.map((d) => d.chave);
+  eq(cadeiaDeAgrupamento(dimensoes, [...todas].reverse()).map((e) => e.chave), naOrdemDoFonte,
+    "todas marcadas, na ordem inversa do clique: a cadeia sai na ordem de `posicao` do catálogo");
+  eq(cadeiaDeAgrupamento([...dimensoes].reverse(), todas).map((e) => e.chave), naOrdemDoFonte,
+    "a ordem em que o /opcoes manda as dimensões também não importa");
+  const a = cadeiaDeAgrupamento(dimensoes, ["produto", "rca", "filial"]);
+  const b = cadeiaDeAgrupamento(dimensoes, ["filial", "produto", "rca"]);
+  eq(a, b, "a ordem do clique não muda a cadeia");
+  eq(a.map((e) => e.rotulo), ["Filial", "RCA", "Produto"], "Filial › RCA › Produto, com o rótulo do catálogo");
+  eq(cadeiaDeAgrupamento(dimensoes, ["rca", "cnpj", "cliente", "cpf"]).map((e) => e.chave), ["cliente", "cnpj", "rca", "cpf"],
+    "subopções entram na posição delas (CNPJ logo depois do Cliente, CPF logo depois do RCA)");
+  eq(cadeiaDeAgrupamento(dimensoes, ["fornecprinc"], true).map((e) => e.rotulo), ["Fornec. princ. (exclusivo)"],
+    "fornecedor principal com Exclusivo: 'Fornec. princ. (exclusivo)'");
+  eq(cadeiaDeAgrupamento(dimensoes, ["fornecprinc"], false).map((e) => e.rotulo), ["Fornec. princ."], "sem Exclusivo: o rótulo puro");
+  eq(cadeiaDeAgrupamento(dimensoes, ["rca"], true).map((e) => e.rotulo), ["RCA"], "o Exclusivo só mexe no fornecedor principal");
+  eq(cadeiaDeAgrupamento(dimensoes, ["xyz", "filial"]), [{ chave: "filial", rotulo: "Filial" }, { chave: "xyz", rotulo: "xyz" }],
+    "chave fora do catálogo: no fim, com a chave como rótulo (não some)");
+  eq(cadeiaDeAgrupamento(dimensoes, []), [], "nenhuma marcada: cadeia vazia");
+}
+
+// ── 20b: o rótulo curto das etiquetas de filtro ──────────────────────────────────────────
+eq(rotuloCurto("Gerente de área (GA)"), "GA", "a sigla do parêntese final");
+eq(rotuloCurto("Gerente geral (GG)"), "GG", "idem para o GG");
+eq(rotuloCurto("RCA"), "RCA", "sem parêntese: o rótulo inteiro");
+eq(rotuloCurto("Fornec. princ."), "Fornec. princ.", "abreviação com ponto continua");
+eq(rotuloCurto("CNPJ/CPF do cliente"), "CNPJ/CPF do cliente", "barra no meio não é parêntese");
+eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave), ["gg", "ga"],
+  "no catálogo real, só os gerentes encurtam");
+
+// ── 20b: as etiquetas de filtro da segunda linha ─────────────────────────────────────────
+{
+  const comFiltro = new Set(["comprador", "fornecprinc", "fornecedor", "cliente", "ga", "rca", "produto", "icms", "pedido"]);
+  const dims = dimensoes.map((d) => ({ ...d, filtro: d.chave === "icms" ? "decimal" : comFiltro.has(d.chave) ? "codigos" : "nenhum" }));
+  const semTrava = { ...acessos, filtrosTravados: {} };
+  eq(etiquetasDeFiltro(dims, { ...r01, filtros: {} }, semTrava), [], "nenhum filtro: nenhuma etiqueta");
+  eq(etiquetasDeFiltro(dims, { ...r01, filtros: { produto: "   ", cliente: "" } }, semTrava), [], "filtro vazio ou só espaço não vira etiqueta");
+
+  const travaGa = { ...acessos, filtrosTravados: { ga: "12" } };
+  const et = etiquetasDeFiltro(dims, { ...r01, filtros: { rca: " 197, 198 ", ga: "12", produto: "5" } }, travaGa);
+  eq(et.map((e) => [e.tipo, e.chave, e.rotulo, e.valor]),
+    [["travado", "ga", "GA", "12"], ["digitado", "rca", "RCA", "197, 198"], ["digitado", "produto", "Produto", "5"]],
+    "na ordem do catálogo; travado com o rótulo curto; digitado aparado");
+  eq(et[0].motivo, motivoDaTrava("ga", "12"), "o travado leva a razão (motivoDaTrava)");
+  eq(etiquetasDeFiltro(dims, { ...r01, filtros: { ga: "99" } }, travaGa)[0].valor, "12",
+    "travado mostra o valor da API, não o que estiver no pedido");
+
+  const semForn = etiquetasDeFiltro(dims, { ...r01, filtros: { fornecedor: "" } }, { ...acessos, filtrosTravados: { fornecedor: "" } });
+  eq(semForn.map((e) => [e.tipo, e.chave]), [["sem-fornecedor", "fornecedor"]], "fornecedor travado vazio: a etiqueta própria");
+  ok(/nenhum fornecedor/i.test(semForn[0].motivo), "… com a razão de não haver fornecedor liberado");
+
+  eq(etiquetasDeFiltro(dims, { ...r01, filtros: { xyz: "1", rca: "2" } }, semTrava).map((e) => [e.chave, e.rotulo]),
+    [["rca", "RCA"], ["xyz", "xyz"]], "filtro de chave desconhecida: no fim, com a chave (ele vai à API, então aparece)");
+}
+
+// ── 20b: o selo "N alteradas" do Mais opções ─────────────────────────────────────────────
+{
+  const padrao = { ...r01, situacaoVenda: [], tiposCliente: ["F", "J"], tiposVenda: [1, 3, 5, 6, 8] };
+  eq(opcoesAlteradas(padrao, padrao), 0, "o padrão: zero");
+  eq(opcoesAlteradas({ ...padrao, tiposVenda: [8, 6, 5, 3, 1], tiposCliente: ["J", "F"] }, padrao), 0,
+    "o mesmo conjunto em outra ordem não conta");
+  eq(opcoesAlteradas({ ...padrao, filiais: ["9"], inicio: "2026-01-01", tipoAnalise: "venda", agrupamentos: ["rca"], filtros: { rca: "1" } }, padrao), 0,
+    "o que está à vista na barra (filial, período, análise, agrupamentos, filtros) não conta");
+  const mudancas = {
+    "situação da venda": { situacaoVenda: ["faturado"] },
+    "cliente especial": { clienteEspecial: "sim" },
+    FCont: { fCont: true },
+    "deduzir devolução": { deduzirDevolucao: false },
+    CKT: { ckt: true },
+    "tipos de cliente": { tiposCliente: ["F"] },
+    "tipos de venda": { tiposVenda: [1, 3] },
+    "colunas no gráfico": { limiteGrafico: 25 },
+  };
+  for (const [nome, m] of Object.entries(mudancas)) eq(opcoesAlteradas({ ...padrao, ...m }, padrao), 1, `${nome}: conta 1`);
+  eq(opcoesAlteradas({ ...padrao, ...Object.assign({}, ...Object.values(mudancas)) }, padrao), 8, "todas mudadas: 8");
+  eq(opcoesAlteradas({ ...padrao, tiposVenda: [1, 3, 5, 6, 8, 9] }, padrao), 1, "um tipo de venda a mais conta como o campo, uma vez");
+}
+
+// ── 20b: a busca do painel de dimensões ──────────────────────────────────────────────────
+{
+  const chaves = (termo) => filtrarDimensoes(dimensoes, termo).map((d) => d.chave);
+  eq(chaves("praca"), ["praca"], "'praca' acha 'Praça' (sem acento)");
+  eq(chaves("PRAÇA"), ["praca"], "maiúsculas e acento não importam");
+  eq(chaves("17"), ["rca", "cpf"], "'17' acha o RCA pelo código (e a subopção vem com o pai)");
+  eq(chaves("gerente"), ["gg", "ga"], "pedaço do rótulo");
+  eq(chaves(""), dimensoes.map((d) => d.chave), "termo vazio devolve tudo, na mesma ordem");
+  eq(chaves("   "), dimensoes.map((d) => d.chave), "só espaço também");
+  eq(chaves("cnpj"), ["cliente", "cnpj"], "a subopção achada traz o pai junto: não aparece sem ele");
+  eq(chaves("nada disso"), [], "nada encontrado: lista vazia");
+  for (const termo of ["cpf", "categoria", "cliente", "rca", "do"]) {
+    const achadas = filtrarDimensoes(dimensoes, termo);
+    const presentes = new Set(achadas.map((d) => d.chave));
+    ok(achadas.every((d) => d.pai === null || presentes.has(d.pai)), `'${termo}': nenhuma subopção sem o pai`);
+  }
+}
+
+// ── 20b: mesmoPedido (o aviso "os filtros mudaram") ──────────────────────────────────────
+{
+  const base = { ...r01, filiais: ["7", "12"], agrupamentos: ["rca", "filial"], tiposCliente: ["F", "J"], situacaoVenda: ["faturado", "nao-faturado"], filtros: { rca: "197" } };
+  ok(mesmoPedido(base, { ...base }), "iguais");
+  ok(mesmoPedido(base, {
+    ...base,
+    filiais: ["12", "7"],
+    agrupamentos: ["filial", "rca"],
+    tiposVenda: [8, 6, 5, 3, 1],
+    tiposCliente: ["J", "F"],
+    situacaoVenda: ["nao-faturado", "faturado"],
+  }), "listas que são conjuntos: a ordem não importa");
+  ok(mesmoPedido(base, { ...base, filtros: { rca: "197", produto: "" } }), "filtro vazio = ausente");
+  ok(mesmoPedido(base, { ...base, filtros: { rca: "197", produto: "   " } }), "filtro só com espaço = ausente");
+  ok(mesmoPedido(base, { ...base, filtros: { rca: " 197 " } }), "o texto do filtro é comparado aparado");
+  ok(!mesmoPedido(base, { ...base, filtros: { rca: "198" } }), "filtro com outro valor: mudou");
+  ok(!mesmoPedido(base, { ...base, filtros: {} }), "filtro tirado: mudou");
+  ok(!mesmoPedido(base, { ...base, filiais: ["7"] }), "uma filial a menos: mudou");
+  ok(!mesmoPedido(base, { ...base, agrupamentos: ["rca", "filial", "produto"] }), "um agrupamento a mais: mudou");
+  ok(!mesmoPedido(base, { ...base, tiposVenda: [1, 3] }), "tipos de venda diferentes: mudou");
+  const escalares = {
+    inicio: "2026-11-02", fim: "2026-11-29", tipoAnalise: "venda", clienteEspecial: "sim", fCont: true,
+    deduzirDevolucao: false, ckt: true, limiteGrafico: 25, fornecedorExclusivo: true,
+  };
+  for (const [campo, valor] of Object.entries(escalares)) ok(!mesmoPedido(base, { ...base, [campo]: valor }), `${campo} diferente: mudou`);
+}
+
+// ── 20b: o resumo do seletor de filiais (o mesmo da DRE) ─────────────────────────────────
+{
+  // Na ordem do cadastro, que não é a numérica.
+  const filiais = [
+    { codFilial: "7", label: "Época Matriz" },
+    { codFilial: "12", label: "Época Uberlândia" },
+    { codFilial: "25", label: "Época Contagem" },
+    { codFilial: "1", label: "Época Antiga" },
+    { codFilial: "30", label: "Época Nova" },
+  ];
+  eq(resumoDasFiliais(filiais, ["7"], true), "Carregando…", "carregando");
+  eq(resumoDasFiliais(filiais, [], false), "Nenhuma", "nenhuma");
+  eq(resumoDasFiliais(filiais, ["30", "1", "25", "12", "7"], false), "Todas (5)", "todas, em qualquer ordem");
+  eq(resumoDasFiliais(filiais, ["12", "7"], false), "7, 12", "até três: os números, na ordem do cadastro (não a do clique)");
+  eq(resumoDasFiliais(filiais, ["1", "25", "7"], false), "7, 25, 1", "três: ainda os números, ordem do cadastro");
+  eq(resumoDasFiliais(filiais, ["1", "25", "7", "12"], false), "4 filiais", "passou de três: a contagem (número truncado mente)");
+  eq(resumoDasFiliais([], [], false), "Nenhuma", "lista vazia e nada escolhido: Nenhuma");
+  eq(tituloDasFiliais(filiais, ["12", "7"]), "7 — Época Matriz\n12 — Época Uberlândia", "o title leva os nomes, na ordem do cadastro");
+  eq(tituloDasFiliais(filiais, []), "Nenhuma filial selecionada", "o title sem filial");
+}
 
 // ── Lupa: acrescentar o código escolhido ao filtro ───────────────────────────────────────
 eq(acrescentarCodigo("", "197"), "197", "campo vazio");

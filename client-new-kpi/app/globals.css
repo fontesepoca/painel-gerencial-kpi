@@ -2181,42 +2181,80 @@ html[data-tema="claro"] .cartao-login {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   RENTABILIDADE — PAINEL DE FILTROS (tarefa 20, 22/12/2026)
+   RENTABILIDADE — BARRA DE FILTROS (tarefa 20b, 22/12/2026)
 
-   Três blocos: Opções e Filiais lado a lado, e o Agrupar por embaixo,
-   na largura toda, com os seis grupos em colunas. Cor nenhuma aqui:
-   tudo vem dos tokens, e os dois temas valem sem regra própria.
-   As regras de tela estreita ficam no fim desta seção — e esta seção
-   no fim do arquivo (PADROES_DE_TELA §2).
+   Duas linhas sempre à vista (o recorte; as colunas e os filtros) e
+   dois painéis que abrem na página, abaixo delas: "Mais opções" e
+   "Dimensões e filtros". Substitui os três blocos da tarefa 20.
+   Cor nenhuma aqui: tudo vem dos tokens, e os dois temas valem sem
+   regra própria. Larguras em `em`, para acompanhar a leitura
+   ampliada — por isso cada invólucro traz a fonte do campo. As
+   regras de tela estreita ficam no fim desta seção, e esta seção no
+   fim do arquivo (PADROES_DE_TELA §2).
    ═══════════════════════════════════════════════════════════════ */
 
-.painel-rentabilidade {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
-  gap: 0.75rem;
+/* Os campos da primeira linha, medidos no navegador em 22/12/2026. A
+   parte que cresce com a fonte vai em em; o recuo, a borda e a seta,
+   que não crescem, vão em px — em em puro, a leitura ampliada sobrava
+   40px nos dois campos e empurrava os botões para outra fileira.
+   - Filial: 46px de recuo, borda e seta; o texto mais longo de três
+     filiais, "12, 125, 130", mede 5,3em (74px em 14px; 95 em 18px).
+   - Análise: 50px de recuo e seta; "Só devolução" mede 6,4em (89px; 113).
+   - Data: 10em com o recuo de 8px — em leitura ampliada ela pede 178px,
+     e 10em de 18px dão 180 (ver o CAMPO_DATA da DRE). */
+.barra-rentabilidade .campo-filial {
+  width: calc(5.4em + 46px);
+  font-size: var(--fs-base);
 }
 
-/* Recolhido, o corpo continua montado (o aria-controls aponta para ele) e some pelo
-   `hidden`. O `display: grid` acima venceria o `hidden` do navegador; esta regra, mais
-   específica, garante que ele some. */
-.painel-rentabilidade[hidden] {
+.barra-rentabilidade .campo-data {
+  width: 10em;
+}
+
+.barra-rentabilidade .campo-analise {
+  width: calc(6.5em + 50px);
+  font-size: var(--fs-base);
+}
+
+/* Os campos do "Mais opções" e a busca de dimensões. */
+.mais-opcoes .campo-curto {
+  width: 7.5em;
+  font-size: var(--fs-base);
+}
+
+.mais-opcoes .campo-limite {
+  width: 5.5em;
+  font-size: var(--fs-base);
+}
+
+.busca-de-dimensoes {
+  width: 16em;
+  font-size: var(--fs-base);
+}
+
+/* Uma etiqueta de filtro com muitos códigos não empurra a linha: corta
+   com reticências, e o valor inteiro fica no `title` e no campo. */
+.etiqueta-de-filtro {
+  max-width: 22em;
+}
+
+/* Fechados, os painéis continuam montados (o aria-controls aponta para
+   eles) e somem pelo `hidden`. Explícito para nenhuma regra de `display`
+   de uma classe vencer o atributo. */
+.mais-opcoes[hidden],
+.painel-de-dimensoes[hidden] {
   display: none;
 }
 
-.painel-rentabilidade .bloco-agrupar {
-  grid-column: 1 / -1;
-}
-
-/* A lista de filiais rola por dentro: com dezenas de filiais o bloco não
-   empurra o Agrupar por para fora da tela. */
-.lista-de-filiais {
-  max-height: 22rem;
-}
-
+/* Os grupos de dimensões em colunas automáticas. A medida é em `em` da
+   fonte da tabela: em leitura ampliada cabem menos colunas, em vez de
+   colunas espremidas. 24em = caixa, código, rótulo e o filtro de 10,5em
+   com a lupa. */
 .grupos-de-dimensoes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(24em, 1fr));
   gap: 1rem 1.5rem;
+  font-size: var(--fs-base);
 }
 
 /* O filtro ao lado da dimensão: largura fixa, para os campos alinharem em
@@ -2226,7 +2264,7 @@ html[data-tema="claro"] .cartao-login {
   flex-shrink: 0;
 }
 
-/* O resumo do painel recolhido quebra em vez de cortar: texto cortado
+/* A legenda do resultado quebra em vez de cortar: texto cortado
    esconderia justamente o %Despesas e a data do estoque, que vêm no fim. */
 .resumo-da-rentabilidade {
   overflow-wrap: anywhere;
@@ -2238,8 +2276,22 @@ html[data-tema="claro"] .cartao-login {
 }
 
 @media (max-width: 767px) {
-  .painel-rentabilidade {
-    grid-template-columns: minmax(0, 1fr);
+  /* O período ganha a linha inteira, com o rótulo em cima. As datas
+     partem de 10em (o que a data pede sem cortar o ano) e esticam: em
+     375px no modo padrão as duas cabem lado a lado; em leitura ampliada
+     não cabem, e a segunda desce inteira em vez de sair cortada. */
+  .barra-rentabilidade .grupo-periodo {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .barra-rentabilidade .grupo-periodo > :first-child {
+    width: 100%;
+  }
+
+  .barra-rentabilidade .campo-data {
+    flex: 1 1 10em;
+    width: auto;
   }
 
   .grupos-de-dimensoes {
@@ -2250,7 +2302,8 @@ html[data-tema="claro"] .cartao-login {
     width: 45vw;
   }
 
-  .lista-de-filiais {
-    max-height: 14rem;
+  .busca-de-dimensoes {
+    width: auto;
+    flex: 1 1 auto;
   }
 }

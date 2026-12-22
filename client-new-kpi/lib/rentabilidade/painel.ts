@@ -222,19 +222,209 @@ export function limiteDoCampo(texto: string, padrao: number): number {
  * Para onde o foco vai quando a apuração termina (concluída, cancelada ou com falha). O aviso com
  * o Cancelar desmonta nesse momento, e o foco que estava nele cairia no `<body>`.
  *
- * - Só age na saída de `"apurando"`, e **só se o foco se perdeu**: quem reabriu o painel e está
- *   editando um filtro durante a apuração não tem o foco roubado.
- * - Com o resumo na tela (o botão que alterna o painel), vai para ele: é a primeira coisa a ler
- *   depois de apurar. Sem ele (nenhuma grade, painel aberto), vai para o Apurar.
+ * - Só age na saída de `"apurando"`, e **só se o foco se perdeu**: quem está editando um filtro
+ *   durante a apuração não tem o foco roubado.
+ * - O destino é o Apurar. Até a tarefa 20b era o botão do resumo do painel recolhido; a barra
+ *   compacta não recolhe, e o resumo virou a legenda (texto) da área do resultado.
  */
-export function destinoDoFoco(
-  antes: string,
-  depois: string,
-  focoPerdido: boolean,
-  temResumo: boolean,
-): "resumo" | "apurar" | null {
+export function destinoDoFoco(antes: string, depois: string, focoPerdido: boolean): "apurar" | null {
   if (antes !== "apurando" || depois === "apurando" || !focoPerdido) return null;
-  return temResumo ? "resumo" : "apurar";
+  return "apurar";
+}
+
+// ── A barra compacta (tarefa 20b) ────────────────────────────────────────────────────────
+
+/** Um elo da cadeia "Agrupar por": a chave (para desmarcar) e o rótulo que a etiqueta mostra. */
+export interface EloDaCadeia {
+  chave: string;
+  rotulo: string;
+}
+
+/**
+ * As dimensões marcadas, **na ordem em que a grade terá as colunas** — `posicao` do catálogo, a
+ * ordem fixa da 9815 —, nunca na ordem do clique. Subopções entram na posição delas (logo depois
+ * do pai). Com o Exclusivo ligado, o fornecedor principal sai como "Fornec. princ. (exclusivo)":
+ * o modo muda o que o filtro dele significa, e a etiqueta é o único lugar à vista que o diz.
+ *
+ * Chave que o catálogo não conhece vai no fim, com a própria chave de rótulo — como no `resumo`:
+ * ela vai à API, então não pode sumir da tela.
+ */
+export function cadeiaDeAgrupamento(
+  dimensoes: readonly DimensaoRentabilidade[],
+  agrupamentos: readonly string[],
+  fornecedorExclusivo = false,
+): EloDaCadeia[] {
+  const porChave = new Map(dimensoes.map((d) => [d.chave, d]));
+  return [...new Set(agrupamentos)]
+    .map((chave) => ({ chave, d: porChave.get(chave) }))
+    .sort((a, b) => (a.d?.posicao ?? Infinity) - (b.d?.posicao ?? Infinity))
+    .map(({ chave, d }) => ({
+      chave,
+      rotulo: d === undefined ? chave : chave === "fornecprinc" && fornecedorExclusivo ? `${d.rotulo} (exclusivo)` : d.rotulo,
+    }));
+}
+
+/**
+ * O rótulo das etiquetas de filtro: a sigla do parêntese final, quando há ("Gerente de área (GA)"
+ * → "GA"); senão o rótulo inteiro. A etiqueta mora numa linha disputada, e a sigla é como a
+ * equipe chama o filtro.
+ */
+export function rotuloCurto(rotulo: string): string {
+  const sigla = /\(([^()]+)\)\s*$/.exec(rotulo)?.[1]?.trim();
+  return sigla ? sigla : rotulo;
+}
+
+/**
+ * Uma etiqueta da segunda linha da barra:
+ * - **digitado** — o filtro que a pessoa escreveu (clicar leva ao campo);
+ * - **travado** — imposto pelos acessos, com a razão;
+ * - **sem-fornecedor** — o fornecedor travado e vazio, que impede apurar.
+ */
+export type EtiquetaDeFiltro =
+  | { tipo: "digitado"; chave: string; rotulo: string; valor: string }
+  | { tipo: "travado"; chave: string; rotulo: string; valor: string; motivo: string }
+  | { tipo: "sem-fornecedor"; chave: string; rotulo: string; valor: string; motivo: string };
+
+/**
+ * Os filtros ativos, um por etiqueta, na ordem do catálogo. O travado vale o valor da API (é o
+ * que o campo mostra e o que `pedidoParaEnvio` manda), não o que estiver no pedido; o digitado
+ * vazio ou só com espaço não vira etiqueta (também não vai à API).
+ */
+export function etiquetasDeFiltro(
+  dimensoes: readonly DimensaoRentabilidade[],
+  pedido: ApuracaoRentabilidade,
+  acessos: AcessosDaTela,
+): EtiquetaDeFiltro[] {
+  const porChave = new Map(dimensoes.map((d) => [d.chave, d]));
+  const chaves = new Set([...Object.keys(acessos.filtrosTravados), ...Object.keys(pedido.filtros)]);
+  const etiquetas: { posicao: number; etiqueta: EtiquetaDeFiltro }[] = [];
+
+  for (const chave of chaves) {
+    const d = porChave.get(chave);
+    const rotulo = d ? rotuloCurto(d.rotulo) : chave;
+    const posicao = d?.posicao ?? Infinity;
+    const travado = acessos.filtrosTravados[chave];
+    if (travado !== undefined) {
+      const motivo = motivoDaTrava(chave, travado);
+      const valor = travado.trim();
+      etiquetas.push({
+        posicao,
+        etiqueta: valor === "" ? { tipo: "sem-fornecedor", chave, rotulo, valor, motivo } : { tipo: "travado", chave, rotulo, valor, motivo },
+      });
+      continue;
+    }
+    const valor = (pedido.filtros[chave] ?? "").trim();
+    if (valor !== "") etiquetas.push({ posicao, etiqueta: { tipo: "digitado", chave, rotulo, valor } });
+  }
+
+  return etiquetas.sort((a, b) => a.posicao - b.posicao).map((e) => e.etiqueta);
+}
+
+/** Duas listas com os mesmos itens, em qualquer ordem e sem contar repetição. */
+function mesmoConjunto<T>(a: readonly T[], b: readonly T[]): boolean {
+  const sa = new Set(a);
+  const sb = new Set(b);
+  return sa.size === sb.size && [...sa].every((x) => sb.has(x));
+}
+
+/**
+ * Quantas opções escondidas no "Mais opções" diferem do padrão do `/opcoes` — o selo "N
+ * alteradas". Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
+ * por quê. Cada campo conta uma vez; listas são comparadas como conjuntos (a ordem do clique não é
+ * mudança). O que já está à vista na barra (filial, período, análise, agrupamentos e filtros) não
+ * entra.
+ */
+export function opcoesAlteradas(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): number {
+  const diferentes = [
+    !mesmoConjunto(pedido.situacaoVenda, padrao.situacaoVenda),
+    pedido.clienteEspecial !== padrao.clienteEspecial,
+    pedido.fCont !== padrao.fCont,
+    pedido.deduzirDevolucao !== padrao.deduzirDevolucao,
+    pedido.ckt !== padrao.ckt,
+    !mesmoConjunto(pedido.tiposCliente, padrao.tiposCliente),
+    !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
+    pedido.limiteGrafico !== padrao.limiteGrafico,
+  ];
+  return diferentes.filter(Boolean).length;
+}
+
+/** Sem maiúsculas e sem acento: "Praça" → "praca". */
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/**
+ * A busca do painel "Dimensões e filtros": o termo acha a dimensão por pedaço do rótulo (sem
+ * diferenciar maiúsculas nem acentos) ou pelo código exato da 9815 ("17" é o RCA — por pedaço,
+ * "1" acharia metade da lista). Termo vazio devolve tudo, na ordem recebida.
+ *
+ * **Subopção nunca aparece sem o pai**: achada a subopção, o pai vem junto (é sob ele que ela
+ * mora, e na tela ela só aparece com ele marcado); achado o pai, as subopções vêm com ele. O
+ * código das subopções (71, 72, 171) não é procurado: a tela não o mostra.
+ */
+export function filtrarDimensoes(
+  dimensoes: readonly DimensaoRentabilidade[],
+  termo: string,
+): DimensaoRentabilidade[] {
+  const t = semAcento(termo.trim());
+  if (t === "") return [...dimensoes];
+
+  const acha = (d: DimensaoRentabilidade) =>
+    semAcento(d.rotulo).includes(t) || (d.pai === null && String(d.codigo) === t);
+  const achadas = new Set(dimensoes.filter(acha).map((d) => d.chave));
+  const pais = new Set(dimensoes.filter((d) => d.pai !== null && achadas.has(d.chave)).map((d) => d.pai));
+
+  return dimensoes.filter((d) =>
+    d.pai === null
+      ? achadas.has(d.chave) || pais.has(d.chave)
+      : achadas.has(d.pai) || (achadas.has(d.chave) && dimensoes.some((p) => p.chave === d.pai)),
+  );
+}
+
+/** Os filtros como a API os recebe: aparados, e vazio é o mesmo que ausente. */
+function filtrosEfetivos(filtros: Readonly<Record<string, string>>): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [chave, texto] of Object.entries(filtros)) {
+    const limpo = texto.trim();
+    if (limpo !== "") m.set(chave, limpo);
+  }
+  return m;
+}
+
+/**
+ * Os dois pedidos apuram a mesma coisa? É o que decide o aviso "Os filtros mudaram desde esta
+ * apuração". A comparação é contra o ENVIO que produziu o resultado (guardado pela página), não
+ * contra o `filtroAplicado` da API, que pode vir normalizado.
+ *
+ * Listas que são conjuntos (filiais, agrupamentos — a ordem das colunas é a do catálogo, não a do
+ * clique —, tipos de venda, tipos de cliente e situação) ignoram a ordem; filtro vazio é ausente.
+ */
+export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade): boolean {
+  if (
+    (a.inicio ?? "") !== (b.inicio ?? "") ||
+    (a.fim ?? "") !== (b.fim ?? "") ||
+    a.tipoAnalise !== b.tipoAnalise ||
+    a.clienteEspecial !== b.clienteEspecial ||
+    a.fCont !== b.fCont ||
+    a.deduzirDevolucao !== b.deduzirDevolucao ||
+    a.ckt !== b.ckt ||
+    a.limiteGrafico !== b.limiteGrafico ||
+    a.fornecedorExclusivo !== b.fornecedorExclusivo
+  ) {
+    return false;
+  }
+  if (
+    !mesmoConjunto(a.filiais, b.filiais) ||
+    !mesmoConjunto(a.agrupamentos, b.agrupamentos) ||
+    !mesmoConjunto(a.tiposVenda, b.tiposVenda) ||
+    !mesmoConjunto(a.tiposCliente, b.tiposCliente) ||
+    !mesmoConjunto(a.situacaoVenda, b.situacaoVenda)
+  ) {
+    return false;
+  }
+  const fa = filtrosEfetivos(a.filtros);
+  const fb = filtrosEfetivos(b.filtros);
+  return fa.size === fb.size && [...fa].every(([chave, valor]) => fb.get(chave) === valor);
 }
 
 /** Acrescenta o código escolhido na lupa ao texto do filtro, sem repetir e sem item vazio. */

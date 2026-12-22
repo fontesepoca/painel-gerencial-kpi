@@ -1,17 +1,25 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
 import {
   TIPOS_DE_ANALISE,
   acrescentarCodigo,
   agruparDimensoes,
+  cadeiaDeAgrupamento,
+  etiquetasDeFiltro,
+  filtrarDimensoes,
   limiteDoCampo,
   marcarDimensao,
   motivoDaTrava,
   mudarTipoAnalise,
+  opcoesAlteradas,
+  type EtiquetaDeFiltro,
 } from "@/lib/rentabilidade/painel";
+import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
 import { LupaDaDimensao } from "@/app/rentabilidade/LupaDaDimensao";
+import { SeletorDeFiliais, Seta } from "@/components/ui/SeletorDeFiliais";
 import type {
   AcessosDaTela,
   ApuracaoRentabilidade,
@@ -20,31 +28,49 @@ import type {
 } from "@/types/rentabilidade";
 
 const ROTULO =
-  "text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]";
+  "shrink-0 whitespace-nowrap text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]";
 
-const CAMPO_SEM_ALTURA =
-  "w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
+/** O campo sem altura nem largura: cada uso põe as suas, sem duas classes da mesma propriedade
+ *  no atributo (`cn` não resolve conflito — quem decide é a ordem da folha, ver `lib/cn.ts`). */
+const CAMPO_BASE =
+  "min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
+  "bg-[var(--surface-2)] text-[length:var(--fs-base)] text-[var(--text-primary)] " +
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)] " +
   "disabled:cursor-not-allowed disabled:text-[var(--text-muted)] disabled:bg-[var(--surface-3)]";
 
-const CAMPO = "h-[var(--altura-controle)] " + CAMPO_SEM_ALTURA;
+/** Ocupa a largura do invólucro (que a mede em `em`, para acompanhar a leitura ampliada). */
+const CAMPO = "h-[var(--altura-controle)] w-full px-3 " + CAMPO_BASE;
 
-/** O filtro ao lado da dimensão: mais baixo, para a lista de 37 caber. Constante própria, e não
- *  `cn(CAMPO, "h-8")`: duas alturas no atributo quem decide é a ordem da folha, não a da string. */
-const CAMPO_FILTRO = "h-8 " + CAMPO_SEM_ALTURA;
+/** O filtro ao lado da dimensão: mais baixo, para a lista de 37 caber. */
+const CAMPO_FILTRO = "h-8 w-full px-3 " + CAMPO_BASE;
 
-/** Recuo menor nas datas: a data não trunca com reticências, ela corta (ver `FiltrosDre`). */
-const CAMPO_DATA = CAMPO.replace("px-3", "px-2");
+/** Recuo menor nas datas: a data não trunca com reticências, ela corta (ver `FiltrosDre`). A
+ *  largura vem de `.campo-data`, no `globals.css`. */
+const CAMPO_DATA = "h-[var(--altura-controle)] px-2 " + CAMPO_BASE;
 
 const CAIXA = "size-4 shrink-0 accent-[var(--primary)]";
+
+const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
 
 const BOTAO_SECUNDARIO =
   "flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-4 " +
   "text-[length:var(--fs-base)] font-medium whitespace-nowrap transition-colors " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
+  FOCO;
 
-const BLOCO = "flex min-w-0 flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--border)] p-3";
+/** Os botões da segunda linha: mais baixos que os da primeira, para a linha ficar leve. */
+const BOTAO_DA_LINHA_2 =
+  "flex h-[calc(var(--altura-controle)*0.8)] shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] border px-3 " +
+  "text-[length:var(--fs-apoio)] font-medium whitespace-nowrap transition-colors " +
+  FOCO;
+
+const LINHA_2_FECHADO =
+  "border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]";
+const LINHA_2_ABERTO = "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--text-primary)]";
+
+/** As etiquetas da segunda linha. A altura acompanha a do controle (e a leitura ampliada). */
+const ETIQUETA =
+  "inline-flex min-h-[calc(var(--altura-controle)*0.7)] max-w-full items-center gap-1 rounded-[var(--radius-sm)] " +
+  "text-[length:var(--fs-apoio)] text-[var(--text-primary)]";
 
 /** O que aparece como placeholder de cada tipo de filtro. Pedido e NF são um número só (`=` na 9815). */
 function exemploDoFiltro(d: DimensaoRentabilidade): string {
@@ -54,9 +80,15 @@ function exemploDoFiltro(d: DimensaoRentabilidade): string {
 }
 
 /**
- * O painel de filtros da Rentabilidade (ESPECIFICACAO §6.1): três blocos — Opções, Filiais e
- * Agrupar por —, e a barra com Apurar, Limpar filtros e Exportar. **Recolhido**, vira uma linha
- * com o resumo do que está na grade; um clique o reabre.
+ * A barra de filtros da Rentabilidade (ESPECIFICACAO §6.1; aprovada pelo Gabriel em 22/12/2026
+ * a partir de um protótipo): **duas linhas sempre à vista** e **dois painéis que abrem na
+ * página**, logo abaixo, quando é preciso editar mais.
+ *
+ * - **Linha 1, o recorte:** Filial · Período · Análise · Limpar filtros · Exportar · Apurar.
+ * - **Linha 2, as colunas e os filtros:** a cadeia "Agrupar por" na ordem da grade, o botão
+ *   "Dimensões e filtros", as etiquetas dos filtros ativos e o "Mais opções" com o selo do que
+ *   está fora do padrão.
+ * - Abaixo, em texto: a razão de cada filtro travado e o que impede apurar.
  *
  * Quem decide se pode apurar, o aviso de pedido pesado e o que vai para a API é a página; aqui
  * só se edita o pedido (`onMudar`) com as regras puras de `lib/rentabilidade/painel.ts`.
@@ -65,27 +97,17 @@ export function PainelDeFiltros({
   opcoes,
   pedido,
   onMudar,
-  aberto,
-  onAlternar,
-  podeRecolher,
-  resumo,
   apurando,
   motivo,
   onApurar,
   onLimpar,
   onExportar,
   motivoExportar,
-  refAlternar,
   refApurar,
 }: {
   opcoes: OpcoesRentabilidade;
   pedido: ApuracaoRentabilidade;
   onMudar: (pedido: ApuracaoRentabilidade) => void;
-  aberto: boolean;
-  onAlternar: () => void;
-  /** Só há o que recolher depois de apurar ao menos uma vez. */
-  podeRecolher: boolean;
-  resumo: string;
   apurando: boolean;
   /** O que impede apurar, ou `null`. */
   motivo: string | null;
@@ -94,64 +116,130 @@ export function PainelDeFiltros({
   /** `undefined` desabilita o Exportar, com `motivoExportar` no `title`. */
   onExportar: (() => void) | undefined;
   motivoExportar: string | null;
-  /** O botão que alterna o painel (existe com `podeRecolher`); a página devolve o foco a ele. */
-  refAlternar: React.RefObject<HTMLButtonElement | null>;
+  /** A página devolve o foco ao Apurar quando a apuração termina com o foco perdido. */
   refApurar: React.RefObject<HTMLButtonElement | null>;
 }) {
-  const idCorpo = useId();
-  const idMotivo = useId();
+  const id = useId();
+  const idDimensoes = `${id}-dimensoes`;
+  const idOpcoes = `${id}-opcoes`;
+  const idMotivo = `${id}-motivo`;
+  const idDoFiltro = (chave: string) => `${id}-filtro-${chave}`;
+
+  const [dimensoesAberto, setDimensoesAberto] = useState(false);
+  const [opcoesAberto, setOpcoesAberto] = useState(false);
+  const [busca, setBusca] = useState("");
+  const refCadeia = useRef<HTMLOListElement>(null);
+  const refDimensoes = useRef<HTMLButtonElement>(null);
+
+  const { acessos, dimensoes } = opcoes;
   const podeApurar = motivo === null && !apurando;
-  const mostraMotivo = aberto && motivo !== null && !apurando;
+  const mostraMotivo = motivo !== null && !apurando;
+
+  const cadeia = cadeiaDeAgrupamento(dimensoes, pedido.agrupamentos, pedido.fornecedorExclusivo);
+  const etiquetas = etiquetasDeFiltro(dimensoes, pedido, acessos);
+  const alteradas = opcoesAlteradas(pedido, pedidoPadrao(opcoes));
+  const semFornecedor = etiquetas.some((e) => e.tipo === "sem-fornecedor");
+
+  // As razões das travas em texto. A do fornecedor vazio é a mesma frase do impedimento (é ele
+  // que impede apurar): com o motivo à vista, ela não sai duas vezes.
+  const razoes = etiquetas.filter(
+    (e): e is Exclude<EtiquetaDeFiltro, { tipo: "digitado" }> =>
+      e.tipo === "travado" || (e.tipo === "sem-fornecedor" && !mostraMotivo),
+  );
+
+  /**
+   * A etiqueta de um filtro digitado leva ao campo dele: abre o painel e foca o campo. O
+   * `flushSync` desenha o painel antes do `focus()` (escondido, o campo não recebe foco); se a
+   * busca estiver escondendo a dimensão, ela é limpa.
+   */
+  const irAoFiltro = (chave: string) => {
+    flushSync(() => {
+      setDimensoesAberto(true);
+      if (!filtrarDimensoes(dimensoes, busca).some((d) => d.chave === chave)) setBusca("");
+    });
+    document.getElementById(idDoFiltro(chave))?.focus();
+  };
+
+  /**
+   * O `×` de uma etiqueta da cadeia: desmarca pela mesma regra da caixa (`marcarDimensao` — o
+   * pai leva as subopções e o Exclusivo). A etiqueta some com o botão focado; o foco vai à
+   * etiqueta que ficou no lugar, à anterior, ou ao "Dimensões e filtros" se a cadeia esvaziou.
+   */
+  const tirar = (chave: string, indice: number) => {
+    flushSync(() => onMudar(marcarDimensao(pedido, dimensoes, chave, false)));
+    const botoes = refCadeia.current?.querySelectorAll<HTMLButtonElement>("button[data-tirar]");
+    const proximo = botoes && botoes.length > 0 ? botoes[Math.min(indice, botoes.length - 1)] : undefined;
+    (proximo ?? refDimensoes.current)?.focus();
+  };
 
   return (
     <section
       aria-label="Filtros da apuração"
-      className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
+      className="barra-rentabilidade nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
     >
-      <div className="flex flex-wrap items-center gap-3 p-3">
-        {/* UM botão só para recolher e reabrir, nos dois estados: é o mesmo elemento que muda de
-            texto, então o foco fica nele ao alternar. Dois botões (um em cada estado) desmontavam
-            o que estava focado, e o foco caía no <body>. Antes da primeira apuração não há o que
-            recolher, e no lugar dele fica só o título. */}
-        {podeRecolher ? (
-          <button
-            ref={refAlternar}
-            type="button"
-            onClick={onAlternar}
-            aria-expanded={aberto}
-            aria-controls={idCorpo}
-            title={aberto ? undefined : "Clique para alterar os filtros"}
-            className="mr-auto flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-left hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+      {/* ── Linha 1: o recorte ─────────────────────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+        <div role="group" aria-labelledby={`${id}-filial`} className="flex items-center gap-2">
+          <span id={`${id}-filial`} className={ROTULO}>
+            Filial
+          </span>
+          <div className="campo-filial">
+            <SeletorDeFiliais
+              filiais={opcoes.filiais.map((f) => ({
+                codFilial: f.codFilial,
+                label: f.label,
+                detalhe: [f.empresa, f.unidade, f.uf].filter(Boolean).join(" · ") || undefined,
+              }))}
+              carregando={false}
+              selecionadas={pedido.filiais}
+              onMudar={(filiais) => onMudar({ ...pedido, filiais })}
+            />
+          </div>
+        </div>
+
+        <div role="group" aria-labelledby={`${id}-periodo`} className="grupo-periodo flex items-center gap-2">
+          <span id={`${id}-periodo`} className={ROTULO}>
+            Período
+          </span>
+          <input
+            type="date"
+            aria-label="Início do período"
+            className={cn(CAMPO_DATA, "campo-data tabular")}
+            value={pedido.inicio ?? ""}
+            onChange={(e) => onMudar({ ...pedido, inicio: e.target.value || null })}
+          />
+          <span aria-hidden className="text-[length:var(--fs-base)] text-[var(--text-muted)]">
+            a
+          </span>
+          <input
+            type="date"
+            aria-label="Fim do período"
+            className={cn(CAMPO_DATA, "campo-data tabular")}
+            value={pedido.fim ?? ""}
+            min={pedido.inicio ?? undefined}
+            onChange={(e) => onMudar({ ...pedido, fim: e.target.value || null })}
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor={`${id}-tipo`} className={ROTULO}>
+            Análise
+          </label>
+          <Lista
+            id={`${id}-tipo`}
+            className="campo-analise"
+            value={pedido.tipoAnalise}
+            onChange={(v) => onMudar(mudarTipoAnalise(pedido, v))}
           >
-            <Seta aberta={aberto} />
-            {aberto ? (
-              <span className="min-w-0 flex-1 text-[length:var(--fs-base)] font-semibold text-[var(--text-primary)]">
-                Filtros
-              </span>
-            ) : (
-              <span className="resumo-da-rentabilidade tabular min-w-0 flex-1 text-[length:var(--fs-base)] text-[var(--text-primary)]">
-                {resumo}
-              </span>
-            )}
-            <span className="shrink-0 text-[length:var(--fs-apoio)] text-[var(--primary)]">
-              {aberto ? "Recolher" : "Alterar filtros"}
-            </span>
-          </button>
-        ) : (
-          <h2 className="mr-auto pl-1 text-[length:var(--fs-base)] font-semibold text-[var(--text-primary)]">
-            Filtros
-          </h2>
-        )}
+            {TIPOS_DE_ANALISE.map((t) => (
+              <option key={t.valor} value={t.valor}>
+                {t.rotulo}
+              </option>
+            ))}
+          </Lista>
+        </div>
 
-        {/* O motivo do Apurar desabilitado, em texto e não só no `title` (que não aparece no toque
-            nem para quem navega pelo teclado). Ligado ao botão por `aria-describedby`. */}
-        {mostraMotivo && (
-          <p id={idMotivo} className="text-[length:var(--fs-apoio)] text-[var(--warning)]">
-            {motivo}
-          </p>
-        )}
-
-        {aberto && (
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onLimpar}
@@ -163,72 +251,281 @@ export function PainelDeFiltros({
           >
             Limpar filtros
           </button>
-        )}
+
+          <button
+            type="button"
+            onClick={onExportar}
+            disabled={onExportar === undefined}
+            title={motivoExportar ?? undefined}
+            className={cn(
+              BOTAO_SECUNDARIO,
+              onExportar
+                ? "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
+                : "cursor-not-allowed text-[var(--text-muted)]",
+            )}
+          >
+            Exportar
+          </button>
+
+          <button
+            ref={refApurar}
+            type="button"
+            onClick={onApurar}
+            disabled={!podeApurar}
+            title={motivo ?? undefined}
+            aria-describedby={mostraMotivo ? idMotivo : undefined}
+            className={cn(
+              "flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap transition-colors duration-[var(--dur-fast)]",
+              FOCO,
+              podeApurar
+                ? "bg-[var(--primary)] text-white hover:brightness-110"
+                : "cursor-not-allowed bg-[var(--surface-3)] text-[var(--text-muted)]",
+            )}
+          >
+            {!apurando && (
+              <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
+                <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
+              </svg>
+            )}
+            {apurando ? "Apurando" : "Apurar"}
+          </button>
+        </div>
+      </div>
+
+      {/* ── Linha 2: as colunas e os filtros ───────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--border)] px-3 py-2">
+        <div role="group" aria-labelledby={`${id}-agrupar`} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span id={`${id}-agrupar`} className={ROTULO}>
+            Agrupar por
+          </span>
+          {cadeia.length === 0 ? (
+            <span className="text-[length:var(--fs-apoio)] text-[var(--warning)]">escolha ao menos uma dimensão</span>
+          ) : (
+            // Na ordem das colunas da grade (`posicao` do catálogo), nunca na do clique.
+            <ol ref={refCadeia} className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
+              {cadeia.map((e, i) => (
+                <li key={e.chave} className="flex min-w-0 items-center gap-1">
+                  {i > 0 && (
+                    <span aria-hidden className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                      ›
+                    </span>
+                  )}
+                  <span className={cn(ETIQUETA, "bg-[var(--primary-glow)] pr-0.5 pl-2")}>
+                    <span className="truncate">{e.rotulo}</span>
+                    <button
+                      type="button"
+                      data-tirar
+                      aria-label={`Tirar ${e.rotulo} do agrupamento`}
+                      title={`Tirar ${e.rotulo} do agrupamento`}
+                      onClick={() => tirar(e.chave, i)}
+                      className={cn(
+                        "grid size-6 shrink-0 place-items-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
+                        FOCO,
+                      )}
+                    >
+                      <IconeX />
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
 
         <button
+          ref={refDimensoes}
           type="button"
-          onClick={onExportar}
-          disabled={onExportar === undefined}
-          title={motivoExportar ?? undefined}
-          className={cn(
-            BOTAO_SECUNDARIO,
-            onExportar
-              ? "text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
-              : "cursor-not-allowed text-[var(--text-muted)]",
-          )}
+          onClick={() => setDimensoesAberto((a) => !a)}
+          aria-expanded={dimensoesAberto}
+          aria-controls={idDimensoes}
+          className={cn(BOTAO_DA_LINHA_2, dimensoesAberto ? LINHA_2_ABERTO : LINHA_2_FECHADO)}
         >
-          Exportar
+          Dimensões e filtros
+          <Seta className={cn(dimensoesAberto && "rotate-180")} />
         </button>
 
+        {/* Em tela estreita a linha quebra, e o divisor sobraria solto no fim de uma fileira. */}
+        <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--border-strong)] max-md:hidden" />
+
+        <div role="group" aria-labelledby={`${id}-filtros`} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span id={`${id}-filtros`} className={ROTULO}>
+            Filtros
+          </span>
+          {etiquetas.length === 0 ? (
+            <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">nenhum</span>
+          ) : (
+            etiquetas.map((e) => <EtiquetaFiltro key={e.chave} etiqueta={e} onIr={() => irAoFiltro(e.chave)} />)
+          )}
+        </div>
+
         <button
-          ref={refApurar}
           type="button"
-          onClick={onApurar}
-          disabled={!podeApurar}
-          title={motivo ?? undefined}
-          aria-describedby={mostraMotivo ? idMotivo : undefined}
-          className={cn(
-            "flex h-[var(--altura-controle)] items-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap transition-colors duration-[var(--dur-fast)]",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-            podeApurar
-              ? "bg-[var(--primary)] text-white hover:brightness-110"
-              : "cursor-not-allowed bg-[var(--surface-3)] text-[var(--text-muted)]",
-          )}
+          onClick={() => setOpcoesAberto((a) => !a)}
+          aria-expanded={opcoesAberto}
+          aria-controls={idOpcoes}
+          className={cn(BOTAO_DA_LINHA_2, "ml-auto", opcoesAberto ? LINHA_2_ABERTO : LINHA_2_FECHADO)}
         >
-          {!apurando && (
-            <svg aria-hidden viewBox="0 0 12 12" className="size-3.5 shrink-0" fill="currentColor">
-              <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
-            </svg>
+          Mais opções{" "}
+          {/* O selo: opção escondida fora do padrão muda os números sem nada à vista dizer por
+              quê. Ele diz, mesmo com o painel fechado. */}
+          {alteradas > 0 && (
+            <span className="rounded-full bg-[var(--warning-glow)] px-1.5 font-semibold text-[var(--warning)]">
+              {alteradas} {alteradas === 1 ? "alterada" : "alteradas"}
+            </span>
           )}
-          {apurando ? "Apurando" : "Apurar"}
+          <Seta className={cn(opcoesAberto && "rotate-180")} />
         </button>
       </div>
 
-      {/* Sempre montado, escondido com `hidden` quando recolhido: o `aria-controls` do botão
-          aponta para um elemento que existe, e o que estava aberto (uma lupa) não perde estado. */}
-      <div id={idCorpo} hidden={!aberto} className="painel-rentabilidade border-t border-[var(--border)] p-3">
-        <BlocoOpcoes opcoes={opcoes} pedido={pedido} onMudar={onMudar} />
-        <BlocoFiliais opcoes={opcoes} pedido={pedido} onMudar={onMudar} />
-        <BlocoAgrupar opcoes={opcoes} pedido={pedido} onMudar={onMudar} />
+      {/* ── Em texto, não só no `title` (que não aparece no toque nem para quem usa o
+          teclado): a razão de cada trava e o que impede apurar. ─────────────────────── */}
+      {(razoes.length > 0 || mostraMotivo) && (
+        <div className="flex flex-col gap-0.5 border-t border-[var(--border)] px-3 py-2">
+          {razoes.map((e) => (
+            <p
+              key={e.chave}
+              className={cn(
+                "text-[length:var(--fs-apoio)] leading-snug",
+                e.tipo === "sem-fornecedor" ? "text-[var(--negative)]" : "text-[var(--warning)]",
+              )}
+            >
+              <span className="font-semibold">{e.rotulo}:</span> {e.motivo}
+            </p>
+          ))}
+          {mostraMotivo && (
+            <p
+              id={idMotivo}
+              className={cn(
+                "text-[length:var(--fs-apoio)] leading-snug",
+                semFornecedor ? "text-[var(--negative)]" : "text-[var(--warning)]",
+              )}
+            >
+              {motivo}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Os dois painéis ficam sempre montados, escondidos com `hidden`: o `aria-controls` aponta
+          para um elemento que existe, e o que estava aberto (uma lupa, a busca) não perde estado.
+          Abrem NA PÁGINA, empurrando o resultado — edição longa não deve cobrir a grade. O "Mais
+          opções" vem primeiro por ser curto: o painel de dimensões, alto, não o empurra para longe. */}
+      <div id={idOpcoes} hidden={!opcoesAberto} className="mais-opcoes border-t border-[var(--border)] px-3 py-3">
+        <MaisOpcoes opcoes={opcoes} pedido={pedido} onMudar={onMudar} />
+      </div>
+
+      <div id={idDimensoes} hidden={!dimensoesAberto} className="painel-de-dimensoes border-t border-[var(--border)] px-3 py-3">
+        <PainelDeDimensoes
+          opcoes={opcoes}
+          pedido={pedido}
+          onMudar={onMudar}
+          busca={busca}
+          onBuscar={setBusca}
+          idDoFiltro={idDoFiltro}
+        />
       </div>
     </section>
   );
 }
 
-function Seta({ aberta }: { aberta: boolean }) {
+/** Um `<select>` com a seta desenhada (a mesma do seletor de filiais), na largura do invólucro. */
+function Lista({
+  id,
+  className,
+  value,
+  onChange,
+  children,
+}: {
+  id: string;
+  className: string;
+  value: string;
+  onChange: (valor: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      <select id={id} className={cn(CAMPO, "appearance-none pr-9")} value={value} onChange={(e) => onChange(e.target.value)}>
+        {children}
+      </select>
+      <Seta className="pointer-events-none absolute top-1/2 right-[13px] -translate-y-1/2" />
+    </div>
+  );
+}
+
+function IconeX() {
+  return (
+    <svg aria-hidden viewBox="0 0 12 12" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      <path d="m3 3 6 6M9 3 3 9" />
+    </svg>
+  );
+}
+
+function IconeCadeado() {
   return (
     <svg
       aria-hidden
       viewBox="0 0 12 12"
-      className={cn("size-3 shrink-0 text-[var(--text-muted)]", aberta && "rotate-180")}
+      className="size-3 shrink-0"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M2.5 4.5 6 8l3.5-3.5" />
+      <rect x="2.5" y="5.5" width="7" height="5" rx="1" />
+      <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" />
     </svg>
+  );
+}
+
+/**
+ * Uma etiqueta de filtro:
+ * - **digitado** — botão com contorno; clicar abre o painel e foca o campo, que é o lugar de
+ *   editar (por isso sem `×`);
+ * - **travado** — na cor de aviso, com cadeado e a razão no `title` (e em texto abaixo da barra);
+ * - **sem-fornecedor** — na cor negativa: é o que impede apurar.
+ */
+function EtiquetaFiltro({ etiqueta: e, onIr }: { etiqueta: EtiquetaDeFiltro; onIr: () => void }) {
+  if (e.tipo === "digitado") {
+    return (
+      <button
+        type="button"
+        onClick={onIr}
+        title={`${e.rotulo}: ${e.valor} — clique para editar`}
+        className={cn(
+          ETIQUETA,
+          "etiqueta-de-filtro border border-[var(--border-strong)] px-2 transition-colors hover:bg-[var(--surface-2)]",
+          FOCO,
+        )}
+      >
+        <span className="truncate">
+          {e.rotulo}: <span className="tabular">{e.valor}</span>
+        </span>
+      </button>
+    );
+  }
+  const negativa = e.tipo === "sem-fornecedor";
+  return (
+    <span
+      title={e.motivo}
+      className={cn(
+        ETIQUETA,
+        "etiqueta-de-filtro border px-2",
+        negativa ? "border-[var(--negative)] bg-[var(--negative-glow)]" : "border-[var(--warning)] bg-[var(--warning-glow)]",
+      )}
+    >
+      <span className={negativa ? "text-[var(--negative)]" : "text-[var(--warning)]"}>
+        <IconeCadeado />
+      </span>
+      <span className="sr-only">Travado: </span>
+      {negativa ? (
+        <span className="truncate">Nenhum fornecedor liberado</span>
+      ) : (
+        <span className="truncate">
+          {e.rotulo} <span className="tabular">{e.valor}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -240,18 +537,6 @@ interface PropsDoBloco {
 
 function alternar<T>(lista: readonly T[], item: T, marcado: boolean): T[] {
   return marcado ? (lista.includes(item) ? [...lista] : [...lista, item]) : lista.filter((x) => x !== item);
-}
-
-/** Campo com rótulo em cima. */
-function Campo({ rotulo, children, htmlFor }: { rotulo: string; children: React.ReactNode; htmlFor?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={htmlFor} className={ROTULO}>
-        {rotulo}
-      </label>
-      {children}
-    </div>
-  );
 }
 
 function Marca({
@@ -271,7 +556,7 @@ function Marca({
     <label
       title={title}
       className={cn(
-        "flex items-center gap-2 text-[length:var(--fs-base)]",
+        "flex items-center gap-2 text-[length:var(--fs-base)] whitespace-nowrap",
         desabilitado ? "cursor-not-allowed text-[var(--text-muted)]" : "cursor-pointer text-[var(--text-primary)]",
       )}
     >
@@ -287,185 +572,140 @@ function Marca({
   );
 }
 
-// ── Opções ───────────────────────────────────────────────────────────────────────────────
+// ── Mais opções ──────────────────────────────────────────────────────────────────────────
 
-function BlocoOpcoes({ opcoes, pedido, onMudar }: PropsDoBloco) {
+/** Uma opção da faixa: rótulo à esquerda, controle(s) à direita. */
+const ITEM_DA_FAIXA = "flex min-h-[var(--altura-controle)] items-center gap-2";
+
+function MaisOpcoes({ opcoes, pedido, onMudar }: PropsDoBloco) {
   const id = useId();
   const { acessos } = opcoes;
   const emVenda = pedido.tipoAnalise === "venda";
   const situacaoTitle = emVenda ? undefined : "Só vale com Tipo análise VENDA, como na 9815.";
 
   return (
-    <fieldset className={cn(BLOCO, "bloco-opcoes")}>
-      <legend className={cn(ROTULO, "px-1")}>Opções</legend>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Campo rotulo="Tipo análise" htmlFor={`${id}-tipo`}>
-          <select
-            id={`${id}-tipo`}
-            className={CAMPO}
-            value={pedido.tipoAnalise}
-            onChange={(e) => onMudar(mudarTipoAnalise(pedido, e.target.value))}
-          >
-            {TIPOS_DE_ANALISE.map((t) => (
-              <option key={t.valor} value={t.valor}>
-                {t.rotulo}
-              </option>
-            ))}
-          </select>
-        </Campo>
-
-        <div className="flex min-w-0 flex-col gap-1.5" title={situacaoTitle}>
-          <span className={ROTULO} id={`${id}-situacao`}>
-            Situação da venda <Todos marcados={emVenda ? pedido.situacaoVenda.length : 0} total={2} />
-          </span>
-          <div
-            className="flex h-[var(--altura-controle)] items-center gap-4"
-            role="group"
-            aria-labelledby={`${id}-situacao`}
-          >
-            <Marca
-              rotulo="Faturado"
-              marcado={emVenda && pedido.situacaoVenda.includes("faturado")}
-              desabilitado={!emVenda}
-              title={situacaoTitle}
-              onMudar={(m) => onMudar({ ...pedido, situacaoVenda: alternar(pedido.situacaoVenda, "faturado", m) })}
-            />
-            <Marca
-              rotulo="Não faturado"
-              marcado={emVenda && pedido.situacaoVenda.includes("nao-faturado")}
-              desabilitado={!emVenda}
-              title={situacaoTitle}
-              onMudar={(m) => onMudar({ ...pedido, situacaoVenda: alternar(pedido.situacaoVenda, "nao-faturado", m) })}
-            />
-          </div>
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className={ITEM_DA_FAIXA} title={situacaoTitle}>
+        <span className={ROTULO} id={`${id}-situacao`}>
+          Situação da venda <Todos marcados={emVenda ? pedido.situacaoVenda.length : 0} total={2} />
+        </span>
+        <div className="flex items-center gap-3" role="group" aria-labelledby={`${id}-situacao`}>
+          <Marca
+            rotulo="Faturado"
+            marcado={emVenda && pedido.situacaoVenda.includes("faturado")}
+            desabilitado={!emVenda}
+            title={situacaoTitle}
+            onMudar={(m) => onMudar({ ...pedido, situacaoVenda: alternar(pedido.situacaoVenda, "faturado", m) })}
+          />
+          <Marca
+            rotulo="Não faturado"
+            marcado={emVenda && pedido.situacaoVenda.includes("nao-faturado")}
+            desabilitado={!emVenda}
+            title={situacaoTitle}
+            onMudar={(m) => onMudar({ ...pedido, situacaoVenda: alternar(pedido.situacaoVenda, "nao-faturado", m) })}
+          />
         </div>
+      </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-          <span className={ROTULO} id={`${id}-periodo`}>
-            Período
-          </span>
-          <div className="flex items-center gap-1.5" role="group" aria-labelledby={`${id}-periodo`}>
-            <input
-              type="date"
-              aria-label="Início do período"
-              className={cn(CAMPO_DATA, "tabular")}
-              value={pedido.inicio ?? ""}
-              onChange={(e) => onMudar({ ...pedido, inicio: e.target.value || null })}
-            />
-            <span aria-hidden className="text-[var(--text-muted)]">
-              a
-            </span>
-            <input
-              type="date"
-              aria-label="Fim do período"
-              className={cn(CAMPO_DATA, "tabular")}
-              value={pedido.fim ?? ""}
-              min={pedido.inicio ?? undefined}
-              onChange={(e) => onMudar({ ...pedido, fim: e.target.value || null })}
-            />
-          </div>
+      <div className={ITEM_DA_FAIXA}>
+        <label htmlFor={`${id}-cli`} className={ROTULO}>
+          Cliente especial
+        </label>
+        <Lista
+          id={`${id}-cli`}
+          className="campo-curto"
+          value={pedido.clienteEspecial}
+          onChange={(v) => onMudar({ ...pedido, clienteEspecial: v })}
+        >
+          <option value="nao">Não</option>
+          <option value="sim">Sim</option>
+          <option value="apenas">Apenas</option>
+        </Lista>
+        {/* FCont: só com o acesso 15 (custo). Sem ele a opção não aparece. */}
+        {acessos.veCusto && <Marca rotulo="FCont" marcado={pedido.fCont} onMudar={(m) => onMudar({ ...pedido, fCont: m })} />}
+      </div>
+
+      <div className={ITEM_DA_FAIXA}>
+        <label htmlFor={`${id}-dev`} className={ROTULO}>
+          Deduzir devolução
+        </label>
+        <Lista
+          id={`${id}-dev`}
+          className="campo-curto"
+          value={pedido.deduzirDevolucao ? "sim" : "nao"}
+          onChange={(v) => onMudar({ ...pedido, deduzirDevolucao: v === "sim" })}
+        >
+          <option value="sim">Sim</option>
+          <option value="nao">Não</option>
+        </Lista>
+        {/* CKT: só com o acesso 48. */}
+        {acessos.veCkt && <Marca rotulo="CKT" marcado={pedido.ckt} onMudar={(m) => onMudar({ ...pedido, ckt: m })} />}
+      </div>
+
+      <div className={ITEM_DA_FAIXA}>
+        <span className={ROTULO} id={`${id}-tipocli`}>
+          Tipo cliente <Todos marcados={pedido.tiposCliente.length} total={2} />
+        </span>
+        <div className="flex items-center gap-3" role="group" aria-labelledby={`${id}-tipocli`}>
+          <Marca
+            rotulo="CPF"
+            marcado={pedido.tiposCliente.includes("F")}
+            onMudar={(m) => onMudar({ ...pedido, tiposCliente: alternar(pedido.tiposCliente, "F", m) })}
+          />
+          <Marca
+            rotulo="CNPJ"
+            marcado={pedido.tiposCliente.includes("J")}
+            onMudar={(m) => onMudar({ ...pedido, tiposCliente: alternar(pedido.tiposCliente, "J", m) })}
+          />
         </div>
+      </div>
 
-        <Campo rotulo="Mostra cliente especial" htmlFor={`${id}-cli`}>
-          <div className="flex items-center gap-3">
-            <select
-              id={`${id}-cli`}
-              className={CAMPO}
-              value={pedido.clienteEspecial}
-              onChange={(e) => onMudar({ ...pedido, clienteEspecial: e.target.value })}
-            >
-              <option value="nao">Não</option>
-              <option value="sim">Sim</option>
-              <option value="apenas">Apenas</option>
-            </select>
-            {/* FCont: só com o acesso 15 (custo). Sem ele a opção não aparece. */}
-            {acessos.veCusto && (
-              <Marca rotulo="FCont" marcado={pedido.fCont} onMudar={(m) => onMudar({ ...pedido, fCont: m })} />
-            )}
-          </div>
-        </Campo>
-
-        <Campo rotulo="Deduzir devolução" htmlFor={`${id}-dev`}>
-          <div className="flex items-center gap-3">
-            <select
-              id={`${id}-dev`}
-              className={CAMPO}
-              value={pedido.deduzirDevolucao ? "sim" : "nao"}
-              onChange={(e) => onMudar({ ...pedido, deduzirDevolucao: e.target.value === "sim" })}
-            >
-              <option value="sim">Sim</option>
-              <option value="nao">Não</option>
-            </select>
-            {/* CKT: só com o acesso 48. */}
-            {acessos.veCkt && <Marca rotulo="CKT" marcado={pedido.ckt} onMudar={(m) => onMudar({ ...pedido, ckt: m })} />}
-          </div>
-        </Campo>
-
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className={ROTULO} id={`${id}-tipocli`}>
-            Tipo cliente <Todos marcados={pedido.tiposCliente.length} total={2} />
-          </span>
-          <div
-            className="flex h-[var(--altura-controle)] items-center gap-4"
-            role="group"
-            aria-labelledby={`${id}-tipocli`}
-          >
-            <Marca
-              rotulo="CPF"
-              marcado={pedido.tiposCliente.includes("F")}
-              onMudar={(m) => onMudar({ ...pedido, tiposCliente: alternar(pedido.tiposCliente, "F", m) })}
-            />
-            <Marca
-              rotulo="CNPJ"
-              marcado={pedido.tiposCliente.includes("J")}
-              onMudar={(m) => onMudar({ ...pedido, tiposCliente: alternar(pedido.tiposCliente, "J", m) })}
-            />
-          </div>
-        </div>
-
-        <Campo rotulo="Colunas no gráfico" htmlFor={`${id}-graf`}>
+      <div className={ITEM_DA_FAIXA}>
+        <label htmlFor={`${id}-graf`} className={ROTULO}>
+          Colunas no gráfico
+        </label>
+        <div className="campo-limite">
           <CampoLimite
             id={`${id}-graf`}
             valor={pedido.limiteGrafico}
             padrao={opcoes.padroes.limiteGrafico}
             onMudar={(limiteGrafico) => onMudar({ ...pedido, limiteGrafico })}
           />
-        </Campo>
-
-        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-          <span className={ROTULO}>
-            Tipos de venda{" "}
-            <span className="normal-case tracking-normal">
-              ({pedido.tiposVenda.length === 0 ? "todos" : [...pedido.tiposVenda].sort((a, b) => a - b).join(", ")})
-            </span>
-          </span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipos de venda">
-            {opcoes.tiposVenda.map((t) => {
-              const marcado = pedido.tiposVenda.includes(t.codigo);
-              return (
-                <button
-                  key={t.codigo}
-                  type="button"
-                  aria-pressed={marcado}
-                  title={t.rotulo}
-                  onClick={() => onMudar({ ...pedido, tiposVenda: alternar(pedido.tiposVenda, t.codigo, !marcado) })}
-                  className={cn(
-                    "tabular h-8 min-w-8 rounded-[var(--radius-sm)] border px-2 text-[length:var(--fs-apoio)] font-medium transition-colors",
-                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                    marcado
-                      ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--text-primary)]"
-                      : "border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                  )}
-                >
-                  {t.codigo}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
-    </fieldset>
+
+      <div className={cn(ITEM_DA_FAIXA, "flex-wrap")}>
+        <span className={ROTULO} id={`${id}-tiposvenda`}>
+          Tipos de venda{" "}
+          <span className="normal-case tracking-normal">
+            ({pedido.tiposVenda.length === 0 ? "todos" : [...pedido.tiposVenda].sort((a, b) => a - b).join(", ")})
+          </span>
+        </span>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={`${id}-tiposvenda`}>
+          {opcoes.tiposVenda.map((t) => {
+            const marcado = pedido.tiposVenda.includes(t.codigo);
+            return (
+              <button
+                key={t.codigo}
+                type="button"
+                aria-pressed={marcado}
+                title={t.rotulo}
+                onClick={() => onMudar({ ...pedido, tiposVenda: alternar(pedido.tiposVenda, t.codigo, !marcado) })}
+                className={cn(
+                  "tabular h-8 min-w-8 rounded-[var(--radius-sm)] border px-2 text-[length:var(--fs-apoio)] font-medium transition-colors",
+                  FOCO,
+                  marcado
+                    ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--text-primary)]"
+                    : "border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                )}
+              >
+                {t.codigo}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -514,90 +754,69 @@ function CampoLimite({
   );
 }
 
-// ── Filiais ──────────────────────────────────────────────────────────────────────────────
+// ── Dimensões e filtros ──────────────────────────────────────────────────────────────────
 
-function BlocoFiliais({ opcoes, pedido, onMudar }: PropsDoBloco) {
-  const todas = opcoes.filiais.map((f) => f.codFilial);
+function PainelDeDimensoes({
+  opcoes,
+  pedido,
+  onMudar,
+  busca,
+  onBuscar,
+  idDoFiltro,
+}: PropsDoBloco & { busca: string; onBuscar: (termo: string) => void; idDoFiltro: (chave: string) => string }) {
+  const id = useId();
+  const grupos = agruparDimensoes(filtrarDimensoes(opcoes.dimensoes, busca));
   return (
-    <fieldset className={cn(BLOCO, "bloco-filiais")}>
-      <legend className={cn(ROTULO, "px-1")}>
-        Filiais{" "}
-        <span className="normal-case tracking-normal">
-          ({pedido.filiais.length} de {todas.length})
-        </span>
-      </legend>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => onMudar({ ...pedido, filiais: todas })}
-          className="rounded-[var(--radius-sm)] px-2 py-1 text-[length:var(--fs-apoio)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]"
-        >
-          Todas
-        </button>
-        <button
-          type="button"
-          onClick={() => onMudar({ ...pedido, filiais: [] })}
-          className="rounded-[var(--radius-sm)] px-2 py-1 text-[length:var(--fs-apoio)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]"
-        >
-          Nenhuma
-        </button>
-      </div>
-      <div className="lista-de-filiais flex flex-col gap-0.5 overflow-y-auto">
-        {opcoes.filiais.map((f) => (
-          <label
-            key={f.codFilial}
-            title={[f.empresa, f.unidade, f.uf].filter(Boolean).join(" · ") || undefined}
-            className="flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-[var(--celula-y)] text-[length:var(--fs-base)] hover:bg-[var(--surface-2)]"
-          >
-            <input
-              type="checkbox"
-              className={CAIXA}
-              checked={pedido.filiais.includes(f.codFilial)}
-              onChange={(e) => onMudar({ ...pedido, filiais: alternar(pedido.filiais, f.codFilial, e.target.checked) })}
-            />
-            <span className="truncate">{f.label}</span>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex items-center gap-2">
+          <label htmlFor={`${id}-busca`} className={ROTULO}>
+            Buscar dimensão
           </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-// ── Agrupar por ──────────────────────────────────────────────────────────────────────────
-
-function BlocoAgrupar({ opcoes, pedido, onMudar }: PropsDoBloco) {
-  const grupos = agruparDimensoes(opcoes.dimensoes);
-  return (
-    <fieldset className={cn(BLOCO, "bloco-agrupar")}>
-      <legend className={cn(ROTULO, "px-1")}>
-        Agrupar por{" "}
-        <span className="normal-case tracking-normal">({pedido.agrupamentos.length} marcados)</span>
-      </legend>
-      <p className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-        As colunas saem na ordem fixa da 9815, não na do clique. O filtro ao lado vale mesmo com a
-        dimensão desmarcada.
-      </p>
-      <div className="grupos-de-dimensoes">
-        {grupos.map((g) => (
-          <div key={g.titulo} className="flex min-w-0 flex-col gap-1.5">
-            <h3 className="border-b border-[var(--border)] pb-1 text-[length:var(--fs-apoio)] font-semibold text-[var(--text-secondary)]">
-              {g.titulo}
-            </h3>
-            {g.dimensoes
-              .filter((d) => d.pai === null || pedido.agrupamentos.includes(d.pai))
-              .map((d) => (
-                <LinhaDaDimensao
-                  key={d.chave}
-                  dimensao={d}
-                  opcoes={opcoes}
-                  pedido={pedido}
-                  onMudar={onMudar}
-                />
-              ))}
+          <div className="busca-de-dimensoes">
+            <input
+              id={`${id}-busca`}
+              type="search"
+              value={busca}
+              onChange={(e) => onBuscar(e.target.value)}
+              placeholder="rca, cidade, produto…"
+              className={cn(CAMPO_FILTRO, "placeholder:text-[var(--text-muted)]")}
+            />
           </div>
-        ))}
+        </div>
+        <p className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+          As colunas saem na ordem fixa da 9815, não na do clique. O filtro vale mesmo com a dimensão desmarcada.
+        </p>
       </div>
-    </fieldset>
+
+      {grupos.length === 0 ? (
+        <p role="status" className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+          Nenhuma dimensão encontrada para “{busca.trim()}”.
+        </p>
+      ) : (
+        <div className="grupos-de-dimensoes">
+          {grupos.map((g) => (
+            <div key={g.titulo} className="flex min-w-0 flex-col gap-1.5">
+              <h3 className="border-b border-[var(--border)] pb-1 text-[length:var(--fs-apoio)] font-semibold text-[var(--text-secondary)]">
+                {g.titulo}
+              </h3>
+              {g.dimensoes
+                .filter((d) => d.pai === null || pedido.agrupamentos.includes(d.pai))
+                .map((d) => (
+                  <LinhaDaDimensao
+                    key={d.chave}
+                    dimensao={d}
+                    opcoes={opcoes}
+                    pedido={pedido}
+                    onMudar={onMudar}
+                    idDoFiltro={idDoFiltro(d.chave)}
+                  />
+                ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -606,7 +825,8 @@ function LinhaDaDimensao({
   opcoes,
   pedido,
   onMudar,
-}: PropsDoBloco & { dimensao: DimensaoRentabilidade }) {
+  idDoFiltro,
+}: PropsDoBloco & { dimensao: DimensaoRentabilidade; idDoFiltro: string }) {
   const marcado = pedido.agrupamentos.includes(d.chave);
   const subopcao = d.pai !== null;
   const travado = d.filtro !== "nenhum" ? opcoes.acessos.filtrosTravados[d.chave] : undefined;
@@ -630,7 +850,9 @@ function LinhaDaDimensao({
             {d.rotulo}
           </span>
         </label>
-        {d.filtro !== "nenhum" && <FiltroDaDimensao dimensao={d} acessos={opcoes.acessos} pedido={pedido} onMudar={onMudar} />}
+        {d.filtro !== "nenhum" && (
+          <FiltroDaDimensao id={idDoFiltro} dimensao={d} acessos={opcoes.acessos} pedido={pedido} onMudar={onMudar} />
+        )}
       </div>
 
       {/* A razão da trava, em texto e na largura da linha (no campo estreito ela viraria cinco
@@ -662,11 +884,14 @@ function LinhaDaDimensao({
 }
 
 function FiltroDaDimensao({
+  id,
   dimensao: d,
   acessos,
   pedido,
   onMudar,
 }: {
+  /** O id do campo: a etiqueta do filtro, na barra, foca por ele. */
+  id: string;
   dimensao: DimensaoRentabilidade;
   acessos: AcessosDaTela;
   pedido: ApuracaoRentabilidade;
@@ -693,6 +918,7 @@ function FiltroDaDimensao({
     return (
       <div className="filtro-da-dimensao">
         <input
+          id={id}
           type="text"
           value={valor}
           disabled
@@ -707,6 +933,7 @@ function FiltroDaDimensao({
   return (
     <div className="filtro-da-dimensao flex items-center gap-1">
       <input
+        id={id}
         type="text"
         // `numeric` só onde é um número só: nos outros o teclado numérico do celular não tem a
         // vírgula de "197, 198" nem o ponto e vírgula de "12,5; 7".

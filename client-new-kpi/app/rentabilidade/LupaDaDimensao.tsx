@@ -88,7 +88,14 @@ export function LupaDaDimensao({
       </button>
 
       {aberta && (
-        <div className="absolute top-full right-0 z-30 mt-1 w-[min(24rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)]">
+        // `tabIndex={-1}`: clicar no que não é campo nem item (o rodapé, "Nada encontrado",
+        // "Procurando…") dá o foco à própria lista, e não ao <body>. Sem isso o `onBlur` acima
+        // via `relatedTarget` nulo e fechava a lista no meio do uso. Fora da ordem do Tab, então
+        // sair por Tab continua fechando.
+        <div
+          tabIndex={-1}
+          className="absolute top-full right-0 z-30 mt-1 w-[min(24rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)] focus:outline-none"
+        >
           <input
             autoFocus
             type="search"

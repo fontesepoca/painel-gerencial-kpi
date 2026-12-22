@@ -217,18 +217,54 @@ combinações da 3.6.
 Segue o [PADROES_DE_TELA.md](../../plataforma/PADROES_DE_TELA.md): `<ControlesDeExibicao />`
 pela casca, tokens de cor nos dois temas.
 
-### 6.1 Painel de filtros (topo, recolhível)
+### 6.1 Barra de filtros (topo, sempre à vista)
 
-- **Aberto:** três blocos — Opções; Filiais; Agrupar por, com as 37 dimensões em grupos com
-  título (Cliente, Produto, Geografia, Equipe, Documento, Fiscal), cada uma com caixa de marcar e
-  o filtro ao lado.
+Aprovada pelo Gabriel em 22/12/2026, a partir de um protótipo ("ocupar o menos espaço possível
+na tela, deixar as principais coisas à vista e deixar para expandir quando necessário").
+**Substitui** os três blocos abertos (Opções, Filiais, Agrupar por) e o painel "recolhido após
+apurar" da primeira versão (tarefa 20).
+
+- **Linha 1, o recorte:** `Filial [7, 12 ▾]  Período [01/11/2026] a [30/11/2026]  Análise
+  [Faturamento ▾] … Limpar filtros · Exportar · ▶ Apurar`, com os rótulos à esquerda dos campos.
+  - **Filial** é o seletor da DRE (`components/ui/SeletorDeFiliais`, compartilhado): um botão
+    que abre a lista com "Todas" e "Nenhuma" dentro; mostra até três números na ordem do
+    cadastro, depois a contagem; os nomes ficam no `title`, e empresa · unidade · UF no `title`
+    de cada filial.
+  - O **Apurar** avisa antes quando a combinação é pesada (mais de uma filial em mais de um mês,
+    ou agrupamento por pedido ou NF). **Limpar filtros** volta ao padrão do `/opcoes`.
+- **Linha 2, as colunas e os filtros:**
+  - **Agrupar por** — as dimensões marcadas como etiquetas em cadeia (`Filial › RCA › Produto`),
+    **na ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique), cada uma com `×`
+    para tirar (tirar o pai leva as subopções e o Exclusivo); o fornecedor principal com o
+    Exclusivo sai como "Fornec. princ. (exclusivo)". Sem nenhuma: "escolha ao menos uma
+    dimensão", na cor de aviso.
+  - **Dimensões e filtros** — abre o painel das dimensões (abaixo).
+  - **Filtros** — uma etiqueta por filtro ativo, com o rótulo curto ("GA", não "Gerente de área
+    (GA)"): o digitado, com contorno, leva ao campo dele; o travado pelos acessos, na cor de aviso
+    e com cadeado; o fornecedor travado vazio, na cor negativa ("Nenhum fornecedor liberado").
+    Sem filtro: "nenhum".
+  - **Mais opções** — abre a faixa das opções, com o selo **"N alterada(s)"** quando alguma
+    delas difere do padrão do `/opcoes` (situação da venda, cliente especial, FCont, deduzir
+    devolução, CKT, tipos de cliente, tipos de venda, colunas no gráfico): opção escondida e
+    esquecida não muda os números sem nada à vista dizendo por quê.
+- **Abaixo da barra, em texto:** a razão de cada filtro travado, e o que impede apurar — uma vez
+  só, ligado ao Apurar.
+- **Os dois painéis abrem na página, logo abaixo da barra** (empurram o resultado; não cobrem a
+  grade), e começam fechados:
+  - **Dimensões e filtros:** as 37 dimensões em grupos com título (Cliente, Produto, Geografia,
+    Equipe, Documento, Fiscal), em colunas que se ajustam à largura, cada uma com caixa de
+    marcar, o filtro ao lado e a lupa onde o catálogo a tem. Uma busca no topo acha a dimensão
+    pelo rótulo (sem acento nem maiúscula) ou pelo código da 9815.
+  - **Mais opções:** situação da venda, cliente especial (com FCont), deduzir devolução (com
+    CKT), tipo de cliente, colunas no gráfico e os 15 tipos de venda.
 - Subopções só aparecem com o pai marcado. O que o usuário não tem acesso não aparece; filtro
   forçado aparece preenchido e travado, com a razão.
 - Situação da venda só habilitada em VENDA, como na 9815.
-- **Apurar · Limpar filtros · Exportar.** O Apurar avisa antes quando a combinação é pesada (mais
-  de uma filial em mais de um mês, ou agrupamento por pedido ou NF).
-- **Recolhido após apurar:** uma linha de resumo — "Filial 7 · 01/11 a 30/11/2026 · Faturamento
-  · por RCA · %Despesas 33,516 · estoque de 30/11/2026". Clicar reabre.
+- **O resumo é a legenda da área do resultado**, logo acima da grade: "Filial 7 · 01/11 a
+  30/11/2026 · Faturamento · por RCA · %Despesas 33,516 · estoque de 30/11/2026". Descreve o que
+  está na tela (enquanto apura, o pedido enviado). Quando os filtros da barra já não são os da
+  apuração na tela, ao lado: "Os filtros mudaram desde esta apuração. Apure de novo para
+  atualizar."
 
 ### 6.2 Durante a apuração
 
@@ -267,7 +303,7 @@ emissão. Nome `rentabilidade_<agrupamento>_<periodo>.xlsx`.
 | Rodapé | unitário com as linhas do R01: %MKP 1.109,508, Pz. Médio 25,4182 | R01 |
 | Validação | as combinações da 3.6 recusadas antes do banco | R43 |
 | Números | script por cenário (como os `dc*.mjs` da DRE) chamando a API e comparando com o `.xlsx` da 9815, tolerância de meio centavo | exportações dos cenários |
-| Tela | no navegador: painel, recolher, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
+| Tela | no navegador: a barra e os dois painéis, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
 
 **Nunca conectar no Oracle:** os scripts de números chamam a API que o Gabriel sobe; consultas de
 apoio são escritas e entregues a ele.

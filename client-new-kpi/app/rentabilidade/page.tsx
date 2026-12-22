@@ -6,7 +6,7 @@ import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { PainelDeFiltros } from "@/app/rentabilidade/PainelDeFiltros";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
-import { destinoDoFoco, impedimento, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
+import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import { resumo } from "@/lib/rentabilidade/resumo";
 import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
@@ -14,7 +14,10 @@ import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rent
 /**
  * A Rentabilidade (9815, aba 2-Vendas, sub-aba 2.3). ESPECIFICACAO §6.
  *
- * - **Painel de filtros** no topo; recolhe para o resumo ao apurar, e um clique o reabre.
+ * - **Barra de filtros** no topo, sempre à vista (duas linhas), com os painéis "Dimensões e
+ *   filtros" e "Mais opções" que abrem na página quando é preciso editar mais.
+ * - **Legenda do resultado:** o `resumo` do que está na tela, logo acima da área do resultado,
+ *   com o aviso quando os filtros da barra já não são os que o produziram.
  * - **Durante a apuração:** `AvisoDeApuracao` com o relógio e o Cancelar; a grade anterior fica
  *   esmaecida e com `aria-busy`.
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
@@ -27,7 +30,7 @@ export default function RentabilidadePage() {
   const apuracao = useApuracaoRentabilidade();
 
   /**
-   * O pedido do painel. `null` = o padrão do `/opcoes` (sem efeito para copiá-lo ao chegar: o
+   * O pedido da barra. `null` = o padrão do `/opcoes` (sem efeito para copiá-lo ao chegar: o
    * padrão é derivado, e "Limpar filtros" só volta a `null`).
    *
    * Guarda junto os travados de quando foi editado: o `/opcoes` revalida a cada minuto, e se os
@@ -43,8 +46,7 @@ export default function RentabilidadePage() {
       ? reconciliarTravas(editado.pedido, editado.travados, opcoes.data.acessos.filtrosTravados)
       : pedidoPadrao(opcoes.data);
 
-  /** O botão que alterna o painel (o resumo, quando recolhido) e o Apurar: destinos do foco. */
-  const refAlternar = useRef<HTMLButtonElement>(null);
+  /** O Apurar: o destino do foco quando a apuração termina. */
   const refApurar = useRef<HTMLButtonElement>(null);
 
   /**
@@ -58,22 +60,32 @@ export default function RentabilidadePage() {
     estadoAnterior.current = apuracao.estado;
     const ativo = document.activeElement;
     const focoPerdido = ativo === null || ativo === document.body;
-    const alvo = destinoDoFoco(antes, apuracao.estado, focoPerdido, refAlternar.current !== null);
-    if (alvo === "resumo") refAlternar.current?.focus();
-    else if (alvo === "apurar") refApurar.current?.focus();
+    if (destinoDoFoco(antes, apuracao.estado, focoPerdido) === "apurar") refApurar.current?.focus();
   }, [apuracao.estado]);
 
-  /** O pedido que foi para a API na apuração em curso (para o resumo enquanto apura). */
+  /** O pedido que foi para a API na apuração em curso (para a legenda enquanto apura). */
   const [enviado, setEnviado] = useState<ApuracaoRentabilidade | null>(null);
-  const [recolhido, setRecolhido] = useState(false);
   /** O aviso de pedido pesado à espera de confirmação, com o pedido que sairá. */
   const [pesado, setPesado] = useState<{ aviso: string; pedido: ApuracaoRentabilidade } | null>(null);
 
   const apurando = apuracao.estado === "apurando";
   const exibido: ResultadoRentabilidade | null = apuracao.resultado ?? apuracao.anterior;
 
-  // Sem nada na tela (cancelou ou falhou a primeira), o painel volta aberto para corrigir.
-  const aberto = !recolhido || (!apurando && exibido === null);
+  /**
+   * O ENVIO que produziu o resultado na tela, para o aviso "os filtros mudaram". Não o
+   * `filtroAplicado` da API, que pode vir normalizado e acusaria mudança onde não há.
+   *
+   * Amarrado ao resultado por identidade: quando um resultado novo chega ("pronto" com outro
+   * objeto), ele é o do `enviado`. Cancelar ou falhar devolve o resultado anterior — o mesmo
+   * objeto —, e o vínculo antigo continua valendo. Ajuste durante o render (o padrão do React
+   * para guardar algo da renderização anterior), não num efeito: um efeito desenharia uma vez
+   * a tela com o vínculo velho.
+   */
+  const [origem, setOrigem] = useState<{ resultado: ResultadoRentabilidade; envio: ApuracaoRentabilidade } | null>(null);
+  if (apuracao.estado === "pronto" && apuracao.resultado !== null && apuracao.resultado !== origem?.resultado && enviado !== null) {
+    setOrigem({ resultado: apuracao.resultado, envio: enviado });
+  }
+  const envioDoExibido = exibido !== null && origem?.resultado === exibido ? origem.envio : null;
 
   if (opcoes.isPending) {
     return (
@@ -103,7 +115,6 @@ export default function RentabilidadePage() {
   const executar = (envio: ApuracaoRentabilidade) => {
     setPesado(null);
     setEnviado(envio);
-    setRecolhido(true);
     void apuracao.apurar(envio);
   };
 
@@ -115,12 +126,18 @@ export default function RentabilidadePage() {
     else executar(envio);
   };
 
-  const textoDoResumo =
+  // A legenda: enquanto apura, o pedido enviado (sem %Desp e estoque, que só a resposta traz);
+  // com resultado, o `filtroAplicado` dele. É o que a grade mostra, não o que a barra tem agora.
+  const legenda =
     apurando && enviado
       ? resumo(enviado, dados, null, null)
       : exibido
         ? resumo(exibido.filtroAplicado, dados, exibido.percentualDespesas, exibido.estoqueApuradoEm)
-        : resumo(pedido, dados, null, null);
+        : null;
+  // O que a legenda descreve, como envio: o em curso, ou o que produziu o resultado na tela.
+  const referencia = apurando ? enviado : envioDoExibido;
+  const filtrosMudaram =
+    legenda !== null && referencia !== null && !mesmoPedido(pedidoParaEnvio(pedido, dados.acessos), referencia);
 
   return (
     <Casca>
@@ -128,10 +145,6 @@ export default function RentabilidadePage() {
         opcoes={dados}
         pedido={pedido}
         onMudar={(p) => setEditado({ pedido: p, travados: dados.acessos.filtrosTravados })}
-        aberto={aberto}
-        onAlternar={() => setRecolhido((r) => !r)}
-        podeRecolher={apurando || exibido !== null}
-        resumo={textoDoResumo}
         apurando={apurando}
         motivo={motivo}
         onApurar={aoApurar}
@@ -139,7 +152,6 @@ export default function RentabilidadePage() {
         // A exportação é da tarefa 23: até lá o botão fica desabilitado, mesmo com resultado.
         onExportar={undefined}
         motivoExportar={exibido ? "A exportação ainda não está disponível nesta versão." : "Apure para exportar."}
-        refAlternar={refAlternar}
         refApurar={refApurar}
       />
 
@@ -152,11 +164,9 @@ export default function RentabilidadePage() {
         </Aviso>
       )}
 
-      {exibido ? (
-        <AreaDoResultado resultado={exibido} apurando={apurando} />
-      ) : (
-        !apurando && <Inicial motivo={motivo} />
-      )}
+      {legenda !== null && <LegendaDoResultado texto={legenda} filtrosMudaram={filtrosMudaram} />}
+
+      {exibido ? <AreaDoResultado resultado={exibido} apurando={apurando} /> : !apurando && <Inicial />}
 
       <ConfirmarPedidoPesado
         aviso={pesado?.aviso ?? null}
@@ -187,15 +197,36 @@ function Aviso({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Antes da primeira apuração: o que falta preencher, onde o olho vai quando ainda não há grade. */
-function Inicial({ motivo }: { motivo: string | null }) {
+/**
+ * Antes da primeira apuração: só a orientação fixa. O que falta preencher sai uma vez só, na
+ * barra, ligado ao Apurar (achado da revisão da tarefa 20: a frase saía duas vezes).
+ */
+function Inicial() {
   return (
     <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
       <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-        {motivo ?? "Tudo pronto: clique em Apurar."}
+        Escolha as filiais, o período e ao menos uma dimensão em Agrupar por, e clique em Apurar.
       </p>
-      <p className="mt-2 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-        Escolha as filiais, o período e ao menos um agrupamento.
+    </div>
+  );
+}
+
+/**
+ * A legenda do que está na tela (o `resumo`), logo acima da área do resultado — a grade da
+ * tarefa 21 entra embaixo dela. Quando a barra já não descreve o resultado, diz isso ao lado.
+ *
+ * A região viva existe sempre (`role="status"`), e só o texto do aviso entra e sai: um elemento
+ * vivo que nasce junto com o texto nem sempre é anunciado.
+ */
+function LegendaDoResultado({ texto, filtrosMudaram }: { texto: string; filtrosMudaram: boolean }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1">
+      <p className="resumo-da-rentabilidade tabular min-w-0 text-[length:var(--fs-base)] text-[var(--text-primary)]">
+        <span className="sr-only">Na tela: </span>
+        {texto}
+      </p>
+      <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)]">
+        {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
       </p>
     </div>
   );
