@@ -25,6 +25,7 @@ export function LupaDaDimensao({
   const [texto, setTexto] = useState("");
   const [termo, setTermo] = useState("");
   const caixa = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
   const idLista = useId();
 
   // Debounce: a consulta sai 300 ms depois da última tecla.
@@ -33,20 +34,14 @@ export function LupaDaDimensao({
     return () => clearTimeout(t);
   }, [texto]);
 
+  // Clique fora fecha. (O foco que sai por Tab é o `onBlur` da caixa, abaixo.)
   useEffect(() => {
     if (!aberta) return;
     const aoClicar = (e: MouseEvent) => {
       if (caixa.current && !caixa.current.contains(e.target as Node)) setAberta(false);
     };
-    const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setAberta(false);
-    };
     document.addEventListener("mousedown", aoClicar);
-    document.addEventListener("keydown", aoTeclar);
-    return () => {
-      document.removeEventListener("mousedown", aoClicar);
-      document.removeEventListener("keydown", aoTeclar);
-    };
+    return () => document.removeEventListener("mousedown", aoClicar);
   }, [aberta]);
 
   const busca = useBuscaRentabilidade(aberta ? chave : null, termo);
@@ -54,9 +49,29 @@ export function LupaDaDimensao({
   const curto = !(q.length >= 2 || /^\d+$/.test(q));
 
   return (
-    <div ref={caixa} className="relative shrink-0">
+    <div
+      ref={caixa}
+      className="relative shrink-0"
+      // `Esc` fecha e DEVOLVE o foco ao botão da lupa: o campo de busca desmonta, e sem isso o
+      // foco cairia no <body> e quem navega pelo teclado recomeçaria do topo da página.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !aberta) return;
+        e.stopPropagation();
+        setAberta(false);
+        botao.current?.focus();
+      }}
+      // O foco saiu da lupa por Tab (focusout): fecha. `relatedTarget` é quem recebe o foco; dentro
+      // da caixa (o botão, um item da lista) não fecha.
+      onBlur={(e) => {
+        if (aberta && !e.currentTarget.contains(e.relatedTarget as Node | null)) setAberta(false);
+      }}
+    >
       <button
+        ref={botao}
         type="button"
+        // No Safari um clique não dá foco ao botão, e o `onBlur` acima veria `relatedTarget` nulo
+        // e fecharia antes do clique; sem o foco sair do campo, o clique só alterna.
+        onMouseDown={(e) => aberta && e.preventDefault()}
         onClick={() => setAberta((a) => !a)}
         aria-expanded={aberta}
         aria-label={`Procurar ${rotulo}`}
@@ -102,6 +117,9 @@ export function LupaDaDimensao({
                 <li key={item.codigo}>
                   <button
                     type="button"
+                    // O foco fica no campo de busca: dá para escolher vários e seguir digitando, e
+                    // o `onBlur` da caixa não fecha a lista no meio do clique (Safari).
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => onEscolher(item.codigo)}
                     className="flex w-full items-baseline gap-3 rounded-[var(--radius-sm)] px-2 py-[var(--celula-y)] text-left hover:bg-[var(--surface-3)] focus-visible:bg-[var(--surface-3)] focus-visible:outline-none"
                   >

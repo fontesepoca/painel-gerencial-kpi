@@ -22,6 +22,9 @@ import {
   pedidoParaEnvio,
   acrescentarCodigo,
   motivoDaTrava,
+  reconciliarTravas,
+  limiteDoCampo,
+  destinoDoFoco,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 
@@ -187,6 +190,44 @@ ok(/RCA/.test(motivoDaTrava("ga", "5,6")), "a do GA diz que vale com o RCA vazio
   eq(pedidoParaEnvio({ ...r01, fCont: true, ckt: true }, { ...acessos, veCusto: false, veCkt: false }).ckt, false,
     "CKT não vai sem o acesso 48");
 }
+
+// ── Travas que mudam com o painel já editado (correção 1, item 8) ────────────────────────
+// O `/opcoes` tem staleTime de 1 min: um acesso ganho ou perdido muda os travados com o pedido
+// da pessoa já editado. Trava que deixou de existir não pode seguir no pedido como filtro.
+{
+  const antes = { rca: "123", ga: "5,6" };
+  const editado = { ...r01, filtros: { rca: "123", ga: "5,6", cliente: "197" } };
+  eq(reconciliarTravas(editado, antes, antes), editado, "travas iguais: o mesmo objeto, nada muda");
+  ok(reconciliarTravas(editado, antes, { ...antes }) === editado, "travas com o mesmo conteúdo: o mesmo objeto");
+  eq(reconciliarTravas(editado, antes, {}).filtros, { cliente: "197" },
+    "ganhou o 22 e o PCLIB 7 total: RCA e GA travados saem; o que a pessoa digitou fica");
+  eq(reconciliarTravas(editado, antes, { rca: "456" }).filtros, { rca: "456", cliente: "197" },
+    "trava que mudou de valor: o novo valor; trava que sumiu: sai");
+  eq(reconciliarTravas({ ...r01, filtros: { cliente: "197" } }, {}, { comprador: "4893" }).filtros,
+    { cliente: "197", comprador: "4893" }, "perdeu o 21: o comprador entra travado");
+  // E o envio, com a trava antiga ainda no pedido, não a manda de volta à API.
+  eq(pedidoParaEnvio(reconciliarTravas(editado, antes, {}), { ...acessos, filtrosTravados: {} }).filtros, { cliente: "197" },
+    "o envio depois da reconciliação não leva a trava antiga");
+}
+
+// ── Colunas no gráfico (correção 1, item 9) ──────────────────────────────────────────────
+eq(limiteDoCampo("12", 10), 12, "número: ele");
+eq(limiteDoCampo("", 10), 10, "campo vazio ao sair: o padrão, não zero");
+eq(limiteDoCampo("  ", 10), 10, "só espaço: o padrão");
+eq(limiteDoCampo("abc", 10), 10, "texto: o padrão");
+eq(limiteDoCampo("7,9", 10), 7, "decimal: a parte inteira");
+eq(limiteDoCampo("-3", 10), 0, "negativo: zero (a API recusa negativo)");
+eq(limiteDoCampo("0", 10), 0, "zero digitado é zero");
+
+// ── Para onde vai o foco quando a apuração termina (correção 1, item 1) ──────────────────
+// O Cancelar desmonta ao cancelar ou concluir; o foco que estava nele cairia no <body>.
+eq(destinoDoFoco("apurando", "pronto", true, true), "resumo", "concluiu com o foco perdido: o resumo (o painel está recolhido)");
+eq(destinoDoFoco("apurando", "parado", true, false), "apurar", "cancelou a primeira (sem grade, painel aberto): o Apurar");
+eq(destinoDoFoco("apurando", "falhou", true, false), "apurar", "falhou sem grade: o Apurar");
+eq(destinoDoFoco("apurando", "falhou", true, true), "resumo", "falhou com a grade anterior: o resumo");
+eq(destinoDoFoco("apurando", "pronto", false, true), null, "o foco estava em outro lugar (editando um filtro): não se rouba");
+eq(destinoDoFoco("pronto", "pronto", true, true), null, "sem transição de apurando: nada");
+eq(destinoDoFoco("parado", "apurando", true, true), null, "começar a apurar não mexe no foco");
 
 // ── Lupa: acrescentar o código escolhido ao filtro ───────────────────────────────────────
 eq(acrescentarCodigo("", "197"), "197", "campo vazio");

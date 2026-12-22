@@ -182,6 +182,61 @@ export function pedidoParaEnvio(pedido: ApuracaoRentabilidade, acessos: AcessosD
   };
 }
 
+/**
+ * O pedido editado quando os travados mudam depois da edição. O `/opcoes` revalida a cada minuto
+ * (os acessos valem sem novo login, ESPECIFICACAO §3.4), então a pessoa pode ganhar ou perder um
+ * acesso com o painel já mexido:
+ * - **trava que sumiu sai dos filtros.** O campo travado não é editável, então o valor que está lá
+ *   é o da trava antiga, não algo que a pessoa digitou — e mandado à API viraria um filtro que
+ *   ninguém escolheu;
+ * - **trava nova ou com outro valor entra com o valor novo.**
+ *
+ * Sem mudança, devolve o MESMO objeto (a página deriva o pedido a cada render).
+ */
+export function reconciliarTravas(
+  pedido: ApuracaoRentabilidade,
+  antes: Readonly<Record<string, string>>,
+  agora: Readonly<Record<string, string>>,
+): ApuracaoRentabilidade {
+  const chaves = new Set([...Object.keys(antes), ...Object.keys(agora)]);
+  if ([...chaves].every((c) => antes[c] === agora[c])) return pedido;
+
+  const filtros = { ...pedido.filtros };
+  for (const c of Object.keys(antes)) if (!(c in agora)) delete filtros[c];
+  for (const [c, valor] of Object.entries(agora)) filtros[c] = valor;
+  return { ...pedido, filtros };
+}
+
+/**
+ * O valor de "Colunas no gráfico" quando a pessoa sai do campo. Vazio ou texto volta ao padrão do
+ * `/opcoes` — não a zero, que seria um gráfico sem colunas que ninguém pediu. Decimal fica com a
+ * parte inteira; negativo vira zero (a API recusa negativo).
+ */
+export function limiteDoCampo(texto: string, padrao: number): number {
+  const n = Number(texto.trim().replace(",", "."));
+  if (texto.trim() === "" || !Number.isFinite(n)) return padrao;
+  return Math.max(0, Math.trunc(n));
+}
+
+/**
+ * Para onde o foco vai quando a apuração termina (concluída, cancelada ou com falha). O aviso com
+ * o Cancelar desmonta nesse momento, e o foco que estava nele cairia no `<body>`.
+ *
+ * - Só age na saída de `"apurando"`, e **só se o foco se perdeu**: quem reabriu o painel e está
+ *   editando um filtro durante a apuração não tem o foco roubado.
+ * - Com o resumo na tela (o botão que alterna o painel), vai para ele: é a primeira coisa a ler
+ *   depois de apurar. Sem ele (nenhuma grade, painel aberto), vai para o Apurar.
+ */
+export function destinoDoFoco(
+  antes: string,
+  depois: string,
+  focoPerdido: boolean,
+  temResumo: boolean,
+): "resumo" | "apurar" | null {
+  if (antes !== "apurando" || depois === "apurando" || !focoPerdido) return null;
+  return temResumo ? "resumo" : "apurar";
+}
+
 /** Acrescenta o código escolhido na lupa ao texto do filtro, sem repetir e sem item vazio. */
 export function acrescentarCodigo(texto: string, codigo: string): string {
   const itens = texto

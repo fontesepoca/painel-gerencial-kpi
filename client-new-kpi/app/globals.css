@@ -2196,6 +2196,13 @@ html[data-tema="claro"] .cartao-login {
   gap: 0.75rem;
 }
 
+/* Recolhido, o corpo continua montado (o aria-controls aponta para ele) e some pelo
+   `hidden`. O `display: grid` acima venceria o `hidden` do navegador; esta regra, mais
+   específica, garante que ele some. */
+.painel-rentabilidade[hidden] {
+  display: none;
+}
+
 .painel-rentabilidade .bloco-agrupar {
   grid-column: 1 / -1;
 }

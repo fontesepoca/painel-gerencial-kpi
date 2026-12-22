@@ -6,7 +6,7 @@ import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { PainelDeFiltros } from "@/app/rentabilidade/PainelDeFiltros";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
-import { impedimento, pedidoParaEnvio } from "@/lib/rentabilidade/painel";
+import { destinoDoFoco, impedimento, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import { resumo } from "@/lib/rentabilidade/resumo";
 import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
@@ -29,9 +29,39 @@ export default function RentabilidadePage() {
   /**
    * O pedido do painel. `null` = o padrão do `/opcoes` (sem efeito para copiá-lo ao chegar: o
    * padrão é derivado, e "Limpar filtros" só volta a `null`).
+   *
+   * Guarda junto os travados de quando foi editado: o `/opcoes` revalida a cada minuto, e se os
+   * acessos mudarem `reconciliarTravas` tira do pedido a trava que deixou de existir e põe a nova.
    */
-  const [editado, setEditado] = useState<ApuracaoRentabilidade | null>(null);
-  const pedido = editado ?? (opcoes.data ? pedidoPadrao(opcoes.data) : null);
+  const [editado, setEditado] = useState<{
+    pedido: ApuracaoRentabilidade;
+    travados: Record<string, string>;
+  } | null>(null);
+  const pedido = !opcoes.data
+    ? null
+    : editado
+      ? reconciliarTravas(editado.pedido, editado.travados, opcoes.data.acessos.filtrosTravados)
+      : pedidoPadrao(opcoes.data);
+
+  /** O botão que alterna o painel (o resumo, quando recolhido) e o Apurar: destinos do foco. */
+  const refAlternar = useRef<HTMLButtonElement>(null);
+  const refApurar = useRef<HTMLButtonElement>(null);
+
+  /**
+   * O foco quando a apuração termina. O aviso com o Cancelar desmonta ao cancelar, concluir ou
+   * falhar; quem estava nele ficaria com o foco no <body>. As regras (só na saída de "apurando",
+   * só com o foco perdido) estão em `destinoDoFoco`, provadas no rt20.
+   */
+  const estadoAnterior = useRef(apuracao.estado);
+  useEffect(() => {
+    const antes = estadoAnterior.current;
+    estadoAnterior.current = apuracao.estado;
+    const ativo = document.activeElement;
+    const focoPerdido = ativo === null || ativo === document.body;
+    const alvo = destinoDoFoco(antes, apuracao.estado, focoPerdido, refAlternar.current !== null);
+    if (alvo === "resumo") refAlternar.current?.focus();
+    else if (alvo === "apurar") refApurar.current?.focus();
+  }, [apuracao.estado]);
 
   /** O pedido que foi para a API na apuração em curso (para o resumo enquanto apura). */
   const [enviado, setEnviado] = useState<ApuracaoRentabilidade | null>(null);
@@ -97,7 +127,7 @@ export default function RentabilidadePage() {
       <PainelDeFiltros
         opcoes={dados}
         pedido={pedido}
-        onMudar={setEditado}
+        onMudar={(p) => setEditado({ pedido: p, travados: dados.acessos.filtrosTravados })}
         aberto={aberto}
         onAlternar={() => setRecolhido((r) => !r)}
         podeRecolher={apurando || exibido !== null}
@@ -109,6 +139,8 @@ export default function RentabilidadePage() {
         // A exportação é da tarefa 23: até lá o botão fica desabilitado, mesmo com resultado.
         onExportar={undefined}
         motivoExportar={exibido ? "A exportação ainda não está disponível nesta versão." : "Apure para exportar."}
+        refAlternar={refAlternar}
+        refApurar={refApurar}
       />
 
       {apurando && <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} />}
