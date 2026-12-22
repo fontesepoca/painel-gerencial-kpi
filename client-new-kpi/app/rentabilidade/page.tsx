@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
-import { PainelDeFiltros } from "@/app/rentabilidade/PainelDeFiltros";
+import { FiltrosRentabilidade } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
 import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
@@ -14,10 +15,10 @@ import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rent
 /**
  * A Rentabilidade (9815, aba 2-Vendas, sub-aba 2.3). ESPECIFICACAO §6.
  *
- * - **Barra de filtros** no topo, sempre à vista (duas linhas), com os painéis "Dimensões e
- *   filtros" e "Mais opções" que abrem na página quando é preciso editar mais.
- * - **Legenda do resultado:** o `resumo` do que está na tela, logo acima da área do resultado,
- *   com o aviso quando os filtros da barra já não são os que o produziram.
+ * - **Cabeçalho no padrão da DRE** (tarefa 20c): o cartão de filtros numa linha, com
+ *   "Agrupar e filtrar" e "Opções" abrindo modais (`FiltrosRentabilidade`).
+ * - **Barra do resultado**, como a da tabela da DRE: à esquerda o `resumo` do que está na tela,
+ *   com o aviso quando os filtros já não são os que o produziram; à direita o Exportar.
  * - **Durante a apuração:** `AvisoDeApuracao` com o relógio e o Cancelar; a grade anterior fica
  *   esmaecida e com `aria-busy`.
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
@@ -48,6 +49,8 @@ export default function RentabilidadePage() {
 
   /** O Apurar: o destino do foco quando a apuração termina. */
   const refApurar = useRef<HTMLButtonElement>(null);
+  /** O texto à vista do que impede apurar, ligado ao Apurar pelo `aria-describedby`. */
+  const idMotivo = useId();
 
   /**
    * O foco quando a apuração termina. O aviso com o Cancelar desmonta ao cancelar, concluir ou
@@ -139,21 +142,39 @@ export default function RentabilidadePage() {
   const filtrosMudaram =
     legenda !== null && referencia !== null && !mesmoPedido(pedidoParaEnvio(pedido, dados.acessos), referencia);
 
+  /**
+   * O que impede apurar, à vista UMA vez: na barra do resultado quando há resultado, no bloco
+   * inicial quando não há (e enquanto a primeira apuração corre, só no `title` do Apurar). O
+   * fornecedor sem liberação vai em vermelho: não se resolve na tela, só com a liberação.
+   */
+  const textoDoMotivo =
+    motivo === null || (!exibido && apurando) ? null : (
+      <p
+        id={idMotivo}
+        className={cn(
+          "text-[length:var(--fs-apoio)] leading-snug",
+          dados.acessos.filtrosTravados.fornecedor?.trim() === "" ? "text-[var(--negative)]" : "text-[var(--warning)]",
+        )}
+      >
+        {motivo}
+      </p>
+    );
+
   return (
     <Casca>
-      <PainelDeFiltros
-        opcoes={dados}
-        pedido={pedido}
-        onMudar={(p) => setEditado({ pedido: p, travados: dados.acessos.filtrosTravados })}
-        apurando={apurando}
-        motivo={motivo}
-        onApurar={aoApurar}
-        onLimpar={() => setEditado(null)}
-        // A exportação é da tarefa 23: até lá o botão fica desabilitado, mesmo com resultado.
-        onExportar={undefined}
-        motivoExportar={exibido ? "A exportação ainda não está disponível nesta versão." : "Apure para exportar."}
-        refApurar={refApurar}
-      />
+      <div className="nao-imprime rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] p-4 shadow-[var(--shadow-card)]">
+        <FiltrosRentabilidade
+          opcoes={dados}
+          pedido={pedido}
+          onMudar={(p) => setEditado({ pedido: p, travados: dados.acessos.filtrosTravados })}
+          apurando={apurando}
+          motivo={motivo}
+          idMotivo={textoDoMotivo ? idMotivo : undefined}
+          onApurar={aoApurar}
+          onLimpar={() => setEditado(null)}
+          refApurar={refApurar}
+        />
+      </div>
 
       {apurando && <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} />}
 
@@ -164,9 +185,17 @@ export default function RentabilidadePage() {
         </Aviso>
       )}
 
-      {legenda !== null && <LegendaDoResultado texto={legenda} filtrosMudaram={filtrosMudaram} />}
-
-      {exibido ? <AreaDoResultado resultado={exibido} apurando={apurando} /> : !apurando && <Inicial />}
+      {exibido ? (
+        <AreaDoResultado
+          resultado={exibido}
+          apurando={apurando}
+          legenda={legenda ?? ""}
+          filtrosMudaram={filtrosMudaram}
+          motivo={textoDoMotivo}
+        />
+      ) : (
+        !apurando && <Inicial motivo={textoDoMotivo} />
+      )}
 
       <ConfirmarPedidoPesado
         aviso={pesado?.aviso ?? null}
@@ -198,56 +227,84 @@ function Aviso({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Antes da primeira apuração: só a orientação fixa. O que falta preencher sai uma vez só, na
- * barra, ligado ao Apurar (achado da revisão da tarefa 20: a frase saía duas vezes).
+ * Antes da primeira apuração: a orientação fixa e, se algo impede apurar, o motivo — aqui, e
+ * não no cabeçalho, porque é onde a vista está quando a tela abre (uma vez só: com resultado,
+ * ele vai à barra do resultado).
  */
-function Inicial() {
+function Inicial({ motivo }: { motivo: React.ReactNode }) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] px-6 py-12 text-center">
       <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-        Escolha as filiais, o período e ao menos uma dimensão em Agrupar por, e clique em Apurar.
+        Escolha as filiais, o período e ao menos uma dimensão em Agrupar e filtrar, e clique em Apurar.
       </p>
+      {motivo}
     </div>
   );
 }
 
 /**
- * A legenda do que está na tela (o `resumo`), logo acima da área do resultado — a grade da
- * tarefa 21 entra embaixo dela. Quando a barra já não descreve o resultado, diz isso ao lado.
+ * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
- * A região viva existe sempre (`role="status"`), e só o texto do aviso entra e sai: um elemento
+ * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`), o aviso quando os
+ *   filtros já não são os que o produziram e o que impede apurar; à direita o Exportar,
+ *   desabilitado até a tarefa 23.
+ * - **O corpo** é o lugar da grade (tarefa 21) e do gráfico (tarefa 22). Por ora, só o tamanho
+ *   do resultado, para conferir a apuração na tela. Enquanto apura ele fica esmaecido e
+ *   `aria-busy`; a barra não, porque a legenda já descreve a apuração em curso.
+ *
+ * A região viva do aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
  * vivo que nasce junto com o texto nem sempre é anunciado.
  */
-function LegendaDoResultado({ texto, filtrosMudaram }: { texto: string; filtrosMudaram: boolean }) {
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1">
-      <p className="resumo-da-rentabilidade tabular min-w-0 text-[length:var(--fs-base)] text-[var(--text-primary)]">
-        <span className="sr-only">Na tela: </span>
-        {texto}
-      </p>
-      <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)]">
-        {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
-      </p>
-    </div>
-  );
-}
-
-/**
- * O lugar da grade (tarefa 21) e do gráfico (tarefa 22). Por ora, só o tamanho do resultado,
- * para conferir a apuração na tela. Enquanto apura, a grade anterior fica esmaecida e
- * `aria-busy`.
- */
-function AreaDoResultado({ resultado, apurando }: { resultado: ResultadoRentabilidade; apurando: boolean }) {
+function AreaDoResultado({
+  resultado,
+  apurando,
+  legenda,
+  filtrosMudaram,
+  motivo,
+}: {
+  resultado: ResultadoRentabilidade;
+  apurando: boolean;
+  legenda: string;
+  filtrosMudaram: boolean;
+  motivo: React.ReactNode;
+}) {
   return (
     <section
       aria-label="Resultado da apuração"
-      aria-busy={apurando}
-      className={cn(
-        "area-do-resultado flex min-h-0 flex-1 flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] transition-opacity duration-[var(--dur-normal)]",
-        apurando && "resultado-anterior",
-      )}
+      className="area-do-resultado flex min-h-0 flex-1 flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
     >
-      <div className="px-4 py-3 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="resumo-da-rentabilidade tabular text-[length:var(--fs-base)] text-[var(--text-primary)]">
+            <span className="sr-only">Na tela: </span>
+            {legenda}
+          </p>
+          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:hidden">
+            {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
+          </p>
+          {motivo}
+        </div>
+
+        {/* A exportação é da tarefa 23: até lá o botão fica à vista e desabilitado, com o
+            motivo no `title` — no lugar e no desenho do Exportar da DRE. */}
+        <button
+          type="button"
+          disabled
+          title="A exportação ainda não está disponível nesta versão."
+          className="flex shrink-0 cursor-not-allowed items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5 text-[length:var(--fs-apoio)] font-medium text-[var(--text-muted)]"
+        >
+          <IconeExportar />
+          Exportar
+        </button>
+      </div>
+
+      <div
+        aria-busy={apurando}
+        className={cn(
+          "px-4 py-3 text-[length:var(--fs-base)] text-[var(--text-secondary)] transition-opacity duration-[var(--dur-normal)]",
+          apurando && "resultado-anterior",
+        )}
+      >
         <span className="tabular font-semibold text-[var(--text-primary)]">
           {resultado.linhas.length.toLocaleString("pt-BR")}
         </span>{" "}

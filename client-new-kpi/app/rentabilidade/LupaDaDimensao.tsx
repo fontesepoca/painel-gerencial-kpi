@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useBuscaRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
+import { posicaoDaLupa } from "@/lib/rentabilidade/painel";
 
 /**
  * A lupa de uma dimensão: procura por código ou por pedaço do nome e acrescenta o código
@@ -11,6 +12,11 @@ import { cn } from "@/lib/cn";
  *
  * Popover, não `<dialog>`: é um auxílio do campo, e o filtro ao lado continua visível. `Esc` e
  * clique fora fecham.
+ *
+ * **A lista é `fixed`, posicionada pela janela** (tarefa 20c): ela mora no modal "Agrupar e
+ * filtrar", cujo corpo rola, e uma lista `absolute` era cortada por ele nas últimas linhas
+ * visíveis. Abre abaixo do botão quando cabe, senão acima (`posicaoDaLupa`, provada no rt20), e
+ * acompanha o botão quando o corpo do modal rola, a janela muda ou a lista cresce com a resposta.
  */
 export function LupaDaDimensao({
   chave,
@@ -26,7 +32,41 @@ export function LupaDaDimensao({
   const [termo, setTermo] = useState("");
   const caixa = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const lista = useRef<HTMLDivElement>(null);
   const idLista = useId();
+
+  // A posição da lista, escrita direto no estilo (é medida do DOM, não estado da tela). Antes da
+  // pintura: a lista nunca aparece no lugar errado. A altura máxima é solta antes de medir, para
+  // a medida ser a do conteúdo, e só volta se a lista não couber inteira em nenhum lado.
+  useLayoutEffect(() => {
+    const el = lista.current;
+    const b = botao.current;
+    if (!aberta || !el || !b) return;
+    const posicionar = () => {
+      el.style.maxHeight = "";
+      const r = b.getBoundingClientRect();
+      const p = posicaoDaLupa(
+        { top: r.top, bottom: r.bottom, right: r.right },
+        { largura: el.offsetWidth, altura: el.offsetHeight },
+        { largura: document.documentElement.clientWidth, altura: document.documentElement.clientHeight },
+      );
+      el.style.top = p.top === null ? "auto" : `${p.top}px`;
+      el.style.bottom = p.bottom === null ? "auto" : `${p.bottom}px`;
+      el.style.right = `${p.right}px`;
+      el.style.maxHeight = p.alturaMaxima === null ? "" : `${p.alturaMaxima}px`;
+    };
+    posicionar();
+    const observador = new ResizeObserver(posicionar);
+    observador.observe(el);
+    window.addEventListener("resize", posicionar);
+    // Na captura: o que rola é o corpo do modal, e o `scroll` não borbulha.
+    document.addEventListener("scroll", posicionar, true);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", posicionar);
+      document.removeEventListener("scroll", posicionar, true);
+    };
+  }, [aberta]);
 
   // Debounce: a consulta sai 300 ms depois da última tecla.
   useEffect(() => {
@@ -53,9 +93,12 @@ export function LupaDaDimensao({
       ref={caixa}
       className="relative shrink-0"
       // `Esc` fecha e DEVOLVE o foco ao botão da lupa: o campo de busca desmonta, e sem isso o
-      // foco cairia no <body> e quem navega pelo teclado recomeçaria do topo da página.
+      // foco cairia no <body> e quem navega pelo teclado recomeçaria do topo da página. O
+      // `preventDefault` é o que segura o modal em volta: o `Esc` de um `<dialog>` é a ação
+      // padrão da tecla, e o `stopPropagation` sozinho não a impede — fecharia a lupa E o modal.
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !aberta) return;
+        e.preventDefault();
         e.stopPropagation();
         setAberta(false);
         botao.current?.focus();
@@ -93,8 +136,9 @@ export function LupaDaDimensao({
         // via `relatedTarget` nulo e fechava a lista no meio do uso. Fora da ordem do Tab, então
         // sair por Tab continua fechando.
         <div
+          ref={lista}
           tabIndex={-1}
-          className="absolute top-full right-0 z-30 mt-1 w-[min(24rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)] focus:outline-none"
+          className="fixed z-30 w-[min(24rem,90vw)] overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)] focus:outline-none"
         >
           <input
             autoFocus

@@ -2181,69 +2181,130 @@ html[data-tema="claro"] .cartao-login {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   RENTABILIDADE — BARRA DE FILTROS (tarefa 20b, 22/12/2026)
+   RENTABILIDADE — CABEÇALHO E MODAIS (tarefa 20c, 22/12/2026)
 
-   Duas linhas sempre à vista (o recorte; as colunas e os filtros) e
-   dois painéis que abrem na página, abaixo delas: "Mais opções" e
-   "Dimensões e filtros". Substitui os três blocos da tarefa 20.
-   Cor nenhuma aqui: tudo vem dos tokens, e os dois temas valem sem
-   regra própria. Larguras em `em`, para acompanhar a leitura
-   ampliada — por isso cada invólucro traz a fonte do campo. As
-   regras de tela estreita ficam no fim desta seção, e esta seção no
-   fim do arquivo (PADROES_DE_TELA §2).
+   O cabeçalho é o cartão de filtros da DRE (`.grade-filtros`, acima):
+   o mesmo gabarito — uma coluna no celular, duas a partir de 640px,
+   uma linha só no corte. O que muda são os campos, e com eles as
+   larguras da linha única, que `.grade-rentabilidade` troca pelas
+   medidas aqui. Substitui a barra de duas linhas da tarefa 20b.
+
+   Cor nenhuma aqui além do fundo do modal: tudo vem dos tokens, e os
+   dois temas valem sem regra própria. Larguras em `em` (ou em múltiplos
+   de `--fs-base`, onde a regra mora numa célula da grade, cuja fonte
+   não é a do campo), para acompanhar a leitura ampliada. As regras de
+   tela estreita ficam no fim desta seção, e esta seção no fim do
+   arquivo (PADROES_DE_TELA §2).
    ═══════════════════════════════════════════════════════════════ */
 
-/* Os campos da primeira linha, medidos no navegador em 22/12/2026. A
-   parte que cresce com a fonte vai em em; o recuo, a borda e a seta,
-   que não crescem, vão em px — em em puro, a leitura ampliada sobrava
-   40px nos dois campos e empurrava os botões para outra fileira.
-   - Filial: 46px de recuo, borda e seta; o texto mais longo de três
-     filiais, "12, 125, 130", mede 5,3em (74px em 14px; 95 em 18px).
-   - Análise: 50px de recuo e seta; "Só devolução" mede 6,4em (89px; 113).
-   - Data: 10em com o recuo de 8px — em leitura ampliada ela pede 178px,
-     e 10em de 18px dão 180 (ver o CAMPO_DATA da DRE). */
-.barra-rentabilidade .campo-filial {
-  width: calc(5.4em + 46px);
-  font-size: var(--fs-base);
+/* ── UMA LINHA A PARTIR DE 1360px, MEDIDA EM 22/12/2026 ──────────────────────
+   A grade recebe a janela menos 130px (a barra lateral de 64, o recuo da
+   página e o do cartão). Em 1366 são 1236px, e as larguras medidas foram:
+
+                     Filial  Período  Apurar+lixeira  4 vãos   fixo
+     leitura padrão   122      401         162          48     733
+     leitura ampliada 143      497         181          48     869
+
+   O resto é de "Agrupar e filtrar" e "Opções": 503px na leitura padrão e
+   367 na ampliada.
+
+   QUEM TEM LARGURA FIXA, E POR QUÊ:
+   · Filial: o resumo mais longo de três filiais, "12, 125, 130", mede
+     5,3em; mais 46px de recuo, borda e seta (medido na 20b).
+   · Período: o botão de modo e o relógio (dois quadrados da altura do
+     controle), a seta de 17px com os quatro vãos de 6px (41px) e as duas
+     datas de 10em — o que "dd/mm/aaaa" pede sem cortar na leitura
+     ampliada (178px de 180). Largura FIXA, e não a do conteúdo: o campo
+     de data vazio é 11px mais largo que o preenchido, e o cabeçalho
+     inteiro pulava ao escolher um atalho.
+   · Apurar e lixeira: o tamanho do botão da DRE e um quadrado.
+
+   QUEM SE AJUSTA: "Opções" fica do tamanho do conteúdo (o tipo de análise
+   e o selo), e "Agrupar e filtrar" leva o resto — é o único campo que
+   trunca, com a cadeia inteira no `title`, porque é o único cujo texto
+   cresce sem limite.
+
+   O CORTE: a 1360px cabe tudo nas duas leituras, sem transbordo (medido em
+   1360 e 1366); abaixo disso, duas colunas, como a DRE. Na leitura padrão
+   o texto inteiro cabe desde o corte: "Filial › RCA › Produto  2 filtros"
+   pede 245px e "Faturamento  2 alteradas", 215 (221 com "Só devolução"),
+   e 733 + 245 + 221 = 1199 < 1230. */
+@media (min-width: 1360px) {
+  .grade-filtros.grade-rentabilidade {
+    display: flex;
+    align-items: stretch;
+    column-gap: 0.75rem;
+    /* Contêiner do selo e da contagem de filtros (regra logo abaixo). */
+    container-type: inline-size;
+  }
+
+  .grade-filtros.grade-rentabilidade > * {
+    min-width: 0;
+  }
+
+  .grade-filtros.grade-rentabilidade > :nth-child(1) {
+    flex: 0 0 calc(5.4 * var(--fs-base) + 46px);
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(2) {
+    flex: 0 0 calc(20 * var(--fs-base) + 2 * var(--altura-controle) + 41px);
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(3) {
+    flex: 1 1 0;
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(4) {
+    flex: 0 0 auto;
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(5) {
+    flex: 0 0 auto;
+  }
 }
 
-.barra-rentabilidade .campo-data {
-  width: 10em;
+/* NA LEITURA AMPLIADA NÃO CABE TUDO POR EXTENSO até a grade ter 1440px
+   (janela de 1570): o fixo é 869, "Agrupar e filtrar" pede 300 e "Opções"
+   268 com "Só devolução" e o selo inteiro. Abaixo disso o selo e a
+   contagem de filtros ficam só com o número ("2 alteradas" → "2",
+   "2 filtros" → "2"); a frase inteira continua no `title` de cada campo.
+   Medido em 1366: por extenso, "Opções" tomava 260px e sobravam 107 para
+   "Agrupar e filtrar" — a cadeia sumia inteira (0px); só com o número,
+   189 e 178, e a cadeia mostra 95px ("Filial › RC…"). Em contêiner, e não por largura de
+   janela, para valer pelo espaço que a grade tem de fato. */
+@container (max-width: 1439px) {
+  html[data-leitura="ampliada"] .grade-rentabilidade .por-extenso {
+    display: none;
+  }
 }
 
-.barra-rentabilidade .campo-analise {
-  width: calc(6.5em + 50px);
-  font-size: var(--fs-base);
+/* ── Os modais "Agrupar e filtrar" e "Opções" (`ModalDeEdicao`) ──
+   O desenho do detalhamento da DRE (`.dialogo-detalhe`): centrado, o
+   `display` só no `[open]` (ver o porquê lá), cabeçalho e rodapé fixos
+   e só o corpo rolando. A largura vem de quem abre (`--largura-do-modal`)
+   e nunca passa de 95% da janela; a altura para em 85%. */
+.dialogo-de-edicao {
+  margin: auto;
+  width: min(var(--largura-do-modal), 95vw);
+  max-width: 95vw;
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-modal);
 }
 
-/* Os campos do "Mais opções" e a busca de dimensões. */
-.mais-opcoes .campo-curto {
-  width: 7.5em;
-  font-size: var(--fs-base);
+.dialogo-de-edicao[open] {
+  display: flex;
+  flex-direction: column;
 }
 
-.mais-opcoes .campo-limite {
-  width: 5.5em;
-  font-size: var(--fs-base);
+.dialogo-de-edicao::backdrop {
+  background: rgb(0 0 0 / 0.6);
 }
 
+/* A busca de dimensões, no alto do "Agrupar e filtrar". */
 .busca-de-dimensoes {
   width: 16em;
   font-size: var(--fs-base);
-}
-
-/* Uma etiqueta de filtro com muitos códigos não empurra a linha: corta
-   com reticências, e o valor inteiro fica no `title` e no campo. */
-.etiqueta-de-filtro {
-  max-width: 22em;
-}
-
-/* Fechados, os painéis continuam montados (o aria-controls aponta para
-   eles) e somem pelo `hidden`. Explícito para nenhuma regra de `display`
-   de uma classe vencer o atributo. */
-.mais-opcoes[hidden],
-.painel-de-dimensoes[hidden] {
-  display: none;
 }
 
 /* Os grupos de dimensões em colunas automáticas. A medida é em `em` da
@@ -2264,34 +2325,46 @@ html[data-tema="claro"] .cartao-login {
   flex-shrink: 0;
 }
 
+/* O modal "Opções": uma linha por opção, o rótulo numa coluna do
+   tamanho do maior e os controles na outra. */
+.linhas-de-opcoes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+/* As listas do "Opções": 50px de recuo e seta mais o texto mais longo,
+   "Só devolução", que mede 6,4em (89px em 14px; 113 em 18px). */
+.campo-de-opcao {
+  width: calc(6.5em + 50px);
+  font-size: var(--fs-base);
+}
+
+.campo-limite {
+  width: 5.5em;
+  font-size: var(--fs-base);
+}
+
 /* A legenda do resultado quebra em vez de cortar: texto cortado
    esconderia justamente o %Despesas e a data do estoque, que vêm no fim. */
 .resumo-da-rentabilidade {
   overflow-wrap: anywhere;
 }
 
-/* A grade anterior durante a apuração (ESPECIFICACAO §6.2). */
+/* O corpo do resultado durante a apuração (ESPECIFICACAO §6.2). */
 .resultado-anterior {
   opacity: 0.45;
 }
 
 @media (max-width: 767px) {
-  /* O período ganha a linha inteira, com o rótulo em cima. As datas
-     partem de 10em (o que a data pede sem cortar o ano) e esticam: em
-     375px no modo padrão as duas cabem lado a lado; em leitura ampliada
-     não cabem, e a segunda desce inteira em vez de sair cortada. */
-  .barra-rentabilidade .grupo-periodo {
-    flex-wrap: wrap;
-    width: 100%;
+  .linhas-de-opcoes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
   }
 
-  .barra-rentabilidade .grupo-periodo > :first-child {
-    width: 100%;
-  }
-
-  .barra-rentabilidade .campo-data {
-    flex: 1 1 10em;
-    width: auto;
+  .linhas-de-opcoes > :nth-child(odd):not(:first-child) {
+    margin-top: 0.5rem;
   }
 
   .grupos-de-dimensoes {
@@ -2305,5 +2378,21 @@ html[data-tema="claro"] .cartao-login {
   .busca-de-dimensoes {
     width: auto;
     flex: 1 1 auto;
+  }
+}
+
+/* O Período no celular (uma coluna, abaixo de 640px). Em 375px o campo
+   tem ~317px, e o botão de modo, as duas datas, a seta e o relógio pedem
+   401 na leitura padrão: as datas saíam cortadas ("dd/mm/a"). A linha
+   quebra, e cada data parte dos 10em que pede sem cortar: a primeira
+   fica com o botão de modo e a seta, a segunda desce com o relógio. */
+@media (max-width: 639px) {
+  .grade-rentabilidade .linha-do-periodo {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .grade-rentabilidade .linha-do-periodo > input[type="date"] {
+    flex: 1 1 calc(10 * var(--fs-base));
   }
 }

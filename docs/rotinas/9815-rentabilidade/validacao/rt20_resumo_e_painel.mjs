@@ -8,6 +8,10 @@
  * as etiquetas de filtro, o selo de opções alteradas, a busca de dimensões, o `mesmoPedido` do
  * aviso de filtros mudados, o resumo do seletor de filiais e o novo destino do foco.
  *
+ * Tarefa 20c (o cabeçalho no padrão da DRE, com os filtros em modais): o menu de modo do Período
+ * (compartilhado com a DRE, "Comparar períodos" em breve), os atalhos de período em datas de dia,
+ * o texto do campo "Agrupar e filtrar" e a posição da lista da lupa dentro do modal.
+ *
  *   node --experimental-transform-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt20_resumo_e_painel.mjs
  *
  * Nunca chama a API nem o Oracle: o `fetch` é trocado por um falso.
@@ -35,11 +39,14 @@ import {
   opcoesAlteradas,
   filtrarDimensoes,
   mesmoPedido,
-  fechaOsPaineis,
+  resumoDoAgrupamento,
+  posicaoDaLupa,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
 import { itensDoMenuDePeriodo } from "../../../../client-new-kpi/lib/menuDePeriodo.ts";
 import { MODOS } from "../../../../client-new-kpi/lib/modosDePeriodo.ts";
+import { atalhosPeriodo } from "../../../../client-new-kpi/lib/periodos.ts";
+import { MODOS_DE_PERIODO, atalhosDaRentabilidade } from "../../../../client-new-kpi/lib/rentabilidade/periodo.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 
 let n = 0;
@@ -243,14 +250,6 @@ eq(destinoDoFoco("apurando", "pronto", false), null, "o foco estava em outro lug
 eq(destinoDoFoco("pronto", "pronto", true), null, "sem transição de apurando: nada");
 eq(destinoDoFoco("parado", "apurando", true), null, "começar a apurar não mexe no foco");
 
-// ── 20b, rodada 2: os painéis fecham quando a apuração é disparada ───────────────────────
-// Só na passagem para "apurando" (pelo Apurar ou pela confirmação do pedido pesado): um painel
-// reaberto durante a apuração fica aberto, e o fim da apuração não mexe neles.
-eq(fechaOsPaineis(false, true), true, "a apuração começou: fecham");
-eq(fechaOsPaineis(true, true), false, "apurando, reaberto pela pessoa: fica");
-eq(fechaOsPaineis(true, false), false, "a apuração terminou: não mexe");
-eq(fechaOsPaineis(false, false), false, "parado: não mexe");
-
 // ── 20b: a cadeia "Agrupar por", na ordem da 9815 ────────────────────────────────────────
 {
   // A ordem de declaração no `.cs` é a da grade Delphi; `posicao` tem de contar a mesma história.
@@ -436,6 +435,114 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     { valor: "b", rotulo: "Depois — em breve", explicacao: "Ainda não.", marcado: false, desabilitado: true },
     { valor: "c", rotulo: "Explícito", explicacao: "Pronto escrito.", marcado: false, desabilitado: false },
   ], "modo não pronto: '— em breve' e desabilitado; sem `pronto` vale pronto");
+}
+
+// ── 20c: o menu de modo do Período na Rentabilidade ──────────────────────────────────────
+// Decisão do Gabriel (22/12/2026): a Comparativa fica para a fatia dela, e até lá o modo
+// aparece no menu como "em breve", com a explicação — o recurso das análises da DRE.
+{
+  const itens = itensDoMenuDePeriodo(MODOS_DE_PERIODO, "periodo");
+  eq(itens, [
+    { valor: "periodo", rotulo: "Período", explicacao: "Um intervalo de datas, como na 9815.", marcado: true, desabilitado: false },
+    {
+      valor: "comparar",
+      rotulo: "Comparar períodos — em breve",
+      explicacao: "Dois períodos lado a lado, a comparativa da 9815.",
+      marcado: false,
+      desabilitado: true,
+    },
+  ], "Período ativo e marcado; 'Comparar períodos — em breve', desabilitado, com a explicação");
+}
+
+// ── 20c: os atalhos de período, em datas de dia ──────────────────────────────────────────
+// A lista e os nomes são os da DRE. A diferença é o "Mês atual": a Rentabilidade apura em
+// Tempo Real (DIVERGENCIAS nº 1), e o dia de hoje tem venda — o mês vai do dia 1 até HOJE (na
+// DRE, até ontem, porque lá o dia corrente está pela metade nos lançamentos).
+{
+  const intervalos = (hoje) => Object.fromEntries(atalhosDaRentabilidade(hoje).map((a) => [a.id, `${a.dataInicio}..${a.dataFim}`]));
+  const hoje = new Date(2026, 11, 22, 10, 0);
+  eq(atalhosDaRentabilidade(hoje).map((a) => [a.id, a.rotulo]), atalhosPeriodo(hoje).map((a) => [a.id, a.rotulo]),
+    "a mesma lista da DRE, na mesma ordem e com os mesmos nomes");
+  eq(intervalos(hoje), {
+    ontem: "2026-12-21..2026-12-21",
+    "mes-atual": "2026-12-01..2026-12-22",
+    "mes-passado": "2026-11-01..2026-11-30",
+    "tres-meses": "2026-09-01..2026-11-30",
+    "ano-passado": "2025-01-01..2025-12-31",
+  }, "22/12/2026: ontem; o mês do dia 1 até hoje; o mês passado inteiro; três meses fechados; o ano passado");
+  eq(intervalos(new Date(2026, 11, 1, 9, 0))["mes-atual"], "2026-12-01..2026-12-01",
+    "dia 1: o mês atual é o próprio dia (não vira o mês passado, como na DRE)");
+  eq(intervalos(new Date(2027, 0, 1, 9, 0)), {
+    ontem: "2026-12-31..2026-12-31",
+    "mes-atual": "2027-01-01..2027-01-01",
+    "mes-passado": "2026-12-01..2026-12-31",
+    "tres-meses": "2026-10-01..2026-12-31",
+    "ano-passado": "2026-01-01..2026-12-31",
+  }, "1º de janeiro: a virada do ano em todos");
+  eq(intervalos(new Date(2028, 2, 31, 9, 0))["mes-passado"], "2028-02-01..2028-02-29", "fevereiro de ano bissexto");
+  eq(intervalos(new Date(2026, 7, 31, 21, 30))["mes-atual"], "2026-08-01..2026-08-31",
+    "às 21h30 de 31/08 ainda é 31/08 (data local, não UTC — UTC−3 já seria 01/09)");
+  for (const d of [hoje, new Date(2026, 11, 1), new Date(2027, 0, 1), new Date(2028, 1, 29)]) {
+    ok(atalhosDaRentabilidade(d).every((a) => a.dataInicio <= a.dataFim), `${d.toDateString()}: nenhum atalho invertido`);
+  }
+}
+
+// ── 20c: o texto do campo "Agrupar e filtrar" ────────────────────────────────────────────
+{
+  const comFiltro = new Set(["comprador", "fornecprinc", "fornecedor", "cliente", "ga", "rca", "produto", "icms", "pedido"]);
+  const dims = dimensoes.map((d) => ({ ...d, filtro: d.chave === "icms" ? "decimal" : comFiltro.has(d.chave) ? "codigos" : "nenhum" }));
+  const semTrava = { ...acessos, filtrosTravados: {} };
+
+  const vazio = resumoDoAgrupamento(dims, { ...r01, agrupamentos: [], filtros: {} }, semTrava);
+  eq([vazio.texto, vazio.vazio, vazio.filtros, vazio.travas, vazio.semFornecedor], ["Escolha as dimensões", true, null, [], false],
+    "sem dimensão: 'Escolha as dimensões' (esmaecido), sem filtro, sem cadeado");
+  eq(vazio.titulo, "Nenhuma dimensão marcada", "o title sem dimensão");
+
+  const tres = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["produto", "rca", "filial"], filtros: {} }, semTrava);
+  eq([tres.texto, tres.vazio, tres.filtros], ["Filial › RCA › Produto", false, null], "a cadeia na ordem da 9815, sem filtro");
+  eq(tres.titulo, "Filial › RCA › Produto", "o title: a cadeia inteira (o campo a trunca)");
+
+  const exclusivo = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["fornecprinc"], fornecedorExclusivo: true, filtros: {} }, semTrava);
+  eq(exclusivo.texto, "Fornec. princ. (exclusivo)", "o Exclusivo aparece na cadeia");
+
+  const um = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: " 197, 198 ", produto: "  " } }, semTrava);
+  eq([um.filtros, um.travas], [{ numero: 1, palavra: "filtro" }, []], "um filtro digitado (o só com espaço não conta): '1 filtro' (número e palavra separados: em campo estreito sai só o número), sem cadeado");
+  eq(um.titulo, "RCA\nFiltros: RCA 197, 198", "o title lista os filtros com o valor");
+
+  const doisTravado = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: "197", ga: "12" } }, { ...acessos, filtrosTravados: { ga: "12" } });
+  eq(doisTravado.filtros, { numero: 2, palavra: "filtros" }, "o travado conta como filtro: '2 filtros'");
+  eq(doisTravado.travas, [motivoDaTrava("ga", "12")], "o cadeado leva a razão da trava");
+  eq(doisTravado.semFornecedor, false, "trava comum: o cadeado na cor de aviso");
+  eq(doisTravado.titulo, "RCA\nFiltros: GA 12 (travado) · RCA 197", "no title, o travado marcado, na ordem do catálogo");
+
+  const semForn = resumoDoAgrupamento(dims, { ...r01, filtros: {} }, { ...acessos, filtrosTravados: { fornecedor: "" } });
+  eq([semForn.filtros, semForn.semFornecedor], [{ numero: 1, palavra: "filtro" }, true], "fornecedor travado e vazio: o cadeado na cor negativa");
+  ok(/nenhum fornecedor/i.test(semForn.travas[0] ?? ""), "… com a razão de não haver fornecedor liberado");
+  eq(semForn.titulo, "RCA\nFiltros: Fornecedor: nenhum liberado (travado)", "no title, sem valor a mostrar");
+}
+
+// ── 20c: a lista da lupa dentro do modal ─────────────────────────────────────────────────
+// O corpo do modal rola, e uma lista `absolute` seria cortada por ele: a lista vai `fixed`, na
+// janela, abaixo do botão quando cabe; senão acima; senão do lado com mais espaço, com a altura
+// presa ao espaço. Alinhada pela direita do botão, sem passar da borda esquerda.
+{
+  const janela = { largura: 1366, altura: 768 };
+  const lista = { largura: 384, altura: 400 };
+  eq(posicaoDaLupa({ top: 200, bottom: 232, right: 900 }, lista, janela), { top: 236, bottom: null, right: 466, alturaMaxima: null },
+    "cabe abaixo: abre para baixo, 4px abaixo do botão, alinhada pela direita");
+  eq(posicaoDaLupa({ top: 600, bottom: 632, right: 900 }, lista, janela), { top: null, bottom: 172, right: 466, alturaMaxima: null },
+    "perto da borda de baixo (a última linha visível do modal): abre para cima");
+  eq(posicaoDaLupa({ top: 300, bottom: 348, right: 900 }, lista, janela).top, 352,
+    "348 + 4 + 400 = 752, dentro dos 760 (8px de margem): ainda abre para baixo");
+  eq(posicaoDaLupa({ top: 420, bottom: 452, right: 900 }, lista, janela).bottom, 352,
+    "452 + 4 + 400 passa dos 760, e acima há 408: abre para cima, 4px acima do botão");
+  eq(posicaoDaLupa({ top: 200, bottom: 232, right: 300 }, lista, janela).right, 974,
+    "botão perto da esquerda: a lista encosta na margem esquerda em vez de sair da janela");
+  eq(posicaoDaLupa({ top: 200, bottom: 232, right: 360 }, { largura: 337, altura: 400 }, { largura: 375, altura: 500 }),
+    { top: 236, bottom: null, right: 15, alturaMaxima: 256 },
+    "celular: não cabe em nenhum lado — abre do lado maior (baixo, 256px) com a altura presa a ele");
+  eq(posicaoDaLupa({ top: 300, bottom: 332, right: 360 }, { largura: 337, altura: 400 }, { largura: 375, altura: 500 }),
+    { top: null, bottom: 204, right: 15, alturaMaxima: 288 }, "… e para cima quando o lado maior é o de cima");
 }
 
 // ── Lupa: acrescentar o código escolhido ao filtro ───────────────────────────────────────

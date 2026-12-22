@@ -34,7 +34,9 @@ rodapé.
 ### Fica para as próximas fatias
 
 Comparativa (com as divergências nº 5 e nº 6), curva ABC, impressão, colunas calculadas,
-preferências de coluna (o equivalente da `tab_grid_control`).
+preferências de coluna (o equivalente da `tab_grid_control`). Até a Comparativa chegar, o modo
+"Comparar períodos" aparece no menu do Período como "em breve", desabilitado e explicado
+(decisão do Gabriel em 22/12/2026; §6.1).
 
 ### Não entra (decidido)
 
@@ -217,59 +219,84 @@ combinações da 3.6.
 Segue o [PADROES_DE_TELA.md](../../plataforma/PADROES_DE_TELA.md): `<ControlesDeExibicao />`
 pela casca, tokens de cor nos dois temas.
 
-### 6.1 Barra de filtros (topo, sempre à vista)
+### 6.1 Cabeçalho de filtros (no padrão da DRE) e os dois modais
 
-Aprovada pelo Gabriel em 22/12/2026, a partir de um protótipo ("ocupar o menos espaço possível
-na tela, deixar as principais coisas à vista e deixar para expandir quando necessário").
-**Substitui** os três blocos abertos (Opções, Filiais, Agrupar por) e o painel "recolhido após
-apurar" da primeira versão (tarefa 20).
+Aprovado pelo Gabriel em 22/12/2026, a partir de um protótipo ("seguir o padrão do DRE"; "vamos
+trabalhar com modais no lugar de expandir filtros"). **Substitui** a barra de duas linhas com
+painéis que abriam na página (tarefa 20b), que por sua vez substituíra os três blocos abertos da
+primeira versão (tarefa 20).
 
-- **Linha 1, o recorte:** `Filial [7, 12 ▾]  Período [01/11/2026] a [30/11/2026]  Análise
-  [Faturamento ▾] … Limpar filtros · Exportar · ▶ Apurar`, com os rótulos à esquerda dos campos.
+- **O cartão de filtros da DRE**, com as mesmas peças e o mesmo desenho — o rótulo em cima de
+  cada campo, a altura de controle, a grade `.grade-filtros` (uma coluna no celular, duas a
+  partir de 640px, **uma linha só a partir de 1360px**, nas duas leituras; medido em 1360 e
+  1366, ver o comentário no `globals.css`):
+
+  `FILIAL [7, 12 ▾] · PERÍODO [▥][01/11/2026] → [30/11/2026][🕒] · AGRUPAR E FILTRAR
+  [Filial › RCA › Produto  1 filtro ⚙] · OPÇÕES [Faturamento  2 alteradas ⚙] · [▶ Apurar] [🗑]`
+
   - **Filial** é o seletor da DRE (`components/ui/SeletorDeFiliais`, compartilhado): um botão
     que abre a lista com "Todas" e "Nenhuma" dentro; mostra até três números na ordem do
     cadastro, depois a contagem; os nomes ficam no `title`, e empresa · unidade · UF no `title`
     de cada filial.
-  - O **Apurar** avisa antes quando a combinação é pesada (mais de uma filial em mais de um mês,
-    ou agrupamento por pedido ou NF). **Limpar filtros** volta ao padrão do `/opcoes`.
-- **Linha 2, as colunas e os filtros:**
-  - **Agrupar por** — as dimensões marcadas como etiquetas em cadeia (`Filial › RCA › Produto`),
-    **na ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique), cada uma com `×`
-    para tirar (tirar o pai leva as subopções e o Exclusivo); o fornecedor principal com o
-    Exclusivo sai como "Fornec. princ. (exclusivo)". Sem nenhuma: "escolha ao menos uma
-    dimensão", na cor de aviso.
-  - **Dimensões e filtros** — abre o painel das dimensões (abaixo).
-  - **Filtros** — uma etiqueta por filtro ativo, com o rótulo curto ("GA", não "Gerente de área
-    (GA)"): o digitado, com contorno, leva ao campo dele; o travado pelos acessos, na cor de aviso
-    e com cadeado; o fornecedor travado vazio, na cor negativa ("Nenhum fornecedor liberado").
-    Sem filtro: "nenhum".
-  - **Mais opções** — abre a faixa das opções, com o selo **"N alterada(s)"** quando alguma
-    delas difere do padrão do `/opcoes` (situação da venda, cliente especial, FCont, deduzir
-    devolução, CKT, tipos de cliente, tipos de venda, colunas no gráfico): opção escondida e
-    esquecida não muda os números sem nada à vista dizendo por quê. O selo compara o
-    significado: nos tipos de cliente e na situação da venda, nenhum marcado e todos marcados
-    são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do padrão
-    1, 3, 5, 6, 8 e conta.
-- **Abaixo da barra, em texto:** a razão de cada filtro travado, e o que impede apurar — uma vez
-  só, ligado ao Apurar.
-- **Os dois painéis abrem na página, logo abaixo da barra** (empurram o resultado; não cobrem a
-  grade), começam fechados e **fecham quando a apuração é disparada** (pelo Apurar ou pela
-  confirmação do pedido pesado); reabertos durante a apuração, ficam. O foco que estava num
-  painel vai ao Apurar:
-  - **Dimensões e filtros:** as 37 dimensões em grupos com título (Cliente, Produto, Geografia,
-    Equipe, Documento, Fiscal), em colunas que se ajustam à largura, cada uma com caixa de
-    marcar, o filtro ao lado e a lupa onde o catálogo a tem. Uma busca no topo acha a dimensão
-    pelo rótulo (sem acento nem maiúscula) ou pelo código da 9815.
-  - **Mais opções:** situação da venda, cliente especial (com FCont), deduzir devolução (com
-    CKT), tipo de cliente, colunas no gráfico e os 15 tipos de venda.
+  - **Período**, como o da DRE: o botão de modo à esquerda, duas datas de dia, o relógio dos
+    atalhos à direita (`components/ui/MenusDoPeriodo`, compartilhado). O menu de modo tem
+    "Período" ("Um intervalo de datas, como na 9815.") e **"Comparar períodos — em breve"**,
+    desabilitado, com a explicação "Dois períodos lado a lado, a comparativa da 9815." — fica
+    assim até a fatia da Comparativa (§2). Os atalhos são a lista e os nomes da DRE em datas de
+    dia, com uma diferença: o **"Mês atual" vai do dia 1 até hoje** (na DRE, até ontem), porque a
+    Rentabilidade apura em Tempo Real (DIVERGENCIAS nº 1); no dia 1 ele é o próprio dia.
+  - **Agrupar e filtrar** — um campo-botão que mostra a cadeia das dimensões marcadas **na
+    ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique; o fornecedor
+    principal com o Exclusivo sai "Fornec. princ. (exclusivo)"), truncada, com a cadeia inteira
+    e os filtros no `title`; à direita, esmaecido, **"1 filtro" / "n filtros"** (os travados
+    contam); um **cadeado** quando algum filtro é fixado pelos acessos (na cor de aviso; na
+    negativa quando é o fornecedor sem liberação), com as razões no `title`. Sem dimensão:
+    "Escolha as dimensões", esmaecido. Abre o modal "Agrupar e filtrar".
+  - **Opções** — um campo-botão com o tipo de análise e o selo **"N alterada(s)"**, na cor de
+    aviso, quando alguma opção do modal difere do padrão do `/opcoes` (situação da venda,
+    cliente especial, FCont, deduzir devolução, CKT, tipos de cliente, tipos de venda, colunas no
+    gráfico): opção escondida e esquecida não muda os números sem nada à vista dizendo por quê.
+    O selo compara o significado: nos tipos de cliente e na situação da venda, nenhum marcado e
+    todos marcados são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do
+    padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no selo: o campo o mostra. Abre o
+    modal "Opções".
+  - **Na leitura ampliada, com a grade abaixo de 1440px** (janela de 1570), o selo e a contagem
+    de filtros ficam só com o número ("2", em vez de "2 alteradas" e "2 filtros") — por extenso
+    não cabe a cadeia ao lado; a frase inteira continua no `title`.
+  - **Apurar**, o botão da DRE (`components/ui/BotaoApurar`, compartilhado). Avisa antes quando
+    a combinação é pesada (mais de uma filial em mais de um mês, ou agrupamento por pedido ou
+    NF). O que impede apurar fica no `title` dele e, à vista, **uma vez só**: no bloco inicial
+    quando não há resultado, na barra do resultado quando há — ligado ao Apurar pelo
+    `aria-describedby`.
+  - **Lixeira** ("Limpar filtros (volta ao padrão)"), um botão de ícone ao lado do Apurar, da
+    mesma altura: volta tudo ao padrão do `/opcoes`, **sem pedir confirmação**; desabilitada
+    enquanto apura.
+- **Os dois modais** — `<dialog>` nativo com `showModal()`, como os da DRE: título ligado pelo
+  `aria-labelledby`, cabeçalho com o ×, rodapé com Cancelar e Aplicar, **cabeçalho e rodapé
+  fixos e só o corpo rolando** (até 85% da altura, 95% da largura). **Editam um rascunho:**
+  Aplicar grava; Cancelar, o × e o `Esc` descartam; clique no fundo não fecha (um clique sem
+  querer jogaria fora o que foi marcado). Ao fechar, o foco volta ao campo que abriu.
+  - **Agrupar e filtrar:** a busca no alto (onde o foco começa; acha a dimensão pelo rótulo,
+    sem acento nem maiúscula, ou pelo código da 9815) e a linha "Marque para virar coluna; o
+    filtro ao lado vale mesmo desmarcado. As colunas saem na ordem da 9815."; abaixo, as 37
+    dimensões em grupos com título (Cliente, Produto, Geografia, Equipe, Documento, Fiscal), em
+    colunas que se ajustam à largura, cada uma com caixa de marcar, o filtro ao lado e a lupa
+    onde o catálogo a tem. A razão de cada filtro travado aparece em texto, na linha dele. A
+    lista da lupa abre fora do corpo que rola (abaixo do botão quando cabe, senão acima), e o
+    `Esc` nela fecha só a lista.
+  - **Opções:** uma linha por opção, o rótulo à esquerda e os controles à direita — tipo de
+    análise (os quatro), situação da venda (só habilitada em VENDA, como na 9815, com a razão à
+    vista nos outros tipos), cliente especial (com FCont só com o acesso 15), deduzir devolução
+    (com CKT só com o 48), tipo de cliente, tipos de venda (os 15) e colunas no gráfico.
 - Subopções só aparecem com o pai marcado. O que o usuário não tem acesso não aparece; filtro
   forçado aparece preenchido e travado, com a razão.
-- Situação da venda só habilitada em VENDA, como na 9815.
-- **O resumo é a legenda da área do resultado**, logo acima da grade: "Filial 7 · 01/11 a
-  30/11/2026 · Faturamento · por RCA · %Despesas 33,516 · estoque de 30/11/2026". Descreve o que
-  está na tela (enquanto apura, o pedido enviado). Quando os filtros da barra já não são os da
-  apuração na tela, ao lado: "Os filtros mudaram desde esta apuração. Apure de novo para
-  atualizar."
+- **A barra do resultado**, como a da tabela da DRE: à esquerda **o resumo**, a legenda do que
+  está na tela ("Filial 7 · 01/11 a 30/11/2026 · Faturamento · por RCA · %Despesas 33,516 ·
+  estoque de 30/11/2026"; numa reapuração, o pedido enviado) e, quando os filtros do cabeçalho
+  já não são os da apuração na tela, "Os filtros mudaram desde esta apuração. Apure de novo
+  para atualizar."; à direita o **Exportar** (desabilitado até a exportação, §6.5). Antes da
+  primeira apuração não há barra: o bloco inicial orienta, e durante ela o aviso da §6.2 ocupa
+  o lugar.
 
 ### 6.2 Durante a apuração
 
@@ -308,7 +335,7 @@ emissão. Nome `rentabilidade_<agrupamento>_<periodo>.xlsx`.
 | Rodapé | unitário com as linhas do R01: %MKP 1.109,508, Pz. Médio 25,4182 | R01 |
 | Validação | as combinações da 3.6 recusadas antes do banco | R43 |
 | Números | script por cenário (como os `dc*.mjs` da DRE) chamando a API e comparando com o `.xlsx` da 9815, tolerância de meio centavo | exportações dos cenários |
-| Tela | no navegador: a barra e os dois painéis, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
+| Tela | no navegador: o cabeçalho numa linha em 1366 nas duas leituras, os dois modais (aplicar, cancelar, `Esc`, foco de volta, a lupa dentro do modal), a lixeira, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
 
 **Nunca conectar no Oracle:** os scripts de números chamam a API que o Gabriel sobe; consultas de
 apoio são escritas e entregues a ele.

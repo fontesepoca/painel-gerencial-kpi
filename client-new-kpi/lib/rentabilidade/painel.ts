@@ -232,21 +232,9 @@ export function destinoDoFoco(antes: string, depois: string, focoPerdido: boolea
   return "apurar";
 }
 
-/**
- * "Dimensões e filtros" e "Mais opções" fecham quando a apuração é disparada — pelo Apurar ou
- * pela confirmação do pedido pesado (decisão do controlador, 22/12/2026): o que importa a partir
- * dali é o resultado, que os painéis abertos empurrariam para baixo.
- *
- * Só na **passagem** para "apurando": um painel que a pessoa reabre durante a apuração fica
- * aberto, e o fim da apuração não mexe neles.
- */
-export function fechaOsPaineis(apurandoAntes: boolean, apurandoAgora: boolean): boolean {
-  return !apurandoAntes && apurandoAgora;
-}
+// ── O campo "Agrupar e filtrar" (tarefas 20b e 20c) ──────────────────────────────────────
 
-// ── A barra compacta (tarefa 20b) ────────────────────────────────────────────────────────
-
-/** Um elo da cadeia "Agrupar por": a chave (para desmarcar) e o rótulo que a etiqueta mostra. */
+/** Um elo da cadeia "Agrupar por": a chave e o rótulo que o campo mostra. */
 export interface EloDaCadeia {
   chave: string;
   rotulo: string;
@@ -277,9 +265,9 @@ export function cadeiaDeAgrupamento(
 }
 
 /**
- * O rótulo das etiquetas de filtro: a sigla do parêntese final, quando há ("Gerente de área (GA)"
- * → "GA"); senão o rótulo inteiro. A etiqueta mora numa linha disputada, e a sigla é como a
- * equipe chama o filtro.
+ * O rótulo curto de um filtro: a sigla do parêntese final, quando há ("Gerente de área (GA)"
+ * → "GA"); senão o rótulo inteiro. É como a equipe chama o filtro, e o `title` do campo
+ * "Agrupar e filtrar" lista os filtros numa linha só.
  */
 export function rotuloCurto(rotulo: string): string {
   const sigla = /\(([^()]+)\)\s*$/.exec(rotulo)?.[1]?.trim();
@@ -287,8 +275,8 @@ export function rotuloCurto(rotulo: string): string {
 }
 
 /**
- * Uma etiqueta da segunda linha da barra:
- * - **digitado** — o filtro que a pessoa escreveu (clicar leva ao campo);
+ * Um filtro ativo:
+ * - **digitado** — o filtro que a pessoa escreveu;
  * - **travado** — imposto pelos acessos, com a razão;
  * - **sem-fornecedor** — o fornecedor travado e vazio, que impede apurar.
  */
@@ -298,9 +286,10 @@ export type EtiquetaDeFiltro =
   | { tipo: "sem-fornecedor"; chave: string; rotulo: string; valor: string; motivo: string };
 
 /**
- * Os filtros ativos, um por etiqueta, na ordem do catálogo. O travado vale o valor da API (é o
- * que o campo mostra e o que `pedidoParaEnvio` manda), não o que estiver no pedido; o digitado
- * vazio ou só com espaço não vira etiqueta (também não vai à API).
+ * Os filtros ativos, na ordem do catálogo — o que o campo "Agrupar e filtrar" conta e lista
+ * (`resumoDoAgrupamento`). O travado vale o valor da API (é o que o campo mostra e o que
+ * `pedidoParaEnvio` manda), não o que estiver no pedido; o digitado vazio ou só com espaço não
+ * conta (também não vai à API).
  */
 export function etiquetasDeFiltro(
   dimensoes: readonly DimensaoRentabilidade[],
@@ -354,11 +343,11 @@ function mesmoFiltroDeTodos(a: readonly string[], b: readonly string[], todos: r
 }
 
 /**
- * Quantas opções escondidas no "Mais opções" diferem do padrão do `/opcoes` — o selo "N
- * alteradas". Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
+ * Quantas opções do modal "Opções" diferem do padrão do `/opcoes` — o selo "N alteradas" do
+ * campo Opções. Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
  * por quê. Cada campo conta uma vez; listas são comparadas como conjuntos (a ordem do clique não é
- * mudança). O que já está à vista na barra (filial, período, análise, agrupamentos e filtros) não
- * entra.
+ * mudança). O tipo de análise não entra (o campo o mostra), nem o que está nos outros campos do
+ * cabeçalho (filial, período, agrupamentos e filtros).
  *
  * **Compara o significado, não a lista** (decisão do controlador, 22/12/2026): nos tipos de
  * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não acende o selo.
@@ -384,7 +373,7 @@ function semAcento(texto: string): string {
 }
 
 /**
- * A busca do painel "Dimensões e filtros": o termo acha a dimensão por pedaço do rótulo (sem
+ * A busca do modal "Agrupar e filtrar": o termo acha a dimensão por pedaço do rótulo (sem
  * diferenciar maiúsculas nem acentos) ou pelo código exato da 9815 ("17" é o RCA — por pedaço,
  * "1" acharia metade da lista). Termo vazio devolve tudo, na ordem recebida.
  *
@@ -455,6 +444,106 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
   const fa = filtrosEfetivos(a.filtros);
   const fb = filtrosEfetivos(b.filtros);
   return fa.size === fb.size && [...fa].every(([chave, valor]) => fb.get(chave) === valor);
+}
+
+/** O que o campo "Agrupar e filtrar" do cabeçalho mostra. */
+export interface ResumoDoAgrupamento {
+  /** A cadeia (`Filial › RCA › Produto`), ou "Escolha as dimensões" sem nenhuma marcada. */
+  texto: string;
+  /** Nenhuma dimensão marcada: o texto sai esmaecido. */
+  vazio: boolean;
+  /**
+   * Quantos filtros estão ativos ("1 filtro", "n filtros"), ou `null` sem nenhum. Número e
+   * palavra separados: em campo estreito o cabeçalho mostra só o número.
+   */
+  filtros: { numero: number; palavra: "filtro" | "filtros" } | null;
+  /** As razões dos filtros fixados pelos acessos, na ordem do catálogo. Vazio: sem cadeado. */
+  travas: string[];
+  /** O fornecedor travado e vazio, que impede apurar: o cadeado vai na cor negativa. */
+  semFornecedor: boolean;
+  /** O `title` do campo: a cadeia inteira (o campo a trunca) e, se houver, os filtros. */
+  titulo: string;
+}
+
+/**
+ * O texto do campo "Agrupar e filtrar" (ESPECIFICACAO §6.1; tarefa 20c): a cadeia na ordem das
+ * colunas da grade (`cadeiaDeAgrupamento`), quantos filtros estão ativos — os travados contam,
+ * porque restringem a apuração do mesmo jeito — e, se algum é fixado pelos acessos, as razões
+ * para o cadeado.
+ */
+export function resumoDoAgrupamento(
+  dimensoes: readonly DimensaoRentabilidade[],
+  pedido: ApuracaoRentabilidade,
+  acessos: AcessosDaTela,
+): ResumoDoAgrupamento {
+  const cadeia = cadeiaDeAgrupamento(dimensoes, pedido.agrupamentos, pedido.fornecedorExclusivo)
+    .map((e) => e.rotulo)
+    .join(" › ");
+  const filtros = etiquetasDeFiltro(dimensoes, pedido, acessos);
+  const travados = filtros.filter((e) => e.tipo !== "digitado");
+
+  const linhas = [cadeia === "" ? "Nenhuma dimensão marcada" : cadeia];
+  if (filtros.length > 0) {
+    const lista = filtros.map((e) =>
+      e.tipo === "sem-fornecedor"
+        ? `${e.rotulo}: nenhum liberado (travado)`
+        : `${e.rotulo} ${e.valor}${e.tipo === "travado" ? " (travado)" : ""}`,
+    );
+    linhas.push(`Filtros: ${lista.join(" · ")}`);
+  }
+
+  return {
+    texto: cadeia === "" ? "Escolha as dimensões" : cadeia,
+    vazio: cadeia === "",
+    filtros: filtros.length === 0 ? null : { numero: filtros.length, palavra: filtros.length === 1 ? "filtro" : "filtros" },
+    travas: travados.map((e) => e.motivo),
+    semFornecedor: travados.some((e) => e.tipo === "sem-fornecedor"),
+    titulo: linhas.join("\n"),
+  };
+}
+
+/** Onde a lista da lupa abre, em coordenadas da janela (`position: fixed`). */
+export interface PosicaoDaLupa {
+  /** Distância do topo da janela (abre para baixo), ou `null`. */
+  top: number | null;
+  /** Distância da base da janela (abre para cima), ou `null`. */
+  bottom: number | null;
+  right: number;
+  /** A altura máxima quando não cabe inteira em nenhum lado; `null` quando cabe. */
+  alturaMaxima: number | null;
+}
+
+/** Espaço entre o botão e a lista, e a margem que a lista guarda das bordas da janela. */
+const FOLGA_DA_LUPA = 4;
+const MARGEM_DA_LUPA = 8;
+
+/**
+ * A posição da lista da lupa (tarefa 20c). Dentro do modal "Agrupar e filtrar" o corpo rola, e
+ * uma lista `absolute` seria cortada por ele justamente nas últimas linhas visíveis. Por isso ela
+ * vai `fixed`, medida na janela:
+ * - **abaixo do botão** quando cabe;
+ * - **acima** quando não cabe abaixo e cabe acima (a última linha visível do modal);
+ * - senão, **do lado com mais espaço**, com a altura presa a ele (janela baixa, celular);
+ * - **alinhada pela direita do botão**, como antes; se assim passasse da borda esquerda, encosta
+ *   na margem.
+ */
+export function posicaoDaLupa(
+  botao: { top: number; bottom: number; right: number },
+  lista: { largura: number; altura: number },
+  janela: { largura: number; altura: number },
+): PosicaoDaLupa {
+  const abaixo = janela.altura - botao.bottom - FOLGA_DA_LUPA - MARGEM_DA_LUPA;
+  const acima = botao.top - FOLGA_DA_LUPA - MARGEM_DA_LUPA;
+  const right =
+    botao.right - lista.largura < MARGEM_DA_LUPA
+      ? Math.max(0, janela.largura - MARGEM_DA_LUPA - lista.largura)
+      : janela.largura - botao.right;
+
+  const paraBaixo = { top: botao.bottom + FOLGA_DA_LUPA, bottom: null, right };
+  const paraCima = { top: null, bottom: janela.altura - botao.top + FOLGA_DA_LUPA, right };
+  if (lista.altura <= abaixo) return { ...paraBaixo, alturaMaxima: null };
+  if (lista.altura <= acima) return { ...paraCima, alturaMaxima: null };
+  return abaixo >= acima ? { ...paraBaixo, alturaMaxima: abaixo } : { ...paraCima, alturaMaxima: acima };
 }
 
 /** Acrescenta o código escolhido na lupa ao texto do filtro, sem repetir e sem item vazio. */
