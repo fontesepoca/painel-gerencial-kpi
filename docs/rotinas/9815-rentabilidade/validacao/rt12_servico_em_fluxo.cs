@@ -331,8 +331,9 @@ Console.WriteLine("J — com todos os acessos, o SQL que chega ao repositório �
     Afirmar(igual, "R01", relato);
     Afirmar(repo.SqlDaApuracao?.Contains("@@") == false, "sem marcador: as regras da base foram aplicadas");
     var r = Resultado(pacotes)!;
-    Afirmar(r.Colunas.Take(2).Select(c => c.Chave).SequenceEqual(["CODRCA", "RCA"]) && r.Colunas[0] is { Rotulo: "CODRCA", Tipo: "texto" },
-        "as colunas de agrupamento vêm primeiro, com o nome da 9815 como rótulo");
+    Afirmar(r.Colunas.Take(2).Select(c => c.Chave).SequenceEqual(["CODRCA", "RCA"]) && r.Colunas.Take(2).Select(c => c.Rotulo).SequenceEqual(["Cód.", "RCA"])
+        && r.Colunas[0] is { Tipo: "texto" }, "as colunas de agrupamento vêm primeiro: a chave é a da 9815; o rótulo, \"Cód.\" e o da dimensão",
+        string.Join("|", r.Colunas.Take(2).Select(c => c.Rotulo)));
     Afirmar(r.Colunas.Skip(2).Select(c => c.Rotulo).SequenceEqual(MetricasDoTsv("R01")), "as métricas na ordem e com os rótulos da exportação do R01 (sem o Rank)",
         string.Join("|", r.Colunas.Skip(2).Select(c => c.Rotulo)));
     Afirmar(r.Colunas.Single(c => c.Chave == "RECEITA_BRUTA") is { Tipo: "valor", Casas: 2 }, "tipo e casas da coluna");
@@ -361,7 +362,7 @@ Console.WriteLine("K — rodapé, filtroAplicado e o pacote em JSON");
     Afirmar(r.Base.Id == "Epoca", "resultado com a base");
 
     var json = JsonSerializer.Serialize(pacotes.Last(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    Afirmar(json.StartsWith("{\"tipo\":\"resultado\",\"dados\":{\"colunas\":[{\"chave\":\"CODRCA\",\"rotulo\":\"CODRCA\",\"tipo\":\"texto\",\"casas\":0}", StringComparison.Ordinal),
+    Afirmar(json.StartsWith("{\"tipo\":\"resultado\",\"dados\":{\"colunas\":[{\"chave\":\"CODRCA\",\"rotulo\":\"C\\u00F3d.\",\"tipo\":\"texto\",\"casas\":0}", StringComparison.Ordinal),
         "JSON: {tipo, dados: {colunas: [{chave, rotulo, tipo, casas}]…}}", json[..Math.Min(json.Length, 140)]);
     Afirmar(json.Contains("\"linhas\":[[\"X\",\"X\",10,") && json.Contains("\"estoqueApuradoEm\":null") && json.Contains("\"percentualDespesas\":33.516"),
         "linhas como arrays alinhados, números como número");

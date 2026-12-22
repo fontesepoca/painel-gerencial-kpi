@@ -55,6 +55,13 @@ async Task<PacoteDaApuracao> Apurar(RentabilidadeService s, ApuracaoRentabilidad
 static ResultadoRentabilidadeDto? Resultado(PacoteDaApuracao p) => p.Dados as ResultadoRentabilidadeDto;
 static string Mensagem(PacoteDaApuracao p) => (p.Dados as FalhaDaApuracao)?.Mensagem ?? "";
 static int Coluna(ResultadoRentabilidadeDto r, string chave) => r.Colunas.ToList().FindIndex(c => c.Chave == chave);
+// Célula a célula, fora o LB_DE (que no sequencial vem do banco). Cada coluna do falso tem um valor próprio, então uma troca aparece.
+static bool MesmasCelulas(ResultadoRentabilidadeDto a, ResultadoRentabilidadeDto b)
+{
+    var de = Coluna(a, "LB_DE");
+    return a.Linhas.Count == b.Linhas.Count
+        && a.Linhas.Zip(b.Linhas).All(par => par.First.Where((_, i) => i != de).SequenceEqual(par.Second.Where((_, i) => i != de)));
+}
 static int Hints(string? sql) => Regex.Matches(sql ?? "", "PARALLEL").Count;
 
 // ── A. A conta fora do SQL ─────────────────────────────────────────────────────────────────
@@ -147,13 +154,14 @@ Console.WriteLine("D — PercentualEmParalelo: as duas ao mesmo tempo, o %LB−%
     var (aquece, _, _) = Montar(paralelo: true);
     await Apurar(aquece, dto);
 
-    var repo = new RepositorioFalso { AtrasoDoPercentual = TimeSpan.FromMilliseconds(300), AtrasoDaApuracao = TimeSpan.FromMilliseconds(300) };
+    var repo = new RepositorioFalso { AtrasoDoPercentual = TimeSpan.FromSeconds(1), AtrasoDaApuracao = TimeSpan.FromSeconds(1) };
     var (s, _, _) = Montar(repo, paralelo: true);
     var relogio = Stopwatch.StartNew();
     var p = await Apurar(s, dto);
     relogio.Stop();
     Afirmar(p.Tipo == PacoteDaApuracao.TipoResultado, "resultado", Mensagem(p));
-    Afirmar(relogio.ElapsedMilliseconds < 500, "300 ms + 300 ms em menos de 500 ms", $"({relogio.ElapsedMilliseconds} ms)");
+    // Quem prova a simultaneidade é a ordem dos eventos, abaixo; o tempo é só uma rede, com folga para uma máquina carregada.
+    Afirmar(relogio.ElapsedMilliseconds < 1900, "1 s + 1 s em menos de 1,9 s", $"({relogio.ElapsedMilliseconds} ms)");
     Afirmar(repo.Eventos.Take(2).All(e => e.StartsWith("inicio", StringComparison.Ordinal)), "as duas começam antes de qualquer uma terminar",
         string.Join(" | ", repo.Eventos));
     Afirmar(!repo.SqlDaApuracao!.Contains("LB_DE"), "o SQL não leva o LB_DE");
@@ -169,8 +177,7 @@ Console.WriteLine("D — PercentualEmParalelo: as duas ao mesmo tempo, o %LB−%
             && (decimal)l[iDe]! == LbMenosDespesas.Calcular((decimal)l[iRl]!, (decimal)l[iLb]!, 33.516m)),
         "o LB_DE das linhas é o do LbMenosDespesas", string.Join(" / ", r.Linhas.Select(l => l[iDe])));
     Afirmar(r.Linhas[0][iDe] is 6.484m && r.Linhas[1][iDe] is 0m, "40 − 33,516 = 6,484; RL negativa = 0");
-    Afirmar(r.Linhas.Zip(hojeR.Linhas).All(par => par.First.Where((_, i) => i != iDe).SequenceEqual(par.Second.Where((_, i) => i != iDe))),
-        "as outras células são as mesmas");
+    Afirmar(MesmasCelulas(r, hojeR), "as outras células são as do caminho sequencial, coluna a coluna");
     Afirmar(r.Rodape.Count == r.Colunas.Count && r.Rodape[iDe] is null, "o rodapé não soma o LB_DE");
 
     var (sn, _, _) = Montar(new RepositorioFalso { Percentual = null }, paralelo: true);
@@ -184,6 +191,15 @@ Console.WriteLine("D — PercentualEmParalelo: as duas ao mesmo tempo, o %LB−%
         "sem o 15: nenhuma coluna de custo no resultado", string.Join(",", r15.Colunas.Select(c => c.Chave)));
     Afirmar(r15.Linhas[0][Coluna(r15, "LB_DE")] is 6.484m && repo15.ColunasRecebidas!.Any(c => c.Chave == "PERC_LB"),
         "e o %LB−%DE sai calculado", $"({r15.Linhas[0][Coluna(r15, "LB_DE")]})");
+    var (s15h, _, _) = Montar(new RepositorioFalso { Controles = RepositorioFalso.Com(10, 17, 20, 21, 22, 48) });
+    var hoje15 = Resultado(await Apurar(s15h, dto))!;
+    Afirmar(r15.Colunas.SequenceEqual(hoje15.Colunas) && MesmasCelulas(r15, hoje15), "sem o 15, as células são as do caminho sequencial, coluna a coluna");
+    // O que foi lido só para a conta não pode sair em célula nenhuma: é o sigilo do custo.
+    var aMais = repo15.ColunasRecebidas!.Where(c => !r15.Colunas.Any(v => v.Chave == c.Chave)).ToList();
+    var sigilosos = repo15.LinhasLidas!.SelectMany(l => aMais.Select(c => l[repo15.ColunasRecebidas!.ToList().IndexOf(c)])).ToList();
+    Afirmar(aMais.Select(c => c.Chave).SequenceEqual(["PERC_LB"]) && sigilosos.SequenceEqual(new object?[] { 40m, 41m })
+        && !r15.Linhas.SelectMany(l => l).Any(sigilosos.Contains), "o %LB lido a mais não aparece no resultado",
+        string.Join(",", aMais.Select(c => c.Chave)));
 
     var sem17 = RepositorioFalso.Com(10, 15, 20, 21, 22, 48);
     var (lig, repoLig, _) = Montar(new RepositorioFalso { Controles = sem17 }, paralelo: true);
@@ -301,6 +317,9 @@ sealed class RepositorioFalso : IRentabilidadeRepository
     public IReadOnlyList<string> Eventos { get { lock (_eventos) return [.. _eventos]; } }
     public string? SqlDaApuracao { get; private set; }
     public IReadOnlyList<Coluna>? ColunasRecebidas { get; private set; }
+    public IReadOnlyList<object?[]>? LinhasLidas { get; private set; }
+
+    private static decimal ValorDe(string chave) => 1000m + chave.Aggregate(0L, (soma, letra) => (soma * 131 + letra) % 1_000_000_007);
 
     private void Evento(string e) { lock (_eventos) _eventos.Add(e); }
 
@@ -332,12 +351,12 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         SqlDaApuracao = sql;
         ColunasRecebidas = colunas;
         await Rodar("apurar", AtrasoDaApuracao, ErroNaApuracao, ct);
-        // Duas linhas: %LB 40 nas duas; a segunda com receita líquida negativa.
-        return [.. new[] { 100m, -5m }.Select(rl => colunas.Select(c => c.Chave switch
+        // Duas linhas, a segunda com receita líquida negativa. Cada coluna tem um valor próprio, derivado da chave.
+        return LinhasLidas = [.. new[] { 100m, -5m }.Select((rl, linha) => colunas.Select(c => c.Chave switch
         {
             "RECEITA_LIQUIDA" => (object?)rl,
-            "PERC_LB" => 40m,
-            _ => c.Tipo == TipoDeColuna.Texto ? "X" : 7m,
+            "PERC_LB" => 40m + linha,
+            _ => c.Tipo == TipoDeColuna.Texto ? $"{c.Chave} {linha}" : ValorDe(c.Chave) + linha,
         }).ToArray())];
     }
 

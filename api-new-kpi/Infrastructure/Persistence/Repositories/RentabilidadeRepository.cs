@@ -20,7 +20,8 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     /// <summary>
     /// A apuração e o %Desp. É o teto da DRE (<c>DreGerencialRepository.FolegoDaApuracao</c>): quarenta minutos segurando uma
     /// conexão do pool não é demora, é trava. A consulta da Rentabilidade é uma só, e
-    /// não há medição de quanto um ano leva — por isso o teto, e não uma conta por mês.
+    /// não há medição de quanto um ano leva — por isso o teto, e não uma conta por mês. Com <c>PercentualEmParalelo</c> ligado, o
+    /// %Desp roda junto e a apuração ocupa duas conexões do pool.
     /// </summary>
     private const int FolegoDaApuracao = 2400;
 
