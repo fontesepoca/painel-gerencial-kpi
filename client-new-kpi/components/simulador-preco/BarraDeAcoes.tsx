@@ -336,7 +336,7 @@ export function CabecalhoDoResultado({
   acoes,
   resumo,
 }: {
-  /** O selo inteiro do cenário. Nulo = sem consulta (sem preços na tela, sem selo). */
+  /** O selo inteiro do cenário. Nulo = sem preços na tela (sem consulta e sem produto novo). */
   natureza: NaturezaDoCenario | null;
   /** A busca de produto (`CampoDeBusca`), só com consulta. */
   busca?: ReactNode;

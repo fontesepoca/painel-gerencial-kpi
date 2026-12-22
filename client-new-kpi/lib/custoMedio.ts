@@ -14,11 +14,17 @@ import type { FonteDoCustoMedio, ProdutoSimulado } from "@/types/simulador-preco
 
 export type { FonteDoCustoMedio };
 
-export const FONTES_DO_CUSTO_MEDIO: ReadonlyArray<{ id: FonteDoCustoMedio; rotulo: string; titulo: string }> = [
+export const FONTES_DO_CUSTO_MEDIO: ReadonlyArray<{ id: FonteDoCustoMedio; rotulo: string; rotuloCurto?: string; titulo: string }> = [
   // "Custo médio do estoque" (Gabriel, 18/12/2026; antes "Custo Fin"): o PCEST.CUSTOFIN. O id continua WINTHOR: é o valor do appsettings.
-  { id: "WINTHOR", rotulo: "Custo médio do estoque", titulo: "C. médio est." },
-  { id: "TRES_ENTRADAS", rotulo: "Média das 3 últimas entradas", titulo: "C. médio 3 ent." },
+  { id: "WINTHOR", rotulo: "Custo médio do estoque", rotuloCurto: "Custo m. est.", titulo: "C. médio est." },
+  { id: "TRES_ENTRADAS", rotulo: "Média das 3 últimas entradas", rotuloCurto: "Média ult. 3 ent.", titulo: "C. médio 3 ent." },
 ];
+
+/** O nome da fonte no filtro. Na leitura ampliada, o curto: o longo não cabe no campo (Gabriel, 22/12/2026). */
+export function rotuloDaFonte(id: FonteDoCustoMedio, ampliada: boolean): string {
+  const fonte = FONTES_DO_CUSTO_MEDIO.find((f) => f.id === id);
+  return (ampliada ? fonte?.rotuloCurto : undefined) ?? fonte?.rotulo ?? id;
+}
 
 type LinhaDoCustoMedio = Pick<ProdutoSimulado, "custoMedioWinthor" | "custoMedioTresEntradas" | "entradasCustoMedio">;
 

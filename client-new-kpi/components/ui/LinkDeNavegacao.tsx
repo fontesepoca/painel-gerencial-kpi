@@ -2,18 +2,23 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 /**
- * O caminho entre duas telas de uma rotina, no cabeçalho (14/12/2026): o simulador e a lista de
- * pré-pedidos. É navegação, não aparência: botão secundário no azul da casa (contorno e fundo leve,
- * para não competir com o botão primário cheio da tela), da mesma altura dos interruptores do tema
- * e da leitura. A seta diz o sentido: à esquerda volta, à direita vai.
+ * O caminho entre duas telas de uma rotina, no cartão dos filtros: o simulador e a lista de pré-pedidos.
+ * Até 22/12/2026 ficava na barra do topo, que passou a ter só o que vale para o app inteiro (Gabriel).
+ * É navegação, não ação: botão secundário no azul da casa (contorno e fundo leve, para não competir
+ * com o botão primário cheio da tela). A seta diz o sentido: à esquerda volta, à direita vai.
+ *
+ * Em uma linha, tem a altura dos campos. `emDuasLinhas` (o texto vem com `<br />`): letra de apoio e a
+ * altura do Consultar do simulador (rótulo + espaço + controle).
  */
 export function LinkDeNavegacao({
   href,
   sentido,
+  emDuasLinhas = false,
   children,
 }: {
   href: string;
   sentido: "voltar" | "ir";
+  emDuasLinhas?: boolean;
   children: ReactNode;
 }) {
   const seta = (
@@ -34,8 +39,14 @@ export function LinkDeNavegacao({
     <Link
       href={href}
       className={
-        "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary-dim)] py-2 font-semibold text-[var(--primary)] transition-colors duration-[var(--dur-fast)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-ring)] motion-reduce:transition-none " +
-        (sentido === "voltar" ? "pr-3.5 pl-2.5" : "pr-2.5 pl-3.5")
+        "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary-dim)] font-semibold text-[var(--primary)] transition-colors duration-[var(--dur-fast)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-ring)] motion-reduce:transition-none " +
+        (emDuasLinhas
+          ? "h-[var(--altura-controle)] text-[length:var(--fs-apoio)] leading-[1.3] sm:h-[calc(var(--altura-controle)+1.75rem)] "
+          : "h-[var(--altura-controle)] text-[length:var(--fs-base)] ") +
+        // Do lado da seta, menos folga: ela já traz um vazio. Em duas linhas, a folga dos campos do simulador.
+        (emDuasLinhas
+          ? sentido === "voltar" ? "pr-2 pl-1" : "pr-1 pl-2"
+          : sentido === "voltar" ? "pr-3.5 pl-2.5" : "pr-2.5 pl-3.5")
       }
     >
       {sentido === "voltar" && seta}
@@ -43,9 +54,4 @@ export function LinkDeNavegacao({
       {sentido === "ir" && seta}
     </Link>
   );
-}
-
-/** O divisor entre a navegação da rotina e os interruptores de aparência, como o do menu do usuário. */
-export function DivisorDoCabecalho() {
-  return <span aria-hidden className="mx-1 h-6 w-px bg-[var(--border-strong)]" />;
 }

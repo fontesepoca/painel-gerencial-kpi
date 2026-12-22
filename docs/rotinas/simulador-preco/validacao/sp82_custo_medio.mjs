@@ -96,6 +96,11 @@ eq(cm.custoMedioDaLinha({ custoMedioWinthor: null, custoMedioTresEntradas: null,
   "produto novo (sem PCEST): vazio");
 eq(cm.tituloDoCustoMedio("WINTHOR"), "C. médio est.", "o título diz a fonte: C. médio est. (o PCEST.CUSTOFIN; Gabriel, 18/12/2026)");
 eq(cm.FONTES_DO_CUSTO_MEDIO.find((f) => f.id === "WINTHOR")?.rotulo, "Custo médio do estoque", "a opção da flag se chama Custo médio do estoque");
+// Na leitura ampliada, o nome curto (Gabriel, 22/12/2026): o longo não cabia no campo.
+eq(cm.rotuloDaFonte("TRES_ENTRADAS", false), "Média das 3 últimas entradas", "leitura normal: o nome inteiro");
+eq(cm.rotuloDaFonte("TRES_ENTRADAS", true), "Média ult. 3 ent.", "leitura ampliada: o nome curto");
+eq(cm.rotuloDaFonte("WINTHOR", false), "Custo médio do estoque", "leitura normal: o custo do estoque com o nome inteiro");
+eq(cm.rotuloDaFonte("WINTHOR", true), "Custo m. est.", "leitura ampliada: o custo do estoque com o nome curto");
 ok(!/Winthor/.test(JSON.stringify(cm.FONTES_DO_CUSTO_MEDIO)), "nenhum nome da flag fala em Winthor");
 eq(cm.tituloDoCustoMedio("TRES_ENTRADAS"), "C. médio 3 ent.", "o título diz a fonte: 3 entradas");
 ok(/1 entrada\b/.test(cm.dicaDoCustoMedio({ ...linha, entradasCustoMedio: 1 }, "TRES_ENTRADAS")), "o hover diz quando foi 1 entrada");

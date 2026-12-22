@@ -66,7 +66,7 @@ const escolher = hook.slice(hook.indexOf("const escolherIcmsSobreCbs"), hook.ind
 ok(escolher.length > 0 && !/mudar\(/.test(escolher) && !/gravar\(/.test(escolher), "a flag não vai ao banco (fora do mudar/gravar)");
 
 // ── 3. O Consultar no canto direito ──
-const iAcoes = filtros.indexOf('className="flex shrink-0 items-end justify-end gap-3"');
+const iAcoes = filtros.indexOf('className="flex shrink-0 flex-wrap items-end justify-end gap-2"');
 ok(iAcoes > iCusto && filtros.indexOf('type="submit"') > iAcoes, "o Consultar continua no bloco do canto direito");
 
 console.log(falhas === 0

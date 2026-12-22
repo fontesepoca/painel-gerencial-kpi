@@ -9,9 +9,10 @@ import { codigosAoFechar, codigosDigitados, lerDigitacao } from "@/lib/codigosDi
 import { useBuscarFornecedores, useFornecedoresPorCodigo } from "@/hooks/useDreGerencial";
 import type { Fornecedor } from "@/types/dre-gerencial";
 
+/** A folga dos lados é a `--campo-x`: 12px, ou a da tela (ver `CAMPO_DE_FILTRO` em SeletorFiliais). */
 const CAMPO =
   "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
+  "bg-[var(--surface-2)] px-[var(--campo-x,0.75rem)] text-[length:var(--fs-base)] text-[var(--text-primary)] " +
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
 
 /**

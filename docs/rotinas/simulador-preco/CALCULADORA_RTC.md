@@ -31,7 +31,7 @@ e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/202
 | D14 | **O gestor aprovou** as tabelas "De onde vem cada dado" e "Onde cada cálculo acontece" (enviadas pelo Gabriel como planilha, abas Dados, Cálculos e Legenda). | Gestor, via Gabriel, 27/11/2026 |
 | D15 | **ICMS vem do cadastro**, e não da tabela de CST ICMS da planilha: ICMS de entrada (`PCPRODFILIAL.PERCICMS_ENT`), redução de base (`PERC_BASE_RED`), ICMS de saída (`PERCICMS_SAID`) e ST (`PCTABPR.VLST`), todos já no SQL v3. O "Fator ICMS/ST" do cenário multiplica cada um. | Gabriel, 27/11/2026 |
 | D16 | **"Bonificação gera crédito?"**: opção no modal de edição, por produto, com **padrão NÃO**, digitada pelo comprador. Vale **só para o crédito de ICMS e de PIS/COFINS** (colunas R da v3 e o crédito de PIS/COFINS). SIM quando a nota de bonificação do fornecedor vem com o imposto destacado: o crédito por unidade usa o preço cheio. NÃO: o crédito da compra é diluído por `qtd comprada ÷ (comprada + bonificada)`. Exemplo: 100 un a R$ 10,00 + 20 bonificadas, ICMS 12% → NÃO = R$ 1,00/un (R$ 120 no total); SIM = R$ 1,20/un (R$ 144). Padrão NÃO porque não promete crédito que talvez não exista (o preço não sai mais baixo do que deveria). **CBS e IBS não usam essa opção**: a bonificação que consta da nota não tem CBS/IBS, logo não gera crédito (a confirmar com o fiscal). O crédito de CBS/IBS da compra depende do produto (CST e classe), item em aberto. Com bonificação zero, a opção não muda nada. | Gabriel, 27/11/2026 |
-| D17 | **Conformidade com a Receita.** Só o cenário **2026 Oficial RFB** é alinhado com a Receita, porque as alíquotas e reduções vêm da calculadora oficial. A tela mostra: (1) no 2026, o selo **"Oficial RFB"**; (2) nos outros 4 cenários, o aviso **"Estimativa — não usar para tributação"**, sempre visível enquanto um deles estiver selecionado; (3) o **estado por linha** vindo da calculadora (calculado, cálculo simulado, inconsistência de cadastro), para o comprador saber em qual preço confiar. O simulador **não emite nada nem vai para a NF-e**: a proteção contra multa e tributação errada depende do **cadastro fiscal** (NCM, CST, classe) e da **NF-e emitida pelo Winthor**. As inconsistências que a calculadora aponta (ex.: `REG-011`) servem de alerta para corrigir o cadastro. | Gabriel, 27/11/2026 |
+| D17 | **Conformidade com a Receita.** Só o cenário **2026 Oficial RFB** é alinhado com a Receita, porque as alíquotas e reduções vêm da calculadora oficial. A tela mostra: (1) no 2026, o selo **"Oficial RFB"**; (2) nos outros 4 cenários, o aviso **"Estimativa — não usar para tributação"**, sempre visível enquanto um deles estiver selecionado (desde 22/12/2026, sempre que houver preço na tela); (3) o **estado por linha** vindo da calculadora (calculado, cálculo simulado, inconsistência de cadastro), para o comprador saber em qual preço confiar. O simulador **não emite nada nem vai para a NF-e**: a proteção contra multa e tributação errada depende do **cadastro fiscal** (NCM, CST, classe) e da **NF-e emitida pelo Winthor**. As inconsistências que a calculadora aponta (ex.: `REG-011`) servem de alerta para corrigir o cadastro. | Gabriel, 27/11/2026 |
 | D18 | **O cenário 2027 leva o selo "Referência TCU — aguarda resolução do Senado"** (azul), no lugar da faixa "Estimativa". O TCU já calculou a CBS de referência de 2027 (11,3%, Acórdão 2933/2026), e a CBS cobrada em 2027 é 11,2%, o valor do cenário; falta o Senado fixá-la. Continua editável. Na tabela de parâmetros e ao lado do seletor de cenário aparece curto: "Aguardando Senado" (texto do Gabriel, 30/11/2026). Quando o Senado publicar a resolução, rever se vira "oficial". 2029, 2033 e Personalizado continuam "Estimativa". | Gabriel, 30/11/2026 |
 | ~~D6~~ | ~~**Só 2026 por enquanto.**~~ Substituída pela D8. | Gabriel |
 
@@ -584,7 +584,7 @@ quadro ou o painel de colunas aberto). Nada guardado no navegador.
 ### O cartão do resultado, como o do DRE (03/12/2026)
 
 Spec `docs/superpowers/specs/2026-12-03-simulador-cartao-do-resultado-design.md`. O cartão de cima
-ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto, Parâmetros, Novo
+ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto — que saiu em 22/12/2026 —, Parâmetros, Novo
 produto, Consultar). A barra e a grade viraram um cartão só (`CabecalhoDoResultado`): título
 "Simulação" com o selo inteiro (D17), busca, Só simulados (desde 04/12/2026 "Ver simulados"), Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
 resumo da consulta com a paginação. O Desfazer foi para o ⋯, com o Limpar. A tela cheia leva o cartão
@@ -731,6 +731,31 @@ aba até o F5 e nunca gravam na simulação salva; aparecem o 🛒, o rodapé do
 e o **"Importar simulação"**, que lista as salvas das filiais e regiões da tela e copia a escolhida
 (pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
 `lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
+
+**No cartão dos filtros (22/12/2026).** Pedido do Gabriel: os dois saíram da barra do topo, que fica
+com o que vale para o app inteiro (aparência e sessão). O modo é o campo **Modo**, depois do
+"Parâmetros", com as duas opções à vista e a escolhida em azul (`components/ui/Segmentado.tsx`, o
+mesmo do Regime do DRE, que segue no cinza); o `InterruptorDoModo.tsx` saiu. O link é o **"Consultar pré-pedidos existentes"**, ao lado do Consultar
+e da mesma altura dele. Na tela dos pré-pedidos, o **"Voltar ao simulador"** também foi para o cartão dos
+filtros, no mesmo canto direito. Conferido pelo sp92.
+
+- **Uma linha só, até em 1920.** A folga dos campos e botões do cartão é de 8px, pela variável
+  `--campo-x`. O DRE usa os mesmos campos sem defini-la e segue com 12px. Em telas menores, quem desce
+  para a linha de baixo são o **"Novo produto"** e o **"Limpar simulação"**, juntos, no começo dela, à
+  esquerda, com as larguras da Filial e da Região (`hooks/useBotoesAlinhados.ts`). O Modo não sai do lugar
+  ao ser clicado.
+- **O selo do cenário, uma vez só.** O selo curto que ficava em cima do "Parâmetros" ("Estimativa",
+  "Oficial RFB"…) saiu, porque repetia o cenário escolhido e o selo da grade. O inteiro ("Estimativa — não
+  usar para tributação", D17) continua ao lado do título "Simulação", sempre que houver preço na tela. Desde
+  então ele aparece também só com produto novo, sem consulta, caso em que antes só havia o curto.
+- **"Limpar simulação".** Só no modo Simulação, ao lado do "Novo produto". Abre o mesmo quadro do
+  "Descartar edições" do "⋯", com a mesma confirmação, e fica apagado sem nada para limpar. As edições
+  são uma só nos dois modos, então elas saem também da Compra; o carrinho não muda.
+- **Leitura ampliada.** As fontes do custo médio têm nome curto no filtro: **"Custo m. est."** (Custo
+  médio do estoque) e **"Média ult. 3 ent."** (Média das 3 últimas entradas). É o `rotuloDaFonte`, em
+  `lib/custoMedio.ts`. O campo fica mais estreito, e a sobra vai para a Região.
+- **Leitura normal.** Os dois modos têm as mesmas medidas: no Compra, o lugar dos dois botões fica
+  guardado, e os campos não mudam de tamanho nem de posição ao trocar de modo.
 
 **Uma edição só nos dois modos (04/12/2026).** Pedido do Gabriel: "sincronize as edições da
 simulação com o modo compra". Ele escolheu **uma edição só**. O parágrafo acima é o histórico:

@@ -16,6 +16,7 @@ import {
   usaSegundoIntervalo,
 } from "@/lib/modosDePeriodo";
 import { SelecaoDeFornecedores } from "@/components/dre-gerencial/SelecaoDeFornecedores";
+import { Segmentado } from "@/components/ui/Segmentado";
 import { SeletorFiliais, Seta } from "@/components/ui/SeletorFiliais";
 import {
   ANALISES,
@@ -114,10 +115,10 @@ export function FiltrosDre({
 
         <Campo rotulo="Regime">
           <Segmentado
+            rotulo="Regime"
             opcoes={REGIMES.map((r) => ({
               valor: r.valor,
               rotulo: r.rotulo,
-              ativa: true,
             }))}
             valor={filtro.regime}
             onMudar={(v) => onMudar({ ...filtro, regime: v as Regime })}
@@ -500,36 +501,6 @@ function IconeColunas() {
       <path d="M12 20V4" />
       <path d="M19 20v-7" />
     </svg>
-  );
-}
-
-function Segmentado({
-  opcoes,
-  valor,
-  onMudar,
-}: {
-  opcoes: { valor: string; rotulo: string; ativa: boolean }[];
-  valor: string;
-  onMudar: (valor: string) => void;
-}) {
-  return (
-    <div className="flex h-[var(--altura-controle)] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-1">
-      {opcoes.map((o) => (
-        <button
-          key={o.valor}
-          type="button"
-          onClick={() => onMudar(o.valor)}
-          className={cn(
-            "flex-1 rounded-[var(--radius-sm)] px-2 text-[length:var(--fs-base)] whitespace-nowrap transition-colors duration-[var(--dur-fast)]",
-            o.valor === valor
-              ? "bg-[var(--surface-hover)] text-[var(--text-primary)]"
-              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-          )}
-        >
-          {o.rotulo}
-        </button>
-      ))}
-    </div>
   );
 }
 

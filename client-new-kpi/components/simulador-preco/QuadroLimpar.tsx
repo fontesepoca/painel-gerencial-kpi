@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
 /**
  * O quadro "Descartar edições" (spec 2026-11-23-simulador-salvar-limpar). Até 17/12/2026 ele também
  * apagava a simulação guardada no navegador; desde então só existe o rascunho da aba (spec
- * 2026-12-17-simulador-sem-salvar-simulacao).
+ * 2026-12-17-simulador-sem-salvar-simulacao). Aberto pelo botão ao lado do "Novo produto" (22/12/2026),
+ * o `titulo` e o `verbo` são os dele: o quadro tem o nome do botão que a pessoa clicou.
  *
  * Dois passos no mesmo `<dialog>`: primeiro a pessoa marca o que quer descartar; depois confirma,
  * porque o rascunho não tem volta. Descarta de TODAS as filiais, regiões e fornecedores da aba.
@@ -24,11 +25,15 @@ export interface OpcoesDeLimpeza {
 }
 
 export function QuadroLimpar({
+  titulo = "Descartar edições",
+  verbo = "Descartar",
   temEdicoes,
   temNovos,
   onLimpar,
   onFechar,
 }: {
+  titulo?: string;
+  verbo?: "Descartar" | "Limpar";
   temEdicoes: boolean;
   temNovos: boolean;
   onLimpar: (o: OpcoesDeLimpeza) => void;
@@ -79,17 +84,18 @@ export function QuadroLimpar({
     >
       <header className="border-b border-[var(--border)] px-5 py-4">
         <h2 id={idTitulo} className="text-[length:var(--fs-base)] font-semibold">
-          Descartar edições
+          {titulo}
         </h2>
       </header>
 
       {!confirmando ? (
         <div className="flex flex-col gap-3 px-5 py-4 text-[length:var(--fs-base)]">
-          <p className="text-[var(--text-secondary)]">Marque o que deseja descartar:</p>
+          <p className="text-[var(--text-secondary)]">Marque o que deseja {verbo.toLowerCase()}:</p>
           <Opcao
             marcado={edicoes}
             desabilitado={!temEdicoes}
             onMudar={setEdicoes}
+            vazio={`nada para ${verbo.toLowerCase()}`}
             texto="Edições dos produtos da consulta"
             apoio="De todas as filiais, regiões e fornecedores desta aba."
           />
@@ -97,6 +103,7 @@ export function QuadroLimpar({
             marcado={novos}
             desabilitado={!temNovos}
             onMudar={setNovos}
+            vazio={`nada para ${verbo.toLowerCase()}`}
             texto="Produtos novos simulados"
           />
         </div>
@@ -127,7 +134,7 @@ export function QuadroLimpar({
                   : "cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]",
               )}
             >
-              Descartar
+              {verbo}
             </button>
           </>
         ) : (
@@ -151,7 +158,7 @@ export function QuadroLimpar({
               onClick={() => onLimpar({ edicoes, novos })}
               className={cn(FOCO, "h-[var(--altura-controle)] rounded-[var(--radius-md)] bg-[var(--negative)] px-5 font-medium text-[var(--sobre-negative)] hover:brightness-110 disabled:cursor-wait disabled:opacity-60")}
             >
-              Sim, descartar
+              Sim, {verbo.toLowerCase()}
             </button>
           </>
         )}
@@ -164,12 +171,15 @@ function Opcao({
   marcado,
   desabilitado,
   onMudar,
+  vazio,
   texto,
   apoio,
 }: {
   marcado: boolean;
   desabilitado: boolean;
   onMudar: (v: boolean) => void;
+  /** O que dizer quando não há nada desta opção. */
+  vazio: string;
   texto: string;
   apoio?: string;
 }) {
@@ -184,7 +194,7 @@ function Opcao({
       />
       <span>
         <span className="font-medium">{texto}</span>
-        {desabilitado && <span className="text-[var(--text-muted)]"> — nada para descartar</span>}
+        {desabilitado && <span className="text-[var(--text-muted)]"> — {vazio}</span>}
         {apoio && !desabilitado && (
           <span className="block text-[length:var(--fs-apoio)] text-[var(--text-muted)]">{apoio}</span>
         )}

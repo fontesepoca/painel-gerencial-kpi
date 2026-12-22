@@ -8,7 +8,6 @@ import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
 import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
 import {
   FiltrosSimulador,
   type EstadoDosFiltros,
@@ -49,7 +48,6 @@ import {
 } from "@/lib/selecaoDoCarrinho";
 import type { SelecaoNaGrade } from "@/components/simulador-preco/TabelaSimulador";
 import { ConfirmacaoDoCarrinho } from "@/components/simulador-preco/ConfirmacaoDoCarrinho";
-import { InterruptorDoModo } from "@/components/simulador-preco/InterruptorDoModo";
 import type { ModoDoSimulador } from "@/lib/modoCompra";
 import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { cn } from "@/lib/cn";
@@ -229,7 +227,8 @@ function Simulador() {
    * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só na memória da aba.
    */
   const [rascunhoTotais, setRascunhoTotais] = useState<TotaisPorConsulta>({});
-  const [limpando, setLimpando] = useState(false);
+  // O quadro que apaga as edições, e por onde ele foi aberto: o botão do cartão ou o "⋯" da grade.
+  const [limpando, setLimpando] = useState<"simulacao" | "edicoes" | null>(null);
   /** O quadro "Parâmetros" dos cenários da Reforma. */
   const [parametrosAbertos, setParametrosAbertos] = useState(false);
 
@@ -955,17 +954,6 @@ function Simulador() {
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell
       trilha={["Época Analytics", "Simulador de Preço"]}
-      controles={
-        <span className="flex items-center gap-4">
-          {/* A lista de pré-pedidos e a exportação (etapa 3, spec 2026-12-11-simulador-exportar, 6). */}
-          <LinkDeNavegacao href="/simulador-preco/pre-pedidos" sentido="ir">
-            Consultar pré-pedidos
-          </LinkDeNavegacao>
-          {/* Na alteração, só o modo Compra (spec 6.2). */}
-          {!modoAlteracao && <InterruptorDoModo modo={modo} onMudar={trocarModo} />}
-          <DivisorDoCabecalho />
-        </span>
-      }
     >
       {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e
@@ -1008,8 +996,8 @@ function Simulador() {
             consultando={consulta.isFetching}
             onConsultar={consultar}
             // O cenário da Reforma (D10) e o "Novo produto" (D23) na mesma linha dos filtros
-            // (Gabriel, 30/11/2026: compactar a tela). O selo curto do cenário fica no rótulo do
-            // campo, no cartão que não rola com a tabela: sempre visível (D17).
+            // (Gabriel, 30/11/2026: compactar a tela). O selo do cenário fica no cabeçalho da
+            // grade, junto dos preços e fora da rolagem (D17; aqui saiu em 22/12/2026).
             cenario={cenarios.cenario}
             onEscolherCenario={cenarios.escolher}
             // A flag da lei MG mora no quadro Parâmetros desde 18/12/2026; o botão só avisa se vale.
@@ -1017,9 +1005,14 @@ function Simulador() {
             custoMedioNaTela={consulta.data?.custoMedio ?? "WINTHOR"}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
+            temAlgoParaLimpar={temAlgoParaLimpar}
+            onLimparSimulacao={() => setLimpando("simulacao")}
             fornecedorTravado={
               emAlteracao && alteracao.prePedido ? `${alteracao.prePedido.codFornec} ${alteracao.prePedido.fornecedor}` : undefined
             }
+            modo={modo}
+            // Na alteração, só o modo Compra (spec 6.2).
+            onMudarModo={modoAlteracao ? undefined : trocarModo}
           />
         </section>
 
@@ -1103,7 +1096,8 @@ function Simulador() {
             )}
           >
             <CabecalhoDoResultado
-              natureza={temConsulta ? definicaoDoCenario.natureza : null}
+              // Onde há preço, há selo (D17): também só com produto novo, sem consulta.
+              natureza={temConsulta || novos.length > 0 ? definicaoDoCenario.natureza : null}
               busca={temConsulta ? <CampoDeBusca busca={busca} onBusca={setBusca} /> : undefined}
               acoes={
                 <AcoesDaSimulacao
@@ -1152,7 +1146,7 @@ function Simulador() {
                     setRascunhoTotais((r) => ({ ...r, ...vazias }));
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
-                  onLimpar={() => setLimpando(true)}
+                  onLimpar={() => setLimpando("edicoes")}
                   onAbrirGabarito={() => setVendoGabarito(true)}
                   pendencias={pendencias}
                   expandida={expandida && temConsulta}
@@ -1442,6 +1436,7 @@ function Simulador() {
       )}
       {limpando && (
         <QuadroLimpar
+          {...(limpando === "simulacao" && { titulo: "Limpar simulação", verbo: "Limpar" })}
           temEdicoes={temEdicoes}
           temNovos={temNovos}
           onLimpar={(o) => {
@@ -1451,9 +1446,9 @@ function Simulador() {
             }
             if (o.novos) setNovosNaTela(SEM_NOVOS);
             setQuadro(null);
-            setLimpando(false);
+            setLimpando(null);
           }}
-          onFechar={() => setLimpando(false)}
+          onFechar={() => setLimpando(null)}
         />
       )}
     </AppShell>

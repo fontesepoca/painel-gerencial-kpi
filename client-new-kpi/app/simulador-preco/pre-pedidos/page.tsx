@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
+import { LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
 import { AvisoDeCancelado, CancelarPrePedido } from "@/components/simulador-preco/CancelarPrePedido";
 import { ConfirmarExportacao } from "@/components/simulador-preco/ConfirmarExportacao";
 import { ItensDoPrePedido } from "@/components/simulador-preco/ItensDoPrePedido";
@@ -155,17 +155,7 @@ function PrePedidos() {
   const pagina = lista.data;
 
   return (
-    <AppShell
-      trilha={["Época Analytics", "Simulador de Preço", "Pré-pedidos"]}
-      controles={
-        <span className="flex items-center gap-2">
-          <LinkDeNavegacao href="/simulador-preco" sentido="voltar">
-            Voltar ao simulador
-          </LinkDeNavegacao>
-          <DivisorDoCabecalho />
-        </span>
-      }
-    >
+    <AppShell trilha={["Época Analytics", "Simulador de Preço", "Pré-pedidos"]}>
       <div className="flex h-full min-h-0 w-full flex-col gap-2">
         <section className={cn(CARTAO, "px-4 py-3")}>
           <form onSubmit={consultar} className="flex flex-wrap items-end gap-3">
@@ -202,7 +192,13 @@ function PrePedidos() {
             <button type="submit" disabled={lista.isFetching} className={cn(BOTAO, "bg-[var(--primary)] text-white hover:brightness-110")}>
               {lista.isFetching ? "Consultando…" : "Consultar"}
             </button>
-            <span className="ml-auto text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">Base: {usuario?.base.rotulo ?? "—"}</span>
+            {/* A volta no canto direito, o mesmo do link que traz do simulador para cá (Gabriel, 22/12/2026). */}
+            <div className="ml-auto flex items-center gap-4">
+              <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">Base: {usuario?.base.rotulo ?? "—"}</span>
+              <LinkDeNavegacao href="/simulador-preco" sentido="voltar">
+                Voltar ao simulador
+              </LinkDeNavegacao>
+            </div>
           </form>
         </section>
 
