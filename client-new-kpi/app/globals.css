@@ -2201,7 +2201,7 @@ html[data-tema="claro"] .cartao-login {
    A grade recebe a janela menos 130px (a barra lateral de 64, o recuo da
    página e o do cartão). Em 1366 são 1236px, e as larguras medidas foram:
 
-                     Filial  Período  Apurar+lixeira  4 vãos   fixo
+                     Filial  Período  lixeira+Apurar  4 vãos   fixo
      leitura padrão   122      401         162          48     733
      leitura ampliada 143      497         181          48     869
 
@@ -2217,25 +2217,24 @@ html[data-tema="claro"] .cartao-login {
      ampliada (178px de 180). Largura FIXA, e não a do conteúdo: o campo
      de data vazio é 11px mais largo que o preenchido, e o cabeçalho
      inteiro pulava ao escolher um atalho.
-   · Apurar e lixeira: o tamanho do botão da DRE e um quadrado.
+   · Lixeira e Apurar: um quadrado e o tamanho do botão da DRE.
 
    QUEM SE AJUSTA: "Opções" fica do tamanho do conteúdo (o tipo de análise
-   e o selo), e "Agrupar e filtrar" leva o resto — é o único campo que
+   e o balão azul), e "Agrupar e filtrar" leva o resto — é o único campo que
    trunca, com a cadeia inteira no `title`, porque é o único cujo texto
    cresce sem limite.
 
    O CORTE: a 1360px cabe tudo nas duas leituras, sem transbordo (medido em
-   1360 e 1366); abaixo disso, duas colunas, como a DRE. Na leitura padrão
-   o texto inteiro cabe desde o corte: "Filial › RCA › Produto  2 filtros"
-   pede 245px e "Faturamento  2 alteradas", 215 (221 com "Só devolução"),
-   e 733 + 245 + 221 = 1199 < 1230. */
+   1360 e 1366); abaixo disso, duas colunas, como a DRE. Com os balões só
+   de número (o do menu Exibição da DRE), a 1366 a cadeia "Filial › RCA ›
+   Produto" sai inteira na leitura padrão (Agrupar 351px, Opções 153) e
+   trunca na ampliada (Agrupar 182, Opções 185; 102 dos 173px da cadeia),
+   com a cadeia inteira no `title`. */
 @media (min-width: 1360px) {
   .grade-filtros.grade-rentabilidade {
     display: flex;
     align-items: stretch;
     column-gap: 0.75rem;
-    /* Contêiner do selo e da contagem de filtros (regra logo abaixo). */
-    container-type: inline-size;
   }
 
   .grade-filtros.grade-rentabilidade > * {
@@ -2256,21 +2255,6 @@ html[data-tema="claro"] .cartao-login {
   }
   .grade-filtros.grade-rentabilidade > :nth-child(5) {
     flex: 0 0 auto;
-  }
-}
-
-/* NA LEITURA AMPLIADA NÃO CABE TUDO POR EXTENSO até a grade ter 1440px
-   (janela de 1570): o fixo é 869, "Agrupar e filtrar" pede 300 e "Opções"
-   268 com "Só devolução" e o selo inteiro. Abaixo disso o selo e a
-   contagem de filtros ficam só com o número ("2 alteradas" → "2",
-   "2 filtros" → "2"); a frase inteira continua no `title` de cada campo.
-   Medido em 1366: por extenso, "Opções" tomava 260px e sobravam 107 para
-   "Agrupar e filtrar" — a cadeia sumia inteira (0px); só com o número,
-   189 e 178, e a cadeia mostra 95px ("Filial › RC…"). Em contêiner, e não por largura de
-   janela, para valer pelo espaço que a grade tem de fato. */
-@container (max-width: 1439px) {
-  html[data-leitura="ampliada"] .grade-rentabilidade .por-extenso {
-    display: none;
   }
 }
 

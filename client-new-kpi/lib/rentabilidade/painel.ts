@@ -343,14 +343,14 @@ function mesmoFiltroDeTodos(a: readonly string[], b: readonly string[], todos: r
 }
 
 /**
- * Quantas opções do modal "Opções" diferem do padrão do `/opcoes` — o selo "N alteradas" do
- * campo Opções. Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
+ * Quantas opções do modal "Opções" diferem do padrão do `/opcoes` — o balão azul do campo
+ * Opções (`ContagemDeAlteracoes`). Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
  * por quê. Cada campo conta uma vez; listas são comparadas como conjuntos (a ordem do clique não é
  * mudança). O tipo de análise não entra (o campo o mostra), nem o que está nos outros campos do
  * cabeçalho (filial, período, agrupamentos e filtros).
  *
  * **Compara o significado, não a lista** (decisão do controlador, 22/12/2026): nos tipos de
- * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não acende o selo.
+ * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não conta.
  * Nos tipos de venda não: `[]` são os 15, e o padrão da 9815 é 1, 3, 5, 6, 8.
  */
 export function opcoesAlteradas(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): number {
@@ -441,9 +441,36 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
   ) {
     return false;
   }
-  const fa = filtrosEfetivos(a.filtros);
-  const fb = filtrosEfetivos(b.filtros);
+  return mesmosFiltros(a.filtros, b.filtros);
+}
+
+/** Os mesmos filtros efetivos (aparados; vazio é ausente), em qualquer ordem. */
+function mesmosFiltros(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): boolean {
+  const fa = filtrosEfetivos(a);
+  const fb = filtrosEfetivos(b);
   return fa.size === fb.size && [...fa].every(([chave, valor]) => fb.get(chave) === valor);
+}
+
+/**
+ * Há algo fora do padrão do `/opcoes`? É o que habilita a lixeira ("Limpar filtros"): pedido do
+ * Gabriel em 22/12/2026 — "habilite somente quando tiver algum filtro fora do default, se a
+ * pessoa não tiver marcado nada deixe desabilitado".
+ *
+ * Compara o significado, como o balão das opções (`opcoesAlteradas`, que entra aqui inteiro):
+ * conjuntos em qualquer ordem, filtro só com espaço é ausente, data apagada é sem data. Os filtros
+ * travados estão no padrão (o `pedidoPadrao` já os traz), e por isso não habilitam.
+ */
+export function foraDoPadrao(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): boolean {
+  return (
+    opcoesAlteradas(pedido, padrao) > 0 ||
+    pedido.tipoAnalise !== padrao.tipoAnalise ||
+    (pedido.inicio || null) !== (padrao.inicio || null) ||
+    (pedido.fim || null) !== (padrao.fim || null) ||
+    !mesmoConjunto(pedido.filiais, padrao.filiais) ||
+    !mesmoConjunto(pedido.agrupamentos, padrao.agrupamentos) ||
+    pedido.fornecedorExclusivo !== padrao.fornecedorExclusivo ||
+    !mesmosFiltros(pedido.filtros, padrao.filtros)
+  );
 }
 
 /** O que o campo "Agrupar e filtrar" do cabeçalho mostra. */
@@ -453,10 +480,12 @@ export interface ResumoDoAgrupamento {
   /** Nenhuma dimensão marcada: o texto sai esmaecido. */
   vazio: boolean;
   /**
-   * Quantos filtros estão ativos ("1 filtro", "n filtros"), ou `null` sem nenhum. Número e
-   * palavra separados: em campo estreito o cabeçalho mostra só o número.
+   * Quantos filtros a pessoa digitou — o balão azul do campo, como o do menu Exibição da DRE
+   * (pedido do Gabriel em 22/12/2026). Os travados não contam: estão no padrão, e o cadeado os
+   * mostra. Nem as dimensões marcadas: a cadeia já as mostra; o balão conta o que só se vê
+   * abrindo o modal.
    */
-  filtros: { numero: number; palavra: "filtro" | "filtros" } | null;
+  filtrosAlterados: number;
   /** As razões dos filtros fixados pelos acessos, na ordem do catálogo. Vazio: sem cadeado. */
   travas: string[];
   /** O fornecedor travado e vazio, que impede apurar: o cadeado vai na cor negativa. */
@@ -495,7 +524,7 @@ export function resumoDoAgrupamento(
   return {
     texto: cadeia === "" ? "Escolha as dimensões" : cadeia,
     vazio: cadeia === "",
-    filtros: filtros.length === 0 ? null : { numero: filtros.length, palavra: filtros.length === 1 ? "filtro" : "filtros" },
+    filtrosAlterados: filtros.length - travados.length,
     travas: travados.map((e) => e.motivo),
     semFornecedor: travados.some((e) => e.tipo === "sem-fornecedor"),
     titulo: linhas.join("\n"),

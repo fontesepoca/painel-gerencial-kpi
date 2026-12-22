@@ -232,7 +232,12 @@ primeira versão (tarefa 20).
   1366, ver o comentário no `globals.css`):
 
   `FILIAL [7, 12 ▾] · PERÍODO [▥][01/11/2026] → [30/11/2026][🕒] · AGRUPAR E FILTRAR
-  [Filial › RCA › Produto  1 filtro ⚙] · OPÇÕES [Faturamento  2 alteradas ⚙] · [▶ Apurar] [🗑]`
+  [Filial › RCA › Produto  (1) ⚙] · OPÇÕES [Faturamento  (2) ⚙] · [🗑] [▶ Apurar]`
+
+  Os números entre parênteses são **balões azuis**, o do menu Exibição da DRE
+  (`components/ui/ContagemDeAlteracoes`, compartilhado; pedido do Gabriel em 22/12/2026): quantas
+  escolhas daquele modal saíram do padrão sem estarem à vista no campo. Com zero, não aparecem;
+  o leitor de tela ouve a frase ("2 opções alteradas").
 
   - **Filial** é o seletor da DRE (`components/ui/SeletorDeFiliais`, compartilhado): um botão
     que abre a lista com "Todas" e "Nenhuma" dentro; mostra até três números na ordem do
@@ -248,29 +253,32 @@ primeira versão (tarefa 20).
   - **Agrupar e filtrar** — um campo-botão que mostra a cadeia das dimensões marcadas **na
     ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique; o fornecedor
     principal com o Exclusivo sai "Fornec. princ. (exclusivo)"), truncada, com a cadeia inteira
-    e os filtros no `title`; à direita, esmaecido, **"1 filtro" / "n filtros"** (os travados
-    contam); um **cadeado** quando algum filtro é fixado pelos acessos (na cor de aviso; na
+    e os filtros no `title`; à direita, o balão com **quantos filtros a pessoa digitou** (os
+    travados não contam: estão no padrão, e o cadeado os mostra; as dimensões marcadas também
+    não, porque a cadeia já as mostra); um **cadeado** quando algum filtro é fixado pelos acessos (na cor de aviso; na
     negativa quando é o fornecedor sem liberação), com as razões no `title`. Sem dimensão:
     "Escolha as dimensões", esmaecido. Abre o modal "Agrupar e filtrar".
-  - **Opções** — um campo-botão com o tipo de análise e o selo **"N alterada(s)"**, na cor de
-    aviso, quando alguma opção do modal difere do padrão do `/opcoes` (situação da venda,
+  - **Opções** — um campo-botão com o tipo de análise e o balão com **quantas opções** do modal
+    diferem do padrão do `/opcoes`, quando alguma opção do modal difere do padrão do `/opcoes` (situação da venda,
     cliente especial, FCont, deduzir devolução, CKT, tipos de cliente, tipos de venda, colunas no
-    gráfico): opção escondida e esquecida não muda os números sem nada à vista dizendo por quê.
-    O selo compara o significado: nos tipos de cliente e na situação da venda, nenhum marcado e
+    gráfico) — opção escondida e esquecida não muda os números sem nada à vista dizendo por quê.
+    A conta compara o significado: nos tipos de cliente e na situação da venda, nenhum marcado e
     todos marcados são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do
-    padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no selo: o campo o mostra. Abre o
+    padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no balão: o campo o mostra. Abre o
     modal "Opções".
-  - **Na leitura ampliada, com a grade abaixo de 1440px** (janela de 1570), o selo e a contagem
-    de filtros ficam só com o número ("2", em vez de "2 alteradas" e "2 filtros") — por extenso
-    não cabe a cadeia ao lado; a frase inteira continua no `title`.
   - **Apurar**, o botão da DRE (`components/ui/BotaoApurar`, compartilhado). Avisa antes quando
     a combinação é pesada (mais de uma filial em mais de um mês, ou agrupamento por pedido ou
     NF). O que impede apurar fica no `title` dele e, à vista, **uma vez só**: no bloco inicial
     quando não há resultado, na barra do resultado quando há — ligado ao Apurar pelo
     `aria-describedby`.
-  - **Lixeira** ("Limpar filtros (volta ao padrão)"), um botão de ícone ao lado do Apurar, da
-    mesma altura: volta tudo ao padrão do `/opcoes`, **sem pedir confirmação**; desabilitada
-    enquanto apura.
+  - **Lixeira** ("Limpar filtros (volta ao padrão)"), um botão de ícone **à esquerda do
+    Apurar**, da mesma altura: volta tudo ao padrão do `/opcoes`, **sem pedir confirmação**.
+    **Só se habilita com algo fora do padrão** (pedido do Gabriel em 22/12/2026: "se a pessoa
+    não tiver marcado nada deixe desabilitado") — filial, período, tipo de análise, dimensão,
+    filtro digitado ou opção; compara o significado, como o balão das opções, e os filtros
+    travados estão no padrão. Desabilitada também enquanto apura. Desabilitada com
+    `aria-disabled`, e não `disabled`: depois do clique ela se apaga, e o foco fica nela em vez
+    de cair no `<body>`; o `title` diz por que está apagada.
 - **Os dois modais** — `<dialog>` nativo com `showModal()`, como os da DRE: título ligado pelo
   `aria-labelledby`, cabeçalho com o ×, rodapé com Cancelar e Aplicar, **cabeçalho e rodapé
   fixos e só o corpo rolando** (até 85% da altura, 95% da largura). **Editam um rascunho:**

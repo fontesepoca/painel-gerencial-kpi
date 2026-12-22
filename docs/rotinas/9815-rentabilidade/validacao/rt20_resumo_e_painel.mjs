@@ -41,6 +41,7 @@ import {
   mesmoPedido,
   resumoDoAgrupamento,
   posicaoDaLupa,
+  foraDoPadrao,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
 import { itensDoMenuDePeriodo } from "../../../../client-new-kpi/lib/menuDePeriodo.ts";
@@ -494,31 +495,68 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   const semTrava = { ...acessos, filtrosTravados: {} };
 
   const vazio = resumoDoAgrupamento(dims, { ...r01, agrupamentos: [], filtros: {} }, semTrava);
-  eq([vazio.texto, vazio.vazio, vazio.filtros, vazio.travas, vazio.semFornecedor], ["Escolha as dimensões", true, null, [], false],
-    "sem dimensão: 'Escolha as dimensões' (esmaecido), sem filtro, sem cadeado");
+  eq([vazio.texto, vazio.vazio, vazio.filtrosAlterados, vazio.travas, vazio.semFornecedor], ["Escolha as dimensões", true, 0, [], false],
+    "sem dimensão: 'Escolha as dimensões' (esmaecido), sem balão, sem cadeado");
   eq(vazio.titulo, "Nenhuma dimensão marcada", "o title sem dimensão");
 
   const tres = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["produto", "rca", "filial"], filtros: {} }, semTrava);
-  eq([tres.texto, tres.vazio, tres.filtros], ["Filial › RCA › Produto", false, null], "a cadeia na ordem da 9815, sem filtro");
+  eq([tres.texto, tres.vazio, tres.filtrosAlterados], ["Filial › RCA › Produto", false, 0],
+    "a cadeia na ordem da 9815; dimensão marcada não entra no balão (a cadeia já a mostra)");
   eq(tres.titulo, "Filial › RCA › Produto", "o title: a cadeia inteira (o campo a trunca)");
 
   const exclusivo = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["fornecprinc"], fornecedorExclusivo: true, filtros: {} }, semTrava);
   eq(exclusivo.texto, "Fornec. princ. (exclusivo)", "o Exclusivo aparece na cadeia");
 
   const um = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: " 197, 198 ", produto: "  " } }, semTrava);
-  eq([um.filtros, um.travas], [{ numero: 1, palavra: "filtro" }, []], "um filtro digitado (o só com espaço não conta): '1 filtro' (número e palavra separados: em campo estreito sai só o número), sem cadeado");
+  eq([um.filtrosAlterados, um.travas], [1, []], "um filtro digitado (o só com espaço não conta): balão 1, sem cadeado");
   eq(um.titulo, "RCA\nFiltros: RCA 197, 198", "o title lista os filtros com o valor");
 
   const doisTravado = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: "197", ga: "12" } }, { ...acessos, filtrosTravados: { ga: "12" } });
-  eq(doisTravado.filtros, { numero: 2, palavra: "filtros" }, "o travado conta como filtro: '2 filtros'");
+  eq(doisTravado.filtrosAlterados, 1, "o travado não é alteração (é o padrão, e o cadeado o mostra): balão 1, do digitado");
   eq(doisTravado.travas, [motivoDaTrava("ga", "12")], "o cadeado leva a razão da trava");
   eq(doisTravado.semFornecedor, false, "trava comum: o cadeado na cor de aviso");
   eq(doisTravado.titulo, "RCA\nFiltros: GA 12 (travado) · RCA 197", "no title, o travado marcado, na ordem do catálogo");
 
   const semForn = resumoDoAgrupamento(dims, { ...r01, filtros: {} }, { ...acessos, filtrosTravados: { fornecedor: "" } });
-  eq([semForn.filtros, semForn.semFornecedor], [{ numero: 1, palavra: "filtro" }, true], "fornecedor travado e vazio: o cadeado na cor negativa");
+  eq([semForn.filtrosAlterados, semForn.semFornecedor], [0, true], "fornecedor travado e vazio: sem balão, o cadeado na cor negativa");
+  const doisDigitados = resumoDoAgrupamento(dims, { ...r01, agrupamentos: [], filtros: { rca: "197", icms: "12,5", cliente: "" } }, semTrava);
+  eq(doisDigitados.filtrosAlterados, 2, "dois filtros digitados, mesmo sem dimensão marcada (o filtro vale desmarcado): balão 2");
   ok(/nenhum fornecedor/i.test(semForn.travas[0] ?? ""), "… com a razão de não haver fornecedor liberado");
   eq(semForn.titulo, "RCA\nFiltros: Fornecedor: nenhum liberado (travado)", "no title, sem valor a mostrar");
+}
+
+// ── 20c: a lixeira só se habilita com algo fora do padrão ─────────────────────────────────
+// Pedido do Gabriel (22/12/2026): "habilite somente quando tiver algum filtro fora do default, se
+// a pessoa não tiver marcado nada deixe desabilitado". Compara o significado, como o selo das
+// opções: o que apura igual ao padrão não habilita.
+{
+  const padrao = { ...r01, filiais: [], inicio: null, fim: null, agrupamentos: [], fornecedorExclusivo: false,
+    situacaoVenda: [], tiposCliente: [], tiposVenda: [1, 3, 5, 6, 8], filtros: { ga: "12" } };
+  eq(foraDoPadrao(padrao, padrao), false, "o padrão: lixeira desabilitada");
+  eq(foraDoPadrao({ ...padrao, filtros: { ga: "12", rca: "  " } }, padrao), false, "filtro só com espaço não é filtro");
+  eq(foraDoPadrao({ ...padrao, tiposCliente: ["J", "F"], tiposVenda: [8, 6, 5, 3, 1] }, padrao), false,
+    "todos os tipos de cliente = nenhum; tipos de venda em outra ordem: o mesmo pedido");
+  eq(foraDoPadrao({ ...padrao, inicio: "", fim: "" }, padrao), false, "data apagada = sem data");
+  const mudancas = {
+    filial: { filiais: ["7"] },
+    "data inicial": { inicio: "2026-11-01" },
+    "data final": { fim: "2026-11-30" },
+    "tipo de análise": { tipoAnalise: "venda" },
+    dimensão: { agrupamentos: ["rca"] },
+    exclusivo: { fornecedorExclusivo: true },
+    "filtro digitado": { filtros: { ga: "12", rca: "197" } },
+    "situação da venda": { situacaoVenda: ["faturado"] },
+    "cliente especial": { clienteEspecial: "sim" },
+    FCont: { fCont: true },
+    "deduzir devolução": { deduzirDevolucao: !padrao.deduzirDevolucao },
+    CKT: { ckt: true },
+    "tipo de cliente": { tiposCliente: ["F"] },
+    "tipos de venda": { tiposVenda: [1, 3] },
+    "colunas no gráfico": { limiteGrafico: 25 },
+  };
+  for (const [oque, mudanca] of Object.entries(mudancas)) {
+    eq(foraDoPadrao({ ...padrao, ...mudanca }, padrao), true, `${oque} fora do padrão: lixeira habilitada`);
+  }
 }
 
 // ── 20c: a lista da lupa dentro do modal ─────────────────────────────────────────────────

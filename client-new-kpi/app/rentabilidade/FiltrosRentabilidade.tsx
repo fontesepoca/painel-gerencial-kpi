@@ -2,12 +2,13 @@
 
 import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { opcoesAlteradas, reconciliarTravas, resumoDoAgrupamento, rotuloDoTipo } from "@/lib/rentabilidade/painel";
+import { foraDoPadrao, opcoesAlteradas, reconciliarTravas, resumoDoAgrupamento, rotuloDoTipo } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
 import { MODOS_DE_PERIODO, atalhosDaRentabilidade } from "@/lib/rentabilidade/periodo";
 import { ModalAgruparEFiltrar, ModalOpcoes } from "@/app/rentabilidade/ModaisDeFiltros";
 import { BotaoApurar } from "@/components/ui/BotaoApurar";
 import { CAMPO, CAMPO_DATA, Campo, ROTULO } from "@/components/ui/CampoDoFiltro";
+import { ContagemDeAlteracoes } from "@/components/ui/ContagemDeAlteracoes";
 import { AtalhosDePeriodo, MenuDePeriodo } from "@/components/ui/MenusDoPeriodo";
 import { SeletorDeFiliais } from "@/components/ui/SeletorDeFiliais";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade } from "@/types/rentabilidade";
@@ -18,7 +19,10 @@ import type { ApuracaoRentabilidade, OpcoesRentabilidade } from "@/types/rentabi
  * cima, o seletor de filiais, o Período com o botão de modo e o relógio, o Apurar —, numa linha
  * só a partir de 1360px (ver `.grade-rentabilidade` no `globals.css`).
  *
- *   FILIAL · PERÍODO · AGRUPAR E FILTRAR · OPÇÕES · [▶ Apurar] [lixeira]
+ *   FILIAL · PERÍODO · AGRUPAR E FILTRAR (2) · OPÇÕES (1) · [lixeira] [▶ Apurar]
+ *
+ * Os números em balão azul são o do menu Exibição da DRE (`ContagemDeAlteracoes`): quantos
+ * filtros e quantas opções saíram do padrão sem estarem à vista no campo.
  *
  * O que não cabe numa linha — as 37 dimensões com os filtros, as opções da 9815 — mora em dois
  * MODAIS, abertos pelos campos "Agrupar e filtrar" e "Opções", que mostram o resumo do que está
@@ -49,7 +53,10 @@ export function FiltrosRentabilidade({
   /** O `id` do texto à vista com o motivo, quando a página o mostra. */
   idMotivo: string | undefined;
   onApurar: () => void;
-  /** A lixeira: volta tudo ao padrão do `/opcoes`, sem pedir confirmação (decisão do controlador). */
+  /**
+   * A lixeira: volta tudo ao padrão do `/opcoes`, sem pedir confirmação (decisão do controlador).
+   * Só se habilita com algo fora do padrão (`foraDoPadrao`).
+   */
   onLimpar: () => void;
   /** A página devolve o foco ao Apurar quando a apuração termina com o foco perdido. */
   refApurar: React.RefObject<HTMLButtonElement | null>;
@@ -79,8 +86,12 @@ export function FiltrosRentabilidade({
   };
 
   const agrupamento = resumoDoAgrupamento(opcoes.dimensoes, pedido, opcoes.acessos);
-  const alteradas = opcoesAlteradas(pedido, pedidoPadrao(opcoes));
-  const textoAlteradas = `${alteradas} ${alteradas === 1 ? "alterada" : "alteradas"}`;
+  const padrao = pedidoPadrao(opcoes);
+  const alteradas = opcoesAlteradas(pedido, padrao);
+  const textoAlteradas = `${alteradas} ${alteradas === 1 ? "opção alterada" : "opções alteradas"}`;
+  // A lixeira só limpa o que há para limpar (pedido do Gabriel, 22/12/2026), e nunca no meio de
+  // uma apuração: o pedido em andamento é o da tela.
+  const limpavel = !apurando && foraDoPadrao(pedido, padrao);
   const tituloAgrupar = [agrupamento.titulo, ...agrupamento.travas.map((t) => `Travado: ${t}`)].join("\n");
 
   return (
@@ -115,14 +126,13 @@ export function FiltrosRentabilidade({
             <span className={cn("min-w-0 flex-1 truncate", agrupamento.vazio && "text-[var(--text-muted)]")}>
               {agrupamento.texto}
             </span>
-            {/* Quantos filtros, esmaecido. Em campo estreito sai só o número (`.por-extenso` no
-                globals.css); a lista inteira fica no `title`. */}
-            {agrupamento.filtros !== null && (
-              <span className="shrink-0 rounded-full bg-[var(--surface-3)] px-1.5 text-[length:var(--fs-apoio)] whitespace-nowrap text-[var(--text-muted)]">
-                {agrupamento.filtros.numero}
-                <span className="por-extenso"> {agrupamento.filtros.palavra}</span>
-              </span>
-            )}
+            {/* Quantos filtros a pessoa digitou: só se veem abrindo o modal (a lista vai no
+                `title`). Os travados não contam — o cadeado ao lado os mostra. */}
+            <ContagemDeAlteracoes
+              numero={agrupamento.filtrosAlterados}
+              singular="filtro alterado"
+              plural="filtros alterados"
+            />
             {/* O cadeado: um filtro é fixado pelos acessos. As razões vão no `title` e, por
                 extenso, dentro do modal; o fornecedor sem liberação, que impede apurar, em
                 vermelho. */}
@@ -150,24 +160,44 @@ export function FiltrosRentabilidade({
             className={cn(CAMPO, "flex items-center gap-2 text-left")}
           >
             <span className="min-w-0 flex-1 truncate">{rotuloDoTipo(pedido.tipoAnalise)}</span>
-            {/* O selo: opção do modal fora do padrão muda os números sem nada à vista dizer por
-                quê. Ele diz, com o modal fechado. Em campo estreito vira só o número
-                (`.por-extenso` no globals.css); a frase inteira continua no `title`. */}
-            {alteradas > 0 && (
-              <span className="shrink-0 rounded-full bg-[var(--warning-glow)] px-1.5 text-[length:var(--fs-apoio)] font-semibold whitespace-nowrap text-[var(--warning)]">
-                {alteradas}
-                <span className="por-extenso"> {alteradas === 1 ? "alterada" : "alteradas"}</span>
-              </span>
-            )}
+            {/* Opção do modal fora do padrão muda os números sem nada à vista dizer por quê; o
+                balão diz, com o modal fechado. A frase inteira vai no `title`. */}
+            <ContagemDeAlteracoes numero={alteradas} singular="opção alterada" plural="opções alteradas" />
             <IconeAjustes />
           </button>
         </Campo>
 
         <Campo>
-          {/* O Apurar ocupa a altura da célula, como na DRE (o `h-full` dele). Em duas colunas a
-              célula fica sozinha na última fileira e não tem de onde herdar altura: o mínimo
-              é o de um controle. */}
+          {/* A lixeira à esquerda do Apurar (pedido do Gabriel, 22/12/2026). O Apurar ocupa a
+              altura da célula, como na DRE (o `h-full` dele). Em duas colunas a célula fica
+              sozinha na última fileira e não tem de onde herdar altura: o mínimo é o de um
+              controle. */}
           <div className="flex min-h-[var(--altura-controle)] flex-1 gap-2">
+            {/* `aria-disabled`, e não `disabled`: depois do clique ela se desabilita (tudo voltou
+                ao padrão), e um botão `disabled` jogaria o foco para o `<body>`. Assim o foco
+                fica onde estava, e o `title` diz por que ela está apagada. */}
+            <button
+              type="button"
+              onClick={limpavel ? onLimpar : undefined}
+              aria-disabled={!limpavel}
+              aria-label="Limpar filtros"
+              title={
+                limpavel
+                  ? "Limpar filtros (volta ao padrão)"
+                  : apurando
+                    ? "Limpar filtros: espere a apuração terminar"
+                    : "Limpar filtros: tudo já está no padrão"
+              }
+              className={cn(
+                "grid h-full w-[var(--altura-controle)] shrink-0 place-items-center rounded-[var(--radius-md)]",
+                "border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-[var(--dur-fast)]",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+                "text-[var(--text-secondary)]",
+                limpavel ? "cursor-pointer hover:text-[var(--negative)]" : "cursor-not-allowed opacity-50",
+              )}
+            >
+              <IconeLixeira />
+            </button>
             <BotaoApurar
               ref={refApurar}
               motivo={motivo}
@@ -175,21 +205,6 @@ export function FiltrosRentabilidade({
               onApurar={onApurar}
               descritoPor={idMotivo}
             />
-            <button
-              type="button"
-              onClick={onLimpar}
-              disabled={apurando}
-              aria-label="Limpar filtros"
-              title="Limpar filtros (volta ao padrão)"
-              className={cn(
-                "grid h-full w-[var(--altura-controle)] shrink-0 place-items-center rounded-[var(--radius-md)]",
-                "border border-[var(--border-strong)] bg-[var(--surface-2)] transition-colors duration-[var(--dur-fast)]",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                "text-[var(--text-secondary)] enabled:hover:text-[var(--negative)] disabled:cursor-not-allowed disabled:opacity-50",
-              )}
-            >
-              <IconeLixeira />
-            </button>
           </div>
         </Campo>
       </section>
