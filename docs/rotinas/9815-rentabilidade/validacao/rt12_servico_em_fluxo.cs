@@ -254,6 +254,13 @@ Console.WriteLine("G — sem o acesso 15 o resultado não leva custo (Foco da re
     }
     using (var leitor = tabela.CreateDataReader())
     {
+        Exception? naoOracle = null;
+        try { RentabilidadeRepository.ArredondarNumeroLongo(leitor); }
+        catch (Exception e) { naoOracle = e; }
+        Afirmar(naoOracle is InvalidOperationException, "ArredondarNumeroLongo lança com leitor que não é do ODP.NET (não falha em silêncio)", naoOracle?.Message ?? "não lançou");
+    }
+    using (var leitor = tabela.CreateDataReader())
+    {
         Exception? faltou = null;
         try { await RentabilidadeRepository.LerLinhasAsync(leitor, [.. pedidas, CatalogoDeColunas.Metricas.Single(c => c.Chave == "QDE")], CancellationToken.None); }
         catch (Exception e) { faltou = e; }

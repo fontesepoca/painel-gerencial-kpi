@@ -80,8 +80,9 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     public async Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken cancellationToken)
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-        using var leitor = await ((DbConnection)conexao).ExecuteReaderAsync(new CommandDefinition(
-            sql, commandTimeout: FolegoDaApuracao, cancellationToken: cancellationToken));
+        using var comando = CriarComandoDaApuracao(conexao, sql);
+        using var cancelamento = cancellationToken.Register(comando.Cancel);
+        using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
         ArredondarNumeroLongo(leitor);
         // A 9815 (UBase.pas:15284-15297) usa a primeira linha; sem linha, "0" — que o serviço decide, pelo null.
         if (!await leitor.ReadAsync(cancellationToken) || await leitor.IsDBNullAsync(0, cancellationToken)) return null;
@@ -94,10 +95,24 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
         // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
-        using var leitor = await ((DbConnection)conexao).ExecuteReaderAsync(new CommandDefinition(
-            sql, commandTimeout: FolegoDaApuracao, cancellationToken: cancellationToken));
+        using var comando = CriarComandoDaApuracao(conexao, sql);
+        using var cancelamento = cancellationToken.Register(comando.Cancel);
+        using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
         ArredondarNumeroLongo(leitor);
         return await LerLinhasAsync(leitor, colunas, cancellationToken);
+    }
+
+    /// <summary>
+    /// Comando do próprio ODP.NET, e não o <c>ExecuteReaderAsync</c> do Dapper: o do Dapper devolve um <c>DbWrappedReader</c>, que
+    /// esconde o <see cref="OracleDataReader"/> — e é nele que <c>SuppressGetDecimalInvalidCastException</c> se liga.
+    /// </summary>
+    private static DbCommand CriarComandoDaApuracao(IDbConnection conexao, string sql)
+    {
+        var comando = ((DbConnection)conexao).CreateCommand();
+        comando.CommandText = sql;
+        comando.CommandTimeout = FolegoDaApuracao;
+        if (comando is OracleCommand oracle) oracle.BindByName = false;
+        return comando;
     }
 
     public async Task<IReadOnlyList<ItemDeBusca>> BuscarAsync(
@@ -193,9 +208,16 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     /// médio é uma divisão — passam disso, e o ODP.NET lançaria <see cref="InvalidCastException"/> ao ler a linha. Com esta marca, ligada no
     /// leitor (na conexão aberta o ODP.NET lança ORA-50090), ele arredonda para o que cabe no <see cref="decimal"/>: a 28ª casa não aparece em tela nenhuma, e o Delphi lia o mesmo
     /// valor como <c>Double</c>, com 15 dígitos.
+    ///
+    /// <para>Lança se o leitor não é um <see cref="OracleDataReader"/> (por exemplo, o <c>DbWrappedReader</c> do Dapper): falhar em
+    /// silêncio deixava o estouro voltar só em produção. Pública e estática para o teste provar o lançamento sem banco.</para>
     /// </summary>
-    private static void ArredondarNumeroLongo(DbDataReader leitor)
+    public static void ArredondarNumeroLongo(DbDataReader leitor)
     {
-        if (leitor is OracleDataReader oracle) oracle.SuppressGetDecimalInvalidCastException = true;
+        if (leitor is not OracleDataReader oracle)
+            throw new InvalidOperationException(
+                $"A apuração precisa do leitor do ODP.NET para arredondar o NUMBER longo, e recebeu {leitor.GetType().Name}. " +
+                "Não leia a apuração pelo ExecuteReaderAsync do Dapper: ele envolve o leitor.");
+        oracle.SuppressGetDecimalInvalidCastException = true;
     }
 }
