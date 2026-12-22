@@ -3,18 +3,32 @@
 -- Molde: dc45_tempo_de_cada_bloco.sql, da DRE. Decide, com números, quais das tarefas 16
 -- (%Desp em paralelo, hint PARALLEL) e 17 (consulta enxuta) valem o esforço.
 --
+-- QUANTO CUSTA (estimativa da revisão, NÃO medida)
+--   R01: cerca de 4 min por passada. R58: cerca de 15 a 25 min por passada. As duas passadas
+--   dos dois somam cerca de 40 a 60 min, menos com o cache quente.
+--   Isto roda em PRODUÇÃO: rode FORA DO HORÁRIO DE PICO. O 6 ocupa processos paralelos do banco.
+--   O R58 não imprime NADA até o bloco dele terminar. NÃO CANCELE o bloco do R58 antes de ele
+--   imprimir: a saída se perde.
+--
 -- COMO RODAR
---   Com o MESMO usuário que a API usa (EPCTI), em SQL*Plus, SQLcl ou SQL Developer, o
---   arquivo INTEIRO como script (F5 no SQL Developer), não comando a comando. As duas linhas
---   SET abaixo ligam a saída do servidor; se a sua ferramenta não mostrar DBMS_OUTPUT, avise
---   que isto volta como SELECT.
+--   Com o MESMO usuário que a API usa (EPCTI), em SQL*Plus, SQLcl ou SQL Developer, como
+--   script (F5 no SQL Developer), não comando a comando. As duas linhas SET abaixo ligam a
+--   saída do servidor; se a sua ferramenta não mostrar DBMS_OUTPUT, avise que isto volta como
+--   SELECT.
 --
---   Rode DUAS VEZES, uma logo depois da outra, com o arquivo inteiro. A segunda passada mostra
---   o que o cache não resolve, e é ela que vale para a decisão: dentro de uma passada, quem
---   roda depois do 2 (2c e 5) já encontra os blocos das tabelas em memória.
+--   RODE O R01 PRIMEIRO; O R58 PODE FICAR PARA DEPOIS. Cada cenário é um bloco PL/SQL
+--   independente (do DECLARE até a barra /), com o seu próprio medir, e roda sozinho: basta
+--   levar junto as duas linhas SET. No SQL Developer, selecione as linhas SET e o bloco e
+--   tecle F5; no SQL*Plus, cole as linhas SET e o bloco, ou salve-os num arquivo à parte.
+--   Rodando o arquivo inteiro, o R01 vem primeiro e imprime antes de o R58 começar.
 --
---   São dois blocos (R01 e R58), e cada um só imprime quando termina. O R58 é demorado: na
---   9815, só a consulta principal dele levou 307,6 s, e aqui o faturamento roda várias vezes.
+--   Rode cada cenário DUAS VEZES, uma logo depois da outra. A segunda passada mostra o que o
+--   cache não resolve, e é ela que vale para a decisão: dentro de uma passada, quem roda
+--   depois do 2 (2c e 5) já encontra os blocos das tabelas em memória.
+--
+--   GUARDE A SAÍDA EM ARQUIVO, para ela vir inteira: antes de cada passada, SPOOL <arquivo>
+--   (por exemplo, SPOOL rt15_r01_passada1.txt) e, depois que o bloco terminar, SPOOL OFF. Use
+--   um nome por passada, para a segunda não sobrescrever a primeira.
 --
 -- O QUE DEVOLVER
 --   As DUAS saídas, inteiras, com linhas= e soma=, inclusive se alguma linha trouxer ERRO.
@@ -31,6 +45,10 @@
 --   6   o 2 com /*+ PARALLEL(4) */
 --
 -- COMO LER
+--   PARALELO: o ganho do 6 se mede contra o 2. Na 2ª passada, o 6 pode ler do disco, sem o
+--   cache, o que tende a desfavorecê-lo.
+--   ENXUTA: o ganho do 5 se mede contra o 2c, NÃO contra o 2. O 2 é obrigado a fazer todas as
+--   junções e pode estar mais lento que a consulta real.
 --   linhas= e soma= de 6 têm de ser iguais aos de 2.
 --   linhas= e soma= de 5 têm de ser iguais aos de 2c. Se não forem, alguma junção podada muda o
 --   resultado (chave não única), e o ganho do 5 não vale.
