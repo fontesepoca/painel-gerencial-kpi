@@ -689,7 +689,7 @@ pré-compra:
 3. **"Ver carrinho"** no cabeçalho do resultado, com `N itens · Total a pagar: R$`: o total **com
    impostos** (bruto + ST + IPI; Gabriel, 03/12/2026: "a ideia central é ver o total do pedido a pagar
    com impostos" — antes era só Σ qtd. negociada × custo). O mesmo total no topo da tela do carrinho
-   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral na metade direita** da tela (04/12/2026; antes, tela cheia), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
+   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral à direita**, com metade da tela ou o que a tabela dos itens precisa, o que for maior (04/12/2026; a largura mínima, `--largura-carrinho`, desde 22/12/2026), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
    (fornecedor + filial + região + cenário), com a **filial no selo amarelo** (o mesmo do quadro),
    representante, prazo, frete/entrega e validade (padrão: hoje até o fim do mês), e os itens.
    **Abaixo dos itens, a discriminação do total a pagar** (Gabriel, 03/12/2026): total bruto + ST +
@@ -958,6 +958,21 @@ Pedido do Gabriel: mostrar, ao lado dos totais do carrinho, o total em % do impo
   As colunas alinham por `grid-cols-subgrid`.
 - A conta é `percentualDe` em `lib/carrinho.ts`. Base zero ou negativa não mostra %. A tela exibe
   uma casa ("7,5%"). Teste: 5 conferências novas no `sp38` (25 no total).
+
+### O ST de cada item no carrinho (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-st-por-item-design.md). Na tabela de itens de cada termo, depois do
+"Total bruto", duas colunas:
+
+- **ST entrada (no custo):** qtd. negociada × `vlStEntrada`. Já está dentro do total bruto.
+- **ST saída (+):** qtd. negociada × `vlSt`. Soma no total a pagar.
+
+Embaixo do R$, o % sobre o total bruto **do item**, com as casas do resumo (duas no de entrada, uma no de saída). A
+conta é `stDoItem` em `lib/carrinho.ts`; a linha Total usa os mesmos números do resumo. A bonificada não entra. Sem
+ST, "—"; item de antes de 10/12/2026 não guardou o de entrada e mostra "—" com uma dica.
+
+Para caber sem rolagem lateral, o painel tem largura mínima de 70rem (80rem na leitura ampliada). Na grade, nada mudou:
+o Gabriel pediu só o carrinho por enquanto. Teste: `sp95_st_por_item.mjs`.
 
 ### Verba maior que o custo, com aviso (04/12/2026)
 
@@ -1518,6 +1533,21 @@ imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm d
 `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
 e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
 `DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+
+## Voltar das telas de impressão (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-voltar-da-impressao-design.md). O termo, o pré-pedido e a tabela
+gabarito abrem numa aba nova. As três têm a mesma barra (`BarraDaImpressao.tsx`), com um "Voltar" à esquerda:
+
+- **O clique fecha a aba**, e o navegador mostra a de origem como ela estava: consulta, filtros e carrinho aberto.
+- **Antes, a tela pergunta** se o simulador ou a lista de pré-pedidos está aberto em outra aba (`lib/abaDeOrigem.ts`, um
+  `BroadcastChannel`). Sem resposta, ou se o navegador não deixar fechar, a própria aba vai para a tela de origem.
+  Senão, quem já tivesse fechado a simulação fecharia o navegador ao voltar.
+- **Cada aba tem o seu título** ("Pré-pedido 44264"), que também é o nome sugerido do PDF. Ele é reaplicado, porque o
+  Next escreve o dele depois.
+
+Tela de impressão nova: usar a `BarraDaImpressao`. Tela nova que abra uma impressão: responder com
+`useEffect(responderOutrasAbas, [])`. Teste: `sp96_voltar_da_impressao.mjs`.
 
 ## Trava na redução da margem (22/12/2026)
 

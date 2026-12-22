@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
@@ -16,6 +16,7 @@ import { useItensDoPrePedido } from "@/hooks/useItensDoPrePedido";
 import { usePrePedido } from "@/hooks/usePrePedido";
 import { usePrePedidos } from "@/hooks/usePrePedidos";
 import { useSessao } from "@/hooks/useSessao";
+import { responderOutrasAbas } from "@/lib/abaDeOrigem";
 import { cn } from "@/lib/cn";
 import {
   avisoDeCancelado,
@@ -62,6 +63,8 @@ function PrePedidos() {
   const filtros = filtrosDaUrl(new URLSearchParams(params.toString()), hoje);
 
   const { data: usuario } = useSessao();
+  // A folha do pré-pedido pergunta se esta tela ainda está aberta antes de o "Voltar" dela fechar a aba.
+  useEffect(responderOutrasAbas, []);
   const baseId = usuario?.base.id ?? null;
 
   const lista = usePrePedidos(baseId, filtros);

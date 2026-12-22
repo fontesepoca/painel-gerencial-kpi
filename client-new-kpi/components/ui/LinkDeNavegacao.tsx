@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEventHandler, ReactNode } from "react";
 
 /**
  * O caminho entre duas telas de uma rotina, no cartão dos filtros: o simulador e a lista de pré-pedidos.
@@ -14,11 +14,14 @@ export function LinkDeNavegacao({
   href,
   sentido,
   emDuasLinhas = false,
+  onClick,
   children,
 }: {
   href: string;
   sentido: "voltar" | "ir";
   emDuasLinhas?: boolean;
+  /** Para quem precisa fazer algo antes de ir (o Voltar das telas de impressão fecha a aba). */
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
   children: ReactNode;
 }) {
   const seta = (
@@ -38,6 +41,7 @@ export function LinkDeNavegacao({
   return (
     <Link
       href={href}
+      onClick={onClick}
       className={
         "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-md)] border border-[var(--primary)] bg-[var(--primary-dim)] font-semibold text-[var(--primary)] transition-colors duration-[var(--dur-fast)] hover:bg-[var(--primary)] hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-ring)] motion-reduce:transition-none " +
         (emDuasLinhas

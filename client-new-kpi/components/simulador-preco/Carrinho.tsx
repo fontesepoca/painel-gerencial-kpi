@@ -13,6 +13,7 @@ import {
   removerItem,
   removerTermo,
   resumoDoCarrinho,
+  stDoItem,
   totaisDoTermo,
   totalBrutoDoItem,
   type Carrinho as DadosDoCarrinho,
@@ -54,7 +55,7 @@ const BOTAO_ESVAZIAR = cn(
 );
 const TH = "px-2 py-1.5 text-center font-medium text-[var(--text-secondary)]";
 const TD = "px-2 py-1.5";
-const TD_NUM = cn(TD, "tabular text-right");
+const TD_NUM = cn(TD, "tabular whitespace-nowrap text-right");
 
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 const reais = (v: number) => `R$ ${formatarValor(v)}`;
@@ -133,8 +134,8 @@ export function Carrinho({
         aria-modal="true"
         aria-labelledby="titulo-carrinho"
         data-carrinho
-        // `@container`: o painel tem metade da tela, então as colunas de dentro olham a largura DELE.
-        className="carrinho-lateral @container relative flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--shadow-modal)] md:w-1/2"
+        // `@container`: o painel não tem a largura da tela, então as colunas de dentro olham a largura DELE.
+        className="carrinho-lateral @container relative flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-primary)] max-w-full shadow-[var(--shadow-modal)] md:w-[max(50%,var(--largura-carrinho))]"
       >
         {/* O PAINEL EM TRÊS FAIXAS (Gabriel, 04/12/2026), o desenho de carrinho lateral de loja: o
             cabeçalho e o rodapé ficam presos, e só a lista de termos rola entre eles.
@@ -452,6 +453,15 @@ function BlocoDoTermo({
               <th className={TH}>Verba</th>
               <th className={TH}>Base</th>
               <th className={TH}>Total bruto</th>
+              {/* O ST de cada item (Gabriel, 22/12/2026): o de entrada já está no custo, o de saída soma. */}
+              <th className={cn(TH, "whitespace-nowrap")} title="ST de entrada do item: qtd. × ST por unidade. Já está dentro do custo. O % é sobre o total bruto do item.">
+                ST entrada
+                <span className="block text-[length:var(--fs-apoio)] font-normal text-[var(--text-muted)]">(no custo)</span>
+              </th>
+              <th className={cn(TH, "whitespace-nowrap")} title="ST de saída do item: qtd. × ST por unidade. Soma no total a pagar. O % é sobre o total bruto do item.">
+                ST saída
+                <span className="block text-[length:var(--fs-apoio)] font-normal text-[var(--text-muted)]">(+)</span>
+              </th>
               <th className={TH}>
                 <span className="sr-only">Remover</span>
               </th>
@@ -471,6 +481,8 @@ function BlocoDoTermo({
               <td className={TD_NUM}>{QTD.format(totais.qtdBonificada)}</td>
               <td className={TD} colSpan={3} />
               <td className={TD_NUM}>{reais(totais.totalBruto)}</td>
+              <td className={TD_NUM}>{reais(totais.totalStEntrada)}</td>
+              <td className={TD_NUM}>{reais(totais.totalSt)}</td>
               <td className={TD} />
             </tr>
           </tfoot>
@@ -610,7 +622,28 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
   );
 }
 
+/**
+ * O ST de um item (spec 2026-12-22-simulador-st-por-item): o R$ e, embaixo, o % sobre o total bruto do item, com as
+ * casas do resumo. Sem ST, só o traço.
+ */
+function CelulaDoSt({ valor, base, casas, dica }: { valor: number | null; base: number; casas: 1 | 2; dica?: string }) {
+  return (
+    <td className={TD_NUM} title={dica}>
+      {valor === null || valor === 0 ? (
+        "—"
+      ) : (
+        <>
+          {reais(valor)}
+          <span className="block text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">{pct(valor, base, casas)}</span>
+        </>
+      )}
+    </td>
+  );
+}
+
 function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: () => void }) {
+  const bruto = totalBrutoDoItem(i);
+  const st = stDoItem(i);
   const verba =
     i.verbaPct > 0 ? `${QTD.format(i.verbaPct)}%` : i.verbaFixa > 0 ? `R$ ${formatarValor4(i.verbaFixa)}/un` : "—";
   return (
@@ -634,7 +667,14 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
       <td className={TD_NUM}>{formatarValor4(i.custoCompra)}</td>
       <td className={TD_NUM}>{verba}</td>
       <td className={cn(TD, "text-center")}>{i.verbaPct > 0 ? (i.baseVerba ?? "—") : "—"}</td>
-      <td className={TD_NUM}>{reais(totalBrutoDoItem(i))}</td>
+      <td className={TD_NUM}>{reais(bruto)}</td>
+      <CelulaDoSt
+        valor={st.entrada}
+        base={bruto}
+        casas={2}
+        dica={st.entrada === null ? "Entrou no carrinho antes desta conta. Adicione de novo pela grade para ver." : undefined}
+      />
+      <CelulaDoSt valor={st.saida} base={bruto} casas={1} />
       <td className={cn(TD, "text-center")}>
         <button
           type="button"

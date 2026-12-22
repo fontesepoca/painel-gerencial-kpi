@@ -167,7 +167,8 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
   const { CORES_DO_GABARITO: cores } = await import("@/lib/gabaritoDoRelatorio");
   ok(impressa !== "", "a página de impressão existe em /simulador-preco/gabarito");
   ok(/export default function/.test(impressa), "a página exporta o componente padrão");
-  ok(impressa.includes("<ControlesDeExibicao"), "a página de impressão leva os ControlesDeExibicao");
+  ok(impressa.includes("<BarraDaImpressao") && ler("client-new-kpi/components/simulador-preco/BarraDaImpressao.tsx").includes("<ControlesDeExibicao"),
+    "a página de impressão leva os ControlesDeExibicao, pela barra comum");
   ok(/size: 210mm 297mm/.test(impressa), "A4 em pé, em milímetros (o @page da página)");
   ok(/window\.print\(\)/.test(impressa), "a caixa de impressão abre (e o botão imprime de novo)");
   for (const nome of ["CAMPOS_DO_GABARITO", "CONTAS_DO_GABARITO", "CORES_DO_GABARITO", "ABAS_DO_GABARITO"])

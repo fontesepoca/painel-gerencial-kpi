@@ -19,6 +19,7 @@ import { useCarrinho } from "@/hooks/useCarrinho";
 import { useAlteracaoDoPrePedido } from "@/hooks/useAlteracaoDoPrePedido";
 import { FaixaDaAlteracao, FaixaSemAlteracao } from "@/components/simulador-preco/FaixaDaAlteracao";
 import { QuadroSairDaAlteracao } from "@/components/simulador-preco/QuadroSairDaAlteracao";
+import { responderOutrasAbas } from "@/lib/abaDeOrigem";
 import { linkDaLista, mensagemDaAlteracao } from "@/lib/prePedido";
 import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
@@ -234,6 +235,8 @@ function Simulador() {
   const [parametrosAbertos, setParametrosAbertos] = useState(false);
 
   const { data: usuario } = useSessao();
+  // As telas de impressão perguntam se esta ainda está aberta antes de o "Voltar" delas fechar a aba.
+  useEffect(responderOutrasAbas, []);
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
   const filiais = useFiliaisDoSimulador();
 

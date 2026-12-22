@@ -421,6 +421,21 @@ export function totalBrutoDoItem(i: Pick<ItemDoCarrinho, "qtdComprada" | "custoC
   return paraNumero(multiplicar(de(n0(i.qtdComprada)), de(n0(i.custoCompra))));
 }
 
+/**
+ * O ST de UM item, em R$ (qtd. comprada × ST por unidade), em decimal exato: as mesmas contas de
+ * {@link totaisDoTermo}, item por item (spec 2026-12-22-simulador-st-por-item). O de ENTRADA já está no custo;
+ * o de SAÍDA soma no total a pagar. Entrada nula = o item entrou antes de 10/12/2026 e não guardou o ST.
+ */
+export function stDoItem(
+  i: Pick<ItemDoCarrinho, "qtdComprada" | "vlSt" | "vlStEntrada">,
+): { entrada: number | null; saida: number } {
+  const qtd = de(n0(i.qtdComprada));
+  return {
+    entrada: i.vlStEntrada === undefined ? null : paraNumero(multiplicar(qtd, de(n0(i.vlStEntrada)))),
+    saida: paraNumero(multiplicar(qtd, de(n0(i.vlSt)))),
+  };
+}
+
 /** A cláusula 5 do termo, em decimal exato. Arredondar só na exibição. */
 export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
   let comprada = ZERO;

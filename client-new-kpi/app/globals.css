@@ -99,6 +99,9 @@
   --fs-base: 0.875rem; /* 14px — tabela e campos de formulário */
   --fs-titulo: 1.5rem; /* 24px — título da página */
   --altura-controle: 2.5rem;
+  /* O carrinho lateral: metade da tela, mas nunca menos que isto, para a tabela dos itens caber sem rolagem
+     (22/12/2026, com as duas colunas do ST). Numa tela menor, ocupa a tela. */
+  --largura-carrinho: 70rem;
   /* Respiro das celulas da tabela. Comprimido de proposito: altura e o recurso
      escasso aqui, e cada 4px a menos por linha devolve uma linha inteira a cada
      doze na tela. O limite de baixo e o alvo de toque, nao a estetica. */
@@ -236,6 +239,7 @@ html[data-leitura="ampliada"] {
   --fs-base: 1.125rem; /* 18px */
   --fs-titulo: 1.875rem; /* 30px */
   --altura-controle: 3rem;
+  --largura-carrinho: 80rem;
   /* O ampliado segue com mais respiro que o padrao, so que menos generoso: o
      dobro em vez do triplo. Quem liga o ampliado quer ler numero grande, nao
      ver metade das linhas. */

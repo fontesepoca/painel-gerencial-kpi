@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
+import { BarraDaImpressao } from "@/components/simulador-preco/BarraDaImpressao";
 import { FolhaDoPrePedido } from "@/components/simulador-preco/FolhaDoPrePedido";
 import { useImpressaoDoPrePedido } from "@/hooks/useImpressaoDoPrePedido";
 import { useSessao } from "@/hooks/useSessao";
@@ -69,23 +69,13 @@ function ImpressaoDoPrePedido() {
   return (
     <div className="pagina-folha-pp min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <style>{pagina}</style>
-      <div className="nao-imprime sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-        <h1 className="font-semibold">Imprimir pré-pedido</h1>
-        <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]" aria-live="polite">
-          {aviso}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          <ControlesDeExibicao />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            disabled={!consulta.isSuccess}
-            className="inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Imprimir / salvar PDF
-          </button>
-        </div>
-      </div>
+      <BarraDaImpressao
+        titulo="Imprimir pré-pedido"
+        tituloDaAba={numero === null ? "Pré-pedido" : `Pré-pedido ${numero}`}
+        voltar={{ rotulo: "Voltar aos pré-pedidos", href: "/simulador-preco/pre-pedidos" }}
+        podeImprimir={consulta.isSuccess}
+        aviso={aviso}
+      />
 
       {consulta.data && (
         <div className="folha-pp-area">
