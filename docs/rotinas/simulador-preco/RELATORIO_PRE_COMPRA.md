@@ -11,7 +11,7 @@ os **números da linha 1**, os **rótulos da linha 2** e os **números da linha 
 coluna logo acima do número. O TOTAL vem sem rótulos, logo abaixo da última filial. Os números saem
 em 8pt.
 
-**Quantos produtos por folha.** Medido em 21/12/2026: um produto leva 16mm mais 12,1mm por filial, e a
+**Quantos produtos por folha.** Medido em 21/12/2026: um produto leva 21mm mais 12,1mm por filial, e a
 folha tem 180mm para os produtos. Quando o próximo produto quase cabe, a folha leva um **aperto**: a
 entrelinha encolhe de 1,15 até 1,0, de 5 em 5%, só o necessário para ele entrar (Gabriel, 21/12/2026:
 "reduzir aos poucos, sem alterar a visualização"). A letra, as cores e as larguras não mudam. Com isso:
@@ -19,9 +19,11 @@ entrelinha encolhe de 1,15 até 1,0, de 5 em 5%, só o necessário para ele entr
 | Filiais do produto | Produtos por folha |
 |---|---|
 | 1 a 3 | 3 |
-| 4 | 3 (com aperto de 60%) |
-| 5 a 7 | 2 (com 7, aperto de 90%) |
-| 8 ou mais | 1 |
+| 4 a 6 | 2 (com 6, aperto de 35%) |
+| 7 ou mais | 1 |
+
+Os 21mm incluem o TOTAL com os títulos de cada soma (Gabriel, 21/12/2026), que tem a altura de uma
+filial. Antes dos títulos eram 16mm, e cabiam 3 produtos de 4 filiais e 2 de 7.
 
 Com produtos de filiais diferentes na mesma folha, a conta é a soma das alturas. Até 18/12/2026 a conta
 não tinha os rótulos em cada filial: com 6 filiais ela punha 3 produtos por folha e o terceiro saía
@@ -160,11 +162,12 @@ leitura (ver a seção 5).
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
 
-**O TOTAL (Gabriel, 21/12/2026).** O rótulo "TOTAL" ocupa as 6 primeiras colunas, centralizado. A Compra
-tem duas somas: a da Qde (em cima) e a da Bonif (embaixo), com os rótulos "Qde" e "Bonif" pequenos, em
-cinza, na coluna ao lado (a %IVA), porque dentro da célula da soma não cabem. O que o TOTAL não preenche
-vira duas caixas de "Anotações:" para escrever à mão: de PV · MC até %IPI e do Preço da Compra até o fim
-da Reforma.
+**O TOTAL (Gabriel, 21/12/2026).** Como cada filial, o TOTAL tem 4 linhas: os títulos da linha 1, as
+somas da linha 1, os títulos da linha 2 e as somas da linha 2. Os títulos aparecem só nas colunas que o
+TOTAL soma: os meses, Res, Disp, Cobe e a Qde da Compra; P.Pend, Tr:, G. Mês, Cobe.R, Avar, Venc e a
+Bonif. O rótulo "TOTAL" ocupa as 6 primeiras colunas, centralizado. O que o TOTAL não preenche vira duas
+caixas de "Anotações:" para escrever à mão: de PV · MC até Tributação e do Preço da Compra até o fim da
+Reforma. O TOTAL FORNECEDOR, no fim, segue o mesmo desenho.
 
 **Tudo centralizado (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, os dados ficam no meio da célula,
 debaixo do título da coluna. O resumo do fornecedor, no fim, continua com os números à direita.

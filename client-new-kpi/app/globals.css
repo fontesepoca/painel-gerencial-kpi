@@ -3335,24 +3335,14 @@ col.rpc-inicio-etapa {
   padding-top: 0.3mm;
   border-bottom: 0.3mm solid #6b7280;
 }
-/* Os rótulos da soma da Compra no TOTAL (Gabriel, 21/12/2026): "Qde" e "Bonif" na coluna %IVA, colados à
-   direita, junto da soma — dentro da célula da soma não cabem. Como o "Anotações:": cinza e pequeno. */
-.rpc-produto .rpc-total td.rpc-total-legenda {
-  text-align: right;
-  vertical-align: middle;
-  background: #fff;
-  color: #6b7280;
-  font-size: 5.5pt;
-  font-weight: 400;
-}
-
 .rpc-produto .rpc-total td.rpc-anotacoes small {
   font-size: 5.5pt;
   font-weight: 400;
   color: #6b7280;
 }
 
-.rpc-produto .rpc-total.rpc-l1 td {
+/* O fio preto em cima do TOTAL: na 1ª linha dele, a dos rótulos (Gabriel, 21/12/2026). */
+.rpc-produto tr.rpc-total.rpc-r1 > * {
   border-top: 0.2mm solid #000;
 }
 
