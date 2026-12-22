@@ -6,6 +6,7 @@ import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { FiltrosRentabilidade } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
+import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
 import { complementoDaLegenda } from "@/lib/rentabilidade/formato";
@@ -26,8 +27,9 @@ import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rent
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
  *   apuração, sem toast — e a grade anterior continua utilizável.
  * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
+ * - **O gráfico** (tarefa 22, `GraficoDeColunas`) num painel recolhível abaixo da grade.
  *
- * O gráfico e a exportação são das tarefas 22 e 23; o lugar deles é `AreaDoResultado`.
+ * A exportação é da tarefa 23; o lugar dela é `AreaDoResultado`.
  */
 export default function RentabilidadePage() {
   const opcoes = useOpcoesRentabilidade();
@@ -256,7 +258,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`, e com o resultado as
  *   linhas e quanto a apuração levou), o aviso quando os filtros já não são os que o produziram
  *   e o que impede apurar; à direita o Exportar, desabilitado até a tarefa 23.
- * - **O corpo** é a grade (tarefa 21), na altura que sobra, e depois o gráfico (tarefa 22).
+ * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
  *
@@ -320,6 +322,7 @@ function AreaDoResultado({
         )}
       >
         <GradeVirtual resultado={resultado} />
+        <GraficoDeColunas resultado={resultado} />
       </div>
     </section>
   );

@@ -2501,3 +2501,12 @@ html[data-tema="claro"] .cartao-login {
     background-image: linear-gradient(var(--zebra), var(--zebra));
   }
 }
+
+/* Com o gráfico aberto embaixo dela (tarefa 22), a grade não encolhe a
+   menos que isto: o painel é que cede. Só fora do celular, onde vale a
+   altura mínima da `.tabela-rolagem` (65svh) e a página rola. */
+@media (min-width: 768px) {
+  .grade-virtual:has(+ .painel-do-grafico[data-aberto]) {
+    min-height: 10rem;
+  }
+}
