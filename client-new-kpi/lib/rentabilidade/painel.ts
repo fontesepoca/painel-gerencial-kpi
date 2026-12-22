@@ -232,6 +232,18 @@ export function destinoDoFoco(antes: string, depois: string, focoPerdido: boolea
   return "apurar";
 }
 
+/**
+ * "Dimensões e filtros" e "Mais opções" fecham quando a apuração é disparada — pelo Apurar ou
+ * pela confirmação do pedido pesado (decisão do controlador, 22/12/2026): o que importa a partir
+ * dali é o resultado, que os painéis abertos empurrariam para baixo.
+ *
+ * Só na **passagem** para "apurando": um painel que a pessoa reabre durante a apuração fica
+ * aberto, e o fim da apuração não mexe neles.
+ */
+export function fechaOsPaineis(apurandoAntes: boolean, apurandoAgora: boolean): boolean {
+  return !apurandoAntes && apurandoAgora;
+}
+
 // ── A barra compacta (tarefa 20b) ────────────────────────────────────────────────────────
 
 /** Um elo da cadeia "Agrupar por": a chave (para desmarcar) e o rótulo que a etiqueta mostra. */
@@ -327,21 +339,39 @@ function mesmoConjunto<T>(a: readonly T[], b: readonly T[]): boolean {
   return sa.size === sb.size && [...sa].every((x) => sb.has(x));
 }
 
+/** Os tipos de cliente da tela (CPF e CNPJ) e as situações da venda: marcar todos = não filtrar. */
+const TIPOS_DE_CLIENTE = ["F", "J"] as const;
+const SITUACOES_DA_VENDA = ["faturado", "nao-faturado"] as const;
+
+/**
+ * Dois conjuntos em que **vazio quer dizer todos** filtram igual? Vazio e completo são o mesmo
+ * filtro (a API não filtra em nenhum dos dois, e a tela diz "(todos)" nos dois); fora disso, a
+ * comparação é de conjunto.
+ */
+function mesmoFiltroDeTodos(a: readonly string[], b: readonly string[], todos: readonly string[]): boolean {
+  const ehTodos = (x: readonly string[]) => x.length === 0 || mesmoConjunto(x, todos);
+  return ehTodos(a) && ehTodos(b) ? true : mesmoConjunto(a, b);
+}
+
 /**
  * Quantas opções escondidas no "Mais opções" diferem do padrão do `/opcoes` — o selo "N
  * alteradas". Sem ele, uma opção mexida e esquecida mudaria os números sem nada à vista dizendo
  * por quê. Cada campo conta uma vez; listas são comparadas como conjuntos (a ordem do clique não é
  * mudança). O que já está à vista na barra (filial, período, análise, agrupamentos e filtros) não
  * entra.
+ *
+ * **Compara o significado, não a lista** (decisão do controlador, 22/12/2026): nos tipos de
+ * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não acende o selo.
+ * Nos tipos de venda não: `[]` são os 15, e o padrão da 9815 é 1, 3, 5, 6, 8.
  */
 export function opcoesAlteradas(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): number {
   const diferentes = [
-    !mesmoConjunto(pedido.situacaoVenda, padrao.situacaoVenda),
+    !mesmoFiltroDeTodos(pedido.situacaoVenda, padrao.situacaoVenda, SITUACOES_DA_VENDA),
     pedido.clienteEspecial !== padrao.clienteEspecial,
     pedido.fCont !== padrao.fCont,
     pedido.deduzirDevolucao !== padrao.deduzirDevolucao,
     pedido.ckt !== padrao.ckt,
-    !mesmoConjunto(pedido.tiposCliente, padrao.tiposCliente),
+    !mesmoFiltroDeTodos(pedido.tiposCliente, padrao.tiposCliente, TIPOS_DE_CLIENTE),
     !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
     pedido.limiteGrafico !== padrao.limiteGrafico,
   ];

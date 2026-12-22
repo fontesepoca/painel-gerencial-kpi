@@ -9,6 +9,7 @@ import {
   agruparDimensoes,
   cadeiaDeAgrupamento,
   etiquetasDeFiltro,
+  fechaOsPaineis,
   filtrarDimensoes,
   limiteDoCampo,
   marcarDimensao,
@@ -131,6 +132,21 @@ export function PainelDeFiltros({
   const refCadeia = useRef<HTMLOListElement>(null);
   const refDimensoes = useRef<HTMLButtonElement>(null);
 
+  /**
+   * Os dois painéis fecham quando a apuração é disparada — pelo Apurar ou pela confirmação do
+   * pedido pesado; a regra (só na passagem para "apurando") é `fechaOsPaineis`, provada no rt20.
+   * Ajuste durante o render, não num efeito: um efeito desenharia uma vez a barra com os painéis
+   * ainda abertos, empurrando o aviso da apuração para baixo.
+   */
+  const [apurandoAntes, setApurandoAntes] = useState(apurando);
+  if (apurandoAntes !== apurando) {
+    setApurandoAntes(apurando);
+    if (fechaOsPaineis(apurandoAntes, apurando)) {
+      setDimensoesAberto(false);
+      setOpcoesAberto(false);
+    }
+  }
+
   const { acessos, dimensoes } = opcoes;
   const podeApurar = motivo === null && !apurando;
   const mostraMotivo = motivo !== null && !apurando;
@@ -170,6 +186,20 @@ export function PainelDeFiltros({
     const botoes = refCadeia.current?.querySelectorAll<HTMLButtonElement>("button[data-tirar]");
     const proximo = botoes && botoes.length > 0 ? botoes[Math.min(indice, botoes.length - 1)] : undefined;
     (proximo ?? refDimensoes.current)?.focus();
+  };
+
+  /**
+   * O Apurar. Se o foco está num dos painéis — o clique do mouse não foca o botão em todo
+   * navegador (no Safari, não) —, ele vai antes ao Apurar: o painel fecha quando a apuração
+   * começa, e um foco escondido cairia no `<body>`. Vale também quando o Apurar abre a
+   * confirmação do pedido pesado: ao fechar o diálogo, o navegador devolve o foco a quem o tinha
+   * antes dele, e esse passa a ser o Apurar, não um campo que sumiu com o painel.
+   */
+  const apurar = () => {
+    const ativo = document.activeElement;
+    const noPainel = [idDimensoes, idOpcoes].some((i) => document.getElementById(i)?.contains(ativo) ?? false);
+    if (noPainel) refApurar.current?.focus();
+    onApurar();
   };
 
   return (
@@ -270,7 +300,7 @@ export function PainelDeFiltros({
           <button
             ref={refApurar}
             type="button"
-            onClick={onApurar}
+            onClick={apurar}
             disabled={!podeApurar}
             title={motivo ?? undefined}
             aria-describedby={mostraMotivo ? idMotivo : undefined}

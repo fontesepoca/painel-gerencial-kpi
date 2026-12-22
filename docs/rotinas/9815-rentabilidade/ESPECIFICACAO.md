@@ -246,11 +246,16 @@ apurar" da primeira versão (tarefa 20).
   - **Mais opções** — abre a faixa das opções, com o selo **"N alterada(s)"** quando alguma
     delas difere do padrão do `/opcoes` (situação da venda, cliente especial, FCont, deduzir
     devolução, CKT, tipos de cliente, tipos de venda, colunas no gráfico): opção escondida e
-    esquecida não muda os números sem nada à vista dizendo por quê.
+    esquecida não muda os números sem nada à vista dizendo por quê. O selo compara o
+    significado: nos tipos de cliente e na situação da venda, nenhum marcado e todos marcados
+    são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do padrão
+    1, 3, 5, 6, 8 e conta.
 - **Abaixo da barra, em texto:** a razão de cada filtro travado, e o que impede apurar — uma vez
   só, ligado ao Apurar.
 - **Os dois painéis abrem na página, logo abaixo da barra** (empurram o resultado; não cobrem a
-  grade), e começam fechados:
+  grade), começam fechados e **fecham quando a apuração é disparada** (pelo Apurar ou pela
+  confirmação do pedido pesado); reabertos durante a apuração, ficam. O foco que estava num
+  painel vai ao Apurar:
   - **Dimensões e filtros:** as 37 dimensões em grupos com título (Cliente, Produto, Geografia,
     Equipe, Documento, Fiscal), em colunas que se ajustam à largura, cada uma com caixa de
     marcar, o filtro ao lado e a lupa onde o catálogo a tem. Uma busca no topo acha a dimensão

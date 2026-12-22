@@ -35,6 +35,7 @@ import {
   opcoesAlteradas,
   filtrarDimensoes,
   mesmoPedido,
+  fechaOsPaineis,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
@@ -240,6 +241,14 @@ eq(destinoDoFoco("apurando", "pronto", false), null, "o foco estava em outro lug
 eq(destinoDoFoco("pronto", "pronto", true), null, "sem transição de apurando: nada");
 eq(destinoDoFoco("parado", "apurando", true), null, "começar a apurar não mexe no foco");
 
+// ── 20b, rodada 2: os painéis fecham quando a apuração é disparada ───────────────────────
+// Só na passagem para "apurando" (pelo Apurar ou pela confirmação do pedido pesado): um painel
+// reaberto durante a apuração fica aberto, e o fim da apuração não mexe neles.
+eq(fechaOsPaineis(false, true), true, "a apuração começou: fecham");
+eq(fechaOsPaineis(true, true), false, "apurando, reaberto pela pessoa: fica");
+eq(fechaOsPaineis(true, false), false, "a apuração terminou: não mexe");
+eq(fechaOsPaineis(false, false), false, "parado: não mexe");
+
 // ── 20b: a cadeia "Agrupar por", na ordem da 9815 ────────────────────────────────────────
 {
   // A ordem de declaração no `.cs` é a da grade Delphi; `posicao` tem de contar a mesma história.
@@ -321,6 +330,21 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   for (const [nome, m] of Object.entries(mudancas)) eq(opcoesAlteradas({ ...padrao, ...m }, padrao), 1, `${nome}: conta 1`);
   eq(opcoesAlteradas({ ...padrao, ...Object.assign({}, ...Object.values(mudancas)) }, padrao), 8, "todas mudadas: 8");
   eq(opcoesAlteradas({ ...padrao, tiposVenda: [1, 3, 5, 6, 8, 9] }, padrao), 1, "um tipo de venda a mais conta como o campo, uma vez");
+
+  // Decisão do controlador (20b, rodada 2): o selo compara o SIGNIFICADO. Onde vazio quer dizer
+  // todos (tipos de cliente F/J e situação da venda), vazio e completo valem igual — a API não
+  // filtra em nenhum dos dois, e a tela diz "(todos)" nos dois.
+  eq(opcoesAlteradas({ ...padrao, tiposCliente: [] }, padrao), 0, "tipos de cliente: nenhum marcado = todos = o padrão F, J");
+  eq(opcoesAlteradas({ ...padrao, tiposCliente: ["J", "F"] }, { ...padrao, tiposCliente: [] }), 0, "… e o inverso: completo = padrão vazio");
+  eq(opcoesAlteradas({ ...padrao, tiposCliente: ["J"] }, padrao), 1, "só CNPJ continua sendo mudança");
+  eq(opcoesAlteradas({ ...padrao, tiposCliente: ["F"] }, { ...padrao, tiposCliente: [] }), 1, "só CPF contra padrão vazio: mudança");
+  eq(opcoesAlteradas({ ...padrao, situacaoVenda: ["nao-faturado", "faturado"] }, padrao), 0,
+    "situação da venda: as duas marcadas = nenhuma = todos");
+  eq(opcoesAlteradas({ ...padrao, situacaoVenda: ["nao-faturado"] }, padrao), 1, "só não faturado continua sendo mudança");
+  eq(opcoesAlteradas({ ...padrao, tiposVenda: [] }, padrao), 1,
+    "tipos de venda [] (os 15) continua diferente do padrão 1, 3, 5, 6, 8");
+  eq(opcoesAlteradas({ ...padrao, tiposVenda: [], tiposCliente: [], situacaoVenda: ["faturado", "nao-faturado"] }, padrao), 1,
+    "juntos: só os tipos de venda contam");
 }
 
 // ── 20b: a busca do painel de dimensões ──────────────────────────────────────────────────
