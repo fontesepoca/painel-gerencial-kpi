@@ -2509,4 +2509,20 @@ html[data-tema="claro"] .cartao-login {
   .grade-virtual:has(+ .painel-do-grafico[data-aberto]) {
     min-height: 10rem;
   }
+
+  /* A seção guarda os dois pisos (grade 10rem, painel 9,5rem) e a barra: em
+     janela baixa é a página que rola, em vez de o painel passar do cartão. */
+  .area-do-resultado:has(.painel-do-grafico[data-aberto]) {
+    min-height: 24.5rem;
+  }
+}
+
+/* No celular a seção do resultado tem a altura do conteúdo (a página rola),
+   então a grade precisa de um teto: sem ele ela cresceria até a última
+   linha, sem rolagem própria, sem cabeçalho fixo e desenhando todas. */
+@media (max-width: 767px) {
+  .grade-virtual {
+    flex: none;
+    max-height: 65svh;
+  }
 }

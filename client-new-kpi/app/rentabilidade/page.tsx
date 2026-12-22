@@ -290,10 +290,12 @@ function AreaDoResultado({
   /** A ordem escolhida na grade. Mora aqui porque a exportação sai na mesma ordem. */
   const [ordem, setOrdem] = useState<Ordem | null>(null);
 
+  // No celular a página é que rola: a seção toma a altura do conteúdo (`max-md:flex-none`).
+  // Presa à altura que sobra, a grade (mínimo de 65svh) e o gráfico passavam da borda do cartão.
   return (
     <section
       aria-label="Resultado da apuração"
-      className="area-do-resultado flex min-h-0 flex-1 flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
+      className="area-do-resultado flex min-h-0 flex-1 flex-col max-md:flex-none rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -318,7 +320,7 @@ function AreaDoResultado({
       <div
         aria-busy={apurando}
         className={cn(
-          "flex min-h-0 flex-1 flex-col transition-opacity duration-[var(--dur-normal)]",
+          "flex min-h-0 flex-1 flex-col transition-opacity duration-[var(--dur-normal)] max-md:flex-none",
           apurando && "resultado-anterior",
         )}
       >

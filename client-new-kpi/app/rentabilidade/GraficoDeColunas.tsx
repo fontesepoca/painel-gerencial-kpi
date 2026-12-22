@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useState } from "react";
+import { memo, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatar } from "@/lib/rentabilidade/formato";
 import { abreviar, barras, escalaDoEixo, type Barra } from "@/lib/rentabilidade/grafico";
@@ -8,7 +8,7 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
 
 /**
  * O gráfico de colunas da receita líquida (ESPECIFICACAO §6.4): um painel recolhível abaixo da
- * grade, com as N maiores (`limiteGrafico` do pedido que produziu o resultado). Com dois ou mais
+ * grade, com as N primeiras pela RL decrescente (`limiteGrafico` do pedido que produziu o resultado). Com dois ou mais
  * agrupamentos o painel não existe, como na 9815.
  *
  * **Abre recolhido**, no padrão da DRE: a grade é o principal e fica com a altura toda; quem quer
@@ -40,7 +40,7 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({ resultado }: { 
   const dimensao = (textos[1] ?? textos[0])?.rotulo;
   const total = resultado.linhas.length;
   const quantas =
-    lista.length === 0 ? "" : lista.length < total ? `${lista.length} maiores de ${total}` : `${total} ${total === 1 ? "linha" : "linhas"}`;
+    lista.length === 0 ? "" : lista.length < total ? `${lista.length} primeiras de ${total}` : `${total} ${total === 1 ? "linha" : "linhas"}`;
 
   return (
     <div
@@ -78,7 +78,7 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({ resultado }: { 
                 : "Nada para desenhar: confira “Colunas no gráfico”, em Opções, e apure de novo."}
             </p>
           ) : (
-            <Colunas lista={lista} coluna={colunaDaRl} />
+            <Colunas resultado={resultado} lista={lista} coluna={colunaDaRl} />
           ))}
       </div>
     </div>
@@ -91,7 +91,20 @@ const LARGURA_MINIMA_EM = 8;
 /** A faixa dos rótulos, igual no eixo e no desenho para os dois terminarem na mesma altura. */
 const FAIXA_DOS_ROTULOS = "h-[3.25em] shrink-0";
 
-function Colunas({ lista, coluna }: { lista: Barra[]; coluna: ColunaRentabilidade }) {
+function Colunas({
+  resultado,
+  lista,
+  coluna,
+}: {
+  resultado: ResultadoRentabilidade;
+  lista: Barra[];
+  coluna: ColunaRentabilidade;
+}) {
+  // Resultado novo: a rolagem lateral volta ao começo (o contêiner é o mesmo entre apurações).
+  const rolagem = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (rolagem.current) rolagem.current.scrollLeft = 0;
+  }, [resultado]);
   const { min, max, marcas } = escalaDoEixo(lista.map((b) => b.valor));
   /** A posição vertical do valor, em % a partir do topo. */
   const y = (v: number) => ((max - v) / (max - min)) * 100;
@@ -102,7 +115,7 @@ function Colunas({ lista, coluna }: { lista: Barra[]; coluna: ColunaRentabilidad
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-1 text-[length:var(--fs-rotulo)]">
       {/* A rolagem lateral (muitas colunas) leva o eixo junto, preso à esquerda: os dois têm a
           mesma altura mesmo quando a barra de rolagem come um pedaço dela. */}
-      <div className="flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden pt-2">
+      <div ref={rolagem} className="flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden pt-2">
         <div aria-hidden className="sticky left-0 z-10 flex shrink-0 flex-col bg-[var(--surface-1)] pr-2">
           <div className="tabular relative min-h-0 flex-1 text-[var(--text-muted)]" style={{ width: `${larguraDoEixo}ch` }}>
             {marcas.map((m) => (
