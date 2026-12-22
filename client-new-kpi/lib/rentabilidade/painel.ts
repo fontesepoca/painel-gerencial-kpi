@@ -224,8 +224,9 @@ export function limiteDoCampo(texto: string, padrao: number): number {
  *
  * - Só age na saída de `"apurando"`, e **só se o foco se perdeu**: quem está editando um filtro
  *   durante a apuração não tem o foco roubado.
- * - O destino é o Apurar. Até a tarefa 20b era o botão do resumo do painel recolhido; a barra
- *   compacta não recolhe, e o resumo virou a legenda (texto) da área do resultado.
+ * - O destino é o Apurar. Na tarefa 20 era o botão do resumo do painel recolhido; desde a 20b
+ *   nada recolhe (hoje o cabeçalho é o cartão da DRE, com os filtros em modais), e o resumo é a
+ *   legenda, em texto, da barra do resultado.
  */
 export function destinoDoFoco(antes: string, depois: string, focoPerdido: boolean): "apurar" | null {
   if (antes !== "apurando" || depois === "apurando" || !focoPerdido) return null;
@@ -244,7 +245,8 @@ export interface EloDaCadeia {
  * As dimensões marcadas, **na ordem em que a grade terá as colunas** — `posicao` do catálogo, a
  * ordem fixa da 9815 —, nunca na ordem do clique. Subopções entram na posição delas (logo depois
  * do pai). Com o Exclusivo ligado, o fornecedor principal sai como "Fornec. princ. (exclusivo)":
- * o modo muda o que o filtro dele significa, e a etiqueta é o único lugar à vista que o diz.
+ * o modo muda o que o filtro dele significa, e o campo "Agrupar e filtrar" é o único lugar à vista
+ * que o diz.
  *
  * Chave que o catálogo não conhece vai no fim, com a própria chave de rótulo — como no `resumo`:
  * ela vai à API, então não pode sumir da tela.
@@ -286,8 +288,9 @@ export type EtiquetaDeFiltro =
   | { tipo: "sem-fornecedor"; chave: string; rotulo: string; valor: string; motivo: string };
 
 /**
- * Os filtros ativos, na ordem do catálogo — o que o campo "Agrupar e filtrar" conta e lista
- * (`resumoDoAgrupamento`). O travado vale o valor da API (é o que o campo mostra e o que
+ * Os filtros ativos, na ordem do catálogo. **Hoje alimenta só o resumo do campo "Agrupar e
+ * filtrar"** (`resumoDoAgrupamento`): a lista do `title`, o balão (os digitados) e o cadeado (os
+ * travados). O nome vem da tarefa 20b, quando cada filtro era uma etiqueta à vista na barra. O travado vale o valor da API (é o que o campo mostra e o que
  * `pedidoParaEnvio` manda), não o que estiver no pedido; o digitado vazio ou só com espaço não
  * conta (também não vai à API).
  */
@@ -417,6 +420,9 @@ function filtrosEfetivos(filtros: Readonly<Record<string, string>>): Map<string,
  *
  * Listas que são conjuntos (filiais, agrupamentos — a ordem das colunas é a do catálogo, não a do
  * clique —, tipos de venda, tipos de cliente e situação) ignoram a ordem; filtro vazio é ausente.
+ * **Compara o significado**, como o balão das opções (correção da 20c): nos tipos de cliente e na
+ * situação da venda, nenhum marcado e todos marcados são o mesmo filtro — desmarcar CPF e CNPJ
+ * depois de apurar com os dois não acende o aviso. Nos tipos de venda não: `[]` são os 15.
  */
 export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade): boolean {
   if (
@@ -436,8 +442,8 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
     !mesmoConjunto(a.filiais, b.filiais) ||
     !mesmoConjunto(a.agrupamentos, b.agrupamentos) ||
     !mesmoConjunto(a.tiposVenda, b.tiposVenda) ||
-    !mesmoConjunto(a.tiposCliente, b.tiposCliente) ||
-    !mesmoConjunto(a.situacaoVenda, b.situacaoVenda)
+    !mesmoFiltroDeTodos(a.tiposCliente, b.tiposCliente, TIPOS_DE_CLIENTE) ||
+    !mesmoFiltroDeTodos(a.situacaoVenda, b.situacaoVenda, SITUACOES_DA_VENDA)
   ) {
     return false;
   }
@@ -452,7 +458,7 @@ function mesmosFiltros(a: Readonly<Record<string, string>>, b: Readonly<Record<s
 }
 
 /**
- * Há algo fora do padrão do `/opcoes`? É o que habilita a lixeira ("Limpar filtros"): pedido do
+ * Há algo fora do padrão do `/opcoes`? É o que habilita o limpar ("Limpar filtros"): pedido do
  * Gabriel em 22/12/2026 — "habilite somente quando tiver algum filtro fora do default, se a
  * pessoa não tiver marcado nada deixe desabilitado".
  *
@@ -496,9 +502,8 @@ export interface ResumoDoAgrupamento {
 
 /**
  * O texto do campo "Agrupar e filtrar" (ESPECIFICACAO §6.1; tarefa 20c): a cadeia na ordem das
- * colunas da grade (`cadeiaDeAgrupamento`), quantos filtros estão ativos — os travados contam,
- * porque restringem a apuração do mesmo jeito — e, se algum é fixado pelos acessos, as razões
- * para o cadeado.
+ * colunas da grade (`cadeiaDeAgrupamento`), quantos filtros a pessoa digitou (os travados não
+ * contam) e, se algum é fixado pelos acessos, as razões para o cadeado.
  */
 export function resumoDoAgrupamento(
   dimensoes: readonly DimensaoRentabilidade[],
@@ -573,6 +578,18 @@ export function posicaoDaLupa(
   if (lista.altura <= abaixo) return { ...paraBaixo, alturaMaxima: null };
   if (lista.altura <= acima) return { ...paraCima, alturaMaxima: null };
   return abaixo >= acima ? { ...paraBaixo, alturaMaxima: abaixo } : { ...paraCima, alturaMaxima: acima };
+}
+
+/**
+ * O botão da lupa está inteiro na área visível do que rola (o corpo do modal)? Quando deixa de
+ * estar, a lista FECHA (correção da 20c): `fixed`, ela seguiria o botão por cima do cabeçalho,
+ * do rodapé ou do fundo do modal. Meio pixel de tolerância, para as frações da rolagem.
+ */
+export function botaoAVista(
+  botao: { top: number; bottom: number },
+  area: { top: number; bottom: number },
+): boolean {
+  return botao.top >= area.top - 0.5 && botao.bottom <= area.bottom + 0.5;
 }
 
 /** Acrescenta o código escolhido na lupa ao texto do filtro, sem repetir e sem item vazio. */

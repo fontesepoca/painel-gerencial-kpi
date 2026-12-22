@@ -2201,11 +2201,16 @@ html[data-tema="claro"] .cartao-login {
    A grade recebe a janela menos 130px (a barra lateral de 64, o recuo da
    página e o do cartão). Em 1366 são 1236px, e as larguras medidas foram:
 
-                     Filial  Período  lixeira+Apurar  4 vãos   fixo
+     A ORDEM: Filial · Período · Opções · Agrupar e filtrar · limpar e
+     Apurar. Opções vem antes de Agrupar e filtrar desde 22/12/2026
+     (pedido do Gabriel); as regras por posição abaixo trocaram junto, e
+     cada campo manteve a largura que tinha.
+
+                     Filial  Período   limpar+Apurar  4 vãos   fixo
      leitura padrão   122      401         162          48     733
      leitura ampliada 143      497         181          48     869
 
-   O resto é de "Agrupar e filtrar" e "Opções": 503px na leitura padrão e
+   O resto é de "Opções" e "Agrupar e filtrar": 503px na leitura padrão e
    367 na ampliada.
 
    QUEM TEM LARGURA FIXA, E POR QUÊ:
@@ -2217,7 +2222,7 @@ html[data-tema="claro"] .cartao-login {
      ampliada (178px de 180). Largura FIXA, e não a do conteúdo: o campo
      de data vazio é 11px mais largo que o preenchido, e o cabeçalho
      inteiro pulava ao escolher um atalho.
-   · Lixeira e Apurar: um quadrado e o tamanho do botão da DRE.
+   · Limpar e Apurar: um quadrado e o tamanho do botão da DRE.
 
    QUEM SE AJUSTA: "Opções" fica do tamanho do conteúdo (o tipo de análise
    e o balão azul), e "Agrupar e filtrar" leva o resto — é o único campo que
@@ -2247,11 +2252,13 @@ html[data-tema="claro"] .cartao-login {
   .grade-filtros.grade-rentabilidade > :nth-child(2) {
     flex: 0 0 calc(20 * var(--fs-base) + 2 * var(--altura-controle) + 41px);
   }
+  /* 3: Opções, do tamanho do conteúdo. */
   .grade-filtros.grade-rentabilidade > :nth-child(3) {
-    flex: 1 1 0;
-  }
-  .grade-filtros.grade-rentabilidade > :nth-child(4) {
     flex: 0 0 auto;
+  }
+  /* 4: Agrupar e filtrar, o resto. */
+  .grade-filtros.grade-rentabilidade > :nth-child(4) {
+    flex: 1 1 0;
   }
   .grade-filtros.grade-rentabilidade > :nth-child(5) {
     flex: 0 0 auto;

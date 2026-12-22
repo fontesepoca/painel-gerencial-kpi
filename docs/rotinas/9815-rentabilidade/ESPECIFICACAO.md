@@ -231,8 +231,11 @@ primeira versão (tarefa 20).
   partir de 640px, **uma linha só a partir de 1360px**, nas duas leituras; medido em 1360 e
   1366, ver o comentário no `globals.css`):
 
-  `FILIAL [7, 12 ▾] · PERÍODO [▥][01/11/2026] → [30/11/2026][🕒] · AGRUPAR E FILTRAR
-  [Filial › RCA › Produto  (1) ⚙] · OPÇÕES [Faturamento  (2) ⚙] · [🗑] [▶ Apurar]`
+  `FILIAL [7, 12 ▾] · PERÍODO [▥][01/11/2026] → [30/11/2026][🕒] · OPÇÕES [Faturamento  (2) ⚙]
+  · AGRUPAR E FILTRAR [Filial › RCA › Produto  (1) ⚙] · [limpar] [▶ Apurar]`
+
+  **Opções vem antes de Agrupar e filtrar**, na tela e na ordem do Tab (pedido do Gabriel em
+  22/12/2026: "ele deve aparecer primeiro no fluxo"); cada campo manteve a largura que tinha.
 
   Os números entre parênteses são **balões azuis**, o do menu Exibição da DRE
   (`components/ui/ContagemDeAlteracoes`, compartilhado; pedido do Gabriel em 22/12/2026): quantas
@@ -250,35 +253,37 @@ primeira versão (tarefa 20).
     assim até a fatia da Comparativa (§2). Os atalhos são a lista e os nomes da DRE em datas de
     dia, com uma diferença: o **"Mês atual" vai do dia 1 até hoje** (na DRE, até ontem), porque a
     Rentabilidade apura em Tempo Real (DIVERGENCIAS nº 1); no dia 1 ele é o próprio dia.
-  - **Agrupar e filtrar** — um campo-botão que mostra a cadeia das dimensões marcadas **na
-    ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique; o fornecedor
-    principal com o Exclusivo sai "Fornec. princ. (exclusivo)"), truncada, com a cadeia inteira
-    e os filtros no `title`; à direita, o balão com **quantos filtros a pessoa digitou** (os
-    travados não contam: estão no padrão, e o cadeado os mostra; as dimensões marcadas também
-    não, porque a cadeia já as mostra); um **cadeado** quando algum filtro é fixado pelos acessos (na cor de aviso; na
-    negativa quando é o fornecedor sem liberação), com as razões no `title`. Sem dimensão:
-    "Escolha as dimensões", esmaecido. Abre o modal "Agrupar e filtrar".
   - **Opções** — um campo-botão com o tipo de análise e o balão com **quantas opções** do modal
-    diferem do padrão do `/opcoes`, quando alguma opção do modal difere do padrão do `/opcoes` (situação da venda,
+    diferem do padrão do `/opcoes` (situação da venda,
     cliente especial, FCont, deduzir devolução, CKT, tipos de cliente, tipos de venda, colunas no
     gráfico) — opção escondida e esquecida não muda os números sem nada à vista dizendo por quê.
     A conta compara o significado: nos tipos de cliente e na situação da venda, nenhum marcado e
     todos marcados são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do
     padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no balão: o campo o mostra. Abre o
     modal "Opções".
+  - **Agrupar e filtrar** — um campo-botão que mostra a cadeia das dimensões marcadas **na
+    ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique; o fornecedor
+    principal com o Exclusivo sai "Fornec. princ. (exclusivo)"), truncada, com a cadeia inteira
+    e os filtros no `title`; à direita, o balão com **quantos filtros a pessoa digitou** (os
+    travados não contam: estão no padrão, e o cadeado os mostra; as dimensões marcadas também
+    não, porque a cadeia já as mostra); um **cadeado** quando algum filtro é fixado pelos
+    acessos (na cor de aviso; na negativa quando é o fornecedor sem liberação), com as razões no
+    `title`. Sem dimensão:
+    "Escolha as dimensões", esmaecido. Abre o modal "Agrupar e filtrar".
   - **Apurar**, o botão da DRE (`components/ui/BotaoApurar`, compartilhado). Avisa antes quando
     a combinação é pesada (mais de uma filial em mais de um mês, ou agrupamento por pedido ou
     NF). O que impede apurar fica no `title` dele e, à vista, **uma vez só**: no bloco inicial
     quando não há resultado, na barra do resultado quando há — ligado ao Apurar pelo
     `aria-describedby`.
-  - **Lixeira** ("Limpar filtros (volta ao padrão)"), um botão de ícone **à esquerda do
-    Apurar**, da mesma altura: volta tudo ao padrão do `/opcoes`, **sem pedir confirmação**.
+  - **Limpar** ("Limpar filtros (volta ao padrão)"), um botão de ícone — uma vassoura varrendo,
+    e não uma lixeira (pedido do Gabriel em 22/12/2026) — **à esquerda do Apurar**, da mesma
+    altura: volta tudo ao padrão do `/opcoes`, **sem pedir confirmação**.
     **Só se habilita com algo fora do padrão** (pedido do Gabriel em 22/12/2026: "se a pessoa
     não tiver marcado nada deixe desabilitado") — filial, período, tipo de análise, dimensão,
     filtro digitado ou opção; compara o significado, como o balão das opções, e os filtros
-    travados estão no padrão. Desabilitada também enquanto apura. Desabilitada com
-    `aria-disabled`, e não `disabled`: depois do clique ela se apaga, e o foco fica nela em vez
-    de cair no `<body>`; o `title` diz por que está apagada.
+    travados estão no padrão. Desabilitado também enquanto apura. Desabilitado com
+    `aria-disabled`, e não `disabled`: depois do clique ele se apaga, e o foco fica nele em vez
+    de cair no `<body>`; o `title` diz por que está apagado.
 - **Os dois modais** — `<dialog>` nativo com `showModal()`, como os da DRE: título ligado pelo
   `aria-labelledby`, cabeçalho com o ×, rodapé com Cancelar e Aplicar, **cabeçalho e rodapé
   fixos e só o corpo rolando** (até 85% da altura, 95% da largura). **Editam um rascunho:**
@@ -290,8 +295,11 @@ primeira versão (tarefa 20).
     dimensões em grupos com título (Cliente, Produto, Geografia, Equipe, Documento, Fiscal), em
     colunas que se ajustam à largura, cada uma com caixa de marcar, o filtro ao lado e a lupa
     onde o catálogo a tem. A razão de cada filtro travado aparece em texto, na linha dele. A
-    lista da lupa abre fora do corpo que rola (abaixo do botão quando cabe, senão acima), e o
-    `Esc` nela fecha só a lista.
+    lista da lupa abre fora do corpo que rola (abaixo do botão quando cabe, senão acima; sem
+    caber em nenhum lado, do lado maior, com a altura presa e a rolagem própria), e o `Esc` nela
+    fecha só a lista. **Quando a rolagem do corpo tira o botão da área visível, a lista fecha**
+    (seguindo o botão, ela flutuaria por cima do cabeçalho, do rodapé ou do fundo do modal); o
+    foco que estava nela volta ao botão.
   - **Opções:** uma linha por opção, o rótulo à esquerda e os controles à direita — tipo de
     análise (os quatro), situação da venda (só habilitada em VENDA, como na 9815, com a razão à
     vista nos outros tipos), cliente especial (com FCont só com o acesso 15), deduzir devolução
@@ -302,7 +310,9 @@ primeira versão (tarefa 20).
   está na tela ("Filial 7 · 01/11 a 30/11/2026 · Faturamento · por RCA · %Despesas 33,516 ·
   estoque de 30/11/2026"; numa reapuração, o pedido enviado) e, quando os filtros do cabeçalho
   já não são os da apuração na tela, "Os filtros mudaram desde esta apuração. Apure de novo
-  para atualizar."; à direita o **Exportar** (desabilitado até a exportação, §6.5). Antes da
+  para atualizar." — comparando o significado, como o balão das opções (nos tipos de cliente e
+  na situação da venda, nenhum marcado e todos marcados são o mesmo filtro e não acendem o
+  aviso); à direita o **Exportar** (desabilitado até a exportação, §6.5). Antes da
   primeira apuração não há barra: o bloco inicial orienta, e durante ela o aviso da §6.2 ocupa
   o lugar.
 
@@ -343,7 +353,7 @@ emissão. Nome `rentabilidade_<agrupamento>_<periodo>.xlsx`.
 | Rodapé | unitário com as linhas do R01: %MKP 1.109,508, Pz. Médio 25,4182 | R01 |
 | Validação | as combinações da 3.6 recusadas antes do banco | R43 |
 | Números | script por cenário (como os `dc*.mjs` da DRE) chamando a API e comparando com o `.xlsx` da 9815, tolerância de meio centavo | exportações dos cenários |
-| Tela | no navegador: o cabeçalho numa linha em 1366 nas duas leituras, os dois modais (aplicar, cancelar, `Esc`, foco de volta, a lupa dentro do modal), a lixeira, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
+| Tela | no navegador: o cabeçalho numa linha em 1366 nas duas leituras, os dois modais (aplicar, cancelar, `Esc`, foco de volta, a lupa dentro do modal), o limpar, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
 
 **Nunca conectar no Oracle:** os scripts de números chamam a API que o Gabriel sobe; consultas de
 apoio são escritas e entregues a ele.

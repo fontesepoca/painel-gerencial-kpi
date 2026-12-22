@@ -27,11 +27,11 @@ function lista(itens: string[]): string {
 }
 
 /**
- * A legenda da área do resultado, logo acima da grade (ESPECIFICACAO §6.1; até a tarefa 20b era a
+ * A legenda da barra do resultado, logo acima da grade (ESPECIFICACAO §6.1; na tarefa 20 era a
  * linha do painel recolhido):
  * `"Filial 7 · 01/11 a 30/11/2026 · Faturamento · por RCA · %Despesas 33,516 · estoque de 30/11/2026"`.
  *
- * Descreve o **`filtroAplicado`** do resultado, não o que está no painel agora: é o que a grade
+ * Descreve o **`filtroAplicado`** do resultado, não o que está no cabeçalho agora: é o que a grade
  * mostra. Os agrupamentos saem na ordem do catálogo (a das colunas da grade), não na do clique.
  * Sem %Desp (sem o acesso 17) e sem estoque, os trechos somem.
  */

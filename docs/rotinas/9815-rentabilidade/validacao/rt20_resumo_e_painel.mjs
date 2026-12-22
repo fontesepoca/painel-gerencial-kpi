@@ -5,7 +5,7 @@
  * sai) e o vigia de silêncio da apuração antes de os cabeçalhos chegarem.
  *
  * Tarefa 20b (a barra compacta): a cadeia de agrupamento na ordem do catálogo, o rótulo curto e
- * as etiquetas de filtro, o selo de opções alteradas, a busca de dimensões, o `mesmoPedido` do
+ * as etiquetas de filtro, o balão de opções alteradas, a busca de dimensões, o `mesmoPedido` do
  * aviso de filtros mudados, o resumo do seletor de filiais e o novo destino do foco.
  *
  * Tarefa 20c (o cabeçalho no padrão da DRE, com os filtros em modais): o menu de modo do Período
@@ -42,6 +42,7 @@ import {
   resumoDoAgrupamento,
   posicaoDaLupa,
   foraDoPadrao,
+  botaoAVista,
 } from "../../../../client-new-kpi/lib/rentabilidade/painel.ts";
 import { resumoDasFiliais, tituloDasFiliais } from "../../../../client-new-kpi/lib/seletorDeFiliais.ts";
 import { itensDoMenuDePeriodo } from "../../../../client-new-kpi/lib/menuDePeriodo.ts";
@@ -311,7 +312,7 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     [["rca", "RCA"], ["xyz", "xyz"]], "filtro de chave desconhecida: no fim, com a chave (ele vai à API, então aparece)");
 }
 
-// ── 20b: o selo "N alteradas" do Mais opções ─────────────────────────────────────────────
+// ── 20b: o balão de opções alteradas ─────────────────────────────────────────────────────
 {
   const padrao = { ...r01, situacaoVenda: [], tiposCliente: ["F", "J"], tiposVenda: [1, 3, 5, 6, 8] };
   eq(opcoesAlteradas(padrao, padrao), 0, "o padrão: zero");
@@ -333,7 +334,7 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   eq(opcoesAlteradas({ ...padrao, ...Object.assign({}, ...Object.values(mudancas)) }, padrao), 8, "todas mudadas: 8");
   eq(opcoesAlteradas({ ...padrao, tiposVenda: [1, 3, 5, 6, 8, 9] }, padrao), 1, "um tipo de venda a mais conta como o campo, uma vez");
 
-  // Decisão do controlador (20b, rodada 2): o selo compara o SIGNIFICADO. Onde vazio quer dizer
+  // Decisão do controlador (20b, rodada 2): o balão compara o SIGNIFICADO. Onde vazio quer dizer
   // todos (tipos de cliente F/J e situação da venda), vazio e completo valem igual — a API não
   // filtra em nenhum dos dois, e a tela diz "(todos)" nos dois.
   eq(opcoesAlteradas({ ...padrao, tiposCliente: [] }, padrao), 0, "tipos de cliente: nenhum marcado = todos = o padrão F, J");
@@ -392,6 +393,18 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     deduzirDevolucao: false, ckt: true, limiteGrafico: 25, fornecedorExclusivo: true,
   };
   for (const [campo, valor] of Object.entries(escalares)) ok(!mesmoPedido(base, { ...base, [campo]: valor }), `${campo} diferente: mudou`);
+
+  // Correção da 20c (M-3): o aviso compara o significado, como o balão das opções. Nos tipos de
+  // cliente e na situação da venda, nenhum marcado e todos marcados são o mesmo filtro — desmarcar
+  // CPF e CNPJ depois de apurar com os dois não muda a apuração e não acende o aviso.
+  ok(mesmoPedido(base, { ...base, tiposCliente: [] }), "tipos de cliente: todos = nenhum (não mudou)");
+  ok(mesmoPedido({ ...base, tiposCliente: [] }, base), "… nos dois sentidos");
+  ok(mesmoPedido(base, { ...base, situacaoVenda: [] }), "situação da venda: todas = nenhuma (não mudou)");
+  ok(!mesmoPedido(base, { ...base, tiposCliente: ["F"] }), "só CPF contra os dois: mudou");
+  ok(!mesmoPedido({ ...base, tiposCliente: [] }, { ...base, tiposCliente: ["J"] }), "nenhum contra só CNPJ: mudou");
+  ok(!mesmoPedido(base, { ...base, situacaoVenda: ["faturado"] }), "só faturado contra as duas: mudou");
+  ok(!mesmoPedido({ ...base, tiposVenda: [] }, { ...base, tiposVenda: [1, 3, 5, 6, 8] }),
+    "tipos de venda não seguem a regra: [] são os 15, e diferem de 1, 3, 5, 6, 8");
 }
 
 // ── 20b: o resumo do seletor de filiais (o mesmo da DRE) ─────────────────────────────────
@@ -525,14 +538,14 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   eq(semForn.titulo, "RCA\nFiltros: Fornecedor: nenhum liberado (travado)", "no title, sem valor a mostrar");
 }
 
-// ── 20c: a lixeira só se habilita com algo fora do padrão ─────────────────────────────────
+// ── 20c: o limpar só se habilita com algo fora do padrão ──────────────────────────────────
 // Pedido do Gabriel (22/12/2026): "habilite somente quando tiver algum filtro fora do default, se
-// a pessoa não tiver marcado nada deixe desabilitado". Compara o significado, como o selo das
+// a pessoa não tiver marcado nada deixe desabilitado". Compara o significado, como o balão das
 // opções: o que apura igual ao padrão não habilita.
 {
   const padrao = { ...r01, filiais: [], inicio: null, fim: null, agrupamentos: [], fornecedorExclusivo: false,
     situacaoVenda: [], tiposCliente: [], tiposVenda: [1, 3, 5, 6, 8], filtros: { ga: "12" } };
-  eq(foraDoPadrao(padrao, padrao), false, "o padrão: lixeira desabilitada");
+  eq(foraDoPadrao(padrao, padrao), false, "o padrão: limpar desabilitado");
   eq(foraDoPadrao({ ...padrao, filtros: { ga: "12", rca: "  " } }, padrao), false, "filtro só com espaço não é filtro");
   eq(foraDoPadrao({ ...padrao, tiposCliente: ["J", "F"], tiposVenda: [8, 6, 5, 3, 1] }, padrao), false,
     "todos os tipos de cliente = nenhum; tipos de venda em outra ordem: o mesmo pedido");
@@ -555,7 +568,7 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     "colunas no gráfico": { limiteGrafico: 25 },
   };
   for (const [oque, mudanca] of Object.entries(mudancas)) {
-    eq(foraDoPadrao({ ...padrao, ...mudanca }, padrao), true, `${oque} fora do padrão: lixeira habilitada`);
+    eq(foraDoPadrao({ ...padrao, ...mudanca }, padrao), true, `${oque} fora do padrão: limpar habilitado`);
   }
 }
 
@@ -581,6 +594,18 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     "celular: não cabe em nenhum lado — abre do lado maior (baixo, 256px) com a altura presa a ele");
   eq(posicaoDaLupa({ top: 300, bottom: 332, right: 360 }, { largura: 337, altura: 400 }, { largura: 375, altura: 500 }),
     { top: null, bottom: 204, right: 15, alturaMaxima: 288 }, "… e para cima quando o lado maior é o de cima");
+
+  // Correção da 20c (M-4): quando o corpo do modal rola e o botão sai da área visível dele, a
+  // lista fecha — senão seguiria o botão por cima do cabeçalho, do rodapé ou do fundo.
+  const corpo = { top: 120, bottom: 600 };
+  eq(botaoAVista({ top: 300, bottom: 332 }, corpo), true, "no meio do corpo: à vista");
+  eq(botaoAVista({ top: 120, bottom: 152 }, corpo), true, "encostado no alto do corpo: ainda à vista");
+  eq(botaoAVista({ top: 568, bottom: 600 }, corpo), true, "encostado no pé do corpo: ainda à vista");
+  eq(botaoAVista({ top: 110, bottom: 142 }, corpo), false, "entrando sob o cabeçalho: fecha");
+  eq(botaoAVista({ top: 590, bottom: 622 }, corpo), false, "entrando sob o rodapé: fecha");
+  eq(botaoAVista({ top: 40, bottom: 72 }, corpo), false, "rolado para fora, acima: fecha");
+  eq(botaoAVista({ top: 700, bottom: 732 }, corpo), false, "rolado para fora, abaixo: fecha");
+  eq(botaoAVista({ top: 119.6, bottom: 151.6 }, corpo), true, "frações de pixel da rolagem não fecham");
 }
 
 // ── Lupa: acrescentar o código escolhido ao filtro ───────────────────────────────────────

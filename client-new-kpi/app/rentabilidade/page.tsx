@@ -253,7 +253,9 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  *   `aria-busy`; a barra não, porque a legenda já descreve a apuração em curso.
  *
  * A região viva do aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
- * vivo que nasce junto com o texto nem sempre é anunciado.
+ * vivo que nasce junto com o texto nem sempre é anunciado. Vazia, ela é `sr-only` (fora do
+ * desenho, mas na árvore de acessibilidade), e não `hidden`: `display: none` a tiraria da árvore,
+ * e o aviso voltaria a nascer junto com o texto.
  */
 function AreaDoResultado({
   resultado,
@@ -279,7 +281,7 @@ function AreaDoResultado({
             <span className="sr-only">Na tela: </span>
             {legenda}
           </p>
-          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:hidden">
+          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
           </p>
           {motivo}

@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useBuscaRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
-import { posicaoDaLupa } from "@/lib/rentabilidade/painel";
+import { botaoAVista, posicaoDaLupa } from "@/lib/rentabilidade/painel";
 
 /**
  * A lupa de uma dimensão: procura por código ou por pedaço do nome e acrescenta o código
@@ -17,6 +17,8 @@ import { posicaoDaLupa } from "@/lib/rentabilidade/painel";
  * filtrar", cujo corpo rola, e uma lista `absolute` era cortada por ele nas últimas linhas
  * visíveis. Abre abaixo do botão quando cabe, senão acima (`posicaoDaLupa`, provada no rt20), e
  * acompanha o botão quando o corpo do modal rola, a janela muda ou a lista cresce com a resposta.
+ * Quando a rolagem tira o botão da área visível do corpo, a lista **fecha** (`botaoAVista`):
+ * seguindo o botão, ela flutuaria por cima do cabeçalho, do rodapé ou do fundo do modal.
  */
 export function LupaDaDimensao({
   chave,
@@ -36,18 +38,22 @@ export function LupaDaDimensao({
   const idLista = useId();
 
   // A posição da lista, escrita direto no estilo (é medida do DOM, não estado da tela). Antes da
-  // pintura: a lista nunca aparece no lugar errado. A altura máxima é solta antes de medir, para
-  // a medida ser a do conteúdo, e só volta se a lista não couber inteira em nenhum lado.
+  // pintura: a lista nunca aparece no lugar errado. A altura máxima só é posta quando a lista não
+  // cabe inteira em nenhum lado.
   useLayoutEffect(() => {
     const el = lista.current;
     const b = botao.current;
     if (!aberta || !el || !b) return;
     const posicionar = () => {
-      el.style.maxHeight = "";
       const r = b.getBoundingClientRect();
+      // A altura natural SEM soltar a altura máxima: com ela presa, `scrollHeight` continua sendo
+      // a do conteúdo, e `offsetHeight - clientHeight` é a borda. Soltar para medir (como foi até
+      // a correção da 20c) tirava o transbordo da lista a cada medida, e a rolagem dela voltava
+      // ao topo — no meio da rolagem, e com o foco do teclado num item.
+      const natural = el.scrollHeight + (el.offsetHeight - el.clientHeight);
       const p = posicaoDaLupa(
         { top: r.top, bottom: r.bottom, right: r.right },
-        { largura: el.offsetWidth, altura: el.offsetHeight },
+        { largura: el.offsetWidth, altura: natural },
         { largura: document.documentElement.clientWidth, altura: document.documentElement.clientHeight },
       );
       el.style.top = p.top === null ? "auto" : `${p.top}px`;
@@ -55,16 +61,33 @@ export function LupaDaDimensao({
       el.style.right = `${p.right}px`;
       el.style.maxHeight = p.alturaMaxima === null ? "" : `${p.alturaMaxima}px`;
     };
+    // O botão saiu da área visível do que rolou: fecha. Se o foco estava na lista, ele volta ao
+    // botão sem rolar a tela de volta (a lista desmonta, e o foco cairia no <body>).
+    const fechar = () => {
+      const tinhaFoco = el.contains(document.activeElement);
+      setAberta(false);
+      if (tinhaFoco) b.focus({ preventScroll: true });
+    };
+    const aoRolar = (e: Event) => {
+      const alvo = e.target;
+      // A rolagem da própria lista (ou do <ul> dela) não move o botão: nada a refazer.
+      if (alvo instanceof Node && el.contains(alvo)) return;
+      if (alvo instanceof Element && alvo.contains(b) && !botaoAVista(b.getBoundingClientRect(), alvo.getBoundingClientRect())) {
+        fechar();
+        return;
+      }
+      posicionar();
+    };
     posicionar();
     const observador = new ResizeObserver(posicionar);
     observador.observe(el);
     window.addEventListener("resize", posicionar);
     // Na captura: o que rola é o corpo do modal, e o `scroll` não borbulha.
-    document.addEventListener("scroll", posicionar, true);
+    document.addEventListener("scroll", aoRolar, true);
     return () => {
       observador.disconnect();
       window.removeEventListener("resize", posicionar);
-      document.removeEventListener("scroll", posicionar, true);
+      document.removeEventListener("scroll", aoRolar, true);
     };
   }, [aberta]);
 
