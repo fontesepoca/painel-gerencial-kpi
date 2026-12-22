@@ -237,7 +237,7 @@ public sealed class SimuladorPrecoController : ControllerBase
     /// <c>TAB_PRE_PEDIDO_*</c>, numa transação.
     /// <para>200 com <c>tipo</c>: <c>gravado</c>, <c>mudou</c> ou <c>repetido</c> — só o primeiro
     /// gravou (os <c>dados</c> de um não-2xx não chegam à tela). 400 formato ou cadastro; 403 filial
-    /// fora do token ou sessão em outra base; 409 banco ocupado, nada gravado.</para>
+    /// fora do token, sessão em outra base ou margem abaixo da tabela sem a permissão; 409 banco ocupado, nada gravado.</para>
     /// </summary>
     [HttpPost("pre-pedidos")]
     public async Task<IActionResult> GravarPrePedido(
@@ -273,6 +273,7 @@ public sealed class SimuladorPrecoController : ControllerBase
             pedido,
             matricula,
             filiais,
+            PermissoesDoWinthor.PodeReduzirMargem(User),
             cancellationToken);
 
         if (resultado.Falha)

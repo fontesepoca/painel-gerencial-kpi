@@ -13,12 +13,13 @@ import {
   trocarBase,
 } from "../../../client-new-kpi/lib/servidor/sessoes.ts";
 
-const usuario = (base, matricula) => ({
+const usuario = (base, matricula, permissoes = []) => ({
   matricula,
   nome: "FULANO DE TAL",
   nomeGuerra: "FULANO",
   filiais: ["1"],
   rotinas: ["9815"],
+  permissoes,
   base: { id: base, rotulo: base === "Epoca" ? "Época Distribuição" : "Minas Rural" },
 });
 const daqui8h = new Date(Date.now() + 8 * 3600e3);
@@ -29,7 +30,7 @@ assert.deepEqual(lerSessao(sozinha).trocas, []);
 
 // Com o Minas Rural guardado.
 const id = criarSessao(
-  { token: "TOKEN-EPOCA", usuario: usuario("Epoca", 144) },
+  { token: "TOKEN-EPOCA", usuario: usuario("Epoca", 144, ["201/17"]) },
   daqui8h,
   [{ token: "TOKEN-MINAS", usuario: usuario("MinasRural", 77) }],
 );
@@ -51,12 +52,21 @@ assert.equal(trocarBase(id, "MinasRural"), "trocou");
 s = lerSessao(id);
 assert.equal(s.token, "TOKEN-MINAS");
 assert.equal(s.usuario.matricula, 77);
+assert.deepEqual(s.usuario.permissoes, [], "a permissão da Época foi junto para o Minas Rural"); // trava da margem, 22/12/2026
 assert.equal(s.trocas[0].base.id, "Epoca");
 assert.equal(s.expiraEm, expiraAntes, "a troca estendeu a sessão"); // R6, Review Focus 5
 
 // E de volta.
 assert.equal(trocarBase(id, "Epoca"), "trocou");
 assert.equal(lerSessao(id).token, "TOKEN-EPOCA");
+assert.deepEqual(lerSessao(id).usuario.permissoes, ["201/17"]);
+
+// Sessão sem o campo das permissões (22/12/2026) CONTINUA valendo, sem permissão nenhuma. Encerrá-la dava um
+// laço no login: o Next no ar desde antes da mudança criava a sessão sem o campo, e a página seguinte a derrubava.
+const { permissoes: _p, ...semPermissoes } = usuario("Epoca", 144);
+const semCampo = lerSessao(criarSessao({ token: "TOKEN-VELHO", usuario: semPermissoes }, daqui8h));
+assert.equal(semCampo?.token, "TOKEN-VELHO", "a sessão sem permissões foi derrubada");
+assert.deepEqual(semCampo.usuario.permissoes, []);
 
 // Sem sessão.
 assert.equal(trocarBase(undefined, "MinasRural"), "sem-sessao");

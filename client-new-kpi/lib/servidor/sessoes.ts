@@ -71,6 +71,12 @@ export interface UsuarioDaSessao {
   readonly rotinas: readonly string[];
 
   /**
+   * As permissões de item do Winthor (`rotina/item`), que mudam o que a pessoa faz dentro de uma tela:
+   * `201/17` libera reduzir a margem no simulador (22/12/2026). São da BASE: cada uma tem o cadastro dela.
+   */
+  readonly permissoes: readonly string[];
+
+  /**
    * A base em que esta pessoa entrou. <b>Faz parte da identidade:</b> a matrícula 144 da
    * Época e a 144 do Minas Rural são pessoas diferentes. Vem da API, que a leu do token que
    * ela mesma emitiu.
@@ -177,7 +183,9 @@ export function lerSessao(id: string | undefined): Sessao | null {
 
   return {
     token: sessao.token,
-    usuario: sessao.usuario,
+    // As permissões de item (22/12/2026) NÃO encerram a sessão quando faltam: sem elas a pessoa trabalha,
+    // só com a margem travada. Encerrar deu um laço no login, com o Next ainda criando a sessão sem o campo.
+    usuario: { ...sessao.usuario, permissoes: sessao.usuario.permissoes ?? [] },
     expiraEm: guardada.expiraEm,
     criadaEm: guardada.criadaEm,
     trocas: [...guardada.porBase.values()]

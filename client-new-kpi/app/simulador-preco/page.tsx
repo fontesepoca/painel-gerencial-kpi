@@ -54,6 +54,7 @@ import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
+import { podeReduzirMargem } from "@/lib/travaDaMargem";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
 import { CENARIOS, icmsSobreCbsValeNoCenario } from "@/lib/cenariosReforma";
@@ -1308,6 +1309,7 @@ function Simulador() {
           }
           rotuloDoCenario={definicaoDoCenario.rotulo}
           natureza={definicaoDoCenario.natureza}
+          podeReduzirMargem={podeReduzirMargem(usuario)}
           onConfirmar={(ajuste, totaisDoQuadro) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
             if (totaisDoQuadro && consultaDoQuadro) ajustarTotais(consultaDoQuadro, totaisDoQuadro.familia, totaisDoQuadro.valores);

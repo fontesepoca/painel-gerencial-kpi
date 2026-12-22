@@ -386,7 +386,7 @@ public sealed class SimuladorPrecoService
     /// filial só, outra ativa do cadastro dele (spec 2026-11-30). O código da filial sai do
     /// vínculo ("07" pedido vira "7", como está na TAB_REG_PR_FILIAL e na PCEST).
     /// </summary>
-    private static Result<FilialRegiao> ResolverRegiao(
+    internal static Result<FilialRegiao> ResolverRegiao(
         IReadOnlyList<VinculoDeRegiao> cadastro, string codFilial, int? escolhida)
     {
         var daFilial = cadastro.Where(v => MesmaFilial(v.CodFilial, codFilial)).ToList();

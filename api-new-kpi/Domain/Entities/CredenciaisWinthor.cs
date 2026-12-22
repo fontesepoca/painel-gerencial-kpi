@@ -26,6 +26,7 @@ public sealed class CredenciaisWinthor
     public string SenhaConfere { get; init; } = "N";
     public string TemRotina { get; init; } = "N";
     public string TemControle { get; init; } = "N";
+    public string TemMargemReduzida { get; init; } = "N";
 
     private static bool Sim(string? valor) => valor == "S";
 
@@ -43,4 +44,7 @@ public sealed class CredenciaisWinthor
 
     /// <summary>Tem a <c>GUIA 4-DRE</c> liberada (<c>PCCONTROI</c>, controle 3).</summary>
     public bool PodeVerDre => Sim(TemControle);
+
+    /// <summary>Pode gravar com margem reduzida (<c>PCCONTROI</c>, rotina 201, controle 17).</summary>
+    public bool PodeReduzirMargem => Sim(TemMargemReduzida);
 }

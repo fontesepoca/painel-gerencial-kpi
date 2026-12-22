@@ -28,6 +28,7 @@ import {
   type ResumoDaFamilia,
 } from "@/lib/totaisDaNegociacao";
 import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
+import { erroDaMargem } from "@/lib/travaDaMargem";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -82,6 +83,8 @@ type Props =
       reforma: ContextoReforma;
       rotuloDoCenario: string;
       natureza: NaturezaDoCenario;
+      /** A permissão da sessão (item 17 da rotina 201). Sem ela, a margem não fica abaixo da tabela de preço. */
+      podeReduzirMargem: boolean;
       /** A pré-compra (spec 2026-12-03-pre-compra-carrinho-e-termo, 5.1). Ausente: sem o rodapé do carrinho. */
       carrinho?: CarrinhoDoQuadro;
     }
@@ -225,6 +228,10 @@ export function QuadroSimulacao(props: Props) {
   ) as Record<CampoPercentual, number>;
   const invalidos = CAMPOS_PERCENTUAIS.filter(({ campo }) => Number.isNaN(lidos[campo])).map((c) => c.campo);
 
+  // A trava da margem (spec 2026-12-22): só no produto do cadastro — o novo não tem tabela de preço.
+  const erroMargem =
+    props.modo === "existente" ? erroDaMargem(lidos.margem, props.produto.margem, props.podeReduzirMargem) : null;
+
   const precoUsado = precoLido === null || precoInvalido ? (referencia.preco ?? 0) : precoLido;
   // ST: em reais, nunca negativo (lerPreco). Vazio volta ao do SQL (zero no produto novo).
   const stLido = lerPreco(st);
@@ -238,7 +245,7 @@ export function QuadroSimulacao(props: Props) {
       ? compraDaLinha(props.produto, { preco, precoNet: true, percentuais: { percIpi: lidos.percIpi } })
       : null;
   const custoUsado = compra?.custo ?? precoUsado;
-  const r = invalidos.length === 0 && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado, compra?.netDigitado ? compra.net : undefined) : null;
+  const r = invalidos.length === 0 && erroMargem === null && !precoInvalido && !stInvalido ? calcular(custoUsado, lidos, stUsado, compra?.netDigitado ? compra.net : undefined) : null;
 
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);
@@ -352,8 +359,9 @@ export function QuadroSimulacao(props: Props) {
   // ── O carrinho (spec 5.1): a filial aberta com o que está no quadro; as outras como a página mandou ──
   const carrinho = props.modo === "existente" ? props.carrinho : undefined;
   const camposQueValem = negociacao?.efetivos ?? camposReforma ?? undefined;
+  const motivoDosCampos = erroMargem === null ? "Corrija os campos marcados no quadro." : `Margem: ${erroMargem}`;
   const motivoDaAberta = !podeConfirmar
-    ? "Corrija os campos marcados no quadro."
+    ? motivoDosCampos
     : reformaDoQuadro === null
       ? "Sem preço novo calculado nesta filial."
       : motivoParaNaoEntrar(camposQueValem, reformaDoQuadro);
@@ -494,8 +502,10 @@ export function QuadroSimulacao(props: Props) {
 
   const camposPct = Object.fromEntries(
     CAMPOS_PERCENTUAIS.map(({ campo: c, rotulo, info }) => {
-      const invalido = invalidos.includes(c);
-      const alterado = !invalido && lidos[c] !== (referencia.percentuais[c] ?? 0);
+      const erro = invalidos.includes(c) ? "Percentual inválido." : c === "margem" ? erroMargem : null;
+      const invalido = erro !== null;
+      // A margem barrada continua "alterada": o ↺ ao lado do erro a devolve à da tabela.
+      const alterado = !invalidos.includes(c) && lidos[c] !== (referencia.percentuais[c] ?? 0);
       // Gabriel, 01/12/2026: sem rolagem lateral — rótulo de uma linha: o curto à vista, o inteiro na dica.
       const curto = ROTULO_CURTO[c] ?? rotulo;
       return [
@@ -517,7 +527,7 @@ export function QuadroSimulacao(props: Props) {
           }
           nota={c === "percCbs" && p !== null ? "altere em Parâmetros" : undefined}
           notaDica={c === "percCbs" && p !== null ? dicaCbs : undefined}
-          erro={invalido ? "Percentual inválido." : undefined}
+          erro={erro ?? undefined}
           alterado={p !== null && alterado}
           original={p ? `${paraCampo(referencia.percentuais[c] ?? 0)}%` : undefined}
           onRedefinir={p && c !== "percCbs" ? () => setPercentuais((t) => ({ ...t, [c]: paraCampo(referencia.percentuais[c]) })) : undefined}
@@ -1010,7 +1020,9 @@ export function QuadroSimulacao(props: Props) {
           {props.modo === "existente" && (
             <div className="min-w-0">
               {r === null && (
-                <p className="mb-2 text-[var(--negative)]">Corrija os campos marcados para ver o resultado.</p>
+                <p className="mb-2 text-[var(--negative)]">
+                  {erroMargem === null ? "Corrija os campos marcados para ver o resultado." : `Margem: ${erroMargem}`}
+                </p>
               )}
               {/* A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026), com aviso: a conta segue com o custo
                   líquido no mínimo de R$ 0,01, e a faixa diz quanto é a verba e quanto é o custo. */}
@@ -1053,7 +1065,7 @@ export function QuadroSimulacao(props: Props) {
             termina aqui, e não precisa voltar ao topo. O rodapé é UMA linha: o mínimo de altura a mais. */}
         <RodapeDoQuadro
           podeConfirmar={podeConfirmar}
-          motivo={carrinho ? motivoDaAberta : podeConfirmar ? null : "Corrija os campos marcados no quadro."}
+          motivo={carrinho ? motivoDaAberta : podeConfirmar ? null : motivoDosCampos}
           onFechar={props.onFechar}
           carrinho={carrinho ? { podeAdicionar, onAdicionar: adicionar } : null}
         />

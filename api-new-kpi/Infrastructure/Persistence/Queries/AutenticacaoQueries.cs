@@ -24,6 +24,19 @@ public static class AutenticacaoQueries
     public const int ControleGuiaDre = 3;
 
     /// <summary>
+    /// A rotina do Winthor dona da permissão de reduzir a margem, e o item dela: <c>17 — gravar com
+    /// margem reduzida</c> (Gabriel, 22/12/2026, pela tela da 530; o banco não guarda o nome).
+    ///
+    /// <para><b>Só o item é exigido</b>, ao contrário do DRE: ter a 201 liberada na <c>PCCONTRO</c>
+    /// não entra na conta, porque o simulador complementa a 201, não a substitui (spec
+    /// 2026-12-22-simulador-trava-da-margem, D1).</para>
+    /// </summary>
+    public const int RotinaDaMargem = 201;
+
+    /// <inheritdoc cref="RotinaDaMargem"/>
+    public const int ControleMargemReduzida = 17;
+
+    /// <summary>
     /// Tudo o que o login precisa saber, numa ida só ao banco.
     ///
     /// <para><b>A senha é conferida DENTRO do Oracle.</b> O <c>DECRYPT</c> devolve a senha em
@@ -87,7 +100,13 @@ public static class AutenticacaoQueries
                                     AND I.CODROTINA = {Rotina}
                                     AND I.CODCONTROLE = {ControleGuiaDre}
                                     AND I.ACESSO = 'S')
-                    THEN 'S' ELSE 'N' END                               AS TemControle
+                    THEN 'S' ELSE 'N' END                               AS TemControle,
+               CASE WHEN EXISTS (SELECT 1 FROM PCCONTROI M
+                                  WHERE M.CODUSUARIO = E.MATRICULA
+                                    AND M.CODROTINA = {RotinaDaMargem}
+                                    AND M.CODCONTROLE = {ControleMargemReduzida}
+                                    AND M.ACESSO = 'S')
+                    THEN 'S' ELSE 'N' END                               AS TemMargemReduzida
           FROM PCEMPR E
          WHERE UPPER(TRIM(E.NOME_GUERRA)) = UPPER(:login)
         """;

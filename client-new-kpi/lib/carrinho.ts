@@ -104,6 +104,12 @@ export interface ItemDoCarrinho {
    * quando é verdadeiro. Opcional: item de antes de 11/12/2026 lê como falso (D18).
    */
   netDigitado?: boolean;
+  /**
+   * A margem (%) que valia na linha (trava da margem, spec 2026-12-22): vai à API só para ela conferir
+   * com a da tabela de preço; não é gravada. Opcional: item de antes de 22/12/2026 não a tem, e a API
+   * pede para adicioná-lo de novo a quem não pode reduzir a margem.
+   */
+  margem?: number;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -154,7 +160,7 @@ export interface EntradaDoItem {
    * que entraram no `calcular` da `linha` — o termo não pode mostrar uma alíquota e um NET de outra
    * (revisão final, I1).
    */
-  percentuais: Pick<PercentuaisDaLinha, "percIpi" | "percIcmsEnt" | "percBaseRedEnt" | "perPis" | "perCofins" | "percFreteFob">;
+  percentuais: Pick<PercentuaisDaLinha, "percIpi" | "percIcmsEnt" | "percBaseRedEnt" | "perPis" | "perCofins" | "percFreteFob" | "margem">;
   reforma: Extract<ReformaDaLinha, { caso: "calculado" }>;
   cenario: { id: string; rotulo: string };
   numRegiao?: number | null;
@@ -210,6 +216,7 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     custoSemSt: n0(e.compra.net),
     vlStEntrada: n0(e.compra.stEntrada),
     netDigitado: e.compra.netDigitado ?? false,
+    margem: n0(pc.margem),
     percIva: n0(p.percIva),
     percAliqInt: n0(p.percAliqInt),
     percAliqExt: n0(p.percAliqExt),
@@ -568,7 +575,7 @@ const CAMPOS_NUMERICOS = [
   "efetivaIbsUf", "efetivaIbsMun", "custoNet", "creditoUnit",
 ] as const;
 /** Numéricos que um item de antes pode não ter; quando há, têm de ser número. */
-const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt"] as const;
+const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
 /** A forma mínima de um item guardado: o que as telas leem sem conferir. */

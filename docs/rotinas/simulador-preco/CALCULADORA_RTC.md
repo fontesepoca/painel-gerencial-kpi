@@ -1519,6 +1519,28 @@ imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm d
 e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
 `DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
 
+## Trava na redução da margem (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-trava-da-margem-design.md). O comprador só usa uma margem **menor
+que a da `PCTABPR`** (do produto, na região da linha) se tiver o **item 17 da rotina 201**, "gravar com margem
+reduzida". Igual ou maior, qualquer um usa.
+
+- **No quadro do produto**, o único lugar onde a margem se altera: abaixo do mínimo, o campo fica em erro, a conta
+  não sai e Confirmar e Adicionar ao carrinho ficam desligados. O ↺ devolve a margem da tabela. Com a permissão,
+  nada muda. O produto novo fica fora: não tem tabela de preço nem vai ao pré-pedido.
+- **Ao gravar o pré-pedido**, a API confere de novo: o item leva a margem e a região, e a API lê a `PCTABPR` de
+  hoje. Abaixo, responde 403 dizendo produto, filial, margem e mínimo, e nada é gravado. Pega o carrinho guardado
+  no navegador e a tabela que subiu depois. Item de antes desta data não tem a margem: sem a permissão, a API pede
+  para adicioná-lo de novo.
+- **A região não é escolhida por quem chama:** passa pela mesma regra da consulta (o vínculo do comprador, ou outra
+  ativa do cadastro dele).
+- **Margem zero na tabela:** o mínimo é zero, e só a negativa é recusada.
+- **O que não pega:** uma chamada montada à mão que minta a margem. Ela não é gravada no pré-pedido, então não há
+  com o que comparar.
+
+Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `PermissoesDoWinthor.cs`. Testes: `sp94`
+(tela e API), `sp34` e `sp51` (o item e o envio), `tb4` (login).
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados

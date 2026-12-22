@@ -174,6 +174,13 @@ eq(lerCarrinho("{"), CARRINHO_VAZIO, "JSON quebrado");
 eq(lerCarrinho('{"versao":2,"itens":[]}'), CARRINHO_VAZIO, "outra versão");
 eq(lerCarrinho('{"versao":1}'), CARRINHO_VAZIO, "sem itens");
 eq(lerCarrinho(JSON.stringify(varios)), varios, "ida e volta");
+{
+  // A margem é opcional (item de antes de 22/12/2026), mas, se vier, é número.
+  const com = (margem) => lerCarrinho(JSON.stringify({ ...varios, itens: [{ ...varios.itens[0], margem }] })).itens;
+  eq(com(17.5)[0]?.margem, 17.5, "a margem guardada volta");
+  eq(com(undefined).length, 1, "item sem margem continua valendo");
+  eq(com("17").length, 0, "margem em texto: item torto, sai");
+}
 
 // ── 7. Congelar a linha ──
 const entradaCongelada = {
@@ -189,7 +196,7 @@ const entradaCongelada = {
   // O NET e o ST de entrada que a linha mostra (spec 2026-12-10).
   compra: { net: 5.271, stEntrada: 1.9495 },
   // O comprador editou o ICMS de entrada (25 → 7) e o frete FOB (0 → 2) no quadro.
-  percentuais: { percIpi: null, percIcmsEnt: 7, percBaseRedEnt: null, perPis: 1.65, perCofins: 7.6, percFreteFob: 2 },
+  percentuais: { percIpi: null, percIcmsEnt: 7, percBaseRedEnt: null, perPis: 1.65, perCofins: 7.6, percFreteFob: 2, margem: 22.5 },
   reforma: {
     caso: "calculado",
     aliquota: { ibsUf: { aliquota: 0.1, reducao: 0 }, ibsMun: { aliquota: 0.1, reducao: 0 } },
@@ -212,6 +219,7 @@ eq([congelado.qtdComprada, congelado.qtdBonificada, congelado.bonifGeraCredito],
 eq([congelado.verbaPct, congelado.baseVerba, congelado.verbaFixa, congelado.verbaUnit], [2, "NET", 0, 0.102422], "verba");
 eq([congelado.percIpi, congelado.percBaseRedEnt], [0, 0], "nulos viram zero");
 eq([congelado.percIcmsEnt, congelado.percFreteFob], [7, 2], "revisão final I1: os percentuais EDITADOS, não os do SQL");
+eq(congelado.margem, 22.5, "a margem que vale na linha vai no item (trava da margem, 22/12/2026)");
 eq(congelado.regimeSimples, true, "simplesNacional S");
 ok(perto(congelado.efetivaIbsUf, 0.0316) && perto(congelado.efetivaIbsMun, 0.0084), "revisão final I2: IBS UF e município como a Reforma calculou no cenário");
 ok(perto(congelado.creditoUnit, 2), "créditos por unidade somados (ICMS + PIS/COFINS + CBS + IBS)");

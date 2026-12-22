@@ -168,6 +168,29 @@ migramos, o que continua desconhecido. Não é um caso teórico, como pareceu qu
 tomada; é uma lista de três nomes. O registro fica aqui para a decisão poder ser revista com o
 número à vista.
 
+### A segunda permissão: reduzir a margem — 22/12/2026
+
+```
+PCCONTROI (201, item 17, ACESSO='S')  →  PODE REDUZIR A MARGEM no simulador de preço
+```
+
+"Gravar com margem reduzida", item 17 da rotina 201 (o nome é da tela da 530, informado pelo Gabriel). É lida
+no login, na mesma consulta da 9815, e muda o que a pessoa faz **dentro** de uma tela, não quais telas ela abre:
+
+- vai em `Permissoes` do usuário e na claim `permissao` do token, com o código **`201/17`**
+  (`PermissoesDoWinthor.cs`; no front, `lib/travaDaMargem.ts`). A próxima permissão de item entra nessa lista;
+- **só o item é exigido.** A rotina 201 na `PCCONTRO` não entra na conta: "não estamos substituindo a 201,
+  apenas complementando" (Gabriel, 22/12/2026). É a diferença para o DRE;
+- a falta dela não barra o login nem o simulador;
+- cada base tem a sua, e uma mudança no WinThor vale no próximo login;
+- a sessão sem o campo continua valendo, com a margem travada. Encerrá-la deu um laço no login no mesmo dia: o
+  Next, no ar desde antes da mudança, criava a sessão sem o campo, e a página seguinte a derrubava. Ao subir esta
+  versão, reinicie a API **e** o front.
+
+A regra e a conferência na gravação estão na
+[spec](../superpowers/specs/2026-12-22-simulador-trava-da-margem-design.md). Testes: `tb4` (login e token), `tb2`
+(a troca de base). Quantas pessoas têm: `sp93`.
+
 ### O que ainda não sabemos
 
 **Os outros 41 controles.** O filtro da 530 foi a palavra "DRE", e a 9815 tem 43 controles.

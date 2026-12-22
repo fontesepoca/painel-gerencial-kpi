@@ -79,7 +79,7 @@ Vale para a aplicação inteira, não só para o simulador.
 |---|---|---|
 | `PCEMPR` | leitura | matrícula, nome, situação, usuário e senha do banco |
 | `PCCONTRO` | leitura | a pessoa pode abrir a rotina |
-| `PCCONTROI` | leitura | o controle da rotina |
+| `PCCONTROI` | leitura | o controle da rotina; e o item 17 da 201, que libera reduzir a margem (22/12/2026) |
 | `PCLIB` | leitura | as filiais da pessoa (`CODTABELA = 1`) |
 | `EPCTI.DECRYPT` | execução | a senha é conferida dentro do Oracle; o nome já vem qualificado |
 
@@ -125,7 +125,7 @@ a diferença vira configuração em `Bases`, nunca `if` no código.
 | `TAB_GER_DM_FAT_PROD` (EPCTI) | as vendas dos meses: o data mart da 9815, líquido (`QDE − QDE_DEV`, `CONDVENDA IN (1,3,5,6,8)`), por `OUTER APPLY` só nas linhas da página; mês atual até ontem (17/12/2026) |
 | `PCDIASUTEIS` | dias úteis da filial no mês (`NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'`), para o ritmo do mês (17/12/2026) |
 | `PCTABTRIBENT` | tributação de entrada: IPI, ST, PIS/COFINS, frete FOB |
-| `PCTABPR` | preço por região: margem, ST da saída |
+| `PCTABPR` | preço por região: margem, ST da saída. A `MARGEM` é também o mínimo da trava da margem (22/12/2026): `NVL(MARGEM,0)` por `CODPROD` e `NUMREGIAO`, lida de novo ao gravar o pré-pedido. Zero em 11,3% das linhas da grade, quase todas sem estoque (sp93) |
 | `PCTRIBUT` | figura tributária da tabela de preço |
 | `PCTRIBUTACAO` | tributação da Reforma: CBS, cClassTrib, CST |
 | `PCTRIBUTACAO_FILTRO_NCM` | NCM → tributação da Reforma |
