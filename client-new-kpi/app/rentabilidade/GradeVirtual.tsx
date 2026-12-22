@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
-import { alturaDaLinha, colunasPresas, janela } from "@/lib/rentabilidade/janela";
+import { alturaDaLinha, colunasPresas, escalaDaCaixa, janela, passoDasLinhas } from "@/lib/rentabilidade/janela";
 import { ordenar, proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
@@ -64,7 +64,11 @@ interface Presa {
   ultima: boolean;
 }
 
-export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade }) {
+/**
+ * `memo`: a página se redesenha a cada segundo da apuração (o relógio do aviso), e o resultado
+ * na tela é o mesmo objeto — a grade não tem por que se desenhar de novo.
+ */
+export const GradeVirtual = memo(function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade }) {
   const { colunas, linhas, rodape } = resultado;
   const total = linhas.length;
 
@@ -125,29 +129,21 @@ export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade 
   const medir = useCallback(() => {
     const caixa = rolagem.current;
     if (!caixa) return;
-    // O PASSO entre as linhas, e não a altura de uma: com `border-collapse`, cada linha leva meia
-    // borda de cima e meia de baixo, e a primeira depois do espaçador não tem a de cima (medida a
-    // 1366: 26 px a primeira, 26,5 as outras). Meio pixel de erro por linha eram 3,6 mil px no fim
-    // do R58. Média da segunda à última, que têm as duas meias bordas.
-    // Por `offsetTop`, e não `getBoundingClientRect`: o passo tem de estar na unidade do
-    // `scrollTop` e dos espaçadores (px de layout). Sob `zoom` CSS, o retângulo vem multiplicado
-    // pelo zoom (43,3 px a 110%, contra 39,4 de layout), e a grade não alcançava o fim da lista.
-    // O `offsetTop` é inteiro, mas a média de 20 a 30 linhas leva o arredondamento a ~0,05 px.
-    const desenhadas = corpo.current?.querySelectorAll<HTMLTableRowElement>("tr[data-posicao]");
-    const quantas = desenhadas?.length ?? 0;
-    const topo = (i: number) => desenhadas?.[i]?.offsetTop ?? 0;
-    const passo =
-      quantas >= 3
-        ? (topo(quantas - 1) - topo(1)) / (quantas - 2)
-        : quantas === 2
-          ? topo(1) - topo(0)
-          : (desenhadas?.[0]?.offsetHeight ?? 0);
+    // O passo médio das linhas desenhadas (`passoDasLinhas`), por `offsetTop` e não pelo
+    // retângulo: tem de estar na unidade do `scrollTop` e dos espaçadores (px de layout). Sob
+    // `zoom` CSS, o retângulo vem multiplicado pelo zoom (43,3 px a 110%, contra 39,4 de layout),
+    // e a grade não alcançava o fim da lista.
+    const desenhadas = Array.from(corpo.current?.querySelectorAll<HTMLTableRowElement>("tr[data-posicao]") ?? []);
+    const passo = passoDasLinhas(
+      desenhadas.map((tr) => tr.offsetTop),
+      desenhadas[0]?.offsetHeight ?? 0,
+    );
     const altura = alturaDaLinha(alturaEmUso.current, passo);
     alturaEmUso.current = altura;
 
     // As larguras precisam da fração (um `left` arredondado abre fresta entre as presas), então
     // vêm do retângulo — convertidas para px de layout pela escala da própria caixa (1 sem `zoom`).
-    const escala = caixa.offsetWidth > 0 ? caixa.getBoundingClientRect().width / caixa.offsetWidth : 1;
+    const escala = escalaDaCaixa(caixa.getBoundingClientRect().width, caixa.offsetWidth);
     const larguras = cabecalho.current
       ? Array.from(cabecalho.current.cells)
           .slice(0, candidatas)
@@ -176,9 +172,16 @@ export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade 
   });
 
   // A caixa muda de tamanho com a janela; o cabeçalho, com a leitura ampliada (a fonte cresce e a
-  // linha fica mais alta, sem nenhum desenho do React).
+  // linha fica mais alta, sem nenhum desenho do React) e com a troca da fonte de reserva pela Geist.
+  // Aqui a altura em uso é DESCARTADA antes de medir: a histerese de `alturaDaLinha` seguraria
+  // para sempre uma primeira medida errada por menos de 1 px (tirada com a fonte de reserva, por
+  // exemplo). O observador só dispara em mudança real de tamanho, nunca na rolagem — fica fora do
+  // laço medir → janela → desenho, que a histerese protege.
   useEffect(() => {
-    const observador = new ResizeObserver(() => medir());
+    const observador = new ResizeObserver(() => {
+      alturaEmUso.current = null;
+      medir();
+    });
     if (rolagem.current) observador.observe(rolagem.current);
     if (cabecalho.current) observador.observe(cabecalho.current);
     return () => observador.disconnect();
@@ -191,13 +194,14 @@ export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade 
     if (rolagem.current) rolagem.current.scrollTop = 0;
   };
 
-  /** A coluna `k` entre as candidatas (0 = Rank), presa ou não. */
-  const presa = (k: number): Presa | null => {
-    const left = lefts[k];
-    return left === undefined ? null : { left, ultima: k === lefts.length - 1 };
-  };
-  const presasDaGrade = grade.map((c, j) => (c.coluna.tipo === "texto" && j + 1 < candidatas ? presa(j + 1) : null));
-  const presaDoRank = presa(0);
+  // Memorizadas: vão como props a cada `LinhaDaGrade`, e um objeto novo a cada desenho faria o
+  // `memo` dela falhar — na rolagem, todas as linhas da janela se desenhariam de novo, e não só
+  // as que entram. Mudam só quando as presas mudam (largura da janela, leitura ampliada).
+  const presaDoRank = useMemo(() => presaDe(lefts, 0), [lefts]);
+  const presasDaGrade = useMemo(
+    () => grade.map((c, j) => (c.coluna.tipo === "texto" && j + 1 < candidatas ? presaDe(lefts, j + 1) : null)),
+    [grade, candidatas, lefts],
+  );
 
   const inicio = Math.min(faixa.inicio, total);
   const fim = Math.min(Math.max(faixa.fim, inicio), total);
@@ -329,7 +333,7 @@ export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade 
       </table>
     </div>
   );
-}
+});
 
 /**
  * Uma linha do corpo. `memo`: na rolagem, as linhas que continuam na janela têm as mesmas props
@@ -426,6 +430,12 @@ function corDoNumero(texto: string): string {
   if (texto.startsWith("(")) return "text-[var(--negative)]";
   if (texto === "" || /^[0.,]+$/.test(texto)) return "text-[var(--text-muted)]";
   return "text-[var(--text-primary)]";
+}
+
+/** A coluna `k` entre as candidatas (0 = Rank), presa ou não. */
+function presaDe(lefts: readonly number[], k: number): Presa | null {
+  const left = lefts[k];
+  return left === undefined ? null : { left, ultima: k === lefts.length - 1 };
 }
 
 function classeDaPresa(p: Presa | null): string | undefined {

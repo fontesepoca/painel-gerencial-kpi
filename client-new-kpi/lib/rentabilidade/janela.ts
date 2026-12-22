@@ -85,3 +85,32 @@ export function colunasPresas(larguras: readonly number[], candidatas: number, l
   }
   return lefts;
 }
+
+/**
+ * O passo entre as linhas desenhadas, dados os `offsetTop` delas (px de layout, a unidade do
+ * `scrollTop` e dos espaçadores) e a altura da primeira (para quando só há uma).
+ *
+ * O PASSO, e não a altura de uma linha: com `border-collapse`, cada linha leva meia borda de cima e
+ * meia de baixo, e a primeira depois do espaçador não tem a de cima (26 px contra 26,5 a 1366).
+ * Meio pixel por linha eram 3,6 mil px no fim do R58. Por isso a média vai da segunda à última,
+ * que têm as duas meias bordas — e a média de 20 a 30 linhas leva o arredondamento do `offsetTop`
+ * (inteiro) a ~0,05 px. Sem linha, 0: `alturaDaLinha` mantém a altura em uso.
+ */
+export function passoDasLinhas(topos: readonly number[], alturaDaPrimeira: number): number {
+  const n = topos.length;
+  if (n >= 3) return ((topos[n - 1] ?? 0) - (topos[1] ?? 0)) / (n - 2);
+  if (n === 2) return (topos[1] ?? 0) - (topos[0] ?? 0);
+  return n === 1 ? alturaDaPrimeira : 0;
+}
+
+/**
+ * Quanto o retângulo (`getBoundingClientRect`) está multiplicado em relação aos px de layout: o
+ * `zoom` CSS de algum ancestral. É o retângulo da caixa ÷ o `offsetWidth` dela — que é inteiro, e
+ * sem zoom deixaria 0,99967 de arredondamento nas larguras das presas. Perto de 1 (menos de 1%),
+ * é 1; caixa sem largura (escondida), também.
+ */
+export function escalaDaCaixa(larguraDoRetangulo: number, offsetWidth: number): number {
+  if (!(offsetWidth > 0)) return 1;
+  const escala = larguraDoRetangulo / offsetWidth;
+  return Math.abs(escala - 1) < 0.01 ? 1 : escala;
+}
