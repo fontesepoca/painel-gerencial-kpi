@@ -17,14 +17,12 @@ apuração sai em fluxo NDJSON com batimento de 15 s.
 
 1. **A versão fiel** (tarefas 0 a 14): o SQL da 9815, copiado, provado contra o monitor e
    homologado nos números.
-2. **A consulta enxuta** (tarefas 15 a 18): o tempo é medido bloco a bloco e ganha-se onde os
-   números mostrarem. São três frentes:
+2. **O tempo** (tarefas 15, 16 e 18): mede-se bloco a bloco e ganha-se onde os números
+   mostrarem, sem mexer no resultado:
    - o %Desp em paralelo com a consulta principal;
-   - o hint de paralelismo;
-   - um montador estruturado, que só junta as tabelas e projeta as colunas que o agrupamento
-     usa.
+   - o hint de paralelismo, nos períodos longos.
 
-   A fiel fica como referência, e uma chave no appsettings volta para ela.
+   A consulta enxuta (tarefa 17) foi **retirada** em 22/12/2026: ver a tarefa.
 3. **A tela** (tarefas 19 a 23), sobre um contrato de API que a etapa 2 não muda.
 
 **Stack:** .NET 10 + Dapper + ODP.NET; Next.js 16 + React Query 5 + ExcelJS. **Nenhuma
@@ -75,15 +73,13 @@ código. O plano decide, e a tarefa 24 atualiza a spec:
 3. **As referências do monitor viram arquivos.** O SQL de cada cenário é extraído para
    `referencia-oficial/<R>/consulta.sql` e `percentual.sql`, e o golden test lê esses arquivos,
    não o `monitor.txt` cru.
-4. **A versão fiel fica no código como referência, e a enxuta é a que roda.** O golden test
-   prova a fiel contra o monitor. A enxuta é provada contra a fiel por uma regra de poda
-   testada (nenhum predicado de linha some; só sai junção externa com chave provada única) e
-   contra as exportações pelos números. A spec não previa a etapa; o Gabriel a aprovou em
-   21/12/2026.
+4. **A versão fiel é a que roda.** O golden test a prova contra o monitor, e as exportações, pelos
+   números. O plano previa uma segunda consulta, enxuta; medida, ela não compensou, e o Gabriel a
+   retirou em 22/12/2026 (tarefa 17).
 
 ## Foco da revisão
 
-Seis entradas que a spec implica e que os testes das tarefas não cobririam por conta própria.
+Cinco entradas que a spec implica e que os testes das tarefas não cobririam por conta própria.
 Cada uma ganhou um teste na tarefa que é dona do código:
 
 1. **Um período que cruza o ano ou um mês aberto (R18) não pode virar data errada.** O servidor
@@ -100,12 +96,6 @@ Cada uma ganhou um teste na tarefa que é dona do código:
 5. **Sessão sem o acesso 15** não pode receber CMV nem LB em nenhum caminho: nem nas colunas,
    nem no rodapé, nem na exportação. Teste na tarefa 9 (colunas) e na tarefa 11 (rodapé
    alinhado às colunas permitidas).
-6. **Agrupamento que a homologação não cobre na enxuta.** Por exemplo, Motorista com filtro de
-   NF nunca foi medido, e a poda pode tirar uma junção que muda as linhas. Por isso a enxuta
-   não depende só dos números. O teste da tarefa 17 confere, em **todos** os cenários e
-   **por regra**, que nenhum predicado de junção interna ou de filtro some, e que toda junção
-   externa podada tem a chave provada única.
-
 ---
 
 ## Mapa de arquivos
@@ -129,12 +119,10 @@ api-new-kpi/
 │   ├── CatalogoDeDimensoes.cs                            as 37 dimensões
 │   ├── CatalogoDeColunas.cs                              as 27 colunas, rótulos, casas, acesso
 │   ├── AcessosDaRentabilidade.cs                         o que a sessão pode
-│   ├── MontadorRentabilidade.cs                          pedido → SQL fiel (puro, referência)
+│   ├── MontadorRentabilidade.cs                          pedido → SQL da 9815 (puro)
 │   ├── BlocosDaRentabilidade.cs                          o texto dos blocos, copiado do monitor
-│   ├── OpcoesDaRentabilidade.cs                          chave fiel/enxuta, %Desp em paralelo
+│   ├── OpcoesDaRentabilidade.cs                          %Desp em paralelo, limiar do hint
 │   ├── LbMenosDespesas.cs                                %LB−%DE fora do SQL (tarefa 16)
-│   ├── PecasDaConsulta.cs                                tabelas e projeções de cada ramo
-│   ├── MontadorEnxuto.cs                                 pedido → SQL enxuto (o que roda)
 │   ├── PercentualDeDespesas.cs                           pedido → SQL do %Desp (puro)
 │   ├── RodapeDaRentabilidade.cs                          totais com as contas da 9815
 │   └── RentabilidadeService.cs                           orquestra e emite o fluxo
@@ -156,7 +144,7 @@ client-new-kpi/
 
 docs/rotinas/9815-rentabilidade/
 ├── validacao/rt00…rt23 (testes) · validacao/_golden.cs (comparador) · validacao/cenarios.json
-├── validacao/rt15_tempo_de_cada_bloco.sql · rt17a_chaves_unicas.sql   (o Gabriel roda)
+├── validacao/rt15_tempo_de_cada_bloco.sql · rt15b_paralelo_mesma_foto.sql   (o Gabriel roda)
 ├── validacao/tempos/<rotulo>.tsv                         tempos de cada homologação
 ├── TEMPO_DE_RESPOSTA.md                                  antes e depois, e como reverter
 └── referencia-oficial/<R>/consulta.sql · percentual.sql · export.tsv  (extraídos)
@@ -1114,12 +1102,10 @@ public sealed record PacoteDaApuracao(string Tipo, object? Dados = null); // ini
 
 ---
 
-## Etapa da homologação e da consulta enxuta (tarefas 14 a 18)
+## Etapa da homologação e do tempo (tarefas 14 a 18)
 
-A versão fiel das tarefas 5 a 13 é a **referência**. Ela fica no código, e o golden test
-continua a prová-la contra o monitor. A etapa abaixo produz uma consulta mais rápida e um
-montador mais limpo, que só passam a valer depois de baterem com as exportações da 9815 em
-todos os cenários. **Uma chave no appsettings volta à fiel sem deploy.** A tela não muda: o
+A consulta das tarefas 5 a 13 é a da 9815, e o golden test a prova contra o monitor. A etapa
+abaixo homologa os números e ganha tempo sem mudar nenhum. **O appsettings desliga cada ganho sem deploy.** A tela não muda: o
 contrato da API é o mesmo.
 
 ---
@@ -1163,13 +1149,13 @@ $env:KPI_LOGIN = "<login>"; $env:KPI_SENHA = "<senha>"; node docs/rotinas/9815-r
     diferença é erro.
   - **A exceção é o R18** (dezembro aberto): ele se registra como esperado e não se força.
   - **Divergência que não for explicada não segue:** vira pendência em MEDICOES.md, e a etapa
-    enxuta **não começa** enquanto houver uma.
+    do tempo **não começa** enquanto houver uma.
 
 - [ ] **Passo 3: abrir o `TEMPO_DE_RESPOSTA.md`** da rotina com uma tabela de três colunas,
   cenário a cenário:
   - **9815:** o `Elapsed time` da consulta principal e do %Desp, tirado do monitor;
   - **web fiel:** o `tempos/fiel.tsv`;
-  - **web enxuta:** fica em branco até a tarefa 18.
+  - **web com o paralelo:** fica em branco até a tarefa 18.
 
   Depois, checkpoint.
 
@@ -1211,7 +1197,7 @@ das tarefas 16 e 17 valem o esforço.
 |---|---|
 | o %Desp (4) passa de 10% do total | a tarefa 16 roda o %Desp em paralelo com a principal |
 | o paralelo (6) ganha mais de 30% sobre o 2 | a tarefa 16 liga o hint no bloco dominante |
-| o enxuto (5) ganha mais de 20% sobre o 2 | a tarefa 17 segue |
+| o enxuto (5) ganha mais de 20% sobre o 2 | a tarefa 17 segue (**não seguiu**, ver a tarefa) |
 | nenhum ganha | **parar e mostrar os números ao Gabriel** antes de seguir para a tela |
 
   Os limiares são o ponto de partida. Se o Gabriel preferir outro corte, ele vale, e entra no
@@ -1236,10 +1222,10 @@ das tarefas 16 e 17 valem o esforço.
 public sealed class OpcoesDaRentabilidade
 {
     public const string Secao = "Rentabilidade";
-    /// <summary>"fiel" = o SQL da 9815 (referência); "enxuta" = a tarefa 17. Começa "fiel".</summary>
-    public string Consulta { get; set; } = "fiel";
     /// <summary>%Desp em paralelo com a consulta principal; o %LB−%DE é calculado na API.</summary>
     public bool PercentualEmParalelo { get; set; } = false;
+    /// <summary>A partir de quantos meses de período o hint sai. 0 = nunca.</summary>
+    public int MesesParaParalelizar { get; set; } = 0;
 }
 
 public sealed record OpcoesDaMontagem(decimal? PercentualNoSql, bool LbDeNaApi, string Hint);
@@ -1256,9 +1242,10 @@ public static class LbMenosDespesas
 }
 ```
 
-- O hint vem de `OpcoesDeParalelismo.HintPara(meses)` (seção `Oracle`, a mesma da DRE), e
-  `meses` é o número de meses do período. O hint entra no SELECT do **bloco dominante** medido
-  na tarefa 15.
+- O texto do hint vem de `OpcoesDeParalelismo.HintPara(meses)` (seção `Oracle`, a mesma da DRE), e
+  `meses` é o número de meses do período. **O limiar é próprio da Rentabilidade**
+  (`MesesParaParalelizar`): a medição da tarefa 15 mostrou que num mês o hint atrasa. O hint entra no
+  SELECT do **faturamento**, o bloco dominante.
 
 - [ ] **Passo 1: escrever o teste que falha.**
   - **`LbMenosDespesas` contra o R55:** para as 5.508 linhas do `R55/export.tsv`, `Calcular(RL,
@@ -1284,14 +1271,14 @@ public static class LbMenosDespesas
   - **Repositório:** cada consulta abre a própria conexão do pool, e as duas nunca dividem uma.
   - **Serviço:** usa `Task.WhenAll` e o batimento espera a tarefa combinada
     (`LoteDeDetalhe.Esperar`).
-  - **`appsettings.json`:** a seção `"Rentabilidade": { "Consulta": "fiel", "PercentualEmParalelo": false }`.
+  - **`appsettings.json`:** a seção `"Rentabilidade": { "PercentualEmParalelo": false, "MesesParaParalelizar": 0 }`.
     **Nada se liga ainda.** Ligar é a tarefa 18, depois da homologação.
 
 - [ ] **Passo 4: rodar e ver passar.** Rodar também o `rt05`–`rt13`.
 
 - [ ] **Passo 5: homologar com a chave ligada.** Pedir ao Gabriel para ligar, no
-  `appsettings.Development.json` dele, `PercentualEmParalelo: true` e, se a tarefa 15 indicou,
-  `Oracle:GrauDeParalelismo: 4`. Depois, reiniciar a API e rodar
+  `appsettings.Development.json` dele, `PercentualEmParalelo: true` e
+  `MesesParaParalelizar: 2`, na seção `Rentabilidade`. Depois, reiniciar a API e rodar
   `rt14 --rotulo paralelo`.
 
   Esperado: `BATE` nos mesmos cenários da tarefa 14, e os tempos em `tempos/paralelo.tsv`.
@@ -1299,141 +1286,37 @@ public static class LbMenosDespesas
 
 ---
 
-### Tarefa 17: a consulta enxuta e o montador estruturado
+### Tarefa 17: retirada — a consulta enxuta
 
-**Arquivos:**
-- Criar: `validacao/rt17a_chaves_unicas.sql` (a prova, que o Gabriel roda)
-- Criar: `Application/Features/Rentabilidade/PecasDaConsulta.cs`, `MontadorEnxuto.cs`
-- Modificar: `CatalogoDeDimensoes.cs` (cada dimensão declara as tabelas de que precisa)
-- Testar: `validacao/rt17_consulta_enxuta.cs`
+**Decisão do Gabriel, 22/12/2026.** A tarefa previa um segundo montador, que só juntaria as tabelas e
+projetaria as colunas usadas pelo agrupamento. A medição da tarefa 15 não a justificou:
 
-**Interfaces:**
-- Produz:
+| | Sem o paralelo | Com o paralelo |
+|---|---|---|
+| R01 (1 filial, 1 mês) | ganho de 40%, menor que a variação da própria consulta entre as rodadas | 30,2 s contra 31,0 s |
+| R58 (8 filiais, 3 meses) | ganho de 5,2% na 2ª passada | não medido |
 
-```csharp
-public enum Juncao { Interna, Externa }
-
-/// <summary>Uma tabela de um ramo: o alias, o FROM, o predicado de junção e de quem ela depende.</summary>
-public sealed record Peca(
-    string Alias,                      // "GA"
-    string From,                       // "PCSUPERV  GA"
-    string Predicado,                  // "RCA.CODSUPERVISOR = GA.CODSUPERVISOR"
-    Juncao Juncao,
-    IReadOnlyList<string> DependeDe,   // ["RCA"]
-    bool ChaveUnicaProvada);           // da rt17a; só Externa com true pode sair
-
-/// <summary>Uma coluna projetada por um ramo, com as peças que ela usa.</summary>
-public sealed record Projecao(string Coluna, string Expressao, IReadOnlyList<string> Usa);
-
-public static class PecasDaConsulta
-{
-    public static IReadOnlyList<Peca> Do(Ramo ramo);
-    public static IReadOnlyList<Projecao> ProjecoesDo(Ramo ramo);   // dimensões + medidas
-}
-
-public static class MontadorEnxuto
-{
-    public static ConsultaMontada Montar(PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, OpcoesDaMontagem opcoes);
-}
-```
-
-**As regras da poda** são o coração da tarefa. Valem para todo ramo:
-
-| Peça | Sai quando |
-|---|---|
-| **Junção interna** | **nunca**. Ela decide quais linhas entram (§10 nº 9, o cliente principal; o RCA 5227 do R13). Fica mesmo sem nenhuma coluna usada |
-| **Junção externa** | nenhuma projeção usada, nenhum filtro e nenhuma outra peça mantida dependem dela, **e** a chave dela foi provada única na rt17a. Chave não provada fica |
-| **Subconsulta `esp`** | nunca: é usada no filtro do cliente especial |
-| **Projeção** | não é medida, nem coluna de agrupamento, nem usada por filtro. `DIASEM` só fica com o agrupamento Dia semana; `REF` e `ANO`, nunca nesta fatia (são da comparativa) |
-
-  As **medidas** e as **fórmulas** saem do mesmo texto da versão fiel, sem nenhuma reescrita
-  aritmética: os defeitos (CMV da devolução sem `vlfecp`, a seção 1601 na devolução) continuam
-  lá.
-
-- [ ] **Passo 1: escrever a prova das chaves únicas.** O `rt17a_chaves_unicas.sql` traz uma
-  linha por junção externa dos ramos. Cada linha conta as chaves repetidas na tabela inteira:
-
-```sql
-SELECT 'PCPEDC.numped' AS chave, COUNT(*) AS repetidas FROM (SELECT numped FROM pcpedc GROUP BY numped HAVING COUNT(*) > 1)
-UNION ALL
-SELECT 'PCCATEGORIA.codcategoria', COUNT(*) FROM (SELECT codcategoria FROM pccategoria GROUP BY codcategoria HAVING COUNT(*) > 1)
--- … uma linha por junção externa: PCCARREG.numcar, PCEMPR.matricula, PCCOB.codcob,
--- PCPLPAG.codplpag, PCDISTRIB.coddistrib, PCGERENTE.codgerente, PCTABDEV.coddevol,
--- PCDEPTO.codepto, PCSECAO.codsec, PCSUBCATEGORIA(codsubcategoria, codcategoria),
--- PCFORNEC.codfornec, TAB_CATEGORIA_CLI.sigla — conferir a lista contra os (+) do R01/R02/R22
-```
-
-  Atenção ao `PCCATEGORIA`. No Winthor a categoria costuma ser única **por seção**, e a 9815
-  junta só por `codcategoria`. Se houver repetição:
-  - a junção **multiplica linhas** na fiel e na 9815 do mesmo jeito;
-  - por isso **não pode sair** da enxuta, senão os números mudam;
-  - registrar no LEVANTAMENTO §10 como defeito novo.
-
-  Entregar ao Gabriel em bloco ```bash. O resultado vira o `ChaveUnicaProvada` de cada peça,
-  com a data da prova num comentário.
-
-- [ ] **Passo 2: escrever o teste que falha.** Para **cada** cenário do `cenarios.json`,
-  comparar o SQL da enxuta com o da fiel (`MontadorRentabilidade`), com as mesmas opções:
-  - **Nenhuma linha some do conjunto:** extrair dos dois lados os predicados de cada WHERE
-    (dividir por `AND` no nível de cada ramo). Os da enxuta são **todos** os da fiel, menos os
-    das junções externas podadas, e cada uma dessas tem `ChaveUnicaProvada`. Os filtros e as
-    junções internas estão todos lá.
-  - **O mesmo SELECT externo:** a parte até o primeiro `FROM (` é idêntica, com as mesmas
-    colunas na mesma ordem, e as `Colunas` da `ConsultaMontada` são iguais.
-  - **As mesmas medidas:** cada expressão de medida do agregador é idêntica.
-  - **É de fato menor:** no R01, a enxuta tem menos peças no FROM do faturamento que a fiel. O
-    teste imprime as contagens dos dois lados.
-
-  Um cenário que falha imprime o predicado que faltou e o ramo.
-
-- [ ] **Passo 3: rodar e ver falhar.** Esperado: erro de compilação.
-
-- [ ] **Passo 4: implementar.**
-  - **`PecasDaConsulta`:** transcrever as peças e as projeções dos três ramos e do estoque a
-    partir dos textos de `BlocosDaRentabilidade`. Os textos não se duplicam à mão: as
-    constantes de lá continuam sendo a fonte, e o teste do passo 2 é que prova que a
-    transcrição bate.
-  - **Dimensões:** cada uma ganha `IReadOnlyDictionary<Ramo, IReadOnlyList<string>> Usa`, os
-    aliases de que precisa em cada ramo.
-  - **`MontadorEnxuto`:**
-    1. resolve as peças necessárias (as internas, mais o fecho das dependências das projeções e
-       dos filtros usados);
-    2. monta cada ramo em ordem estável (a da fiel);
-    3. reaproveita o SELECT externo, o médio e o agregador da fiel.
-
-  O código deve ser lido como regra, não como texto: um ramo é uma lista de peças, uma dimensão
-  declara o que usa, e o SQL sai disso.
-
-- [ ] **Passo 5: rodar e ver passar.** Rodar também o `rt05`–`rt16`, porque a fiel não pode
-  ter mudado.
-
-- [ ] **Passo 6: homologar a enxuta.** Pedir ao Gabriel para pôr
-  `"Rentabilidade": { "Consulta": "enxuta" }` no `appsettings.Development.json` dele, mantendo
-  o `PercentualEmParalelo` da tarefa 16, e reiniciar a API. Depois, rodar
-  `rt14 --rotulo enxuta`.
-
-  Esperado: `BATE` em todos os cenários da tarefa 14. **Uma divergência aqui é defeito da
-  enxuta, nunca da 9815:** a fiel já bateu. Achar a peça podada que muda o número, corrigir a
-  regra da poda e acrescentar ao teste do passo 2 o caso que deixou passar. Depois,
-  checkpoint.
+Era a tarefa mais trabalhosa e a única da etapa que poderia mudar um número. O desenho completo, com a
+regra da poda, está no histórico deste arquivo, até o commit `0f0ffdf`. Os números estão no
+[TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md).
 
 ---
 
 ### Tarefa 18: ligar e registrar
 
 **Arquivos:**
-- Modificar: `appsettings.json` (`Consulta: "enxuta"` e `PercentualEmParalelo: true`, só se
-  as tarefas 16 e 17 homologaram)
+- Modificar: `appsettings.json` (`PercentualEmParalelo: true` e `MesesParaParalelizar: 2`, só se
+  a tarefa 16 homologou)
+- Modificar: `validacao/rt14_numeros_contra_9815.mjs` (a coluna "web enxuta" passa a ser "web com o
+  paralelo", de `tempos/paralelo.tsv`; e o gerador preserva a seção "Onde vai o tempo", que é escrita
+  à mão e hoje se perde quando a página é regerada)
 - Modificar: `TEMPO_DE_RESPOSTA.md`, `docs/plataforma/PARALELISMO.md` (se o hint foi ligado
   aqui)
 
 - [ ] **Passo 1: completar a tabela** do `TEMPO_DE_RESPOSTA.md` com os tempos de
-  `tempos/paralelo.tsv` e `tempos/enxuta.tsv`: o antes e depois de cada cenário, com o ganho em
-  segundos e em %. Acrescentar duas seções:
-  - **"Como reverter":** `Consulta: "fiel"`, `PercentualEmParalelo: false` e
-    `Oracle:GrauDeParalelismo: 1`, cada um com o que volta a acontecer;
-  - **"O que a poda tira":** a lista das junções externas podadas, com a data da prova
-    (rt17a).
+  `tempos/paralelo.tsv`: o antes e depois de cada cenário, com o ganho em segundos e em %.
+  Acrescentar a seção **"Como reverter"**: `PercentualEmParalelo: false`, `MesesParaParalelizar: 0`
+  e `Oracle:GrauDeParalelismo: 1` (este vale também para a DRE), cada um com o que volta a acontecer.
 
 - [ ] **Passo 2: ligar no `appsettings.json`** só o que homologou. O que não homologou fica
   desligado e é registrado no documento com o motivo.
@@ -1658,7 +1541,7 @@ SELECT 'PCCATEGORIA.codcategoria', COUNT(*) FROM (SELECT codcategoria FROM pccat
 
 **Arquivos:**
 - Modificar:
-  - `ESPECIFICACAO.md`: as decisões do topo deste plano e a etapa enxuta;
+  - `ESPECIFICACAO.md`: as decisões do topo deste plano e a etapa do tempo;
   - `DIVERGENCIAS.md`: as recusas da §3.6, como diferença de forma;
   - `README.md`: o estado da rotina;
   - `docs/plataforma/BIFURCACAO_DE_BASES.md`: as regras do estoque, marcadas como "ligadas".
@@ -1666,11 +1549,9 @@ SELECT 'PCCATEGORIA.codcategoria', COUNT(*) FROM (SELECT codcategoria FROM pccat
 - [ ] **Passo 1: atualizar os documentos.**
   - **ESPECIFICACAO:**
     - §3.2: "sem bind: valores validados e formatados pelo servidor";
-    - §3: uma subseção "Versão fiel e versão enxuta", que diz:
-      - a fiel é a referência, provada contra o monitor;
-      - a enxuta é a que roda, provada contra a fiel pela regra da poda e contra as
-        exportações pelos números;
-      - a chave `Rentabilidade:Consulta`;
+    - §3: uma subseção "O tempo da consulta", que diz: a consulta é a da 9815, provada contra o
+      monitor; o %Desp roda em paralelo e o hint entra nos períodos longos, pelas chaves da seção
+      `Rentabilidade`;
     - §5: claim `rotina` = `9815-rentabilidade`;
     - o estado no topo.
   - **DIVERGENCIAS:** um item novo, "Pedidos que a 9815 não apura são recusados antes de

@@ -25,5 +25,5 @@ defeito, salvo divergência aprovada.
 | Reconhecimento da tela (R00) | ✅ 17/12/2026 |
 | Cenários R01–R59 | em andamento — R01 a R16, R18 a R26 e R28 a R58 ✅ · R59 ◐ (Minas Rural sem monitor; regras pelo fonte) · R27 ➖ (Exclusivo sem cadastro na Época) · R17 ❌ (a rotina dá erro; OFF fora da web — DIVERGENCIAS §1) — 21/12/2026 |
 | Especificação da fatia 1 (linear) | ✅ [ESPECIFICACAO.md](ESPECIFICACAO.md) — 21/12/2026 |
-| Plano da fatia 1 | 📝 [PLANO_FATIA_1.md](PLANO_FATIA_1.md) em revisão — fiel, depois enxuta, depois a tela |
+| Plano da fatia 1 | 📝 [PLANO_FATIA_1.md](PLANO_FATIA_1.md) em execução — a consulta e a tela prontas; falta ligar os ganhos de tempo. A consulta enxuta foi retirada em 22/12/2026 |
 | Implementação | ⬜ |

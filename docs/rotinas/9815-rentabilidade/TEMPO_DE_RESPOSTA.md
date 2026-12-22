@@ -120,7 +120,7 @@ brief). Na 2ª passada, o 6 pode ler do disco sem o cache, o que tende a desfavo
 |---|---|---:|---:|---|
 | o %Desp (4) passa de 10% do total | a tarefa 16 roda o %Desp em paralelo com a principal | 16,6% | 6,8% | **sim**, pelo R01 |
 | o paralelo (6) ganha mais de 30% sobre o 2 | a tarefa 16 liga o hint no bloco dominante | 32,9%, e −30,9% na rt15b | 73,2% | **sim, a partir de dois meses** |
-| o enxuto (5) ganha mais de 20% sobre o **2c** | a tarefa 17 segue | 40,2%, e 2,4% com o paralelo | 5,2% | **proposta: não fazer**; falta o Gabriel |
+| o enxuto (5) ganha mais de 20% sobre o **2c** | a tarefa 17 segue | 40,2%, e 2,4% com o paralelo | 5,2% | **não**, decisão do Gabriel em 22/12/2026 |
 | nenhum ganha | **parar e mostrar os números ao Gabriel** antes de seguir para a tela | — | — | não é o caso |
 
 Os limiares são o ponto de partida: outro corte escolhido pelo Gabriel vale, e entra no ledger como Ruling.
