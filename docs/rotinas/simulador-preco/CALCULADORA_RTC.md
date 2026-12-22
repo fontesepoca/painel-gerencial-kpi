@@ -699,6 +699,11 @@ pré-compra:
    título e o "Voltar à simulação" na linha de cima (à direita) e o resumo e os controles de exibição
    embaixo; a lista de termos, que é a única parte que rola; e o rodapé preso, com o "Esvaziar" à
    esquerda e o "Total a pagar" do carrinho e o "Emitir pedido" à direita, sempre à vista.
+   **O ✕ de cada item é vermelho e pergunta antes de remover** (Gabriel, 22/12/2026): o quadro mostra
+   produto, filial e quantidade, e avisa quando é o último item do termo, porque as condições escritas
+   nele saem junto. O **"Remover termo"** e o **"Esvaziar"** usam o mesmo quadro, no lugar da janela do
+   navegador. O foco começa no "Voltar", então um Enter sem querer não apaga, e ao voltar ele retorna ao
+   botão que abriu a pergunta (`ConfirmarRemocao.tsx`, sp34).
    **"Ver impostos"** em cada termo (04/12/2026, abre e fecha ao clicar): decompõe todos os impostos da
    NF-e, só das unidades compradas — ST e IPI ("somam ao preço") e ICMS, PIS, COFINS, CBS, IBS
    estadual e municipal ("já estão no preço") — e o **total em impostos**. ICMS, PIS e COFINS são os

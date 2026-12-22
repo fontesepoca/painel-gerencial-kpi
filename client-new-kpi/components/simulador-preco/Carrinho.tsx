@@ -24,6 +24,7 @@ import {
 import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { ConfirmarRemocao, type AlvoDaRemocao } from "@/components/simulador-preco/ConfirmarRemocao";
 import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
 import { fornecedoresDoCarrinho, linkDaLista, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
 import type { PrazoDaFilial } from "@/types/pre-pedido";
@@ -104,6 +105,8 @@ export function Carrinho({
   // O pré-pedido é por FORNECEDOR, juntando os termos dele (D1): um botão por fornecedor.
   const fornecedores = fornecedoresDoCarrinho(carrinho);
   const [gravando, setGravando] = useState<FornecedorDoCarrinho | null>(null);
+  // O ✕, o "Remover termo" e o "Esvaziar" perguntam antes, no mesmo quadro (Gabriel, 22/12/2026).
+  const [removendo, setRemovendo] = useState<AlvoDaRemocao | null>(null);
   // O texto do aviso e o link para o pré-pedido na lista (etapa 3: "Ver na lista de pré-pedidos").
   const [gravado, setGravado] = useState<{ texto: string; link: string } | null>(null);
 
@@ -118,10 +121,12 @@ export function Carrinho({
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [onFechar]);
 
-  const esvaziarTudo = () => {
-    const quantos = resumo.itens === 1 ? "o item" : `os ${resumo.itens} itens`;
-    if (!window.confirm(`Tirar ${quantos} do carrinho? As condições escritas nos termos também são apagadas. Não dá para desfazer.`)) return;
-    onMudar(() => esvaziar());
+  /** O que o quadro confirmou: só daqui um item, um termo ou tudo sai do carrinho a pedido do comprador. */
+  const removerDeVez = (alvo: AlvoDaRemocao) => {
+    if (alvo.tipo === "item") onMudar((c) => removerItem(c, alvo.item.chave));
+    else if (alvo.tipo === "termo") onMudar((c) => removerTermo(c, alvo.termo.chave));
+    else onMudar(() => esvaziar());
+    setRemovendo(null);
   };
 
   return (
@@ -217,12 +222,8 @@ export function Carrinho({
                   onCondicao={(campo, valor) =>
                     onMudar((c) => ({ ...c, condicoes: { ...c.condicoes, [t.chave]: { ...t.condicoes, ...(c.condicoes[t.chave] ?? {}), [campo]: valor } } }))
                   }
-                  onRemoverTermo={() => {
-                    const n = t.itens.length;
-                    if (!window.confirm(`Tirar este termo do carrinho (${n === 1 ? "1 item" : `${n} itens`})? As condições escritas nele também são apagadas.`)) return;
-                    onMudar((c) => removerTermo(c, t.chave));
-                  }}
-                  onRemoverItem={(chave) => onMudar((c) => removerItem(c, chave))}
+                  onRemoverTermo={() => setRemovendo({ tipo: "termo", termo: t })}
+                  onRemoverItem={(item) => setRemovendo({ tipo: "item", item, ultimoDoTermo: t.itens.length === 1 })}
                 />
               ))}
             </div>
@@ -230,7 +231,13 @@ export function Carrinho({
         </div>
 
         <footer className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-          <button type="button" onClick={esvaziarTudo} disabled={resumo.itens === 0} className={BOTAO_ESVAZIAR} title="Tira todos os itens do carrinho">
+          <button
+            type="button"
+            onClick={() => setRemovendo({ tipo: "tudo", itens: resumo.itens, termos: termos.length })}
+            disabled={resumo.itens === 0}
+            className={BOTAO_ESVAZIAR}
+            title="Tira todos os itens do carrinho"
+          >
             {/* A lixeira (Gabriel, 03/12/2026): SVG no traço dos outros ícones da casa, na cor do texto
                 (vermelho, como o botão). */}
             <svg
@@ -288,6 +295,9 @@ export function Carrinho({
           </div>
         </footer>
       </div>
+      {removendo && (
+        <ConfirmarRemocao alvo={removendo} onVoltar={() => setRemovendo(null)} onRemover={() => removerDeVez(removendo)} />
+      )}
       {gravando && sessao && (
         <QuadroPrePedido
           fornecedor={gravando}
@@ -388,7 +398,7 @@ function BlocoDoTermo({
   termo: TermoAgrupado;
   onCondicao: (campo: keyof CondicoesDoTermo, valor: string) => void;
   onRemoverTermo: () => void;
-  onRemoverItem: (chave: string) => void;
+  onRemoverItem: (item: ItemDoCarrinho) => void;
 }) {
   const i0 = termo.itens[0]!;
   const totais = totaisDoTermo(termo.itens);
@@ -469,7 +479,7 @@ function BlocoDoTermo({
           </thead>
           <tbody>
             {termo.itens.map((i) => (
-              <LinhaDoItem key={i.chave} item={i} onRemover={() => onRemoverItem(i.chave)} />
+              <LinhaDoItem key={i.chave} item={i} onRemover={() => onRemoverItem(i)} />
             ))}
           </tbody>
           <tfoot>
@@ -679,9 +689,9 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
         <button
           type="button"
           onClick={onRemover}
-          aria-label={`Tirar ${i.codProd} da filial ${i.codFilial} do carrinho`}
-          title="Tira este item do carrinho"
-          className={cn(FOCO, "grid size-7 place-items-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--negative)]")}
+          aria-label={`Remover ${i.codProd} da filial ${i.codFilial} do carrinho`}
+          title="Remove este item do carrinho"
+          className={cn(FOCO, "grid size-7 place-items-center rounded-[var(--radius-md)] font-semibold text-[var(--negative)] hover:bg-[var(--negative-glow)]")}
         >
           ✕
         </button>
