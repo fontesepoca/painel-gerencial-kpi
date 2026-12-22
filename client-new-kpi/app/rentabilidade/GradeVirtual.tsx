@@ -1,0 +1,438 @@
+"use client";
+
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
+import { colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
+import { alturaDaLinha, colunasPresas, janela } from "@/lib/rentabilidade/janela";
+import { ordenar, proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
+import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+
+/**
+ * A grade da Rentabilidade (ESPECIFICACAO §6.3), no desenho da tabela da DRE (`TabelaDre`): as
+ * mesmas células, a mesma densidade, o cabeçalho em caixa alta, a zebra e o realce da linha sob o
+ * ponteiro, os números em `tabular-nums`. A rolagem é a `.tabela-rolagem` da DRE.
+ *
+ * **Desenha só as linhas visíveis**, sem biblioteca: o R58 tem 7.289 linhas, e todas no DOM são
+ * mais de 200 mil células. Com as linhas de altura fixa, o corpo é um espaçador em cima
+ * (`inicio × altura`), as linhas da `janela()` e um espaçador embaixo (`(total − fim) × altura`):
+ * a tabela tem a altura de todas as linhas, a barra de rolagem é a de verdade, e só ~50 `<tr>`
+ * existem. Espaçadores, e não `transform` nas linhas: numa `<table>`, a linha deslocada continua
+ * ocupando o lugar antigo no fluxo, e o cabeçalho, o rodapé e as colunas presas (todos `sticky`)
+ * precisam da tabela inteira no fluxo para grudar.
+ *
+ * **A largura de cada coluna vem de TODAS as linhas**, não das desenhadas — senão a coluna mudaria
+ * a cada rolagem. Uma medida invisível no rodapé (`.medida-da-coluna`) segura a largura do texto
+ * mais comprido da coluna (`larguraEmCaracteres`), nas linhas e no rodapé: é o que faz caber o
+ * 15.113.796,59 do R58, que a 9815 corta. O rótulo e o rodapé estão sempre desenhados, então o
+ * navegador os mede sozinho.
+ *
+ * - **Cabeçalho e rodapé** fixos (`sticky`); o Rank e as colunas de agrupamento presas na rolagem
+ *   lateral até a metade da largura (`colunasPresas`).
+ * - **Ordem:** a da 9815 (RL decrescente) ao abrir; o clique no cabeçalho alterna a direção. O
+ *   Rank é a posição na ordem atual.
+ */
+
+const CELULA = "px-[var(--celula-x)] py-[var(--celula-y)] whitespace-nowrap";
+/** O cabeçalho da DRE (`Th` da `TabelaDre`), sem a cor: ela muda com a coluna ordenada. */
+const CABECALHO =
+  "px-[var(--celula-x)] py-[var(--celula-y)] text-[length:var(--fs-rotulo)] font-medium tracking-[0.14em] uppercase whitespace-nowrap";
+/** Linhas além das visíveis, de cada lado. */
+const FOLGA = 10;
+/** A altura da linha até a primeira ser medida — antes da pintura, então nunca aparece. */
+const ALTURA_INICIAL = 26;
+/**
+ * A largura média de uma letra dos nomes, em `em`. Os nomes do Winthor são em caixa alta, e numa
+ * fonte proporcional "W" e "I" não medem o mesmo: a média põe a coluna perto do nome mais
+ * comprido, e o que passar sai com reticências e o nome inteiro no `title`.
+ */
+const EM_POR_LETRA = 0.62;
+
+/** Como a coluna se desenha: número (à direita, com casas), código (à direita) ou nome. */
+type Forma = "numero" | "codigo" | "nome";
+
+interface ColunaDaGrade {
+  coluna: ColunaRentabilidade;
+  indice: number;
+  forma: Forma;
+  /** A largura do texto mais comprido da coluna, em CSS (`13ch` nos números, `em` nos nomes). */
+  largura: string;
+}
+
+/** A coluna presa: a classe e o `left` medido. A última leva a divisória da direita. */
+interface Presa {
+  left: number;
+  ultima: boolean;
+}
+
+export function GradeVirtual({ resultado }: { resultado: ResultadoRentabilidade }) {
+  const { colunas, linhas, rodape } = resultado;
+  const total = linhas.length;
+
+  const rolagem = useRef<HTMLDivElement>(null);
+  const cabecalho = useRef<HTMLTableRowElement>(null);
+  const corpo = useRef<HTMLTableSectionElement>(null);
+
+  /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
+  const [ordem, setOrdem] = useState<Ordem | null>(null);
+  const efetiva = resolverOrdem(ordem, colunas);
+  const indiceDaOrdem = efetiva?.indice ?? -1;
+  const direcao: Direcao = efetiva?.direcao ?? "desc";
+  // Ordenar 7 mil linhas só quando a ordem ou o resultado mudam — nunca na rolagem.
+  const ordenadas = useMemo(() => {
+    const e = resolverOrdem(ordem, colunas);
+    return e ? ordenar(linhas, e.indice, e.direcao) : linhas;
+  }, [ordem, colunas, linhas]);
+
+  const grade = useMemo<ColunaDaGrade[]>(
+    () =>
+      colunas.map((coluna, indice) => {
+        const caracteres = larguraEmCaracteres(linhas, indice, coluna, rodape[indice] ?? null);
+        const forma: Forma = coluna.tipo !== "texto" ? "numero" : colunaDeCodigos(linhas, indice) ? "codigo" : "nome";
+        return {
+          coluna,
+          indice,
+          forma,
+          largura: forma === "nome" ? `${(caracteres * EM_POR_LETRA).toFixed(2)}em` : `${caracteres}ch`,
+        };
+      }),
+    [colunas, linhas, rodape],
+  );
+  /** O Rank e as colunas de agrupamento (as de texto, que a API manda primeiro) podem ficar presas. */
+  const candidatas = 1 + grade.filter((c) => c.coluna.tipo === "texto").length;
+  const larguraDoRank = `${Math.max(1, String(total).length)}ch`;
+
+  const [faixa, setFaixa] = useState(() => janela(0, 0, ALTURA_INICIAL, total, FOLGA));
+  /** A altura da linha em uso (`null` até a primeira medida). Muda só pela regra `alturaDaLinha`. */
+  const [alturaLinha, setAlturaLinha] = useState<number | null>(null);
+  /**
+   * A mesma altura, para `medir` usá-la na mesma volta em que a decide (o estado só chega no
+   * próximo desenho). Só `medir` a escreve; o desenho lê o estado.
+   */
+  const alturaEmUso = useRef<number | null>(null);
+  const [lefts, setLefts] = useState<number[]>([]);
+
+  /**
+   * Lê do DOM o que a aritmética precisa — a altura de uma linha, a área visível, a largura das
+   * colunas candidatas a presas — e acerta o estado. Chamada na rolagem, depois de cada desenho e
+   * quando a caixa ou o cabeçalho mudam de tamanho (janela redimensionada, leitura ampliada).
+   * Cada `set` só muda o estado se o valor mudou: medir de novo sem mudança não redesenha.
+   *
+   * **A janela sai da altura EM USO, e não do passo medido agora.** O passo vem das linhas
+   * desenhadas, que vêm da janela: usar a medida crua fechava um ciclo que derrubou a tela do
+   * Gabriel em escala 125% (ver `alturaDaLinha`). Com a altura estável, a janela é função só do
+   * `scrollTop`, e a segunda chamada (a do efeito, depois do desenho) não muda nada.
+   */
+  const medir = useCallback(() => {
+    const caixa = rolagem.current;
+    if (!caixa) return;
+    // O PASSO entre as linhas, e não a altura de uma: com `border-collapse`, cada linha leva meia
+    // borda de cima e meia de baixo, e a primeira depois do espaçador não tem a de cima (medida a
+    // 1366: 26 px a primeira, 26,5 as outras). Meio pixel de erro por linha eram 3,6 mil px no fim
+    // do R58. Média da segunda à última, que têm as duas meias bordas.
+    // Por `offsetTop`, e não `getBoundingClientRect`: o passo tem de estar na unidade do
+    // `scrollTop` e dos espaçadores (px de layout). Sob `zoom` CSS, o retângulo vem multiplicado
+    // pelo zoom (43,3 px a 110%, contra 39,4 de layout), e a grade não alcançava o fim da lista.
+    // O `offsetTop` é inteiro, mas a média de 20 a 30 linhas leva o arredondamento a ~0,05 px.
+    const desenhadas = corpo.current?.querySelectorAll<HTMLTableRowElement>("tr[data-posicao]");
+    const quantas = desenhadas?.length ?? 0;
+    const topo = (i: number) => desenhadas?.[i]?.offsetTop ?? 0;
+    const passo =
+      quantas >= 3
+        ? (topo(quantas - 1) - topo(1)) / (quantas - 2)
+        : quantas === 2
+          ? topo(1) - topo(0)
+          : (desenhadas?.[0]?.offsetHeight ?? 0);
+    const altura = alturaDaLinha(alturaEmUso.current, passo);
+    alturaEmUso.current = altura;
+
+    // As larguras precisam da fração (um `left` arredondado abre fresta entre as presas), então
+    // vêm do retângulo — convertidas para px de layout pela escala da própria caixa (1 sem `zoom`).
+    const escala = caixa.offsetWidth > 0 ? caixa.getBoundingClientRect().width / caixa.offsetWidth : 1;
+    const larguras = cabecalho.current
+      ? Array.from(cabecalho.current.cells)
+          .slice(0, candidatas)
+          .map((th) => th.getBoundingClientRect().width / escala)
+      : [];
+    const presas = colunasPresas(larguras, candidatas, caixa.clientWidth / 2);
+    const nova = janela(caixa.scrollTop, caixa.clientHeight, altura ?? ALTURA_INICIAL, total, FOLGA);
+
+    setAlturaLinha(altura);
+    setFaixa((f) => (f.inicio === nova.inicio && f.fim === nova.fim ? f : nova));
+    setLefts((l) => (l.length === presas.length && l.every((x, i) => Math.abs(x - (presas[i] ?? 0)) < 0.01) ? l : presas));
+  }, [candidatas, total]);
+
+  // Resultado novo: volta ao topo e à esquerda. Antes da medida abaixo, que lê a posição.
+  useLayoutEffect(() => {
+    const caixa = rolagem.current;
+    if (!caixa) return;
+    caixa.scrollTop = 0;
+    caixa.scrollLeft = 0;
+  }, [resultado]);
+
+  // Depois de cada desenho, antes da pintura: a linha medida e as colunas presas nunca aparecem
+  // erradas, nem no primeiro quadro.
+  useLayoutEffect(() => {
+    medir();
+  });
+
+  // A caixa muda de tamanho com a janela; o cabeçalho, com a leitura ampliada (a fonte cresce e a
+  // linha fica mais alta, sem nenhum desenho do React).
+  useEffect(() => {
+    const observador = new ResizeObserver(() => medir());
+    if (rolagem.current) observador.observe(rolagem.current);
+    if (cabecalho.current) observador.observe(cabecalho.current);
+    return () => observador.disconnect();
+  }, [medir]);
+
+  const aoOrdenar = (coluna: ColunaRentabilidade) => {
+    const atual = efetiva ? { chave: colunas[efetiva.indice]?.chave ?? "", direcao: efetiva.direcao } : null;
+    setOrdem(proximaOrdem(atual, coluna));
+    // A ordem nova se lê do começo: quem ordena por Lucro Bruto procura o maior.
+    if (rolagem.current) rolagem.current.scrollTop = 0;
+  };
+
+  /** A coluna `k` entre as candidatas (0 = Rank), presa ou não. */
+  const presa = (k: number): Presa | null => {
+    const left = lefts[k];
+    return left === undefined ? null : { left, ultima: k === lefts.length - 1 };
+  };
+  const presasDaGrade = grade.map((c, j) => (c.coluna.tipo === "texto" && j + 1 < candidatas ? presa(j + 1) : null));
+  const presaDoRank = presa(0);
+
+  const inicio = Math.min(faixa.inicio, total);
+  const fim = Math.min(Math.max(faixa.fim, inicio), total);
+  const visiveis = ordenadas.slice(inicio, fim);
+  const altura = alturaLinha ?? ALTURA_INICIAL;
+  const totalDeColunas = grade.length + 1;
+
+  return (
+    <div
+      ref={rolagem}
+      onScroll={medir}
+      // Focável: quem usa o teclado rola a grade com as setas.
+      tabIndex={0}
+      role="region"
+      aria-label="Grade da rentabilidade"
+      className="tabela-rolagem grade-virtual focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]"
+    >
+      <table aria-rowcount={total + 2} className="w-full border-collapse text-[length:var(--fs-base)]">
+        <thead>
+          <tr ref={cabecalho} aria-rowindex={1}>
+            <th
+              scope="col"
+              className={cn(CABECALHO, "text-center text-[var(--text-muted)]", classeDaPresa(presaDoRank))}
+              style={estiloDaPresa(presaDoRank)}
+              title="A posição na ordem atual da grade"
+            >
+              Rank
+            </th>
+            {grade.map((c, j) => {
+              const ativa = c.indice === indiceDaOrdem;
+              const p = presasDaGrade[j] ?? null;
+              return (
+                <th
+                  key={c.coluna.chave}
+                  scope="col"
+                  aria-sort={ativa ? (direcao === "asc" ? "ascending" : "descending") : undefined}
+                  className={cn(
+                    CABECALHO,
+                    // Títulos centralizados, como na DRE; só os nomes à esquerda (a Descrição de lá).
+                    c.forma === "nome" ? "text-left" : "text-center",
+                    ativa ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]",
+                    c.forma === "numero" && "col-interna",
+                    classeDaPresa(p),
+                  )}
+                  style={estiloDaPresa(p)}
+                >
+                  <button
+                    type="button"
+                    onClick={() => aoOrdenar(c.coluna)}
+                    title={
+                      ativa
+                        ? `Ordenado por ${c.coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
+                        : `Ordenar por ${c.coluna.rotulo}`
+                    }
+                    className={cn(
+                      "inline-flex w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] uppercase transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+                      c.forma === "nome" ? "justify-start" : "justify-center",
+                    )}
+                  >
+                    {c.coluna.rotulo}
+                    {/* A seta só na coluna ordenada, mas o lugar dela em todas: ordenar não
+                        alarga a coluna e não empurra as outras. */}
+                    <span aria-hidden className={cn("text-[0.85em] leading-none", !ativa && "invisible")}>
+                      {direcao === "asc" ? "▲" : "▼"}
+                    </span>
+                  </button>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+
+        <tbody ref={corpo}>
+          {inicio > 0 && <Espacador altura={inicio * altura} colunas={totalDeColunas} />}
+          {visiveis.map((linha, k) => (
+            <LinhaDaGrade
+              key={inicio + k}
+              posicao={inicio + k}
+              linha={linha}
+              grade={grade}
+              presaDoRank={presaDoRank}
+              presas={presasDaGrade}
+            />
+          ))}
+          {fim < total && <Espacador altura={(total - fim) * altura} colunas={totalDeColunas} />}
+          {total === 0 && (
+            <tr>
+              <td
+                colSpan={totalDeColunas}
+                className="px-[var(--celula-x)] py-12 text-center text-[length:var(--fs-base)] text-[var(--text-muted)]"
+              >
+                Nenhuma linha: não houve movimento com estes filtros no período.
+              </td>
+            </tr>
+          )}
+        </tbody>
+
+        <tfoot>
+          <tr aria-rowindex={total + 2}>
+            <td
+              className={cn(CELULA, "text-left font-semibold text-[var(--text-primary)]", classeDaPresa(presaDoRank))}
+              style={estiloDaPresa(presaDoRank)}
+            >
+              Total
+              <Medida largura={larguraDoRank} />
+            </td>
+            {grade.map((c, j) => {
+              const p = presasDaGrade[j] ?? null;
+              const texto = formatar(rodape[c.indice] ?? null, c.coluna);
+              return (
+                <td
+                  key={c.coluna.chave}
+                  className={cn(
+                    CELULA,
+                    c.forma === "nome" ? "text-left" : "tabular text-right font-bold",
+                    c.forma === "numero" && "col-interna",
+                    corDoNumero(texto),
+                    classeDaPresa(p),
+                  )}
+                  style={estiloDaPresa(p)}
+                >
+                  {texto}
+                  <Medida largura={c.largura} />
+                </td>
+              );
+            })}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Uma linha do corpo. `memo`: na rolagem, as linhas que continuam na janela têm as mesmas props
+ * (a mesma linha, a mesma posição) e não se desenham de novo — só as que entram.
+ */
+const LinhaDaGrade = memo(function LinhaDaGrade({
+  posicao,
+  linha,
+  grade,
+  presaDoRank,
+  presas,
+}: {
+  posicao: number;
+  linha: readonly CelulaRentabilidade[];
+  grade: ColunaDaGrade[];
+  presaDoRank: Presa | null;
+  presas: (Presa | null)[];
+}) {
+  return (
+    <tr
+      data-posicao={posicao}
+      aria-rowindex={posicao + 2}
+      className={cn(
+        "border-b border-[var(--border)] transition-colors duration-[var(--dur-instant)]",
+        // A zebra da DRE, pela posição na lista inteira (e não `odd:`, que contaria o espaçador
+        // e trocaria a cor das linhas a cada rolagem).
+        posicao % 2 === 0 && "zebrada bg-[var(--zebra)]",
+      )}
+    >
+      <td
+        className={cn(CELULA, "tabular text-right text-[var(--text-secondary)]", classeDaPresa(presaDoRank))}
+        style={estiloDaPresa(presaDoRank)}
+      >
+        {posicao + 1}
+      </td>
+      {grade.map((c, j) => {
+        const p = presas[j] ?? null;
+        const texto = formatar(linha[c.indice] ?? null, c.coluna);
+        if (c.forma === "nome") {
+          return (
+            <td key={c.coluna.chave} className={cn(CELULA, "text-[var(--text-primary)]", classeDaPresa(p))} style={estiloDaPresa(p)}>
+              {/* A largura da coluna, e não a do nome: um nome maior sai com reticências e
+                  inteiro no `title`, sem alargar a coluna no meio da rolagem. */}
+              <div className="truncate" style={{ width: c.largura }} title={texto || undefined}>
+                {texto}
+              </div>
+            </td>
+          );
+        }
+        return (
+          <td
+            key={c.coluna.chave}
+            className={cn(
+              CELULA,
+              "tabular text-right",
+              c.forma === "numero" ? corDoNumero(texto) : "text-[var(--text-primary)]",
+              c.forma === "numero" && "col-interna",
+              classeDaPresa(p),
+            )}
+            style={estiloDaPresa(p)}
+          >
+            {texto}
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
+/** O espaço das linhas que não estão desenhadas, para a rolagem ter o tamanho da lista inteira. */
+function Espacador({ altura, colunas }: { altura: number; colunas: number }) {
+  return (
+    <tr aria-hidden className="espacador">
+      <td colSpan={colunas} style={{ height: altura, padding: 0 }} />
+    </tr>
+  );
+}
+
+/**
+ * A largura da coluna, invisível, no rodapé (que está sempre desenhado). Na fonte dos números:
+ * `ch` é a largura de um dígito, e na fonte monoespaçada a do ponto, da vírgula e dos parênteses
+ * também — então "13ch" é exatamente o "15.113.796,59".
+ */
+function Medida({ largura }: { largura: string }) {
+  return <span aria-hidden className="medida-da-coluna tabular" style={{ width: largura }} />;
+}
+
+/**
+ * A cor do número, pelo texto que aparece: negativo (entre parênteses) na cor negativa, zero
+ * apagado — como na DRE —, o resto na cor do texto. Sem o verde do positivo da DRE: numa grade de
+ * 27 colunas de valores quase todos positivos, tudo verde não destaca nada.
+ */
+function corDoNumero(texto: string): string {
+  if (texto.startsWith("(")) return "text-[var(--negative)]";
+  if (texto === "" || /^[0.,]+$/.test(texto)) return "text-[var(--text-muted)]";
+  return "text-[var(--text-primary)]";
+}
+
+function classeDaPresa(p: Presa | null): string | undefined {
+  if (!p) return undefined;
+  return p.ultima ? "celula-presa ultima-presa" : "celula-presa";
+}
+
+function estiloDaPresa(p: Presa | null): React.CSSProperties | undefined {
+  return p ? { left: p.left } : undefined;
+}

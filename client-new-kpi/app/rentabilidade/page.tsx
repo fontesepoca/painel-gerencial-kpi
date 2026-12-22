@@ -5,8 +5,10 @@ import { AppShell } from "@/components/layout/AppShell";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { FiltrosRentabilidade } from "@/app/rentabilidade/FiltrosRentabilidade";
+import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
+import { complementoDaLegenda } from "@/lib/rentabilidade/formato";
 import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import { resumo } from "@/lib/rentabilidade/resumo";
@@ -23,8 +25,9 @@ import type { ApuracaoRentabilidade, ResultadoRentabilidade } from "@/types/rent
  *   esmaecida e com `aria-busy`.
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
  *   apuração, sem toast — e a grade anterior continua utilizável.
+ * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
  *
- * A grade, o gráfico e a exportação são das tarefas 21–23; o lugar deles é `AreaDoResultado`.
+ * O gráfico e a exportação são das tarefas 22 e 23; o lugar deles é `AreaDoResultado`.
  */
 export default function RentabilidadePage() {
   const opcoes = useOpcoesRentabilidade();
@@ -137,6 +140,10 @@ export default function RentabilidadePage() {
       : exibido
         ? resumo(exibido.filtroAplicado, dados, exibido.percentualDespesas, exibido.estoqueApuradoEm)
         : null;
+  // Quantas linhas e quanto levou — só com o resultado na tela: enquanto apura, a legenda
+  // descreve o pedido em curso, e a contagem e a duração seriam as da grade anterior. Fora da
+  // apuração, a `duracao` do hook é a do resultado na tela (volta com ele ao cancelar ou falhar).
+  const complemento = !apurando && exibido ? complementoDaLegenda(exibido.linhas.length, apuracao.duracao) : null;
   // O que a legenda descreve, como envio: o em curso, ou o que produziu o resultado na tela.
   const referencia = apurando ? enviado : envioDoExibido;
   const filtrosMudaram =
@@ -190,6 +197,7 @@ export default function RentabilidadePage() {
           resultado={exibido}
           apurando={apurando}
           legenda={legenda ?? ""}
+          complemento={complemento}
           filtrosMudaram={filtrosMudaram}
           motivo={textoDoMotivo}
         />
@@ -245,12 +253,12 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
 /**
  * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
- * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`), o aviso quando os
- *   filtros já não são os que o produziram e o que impede apurar; à direita o Exportar,
- *   desabilitado até a tarefa 23.
- * - **O corpo** é o lugar da grade (tarefa 21) e do gráfico (tarefa 22). Por ora, só o tamanho
- *   do resultado, para conferir a apuração na tela. Enquanto apura ele fica esmaecido e
- *   `aria-busy`; a barra não, porque a legenda já descreve a apuração em curso.
+ * - **A barra:** à esquerda a legenda do que está na tela (o `resumo`, e com o resultado as
+ *   linhas e quanto a apuração levou), o aviso quando os filtros já não são os que o produziram
+ *   e o que impede apurar; à direita o Exportar, desabilitado até a tarefa 23.
+ * - **O corpo** é a grade (tarefa 21), na altura que sobra, e depois o gráfico (tarefa 22).
+ *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
+ *   não, porque a legenda já descreve a apuração em curso.
  *
  * A região viva do aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
  * vivo que nasce junto com o texto nem sempre é anunciado. Vazia, ela é `sr-only` (fora do
@@ -261,12 +269,15 @@ function AreaDoResultado({
   resultado,
   apurando,
   legenda,
+  complemento,
   filtrosMudaram,
   motivo,
 }: {
   resultado: ResultadoRentabilidade;
   apurando: boolean;
   legenda: string;
+  /** "7.289 linhas · apurado em 1 min 39 s"; `null` enquanto apura. */
+  complemento: string | null;
   filtrosMudaram: boolean;
   motivo: React.ReactNode;
 }) {
@@ -280,6 +291,7 @@ function AreaDoResultado({
           <p className="resumo-da-rentabilidade tabular text-[length:var(--fs-base)] text-[var(--text-primary)]">
             <span className="sr-only">Na tela: </span>
             {legenda}
+            {complemento && <span className="text-[var(--text-muted)]"> · {complemento}</span>}
           </p>
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
@@ -303,15 +315,11 @@ function AreaDoResultado({
       <div
         aria-busy={apurando}
         className={cn(
-          "px-4 py-3 text-[length:var(--fs-base)] text-[var(--text-secondary)] transition-opacity duration-[var(--dur-normal)]",
+          "flex min-h-0 flex-1 flex-col transition-opacity duration-[var(--dur-normal)]",
           apurando && "resultado-anterior",
         )}
       >
-        <span className="tabular font-semibold text-[var(--text-primary)]">
-          {resultado.linhas.length.toLocaleString("pt-BR")}
-        </span>{" "}
-        {resultado.linhas.length === 1 ? "linha" : "linhas"} ·{" "}
-        <span className="tabular">{resultado.colunas.length}</span> colunas · base {resultado.base.rotulo}
+        <GradeVirtual resultado={resultado} />
       </div>
     </section>
   );

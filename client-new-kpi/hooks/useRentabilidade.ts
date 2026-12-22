@@ -65,7 +65,8 @@ export function useBuscaRentabilidade(dimensao: string | null, termo: string) {
  * (400/403 em JSON antes do fluxo e pacote `falha` chegam aqui do mesmo jeito) e `resultado`
  * volta a ser a grade anterior, se havia. Em `"apurando"`, `resultado` é `null` e `anterior`
  * guarda a grade que estava na tela, para a tela esmaecê-la. `segundos` conta a partir do
- * início da apuração (o clique), a cada segundo.
+ * início da apuração (o clique), a cada segundo, e zera ao concluir; `duracao` (ms, do clique ao
+ * resultado) é a do `resultado` — volta com ele ao cancelar ou falhar.
  *
  * Sai da tela: aborta o que estiver em curso.
  */
@@ -98,7 +99,8 @@ export function useApuracaoRentabilidade() {
       try {
         const resultado = await resultadoDoFluxo(abrirApuracao(pedido, controle.signal), controle.signal);
         if (!vigente() || resultado === null) return;
-        despachar({ tipo: "concluir", resultado });
+        // Do mesmo clique que o relógio: a legenda diz quanto a pessoa esperou.
+        despachar({ tipo: "concluir", resultado, duracao: Date.now() - inicio });
       } catch (e) {
         if (!vigente()) return;
         despachar({
@@ -140,5 +142,6 @@ export function useApuracaoRentabilidade() {
     resultado: estado.resultado,
     anterior: estado.anterior,
     erro: estado.erro,
+    duracao: estado.duracao,
   };
 }

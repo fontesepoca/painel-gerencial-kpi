@@ -2387,3 +2387,117 @@ html[data-tema="claro"] .cartao-login {
     flex: 1 1 calc(10 * var(--fs-base));
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   A GRADE VIRTUAL DA RENTABILIDADE (tarefa 21, `GradeVirtual.tsx`)
+
+   A rolagem, o cabeçalho fixo, a zebra e o realce da linha são os da
+   tabela da DRE (`.tabela-rolagem`). Aqui fica só o que ela não tem:
+   o RODAPÉ fixo, VÁRIAS colunas presas (o Rank e as de agrupamento,
+   cada uma com o `left` medido) e a medida invisível da largura.
+
+   Fica no fim do arquivo porque disputa com regras da DRE de mesma
+   especificidade — `.tabela-rolagem thead th:not(.celula-descricao)`
+   põe `position: relative` em toda célula do cabeçalho que não é a
+   descrição, e derrubaria as colunas presas. Por isso os seletores do
+   cabeçalho repetem `.tabela-rolagem.grade-virtual`.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* O navegador "ancora" a rolagem num elemento à vista quando o que está
+   acima dele muda de tamanho. Aqui o espaçador de cima muda a cada
+   rolagem, e a âncora puxaria a posição de volta: a grade tremeria. */
+.grade-virtual {
+  overflow-anchor: none;
+}
+
+/* A largura da coluna, sem altura nem conteúdo (`Medida`). */
+.medida-da-coluna {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ── As colunas presas na rolagem lateral ──
+   Fundo opaco, senão os números que rolam aparecem através delas. No
+   cabeçalho, acima das outras células dele (o canto); no corpo, abaixo
+   do cabeçalho e do rodapé, que são `z-index: 20`. */
+.tabela-rolagem.grade-virtual thead th.celula-presa {
+  position: sticky;
+  z-index: 30;
+}
+
+.grade-virtual tbody td.celula-presa,
+.grade-virtual tfoot td.celula-presa {
+  position: sticky;
+  z-index: 10;
+}
+
+.grade-virtual tbody td.celula-presa {
+  background-color: var(--surface-1);
+}
+
+/* A divisória depois da última presa, por dentro (`inset`), como as da
+   DRE: com `border-collapse` a borda é da tabela, e o que rola passaria
+   por baixo dela ("A costura das faixas fixas", acima). */
+.grade-virtual tbody td.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.tabela-rolagem.grade-virtual thead tr:last-child > th.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border), inset 0 -1px 0 var(--border-strong);
+}
+
+/* ── O rodapé fixo ──
+   O total da grade, colado embaixo enquanto as linhas rolam, no fundo
+   das linhas totalizadoras da DRE. O `z-index` fica no `tfoot`, e as
+   células que não são presas ganham `position: relative` pelo mesmo
+   motivo das do cabeçalho ("E o vazamento maior", acima). */
+.grade-virtual tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+
+.grade-virtual tfoot td {
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 0 var(--border-strong);
+}
+
+.grade-virtual tfoot td:not(.celula-presa) {
+  position: relative;
+}
+
+.grade-virtual tfoot td.col-interna {
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 1px 0 var(--border-strong);
+}
+
+.grade-virtual tfoot td.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border), inset 0 1px 0 var(--border-strong);
+}
+
+/* ── Zebra e realce nas presas ──
+   Como a `.celula-descricao` da DRE: a zebra e o realce vivem na linha,
+   e a célula presa, de fundo opaco, repete os dois como imagem de fundo.
+   O realce vem depois da zebra, com a mesma especificidade: ganha. */
+.grade-virtual tbody tr.zebrada > td.celula-presa {
+  background-image: linear-gradient(var(--zebra), var(--zebra));
+}
+
+.grade-virtual tbody tr:hover > td.celula-presa {
+  background-image: linear-gradient(var(--realce-linha), var(--realce-linha));
+}
+
+/* O espaçador das linhas não desenhadas não é linha: não realça. */
+.tabela-rolagem.grade-virtual tbody tr.espacador > td {
+  background-image: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .grade-virtual tbody tr:hover > td.celula-presa {
+    background-image: none;
+  }
+
+  .grade-virtual tbody tr.zebrada:hover > td.celula-presa {
+    background-image: linear-gradient(var(--zebra), var(--zebra));
+  }
+}
