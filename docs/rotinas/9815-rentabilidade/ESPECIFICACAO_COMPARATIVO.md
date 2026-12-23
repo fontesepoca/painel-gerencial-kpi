@@ -1,7 +1,8 @@
 # 9815 — Rentabilidade · Especificação do comparativo de períodos
 
-> **Estado:** aprovada pelo Gabriel em 23/12/2026. Nada implementado: o plano é o
-> [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md).
+> **Estado:** aprovada pelo Gabriel em 23/12/2026 e implementada pelo
+> [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md), que diz o que ele decidiu onde esta especificação não
+> fixou. Falta a conferência com o banco (§7, `rt27`).
 > Completa a [ESPECIFICACAO.md](ESPECIFICACAO.md) (fatia 1, a apuração linear): o que não está dito
 > aqui segue o que está lá. As medições da comparativa da 9815 são R51 a R54
 > ([MEDICOES.md](MEDICOES.md)).

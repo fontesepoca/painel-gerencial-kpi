@@ -16,6 +16,7 @@ inclusive nos pontos que parecem defeito.
 | [5](#5-comparativa-com-as-mesmas-contas-da-linear) | Na COMPARATIVA, Lucro Bruto, %LB e %MKP descontam o ST como na LINEAR, e a % Part Receita Liq. é dentro de cada período | filial 7, novembro: LB 7.414.377,11 na web contra 11.191.131,11 na 9815 (−3.776.754,00, o ST líquido); % Part de cada mês soma 100% na web, contra 52,98% + 47,02% na 9815 | **decidida** em 21/12/2026 |
 | [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
 | [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
+| [8](#8-comparativa-com-datas-livres-variação-e-total) | A COMPARATIVA compara dois períodos de datas livres, com variação, total e gráfico, e cada período tem o seu %Despesas | nas métricas, nenhum além do nº 5; no %Despesas, a 9815 mostrou o de novembro (33,516) para outubro e novembro juntos | **decidida** em 23/12/2026 |
 
 ---
 
@@ -153,6 +154,32 @@ consulta e diz a razão em português.
 **Decisão:** os dois primeiros estão na [ESPECIFICACAO §3.6](ESPECIFICACAO.md#36-combinações-que-a-9815-não-apura),
 aprovada em 21/12/2026. O terceiro foi decidido na implementação, pelo mesmo critério, e o Gabriel
 confirmou a recusa em 23/12/2026.
+
+## 8. Comparativa com datas livres, variação e total
+
+A 9815 compara dois meses, bimestres, trimestres, semestres ou anos, escolhidos em combos
+([R51](MEDICOES.md#r51--comparativa-por-mês-outubro-e-novembro2026-agrupado-por-rca) a
+[R54](MEDICOES.md#r54--comparativa-por-ano-2025-e-2026)). A web compara dois períodos quaisquer, que
+podem ter dias em comum e durações diferentes.
+
+| O que muda | Na 9815 | Na web | Tipo |
+|---|---|---|---|
+| Período | combos de mês a ano | duas datas livres por período, com atalhos | a pedido |
+| Variação | não tem | uma coluna por métrica: em %, ou em pontos percentuais nas colunas de percentual | a pedido |
+| %Despesas | o das datas que sobraram da apuração linear anterior (R51: 33,516, o de novembro, para os dois meses) | o de cada período | número |
+| Linha de total | não tem | tem, com as contas da linear em cada período | acréscimo |
+| Gráfico | não tem | duas colunas por item, com um agrupamento só | acréscimo |
+| Agrupar por Data, Número do pedido ou Número da NF | aceita | recusa: quase nada se repete nos dois períodos, e cada linha teria um lado só | restrição |
+| Colunas | uma banda por período, com as métricas escolhidas numa janela antes de apurar | um grupo por métrica, com os dois períodos lado a lado; as métricas se escolhem depois, sem nova consulta | forma |
+| Ordem das linhas | código | Receita Líq. do período principal, da maior para a menor | forma |
+
+**Decisão do Gabriel, em 23/12/2026**, com a [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md).
+As métricas seguem o nº 5, e a comparação de anos do nº 6 sai certa por construção: o período é o que a
+pessoa informou.
+
+**Homologação:** cada período da web é conferido, célula a célula e no total, contra a apuração LINEAR
+dele. Contra a comparativa da 9815 conferem 14 das 18 métricas; LB, %LB, %MKP e % Part divergem pelo
+nº 5. O script é o [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs).
 
 ---
 

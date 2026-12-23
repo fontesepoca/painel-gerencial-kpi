@@ -31,4 +31,4 @@ defeito, salvo divergência aprovada.
 | Especificação da fatia 1 (linear) | ✅ [ESPECIFICACAO.md](ESPECIFICACAO.md) — 21/12/2026 |
 | Plano da fatia 1 | ✅ [PLANO_FATIA_1.md](PLANO_FATIA_1.md) executado; os ganhos de tempo foram ligados em 23/12/2026. A consulta enxuta foi retirada em 22/12/2026 |
 | Implementação da fatia 1 | ✅ API e tela. Rodada final na Época em 23/12/2026: 41 cenários batem e 10 divergem, os já conhecidos ([TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) §4). No Minas Rural os quatro cenários batem (R59 a R62). Falta reexportar R28, R29 e R40c |
-| Comparativo de períodos | especificação aprovada em 23/12/2026; [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md) escrito, aguarda a revisão do Gabriel. Nada implementado |
+| Comparativo de períodos | implementado na API e na tela, pelo [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md). **Falta a conferência com o banco**: o [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs) |
