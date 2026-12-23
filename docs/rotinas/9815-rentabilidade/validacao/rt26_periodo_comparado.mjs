@@ -92,8 +92,9 @@ const pedido = {
   eq(datas(mudarPeriodo(meio, { fim: "2026-12-22" }).comparacao), "2026-11-01..2026-11-22", "completou o primeiro: preenche");
 
   const apagado = mudarPeriodo(ligado, { fim: null });
-  eq([apagado.fim, datas(apagado.comparacao)], [null, "2026-10-01..2026-10-31"], "apagar uma data do primeiro não mexe no segundo");
-  eq(datas(mudarPeriodo(ligado, { inicio: "2026-12-01" }).comparacao), "2026-10-01..2026-10-31", "invertido no meio da digitação: idem");
+  eq([apagado.fim, apagado.comparacao], [null, { inicio: null, fim: null, regra: "mes-anterior" }], "apagar uma data do primeiro esvazia o segundo, que continua acompanhando");
+  eq(datas(mudarPeriodo(ligado, { inicio: "2026-12-01" }).comparacao), "null..null", "o primeiro invertido no meio da digitação: idem");
+  eq(datas(mudarPeriodo(mudarPeriodo(ligado, { fim: null }), { fim: "2026-11-30" }).comparacao), "2026-10-01..2026-10-31", "… e o segundo volta quando o primeiro volta");
 
   const digitado = mudarComparado(ligado, { inicio: "2026-10-10" });
   eq(digitado.comparacao, { inicio: "2026-10-10", fim: "2026-10-31", regra: "fixo" }, "digitar uma data no segundo o prende");
@@ -104,13 +105,35 @@ const pedido = {
   const fixo = escolherComparado(ligado, "2025-01-01", "2025-12-31", "ano-passado");
   eq(mudarPeriodo(fixo, { inicio: "2026-12-01", fim: "2026-12-31" }).comparacao, { inicio: "2025-01-01", fim: "2025-12-31", regra: "fixo" }, "atalho fixo não acompanha");
 }
-// O campo de data manda cada tecla do ano: "0002", "0020", "0202" e só então "2026".
-for (const a of ["0001", "0002", "0020", "0202"]) {
-  const meio = mudarPeriodo(ligarComparacao(pedido), { inicio: `${a}-11-01`, fim: `${a}-11-30` });
-  ok(/^\d{4}-10-01\.\.\d{4}-10-31$/.test(datas(meio.comparacao)), `ano ${a} no meio da digitação: datas válidas (${datas(meio.comparacao)})`);
-  eq(datas(mudarPeriodo(meio, { inicio: "2026-11-01", fim: "2026-11-30" }).comparacao), "2026-10-01..2026-10-31", `… e o fim da digitação acerta`);
+// O campo de data manda cada tecla, e a pessoa mexe num campo por vez: o outro continua com a data
+// antiga. No mês, o "1" de "12" vale janeiro por um instante; no ano, vêm "0002", "0020" e "0202" antes de
+// "2026". O que saiu dessas passagens não pode ficar na tela: sem um primeiro período válido, o segundo
+// fica vazio.
+{
+  const ligado = ligarComparacao(pedido);
+  const digitar = (de, campo, valores) => valores.reduce((passos, valor) => {
+    passos.push(mudarPeriodo(passos.at(-1) ?? de, { [campo]: valor }));
+    return passos;
+  }, []);
+  const ano = (dia) => ["0002", "0020", "0202", "2026"].map((a) => `${a}-${dia}`);
+  const segundos = (passos) => passos.map((x) => datas(x.comparacao));
+  const vazio = "null..null";
+
+  const inicio = digitar(ligado, "inicio", ["2026-01-01", "2026-12-01", ...ano("12-01")]);
+  eq(segundos(inicio), ["2025-02-01..2025-12-31", vazio, vazio, vazio, vazio, vazio], "digitar o início do mês seguinte: o segundo espera o fim, vazio");
+  eq(segundos(digitar(inicio.at(-1), "fim", ["2026-11-03", "2026-11-30", "2026-01-31", "2026-12-31", ...ano("12-31")])),
+    [vazio, vazio, vazio, "2026-11-01..2026-11-30", vazio, vazio, vazio, "2026-11-01..2026-11-30"], "… e acerta quando o fim chega");
+  eq(segundos(digitar(ligado, "inicio", ano("11-10"))), [vazio, vazio, vazio, "2026-10-10..2026-10-30"], "início no mesmo mês: acerta na última tecla");
+
+  const anoAnterior = escolherComparado(ligado, "2025-11-01", "2025-11-30", "ano-anterior");
+  eq(segundos(digitar(anoAnterior, "inicio", ano("11-10"))), [vazio, vazio, vazio, "2025-11-10..2025-11-30"], "idem no mesmo período do ano anterior");
+  const preso = mudarComparado(ligado, { inicio: "2026-10-10" });
+  eq(segundos(digitar(preso, "inicio", ano("12-01"))), Array(4).fill("2026-10-10..2026-10-31"), "o que a pessoa digitou no segundo não se perde");
+
+  eq(datas(ligarComparacao({ ...pedido, inicio: "0202-11-01" }).comparacao), "null..null", "ligar com o ano pela metade: o segundo fica vazio até ele chegar");
+  eq(atalhosDoComparado("0202-12-01", "2026-11-30", []), [], "ano pela metade: nenhum atalho relativo");
+  eq(avisoDeDuracoes({ inicio: "0202-12-01", fim: "2026-12-31" }, { inicio: "2026-11-01", fim: "2026-11-30" }), null, "… nem aviso de durações");
 }
-eq(datas(periodoRelativo("0002-01-10", "0002-02-05", "anterior")), "0001-12-14..0002-01-09", "ano de um algarismo não vira 1902");
 
 // ── Os atalhos do segundo período ────────────────────────────────────────────────────────
 {

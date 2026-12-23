@@ -125,6 +125,8 @@ atalhos. Para o leitor de tela, os campos são "Comparar com: data inicial" e "d
 
 **O segundo período acompanha o primeiro** enquanto vier de uma sugestão ou de um dos três atalhos
 relativos. Se a pessoa digitar uma data nele, ou escolher um atalho fixo, ele fica onde ela pôs.
+Enquanto o primeiro não for um período válido (falta uma data, o ano está pela metade, ou o início passou do
+fim), o segundo que acompanha fica vazio, e volta sozinho.
 
 | Atalho relativo | O que faz | Exemplo |
 |---|---|---|

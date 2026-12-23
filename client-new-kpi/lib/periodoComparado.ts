@@ -24,19 +24,18 @@ interface Dia {
 
 const UM_DIA = 86_400_000;
 
+/** O campo de data manda cada tecla do ano: 0002, 0020 e 0202 antes de 2026. */
+const PRIMEIRO_ANO = 1900;
+
+/** O dia, ou `null` se a data falta ou o ano ainda está pela metade: ela não chegou. */
 function lerDia(iso: string | null | undefined): Dia | null {
   const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
-  return p ? { a: Number(p[1]), m: Number(p[2]), d: Number(p[3]) } : null;
+  const a = Number(p?.[1]);
+  return p && a >= PRIMEIRO_ANO ? { a, m: Number(p[2]), d: Number(p[3]) } : null;
 }
 
 /** Em UTC de ponta a ponta: aqui só há dias de calendário, e o fuso não pode mover nenhum. */
-function instante({ a, m, d }: Dia): number {
-  const t = new Date(0);
-  // `setUTCFullYear`, e não `Date.UTC`: este soma 1900 a um ano de 0 a 99, e o campo de data passa
-  // por anos assim enquanto a pessoa digita.
-  t.setUTCFullYear(a, m - 1, d);
-  return t.getTime();
-}
+const instante = ({ a, m, d }: Dia): number => Date.UTC(a, m - 1, d);
 
 function doInstante(ms: number): Dia {
   const t = new Date(ms);
@@ -69,8 +68,8 @@ function mesesInteiros(i: Dia, f: Dia): number | null {
 }
 
 /**
- * O segundo período, pela regra. `null` quando ela não se aplica: faltam datas, o fim vem antes do
- * início, ou é o "Mês anterior" de um período que passa de um mês.
+ * O segundo período, pela regra. `null` quando ela não se aplica: falta uma data (ou o ano dela está
+ * pela metade), o fim vem antes do início, ou é o "Mês anterior" de um período que passa de um mês.
  *
  * - **Mês anterior:** mês inteiro → o anterior inteiro; mês incompleto → os mesmos dias do mês
  *   anterior, até o último dia que existir (15–31/03 → 15–28/02).

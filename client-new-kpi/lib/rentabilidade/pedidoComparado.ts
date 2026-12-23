@@ -15,6 +15,8 @@ import type { ApuracaoRentabilidade, DimensaoRentabilidade } from "@/types/renta
 /** As datas que um campo mudou. */
 type Datas = Partial<Pick<ApuracaoRentabilidade, "inicio" | "fim">>;
 
+const SEM_DATAS = { inicio: null, fim: null };
+
 /**
  * As dimensões que não agrupam na comparação, espelho do `CatalogoDeDimensoes.SemComparacao` da
  * API: quase nada delas se repete nos dois períodos, e cada linha teria só um lado.
@@ -28,7 +30,7 @@ export function comparando(pedido: ApuracaoRentabilidade): boolean {
 /** Liga o modo com a sugestão; sem as datas do primeiro, o segundo fica vazio até elas chegarem. */
 export function ligarComparacao(pedido: ApuracaoRentabilidade): ApuracaoRentabilidade {
   if (comparando(pedido)) return pedido;
-  const datas = periodoSugerido(pedido.inicio, pedido.fim) ?? { inicio: null, fim: null };
+  const datas = periodoSugerido(pedido.inicio, pedido.fim) ?? SEM_DATAS;
   return { ...pedido, comparacao: { ...datas, regra: "mes-anterior" } };
 }
 
@@ -39,7 +41,8 @@ export function desligarComparacao(pedido: ApuracaoRentabilidade): ApuracaoRenta
 
 /**
  * O primeiro período mudou, e o segundo o acompanha se veio de uma regra. Com o primeiro incompleto
- * ou invertido (é o que acontece no meio da digitação), o segundo fica como estava.
+ * ou invertido, o segundo fica vazio até ele valer: guardar o último não serve, porque o campo de data
+ * passa por outros meses e anos a cada tecla, e o que ficaria na tela seria o de uma dessas passagens.
  */
 export function mudarPeriodo(pedido: ApuracaoRentabilidade, datas: Datas): ApuracaoRentabilidade {
   const novo = { ...pedido, ...datas };
@@ -50,7 +53,7 @@ export function mudarPeriodo(pedido: ApuracaoRentabilidade, datas: Datas): Apura
     atual.regra === "mes-anterior"
       ? periodoSugerido(novo.inicio, novo.fim)
       : periodoRelativo(novo.inicio, novo.fim, atual.regra);
-  return refeito ? { ...novo, comparacao: { ...refeito, regra: atual.regra } } : novo;
+  return { ...novo, comparacao: { ...(refeito ?? SEM_DATAS), regra: atual.regra } };
 }
 
 /** Uma data digitada no segundo período: ele deixa de acompanhar o primeiro. */
