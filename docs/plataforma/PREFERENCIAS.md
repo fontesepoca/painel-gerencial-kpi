@@ -15,7 +15,7 @@ grant, sinônimo e conferência: [pr0](validacao/pr0_tab_web_preferencia_tela.sq
 | Coluna | |
 |---|---|
 | `MATRICULA` | `PCEMPR.MATRICULA`, vinda do token. Sem FK, de propósito (como a `TAB_WEB_CENTROC_FORNEC`) |
-| `TELA` | a rota da tela: `dre-gerencial` |
+| `TELA` | a rota da tela: `dre-gerencial` ou `rentabilidade` |
 | `PREFERENCIAS` | `CLOB` com check `IS JSON` |
 | `DTCADASTRO` · `DTALTERACAO` | a primeira gravação e a última |
 
@@ -41,6 +41,13 @@ Uma seção por assunto. Só o que a pessoa mexeu fica gravado; o resto segue o 
 ```
 
 `ordem` e `filtros` estão **reservadas**: nenhum código as lê ou grava ainda.
+
+A Rentabilidade tem uma seção só: as métricas marcadas no botão Colunas da comparação de períodos, pelas chaves da API. Sem
+ela, ou com `null`, valem as seis iniciais.
+
+```json
+{ "comparativo": { "colunas": ["RECEITA_BRUTA", "RECEITA_LIQUIDA", "LB"] } }
+```
 
 ## A API
 

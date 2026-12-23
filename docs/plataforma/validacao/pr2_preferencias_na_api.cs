@@ -44,6 +44,13 @@ var a2 = await sa.SalvarAsync(144, "outra-tela", Json("""{"exibicao":{"av":false
 Conferir("GET recusado como validação", a1.Falha && a1.TipoErro == ResultErrorType.Validacao);
 Conferir("POST recusado como validação", a2.Falha && a2.TipoErro == ResultErrorType.Validacao);
 Conferir("o repositório não foi chamado", ra.Leituras == 0 && ra.Gravacoes.Count == 0);
+var (sr, rr) = Montar(ligada: true, guardado: """{"comparativo":{"colunas":["QDE"]}}""");
+var r1 = await sr.ObterAsync(144, "rentabilidade");
+var r2 = await sr.SalvarAsync(144, "rentabilidade", Json("""{"comparativo":{"colunas":null}}"""));
+Conferir("a Rentabilidade lê as colunas da comparação",
+    r1.Sucesso && r1.Valor.GetProperty("comparativo").GetProperty("colunas")[0].GetString() == "QDE");
+Conferir("… e grava na linha dela, com o null que restaura o padrão", r2.Sucesso && rr.Gravacoes.Count == 1
+    && rr.Gravacoes[0] == (144, "rentabilidade", """{"comparativo":{"colunas":null}}"""));
 
 Console.WriteLine("B — corpo que não é objeto JSON: recusado");
 foreach (var corpo in new[] { "[1,2]", "\"texto\"", "42", "null", "true" })
