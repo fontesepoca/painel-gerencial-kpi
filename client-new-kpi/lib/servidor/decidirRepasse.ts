@@ -2,8 +2,8 @@
  * As decisões do BFF das rotas do DRE (`app/api/[...caminho]/route.ts`), separadas da cola
  * do Next para serem testáveis sem servidor: o `dc87` as exercita.
  *
- * <b>Só `dre-gerencial`, `dashboard-dre`, `simulador-preco`, `preferencias` e `health`
- * passam.</b> `/api/auth/*` NÃO: o navegador não pode chamar o login da API pulando o freio de
+ * <b>Só `dre-gerencial`, `dashboard-dre`, `simulador-preco`, `rentabilidade`, `preferencias` e
+ * `health` passam.</b> `/api/auth/*` NÃO: o navegador não pode chamar o login da API pulando o freio de
  * tentativas de `app/api/sessao/route.ts`. Trocar esta lista é trocar o que o navegador alcança
  * na API — por isso ela é testada. `simulador-preco` entrou em 18/11/2026 (spec do simulador
  * §3.1); `preferencias` (25/11/2026) e `dashboard-dre` (07/12/2026) exigem sessão, como o DRE.
@@ -14,6 +14,7 @@ const REPASSADOS = new Set([
   "dre-gerencial",
   "dashboard-dre",
   "simulador-preco",
+  "rentabilidade",
   "preferencias",
   "health",
 ]);

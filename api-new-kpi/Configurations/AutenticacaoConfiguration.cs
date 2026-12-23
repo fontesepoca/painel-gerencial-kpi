@@ -108,6 +108,10 @@ public static class AutenticacaoConfiguration
             options.AddPolicy(Politicas.DreGerencial, politica => politica
                 .RequireAuthenticatedUser()
                 .RequireClaim(GeradorDeToken.ClaimRotina, RotinasDoWinthor.DreGerencial));
+
+            options.AddPolicy(Politicas.Rentabilidade, politica => politica
+                .RequireAuthenticatedUser()
+                .RequireClaim(GeradorDeToken.ClaimRotina, RotinasDoWinthor.Rentabilidade));
         });
 
         return services;

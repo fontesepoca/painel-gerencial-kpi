@@ -19,11 +19,15 @@ Levantado nas dc29 a dc31, com o Gabriel executando as consultas. Nunca conectam
 
 | | |
 |---|---|
-| Usuário da API | `EDI`, com **58 privilégios, todos `SELECT`** (mais `EXECUTE` no `DECRYPT`) |
+| Usuário da API | **`EPCTI` desde 22/12/2026** (decisão do Gabriel), dono de schema: `SELECT`, `INSERT`, `UPDATE` e `DELETE` em ~1.212 objetos, `ALTER SYSTEM`, `CREATE`/`DROP PUBLIC SYNONYM`, `SELECT ANY DICTIONARY`. Até 21/12/2026 era o `EDI`, com **58 privilégios, todos `SELECT`** (mais `EXECUTE` no `DECRYPT`), trocado porque não enxergava tabelas da consulta principal da Rentabilidade (ORA-00942) |
 | Tabelas de permissão | `PCCONTRO` (rotina), `PCCONTROI` (controle), `PCLIB` (filiais) |
-| Como elas chegam | sinônimo no `EDI` sobre a tabela em `EPOCA` — liberadas em 15/09/2026 |
+| Como elas chegavam ao `EDI` | sinônimo no `EDI` sobre a tabela em `EPOCA` — liberadas em 15/09/2026 |
 | Verificação de senha | `EPCTI.DECRYPT(SENHABD, USUARIOBD)`, idêntica à `EPOCA.DECRYPT` nas 5.583 senhas |
 | Tamanho | `PCCONTRO` 184.739 · `PCCONTROI` 377.190 · **`PCLIB` 8.478.079** |
+
+**Com o `EPCTI`, o banco não impede mais a escrita.** A garantia de que a API só lê passa a
+estar no código — consultas só de leitura, valores do usuário por bind ou validados antes de
+virar literal — e na revisão de cada mudança.
 
 **A regra que este levantamento cobrou três vezes:** `ALL_OBJECTS` vazio aqui **nunca é
 resposta, é pergunta**. Foi falta de privilégio nas três, e cada uma custou um ciclo de ida e
@@ -58,6 +62,22 @@ PCCONTRO  (9815, ACESSO = 'S')           ┐
 PCCONTROI (9815, controle 3, ACESSO='S') ├─ as três juntas  →  ABRE O DRE
 PCLIB     (CODTABELA = 1), ao menos uma  ┘
 ```
+
+### Login por tela — 21/12/2026
+
+A claim `rotina` passou a carregar o nome da **tela**, e a 9815 tem duas, cada uma com os seus
+controles em `PCCONTROI` (todas exigem também a 9815 em `PCCONTRO` e ao menos uma filial no
+`PCLIB`):
+
+| Tela | Valor da claim `rotina` | Política | Controles (`PCCONTROI`, 9815) |
+|---|---|---|---|
+| DRE Gerencial | `9815` | `rotina-9815` | **3** — GUIA 4-DRE |
+| Rentabilidade | `9815-rentabilidade` | `rotina-9815-rentabilidade` | **2** — aba 2-Vendas **E 19** — sub-aba 2.3-Rentabilidade |
+
+A Rentabilidade exige os **dois** controles, como a tela Delphi (UBase.pas:26391-26394): só a
+aba 2 sem a 2.3, ou o contrário, não abre. O 2 e o 19 vêm da tela da rotina 530, como o 3. Quem
+decide é `TelasDaSessao.De` (testado na `rt02`); o log do login diz qual condição faltou.
+No front, `ROTINA_RENTABILIDADE` e o módulo **Vendas** do menu (`lib/navegacao.ts`).
 
 ### Permissão não barra o login — 18/09/2026
 

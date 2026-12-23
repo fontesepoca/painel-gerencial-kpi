@@ -50,6 +50,8 @@ async function obterToken() {
 // então o embrulho abaixo não o alcança. Ele pede o token por aqui — sem `--import`, a
 // função não existe e ele segue sem cabeçalho, como antes.
 globalThis.__kpiObterToken = obterToken;
+// Para o script que recebe 401 no meio de uma rodada longa (o JWT venceu): descarta o token e entra de novo.
+globalThis.__kpiRenovarToken = async () => { token = null; return obterToken(); };
 
 globalThis.fetch = async (entrada, init = {}) => {
   const url = typeof entrada === "string" ? entrada : (entrada.url ?? String(entrada));

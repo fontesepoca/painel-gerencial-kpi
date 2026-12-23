@@ -28,6 +28,9 @@ não é o dicionário completo das tabelas.
 > aplicação grava (`SELECT, INSERT, UPDATE`, sem `DELETE`). A tabela é nossa, com prefixo
 > próprio; nenhuma tabela do Winthor nem da 9815 ganhou escrita. Ver
 > [PREFERENCIAS.md](PREFERENCIAS.md).
+>
+> **Desde 22/12/2026 o usuário da API não é mais somente-leitura**: é o `EPCTI`, que pode gravar. O que
+> garante que a API só lê o Winthor é o código, não o banco. Ver [AUTENTICACAO.md](AUTENTICACAO.md).
 
 Confirmado por varredura dos 16 arquivos de trace: **12 `INSERT INTO tab_log_exec_rotina`**,
 12 `COMMIT`, 4 `ROLLBACK` (os cenários que falharam), e **nenhum** `UPDATE`, `DELETE`,

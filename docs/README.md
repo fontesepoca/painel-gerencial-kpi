@@ -34,6 +34,7 @@ geral estava enterrada na 9815 não é.
 |---|---|---|
 | **9815 — GERENCIAL / DRE** | implementada; homologação em aberto | [rotinas/9815-dre-gerencial/](rotinas/9815-dre-gerencial/) |
 | **Dashboard DRE** | em implementação; sem conferência com dados reais | [rotinas/dashboard-dre/](rotinas/dashboard-dre/README.md) |
+| **9815 — GERENCIAL / Rentabilidade** (sub-aba 2.3) | fatia 1 implementada; rodada final feita em 23/12/2026 na Época e no Minas Rural; faltam três reexportações da Época | [rotinas/9815-rentabilidade/](rotinas/9815-rentabilidade/README.md) |
 
 A 9815 é o **molde**: ela foi a primeira e é onde os padrões apareceram. Uma rotina nova
 copia a estrutura de pastas dela, não o conteúdo.

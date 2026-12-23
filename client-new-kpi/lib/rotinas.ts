@@ -12,9 +12,16 @@
 
 export const ROTINA_DRE = "9815";
 
+/**
+ * A Rentabilidade é outra tela da mesma 9815 (aba 2-Vendas, sub-aba 2.3). A claim `rotina`
+ * carrega o nome da tela, não um código do Winthor — espelha `RotinasDoWinthor.Rentabilidade`.
+ */
+export const ROTINA_RENTABILIDADE = "9815-rentabilidade";
+
 /** Onde cada rotina vive, para o bloqueio e o atalho não divergirem. */
 export const CAMINHO_DA_ROTINA: Readonly<Record<string, string>> = {
   [ROTINA_DRE]: "/dre-gerencial",
+  [ROTINA_RENTABILIDADE]: "/rentabilidade",
 };
 
 export function podeAbrir(

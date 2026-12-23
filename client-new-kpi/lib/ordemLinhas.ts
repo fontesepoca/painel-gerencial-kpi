@@ -15,10 +15,17 @@
  * tela e a conta deixou de existir.
  */
 
+import { ancoraDoEncaixe, ehAcumulador } from "@/lib/recalculoDoDre";
+import type { PapelDaLinha } from "@/types/dre-gerencial";
+
 export interface LinhaOrdenavel {
   chaveOrdem: string;
   descricao: string;
   calculada: boolean;
+  /** Que total a linha calculada é. Só `fixarLogoAbaixo` usa. */
+  papel?: PapelDaLinha | null;
+  /** A linha de cima, quando esta fica sempre logo abaixo dela. Ver `fixarLogoAbaixo`. */
+  logoAbaixoDe?: string | null;
 }
 
 /**
@@ -99,6 +106,59 @@ export function mover<T>(lista: readonly T[], de: number, para: number): T[] {
 }
 
 /**
+ * Devolve cada linha presa para logo abaixo da linha a que ela está presa.
+ *
+ * A INDENIZACAO DE MERC. VENC. E AVARIA fica **sempre** abaixo da COMPRAS - RAT (22/12/2026,
+ * pedido do Gabriel). A API já a manda ali, mas a ordem salva no navegador venceria: quem um
+ * dia arrastou qualquer linha guardou a posição antiga da indenização junto.
+ *
+ * **Nenhum total muda por causa disso.** A posição manda no cálculo (`recalculoDoDre.ts`),
+ * então a linha presa nunca sai do bloco em que a API a mandou: se a pessoa levou a linha de
+ * cima para outro bloco, a presa fica no começo do dela. Acompanhar tiraria o valor dela do
+ * Sub-Total sem o aviso falar nela.
+ *
+ * **O bloco é o do TOTAL que recebe a linha**, e não o trecho entre duas calculadas: elas também
+ * se movem (10/11/2026), e o ST ou a RECEITA BRUTA parados ali não somam bloco nenhum. É a mesma
+ * regra do recálculo, `ancoraDoEncaixe`.
+ */
+export function fixarLogoAbaixo<T extends LinhaOrdenavel>(
+  canonicas: readonly T[],
+  lista: readonly T[],
+): T[] {
+  const resultado = [...lista];
+
+  canonicas.forEach((presa, iCanonico) => {
+    if (!presa.logoAbaixoDe) return;
+    const de = resultado.findIndex((l) => l.chaveOrdem === presa.chaveOrdem);
+    if (de < 0 || !resultado.some((l) => l.chaveOrdem === presa.logoAbaixoDe)) return;
+
+    const [linha] = resultado.splice(de, 1) as [T];
+    const deCima = resultado.findIndex((l) => l.chaveOrdem === presa.logoAbaixoDe);
+
+    const total = totalQueRecebe(canonicas, iCanonico);
+    const depoisDe =
+      totalQueRecebe(resultado, deCima) === total ? deCima : aberturaDoBloco(resultado, total);
+    resultado.splice(depoisDe + 1, 0, linha);
+  });
+
+  return resultado;
+}
+
+/** A chave do total que soma a linha em `indice`, ou `null` abaixo do último deles. */
+function totalQueRecebe<T extends LinhaOrdenavel>(linhas: readonly T[], indice: number): string | null {
+  const total = ancoraDoEncaixe(linhas.map(comPapel), indice);
+  return total === null ? null : (linhas[total]?.chaveOrdem ?? null);
+}
+
+/** Onde começa o bloco que `total` soma: o índice do total anterior a ele, ou -1 no topo. */
+function aberturaDoBloco<T extends LinhaOrdenavel>(linhas: readonly T[], total: string | null): number {
+  const fim = total === null ? linhas.length : linhas.findIndex((l) => l.chaveOrdem === total);
+  return linhas.slice(0, fim).findLastIndex((l) => ehAcumulador(comPapel(l)));
+}
+
+const comPapel = (l: LinhaOrdenavel) => ({ calculada: l.calculada, papel: l.papel ?? null });
+
+/**
  * Aplica uma ordem salva sobre as linhas que a API acabou de devolver.
  *
  * Os dois conjuntos quase nunca coincidem: linha sem movimento não vem, e um período
@@ -108,6 +168,8 @@ export function mover<T>(lista: readonly T[], de: number, para: number): T[] {
  * Chave salva que não veio é ignorada. Linha que veio e não estava salva é inserida
  * logo depois da vizinha canônica dela — assim ela aparece perto de onde o cadastro a
  * colocou, e não empilhada no fim da tabela.
+ *
+ * A linha presa a outra (`fixarLogoAbaixo`) é recolocada por último, por cima da ordem salva.
  */
 export function aplicarOrdem<T extends LinhaOrdenavel>(
   canonicas: readonly T[],
@@ -144,7 +206,7 @@ export function aplicarOrdem<T extends LinhaOrdenavel>(
     presentes.add(linha.chaveOrdem);
   });
 
-  return resultado;
+  return fixarLogoAbaixo(canonicas, resultado);
 }
 
 /**

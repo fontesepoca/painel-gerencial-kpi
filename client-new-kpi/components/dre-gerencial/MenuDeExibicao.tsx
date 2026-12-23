@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { contarForaDoPadrao } from "@/lib/preferenciasDaExibicao";
+import { ContagemDeAlteracoes } from "@/components/ui/ContagemDeAlteracoes";
 
 /** Uma opção do menu. `motivo` desabilita e diz por quê; `oculta` tira da lista. */
 export type OpcaoDeExibicao = {
@@ -82,14 +83,7 @@ export function MenuDeExibicao({
       >
         <IconeAjustes />
         Exibição
-        {fora > 0 && (
-          <span
-            aria-label={`${fora} ${fora === 1 ? "opção alterada" : "opções alteradas"}`}
-            className="tabular grid min-w-[1.4em] place-items-center rounded-full bg-[var(--primary)] px-1 text-[length:var(--fs-rotulo)] font-semibold text-[var(--surface-1)]"
-          >
-            {fora}
-          </span>
-        )}
+        <ContagemDeAlteracoes numero={fora} singular="opção alterada" plural="opções alteradas" />
         <Seta className={cn(aberto && "rotate-180")} />
       </button>
 

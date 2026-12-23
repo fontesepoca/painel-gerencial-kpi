@@ -23,6 +23,12 @@ public static class AutenticacaoQueries
     /// </summary>
     public const int ControleGuiaDre = 3;
 
+    /// <summary>Controle <c>2 — aba 2-Vendas</c> da 9815. Pré-requisito da Rentabilidade.</summary>
+    public const int ControleAbaVendas = 2;
+
+    /// <summary>Controle <c>19 — sub-aba 2.3-Rentabilidade</c> da 9815.</summary>
+    public const int ControleRentabilidade = 19;
+
     /// <summary>
     /// Tudo o que o login precisa saber, numa ida só ao banco.
     ///
@@ -87,7 +93,19 @@ public static class AutenticacaoQueries
                                     AND I.CODROTINA = {Rotina}
                                     AND I.CODCONTROLE = {ControleGuiaDre}
                                     AND I.ACESSO = 'S')
-                    THEN 'S' ELSE 'N' END                               AS TemControle
+                    THEN 'S' ELSE 'N' END                               AS TemControle,
+               CASE WHEN EXISTS (SELECT 1 FROM PCCONTROI I
+                                  WHERE I.CODUSUARIO = E.MATRICULA
+                                    AND I.CODROTINA = {Rotina}
+                                    AND I.CODCONTROLE = {ControleAbaVendas}
+                                    AND I.ACESSO = 'S')
+                    THEN 'S' ELSE 'N' END                               AS TemVendas,
+               CASE WHEN EXISTS (SELECT 1 FROM PCCONTROI I
+                                  WHERE I.CODUSUARIO = E.MATRICULA
+                                    AND I.CODROTINA = {Rotina}
+                                    AND I.CODCONTROLE = {ControleRentabilidade}
+                                    AND I.ACESSO = 'S')
+                    THEN 'S' ELSE 'N' END                               AS TemRentabilidade
           FROM PCEMPR E
          WHERE UPPER(TRIM(E.NOME_GUERRA)) = UPPER(:login)
         """;

@@ -1,0 +1,137 @@
+/**
+ * Os tipos da Rentabilidade (9815): espelham os DTOs de
+ * `api-new-kpi/Application/Features/Rentabilidade/Dtos/RentabilidadeDtos.cs`. Se um mudar, o
+ * outro muda junto.
+ *
+ * As datas chegam como texto ISO (`"2026-11-30"`); quem formata para a tela é a tarefa 21.
+ */
+
+export interface BaseDaSessao {
+  id: string;
+  rotulo: string;
+}
+
+/** O pedido de apuração (`ApuracaoRentabilidadeDto`). Período `null` até a pessoa informar. */
+export interface ApuracaoRentabilidade {
+  filiais: string[];
+  inicio: string | null;
+  fim: string | null;
+  /** `faturamento` | `venda` | `so-devolucao` | `resultado` */
+  tipoAnalise: string;
+  /** `[]` | `["faturado"]` | `["nao-faturado"]` | os dois */
+  situacaoVenda: string[];
+  /** `sim` | `nao` | `apenas` */
+  clienteEspecial: string;
+  fCont: boolean;
+  deduzirDevolucao: boolean;
+  ckt: boolean;
+  /** `[]` | `["F"]` | `["J"]` | `["F","J"]` */
+  tiposCliente: string[];
+  /** 1 a 15; `[]` = todos. */
+  tiposVenda: number[];
+  /** Chaves do catálogo de dimensões. */
+  agrupamentos: string[];
+  /** Chave da dimensão → texto digitado ("197, 198"; no %ICMS, itens separados por `;`). */
+  filtros: Record<string, string>;
+  limiteGrafico: number;
+  fornecedorExclusivo: boolean;
+}
+
+/** `tipo` da coluna: `texto` (agrupamento), `valor`, `percentual`, `quantidade` ou `dias`. */
+export interface ColunaRentabilidade {
+  chave: string;
+  rotulo: string;
+  tipo: string;
+  casas: number;
+}
+
+/** Uma célula: número, texto (agrupamento e datas ISO) ou nulo. */
+export type CelulaRentabilidade = string | number | null;
+
+/**
+ * O pacote `resultado`. `linhas` são arrays alinhados a `colunas`; `rodape` tem um valor por
+ * coluna (`null` nas de agrupamento).
+ */
+export interface ResultadoRentabilidade {
+  colunas: ColunaRentabilidade[];
+  linhas: CelulaRentabilidade[][];
+  rodape: CelulaRentabilidade[];
+  /** Já arredondado a 3 casas; `null` sem o acesso 17. */
+  percentualDespesas: number | null;
+  /** Data ISO; `null` quando o estoque não entra. */
+  estoqueApuradoEm: string | null;
+  filtroAplicado: ApuracaoRentabilidade;
+  base: BaseDaSessao;
+}
+
+export interface FilialRentabilidade {
+  codFilial: string;
+  label: string;
+  empresa: string;
+  empresaCodigo: string;
+  unidade: string;
+  uf: string;
+  ordem: number | null;
+}
+
+export interface TipoDeVenda {
+  codigo: number;
+  rotulo: string;
+}
+
+export type FiltroDaDimensao = "nenhum" | "codigos" | "decimal";
+
+export interface DimensaoRentabilidade {
+  chave: string;
+  codigo: number;
+  rotulo: string;
+  posicao: number;
+  /** Chave da dimensão-pai, quando é subopção. */
+  pai: string | null;
+  temLupa: boolean;
+  filtro: FiltroDaDimensao;
+}
+
+export interface AcessosDaTela {
+  veCusto: boolean;
+  veDespesas: boolean;
+  veEstoque: boolean;
+  veCkt: boolean;
+  /** Dimensão → códigos que a API impõe; a tela mostra preenchidos e travados. */
+  filtrosTravados: Record<string, string>;
+}
+
+/** Os valores com que a 9815 abre a tela. */
+export interface PadroesDaTela {
+  tipoAnalise: string;
+  clienteEspecial: string;
+  deduzirDevolucao: boolean;
+  tiposCliente: string[];
+  tiposVenda: number[];
+  limiteGrafico: number;
+}
+
+/** A resposta do `GET /api/rentabilidade/opcoes`. */
+export interface OpcoesRentabilidade {
+  filiais: FilialRentabilidade[];
+  tiposVenda: TipoDeVenda[];
+  dimensoes: DimensaoRentabilidade[];
+  acessos: AcessosDaTela;
+  padroes: PadroesDaTela;
+}
+
+/** Uma linha da busca da lupa. `codigo` é texto: zero à esquerda não se perde. */
+export interface ItemDeBusca {
+  codigo: string;
+  nome: string;
+}
+
+/**
+ * Os pacotes do fluxo NDJSON da apuração. Cancelado, o fluxo termina sem `resultado` nem
+ * `falha`.
+ */
+export type PacoteDaApuracao =
+  | { tipo: "inicio"; dados: { base: BaseDaSessao; inicio: string } }
+  | { tipo: "aguarde"; dados: { segundos: number } }
+  | { tipo: "resultado"; dados: ResultadoRentabilidade }
+  | { tipo: "falha"; dados: { mensagem: string } };

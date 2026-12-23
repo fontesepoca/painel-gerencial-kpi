@@ -58,6 +58,10 @@ deu 5,97 s nas duas. Um DRE que às vezes leva 6 s e às vezes 12 é pior de con
 leva 6 sempre — e paralelizar o `SELECT` externo alcançaria também os blocos 2 e 3, que juntos
 custam 16 s e não precisam de ajuda.
 
+> **Essa explicação está em dúvida (23/12/2026).** Na Rentabilidade, a
+> [rt16b](../rotinas/9815-rentabilidade/validacao/rt16b_paralelo_so_no_faturamento.sql) indica que um `PARALLEL(n)` sem
+> tabela passa do bloco onde está escrito. Os ganhos da DRE foram medidos pela API (dc51) e continuam valendo.
+
 ## Na apuração inteira, medido pela API
 
 Os números acima são da consulta sozinha. Na tela o ganho é menor, porque o faturamento é
@@ -193,6 +197,40 @@ mesmas listas. A dc34 (o `LUCRO LIQUIDO` igual nas três análises) e a dc35 con
 
 **Como voltar à fila**, se o banco reclamar: em `DreGerencialService.ApurarAsync`, `await` em cada
 `Task` logo depois de criá-la, na ordem estrutura → despesas → faturamento.
+
+## Na Rentabilidade (rotina 9815, sub-aba 2.3)
+
+Duas chaves próprias, **as duas ligadas no `appsettings.json`** (23/12/2026). Sem a seção, valem os padrões do C#, que não
+ligam nada.
+
+```json
+"Rentabilidade": {
+  "PercentualEmParalelo": true,
+  "MesesParaParalelizar": 3
+}
+```
+
+- **`MesesParaParalelizar`** — com N ≥ 1, o `SELECT` do ramo de faturamento leva o hint quando o período toca N
+  meses-calendário ou mais; `0` desliga. O grau continua sendo o de `Oracle:GrauDeParalelismo`, e `0` ou `1` lá desliga
+  aqui também. O `Oracle:MesesParaParalelizar` funciona como piso do hint daqui: abaixo dele o hint não sai, mesmo que o
+  limiar da Rentabilidade já tenha sido atingido (hoje ele é `1` e não interfere). O limiar é próprio porque num mês o hint
+  não compensa. O valor ligado é `3` (dois meses não foi medido). O hint é **por tabela**
+  (`PARALLEL(NFS 4) PARALLEL(RCA 4) …`), e não `PARALLEL(4)`: sem tabela ele passa do ramo, abre o dobro dos processos e
+  atrasa a consulta inteira ([rt16b](../rotinas/9815-rentabilidade/validacao/rt16b_paralelo_so_no_faturamento.sql), um mês;
+  [rt16c](../rotinas/9815-rentabilidade/validacao/rt16c_paralelo_em_tres_meses.sql), três meses).
+- **`PercentualEmParalelo`** — o %Desp roda ao mesmo tempo que a consulta principal (duas conexões por apuração), e o
+  %LB−%DE, que entrava no SQL como literal, passa a ser calculado na API (`LbMenosDespesas`). Se uma das consultas falha, a
+  outra é cancelada. Sem o acesso 17 não há %Desp, e nada muda.
+
+A mesma seção tem o `LimiteDeLinhas`, que não é de paralelismo: ver [DEPLOY_DOCKER.md](./DEPLOY_DOCKER.md).
+
+As medições estão em [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Onde vai o tempo".
+
+**Para reverter:** `false` e `0` no appsettings e reinicie a API; o SQL e a ordem das consultas voltam a ser os de antes. No
+container, o `docker-compose.yml` repassa as duas chaves (`RENTABILIDADE_PERCENTUAL_EM_PARALELO` e
+`RENTABILIDADE_MESES_PARA_PARALELIZAR`, no `.env`), e elas valem por cima do appsettings; o passo a passo está no
+[TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Como reverter". Para arrancar o `OpcoesDeParalelismo` (abaixo), tire antes o
+uso dele no `RentabilidadeService`.
 
 ## O que NÃO funcionou, e por quê
 

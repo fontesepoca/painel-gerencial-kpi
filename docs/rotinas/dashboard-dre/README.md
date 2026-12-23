@@ -88,7 +88,7 @@ tabela mostra — filtro e ordem ditos no cabeçalho —, mais a conta numa aba 
 (`exportarEquilibrio.ts`, dd10). A impressão abre numa aba própria, porque o `<dialog>` não se
 divide entre folhas. A lista vem de uma consulta por conta
 (`ConsultasPorConta`) que roda em paralelo à apuração, na mesma requisição. Com filtro de
-fornecedor, o cartão fica indisponível e diz por quê. Fórmulas e decisões: §25 do `DIVERGENCIAS.md`.
+fornecedor, o cartão fica indisponível e diz por quê. Fórmulas e decisões: §27 do `DIVERGENCIAS.md`.
 
 ## Regras de cálculo
 
@@ -119,7 +119,7 @@ em `docs/rotinas/9815-dre-gerencial/validacao/` e `docs/plataforma/validacao/`.
 - Revisão da marcação fixa/variável no `PCCONTA` (o negócio precisa definir); o Ponto de
   Equilíbrio só fica tão certo quanto ela.
 - Decisão: as receitas entre o Lucro Bruto e o SUBTOTAL POSITIVO entram ou não no Ponto de
-  Equilíbrio (§25 do `DIVERGENCIAS.md`).
+  Equilíbrio (§27 do `DIVERGENCIAS.md`).
 - Fonte de orçado, se um dia existir.
 - Registro do "porquê" de cada desvio — exige tabela `TAB_WEB_*`; segunda etapa.
 - Conferência com dados reais (Lucro Líquido do cartão = LUCRO LIQUIDO do DRE; ponte fecha) e

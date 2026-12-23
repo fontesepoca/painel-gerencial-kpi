@@ -5,7 +5,7 @@ namespace Epoca.Kpi.Api.Application.Features.DashboardDre;
 
 /// <summary>
 /// O Ponto de Equilíbrio da Visão Executiva (08/12/2026, no lugar do EBITDA). Cálculo NOVO — a
-/// 9815 não tem — e registrado no <c>DIVERGENCIAS.md</c> (§25).
+/// 9815 não tem — e registrado no <c>DIVERGENCIAS.md</c> (§27).
 ///
 /// <list type="bullet">
 ///   <item><b>Margem de contribuição</b> = Lucro Bruto − despesas variáveis. O CMV é o custo
@@ -39,11 +39,13 @@ public static class PontoDeEquilibrio
         IReadOnlyList<DespesaPorConta> contasAtual,
         IReadOnlyList<DespesaPorConta>? contasBase,
         IReadOnlyCollection<string> centrosDepoisDoOperacional,
-        bool ocultarBaixas)
+        bool ocultarBaixas,
+        IReadOnlyCollection<string>? centrosSubidosDoPosOperacional = null)
     {
         var descidas = centrosDepoisDoOperacional.ToHashSet(StringComparer.Ordinal);
-        var atual = Operacionais(contasAtual, descidas, ocultarBaixas);
-        var basev = contasBase is null || !l.TemBase ? null : Operacionais(contasBase, descidas, ocultarBaixas);
+        var subidas = (centrosSubidosDoPosOperacional ?? []).ToHashSet(StringComparer.Ordinal);
+        var atual = Operacionais(contasAtual, descidas, subidas, ocultarBaixas);
+        var basev = contasBase is null || !l.TemBase ? null : Operacionais(contasBase, descidas, subidas, ocultarBaixas);
 
         var ladoAtual = Lado(l, 0, atual);
         var ladoBase = basev is null ? null : Lado(l, 1, basev);
@@ -72,15 +74,19 @@ public static class PontoDeEquilibrio
     /// <summary>
     /// Se o lançamento caiu nas despesas operacionais: flag <c>AntesRo</c> (que a consulta já
     /// liga para as contas subidas) e o centro principal fora dos descidos para depois do RO
-    /// (§24, a 8101) — as mesmas duas regras que o <c>MontadorDre</c> aplica.
+    /// (§24, a 8101), ou o centro que sobe do bloco pós-operacional para antes do Sub-Total
+    /// (§25, a indenização da 9701) — as mesmas três regras que o <c>MontadorDre</c> aplica.
     /// </summary>
-    private static bool EhOperacional(DespesaPorConta d, IReadOnlySet<string> descidas) =>
-        d.AntesRo == "S" && !descidas.Contains(d.GrupoConta);
+    private static bool EhOperacional(
+        DespesaPorConta d, IReadOnlySet<string> descidas, IReadOnlySet<string> subidas) =>
+        (d.AntesRo == "S" && !descidas.Contains(d.GrupoConta))
+        || (d is { AntesRo: "N", AntesLl: "S", AntesLf: "S" } && subidas.Contains(d.GrupoConta));
 
     private static Dictionary<long, ContaSomada> Operacionais(
-        IReadOnlyList<DespesaPorConta> linhas, IReadOnlySet<string> descidas, bool ocultarBaixas) =>
+        IReadOnlyList<DespesaPorConta> linhas, IReadOnlySet<string> descidas,
+        IReadOnlySet<string> subidas, bool ocultarBaixas) =>
         linhas
-            .Where(d => EhOperacional(d, descidas))
+            .Where(d => EhOperacional(d, descidas, subidas))
             .GroupBy(d => (long)d.CodConta)
             .ToDictionary(
                 g => g.Key,

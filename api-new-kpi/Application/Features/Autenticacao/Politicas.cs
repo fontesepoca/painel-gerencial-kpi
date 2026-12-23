@@ -15,4 +15,7 @@ public static class Politicas
 {
     /// <summary>DRE Gerencial (9815) — e toda tela que mostre os números dela.</summary>
     public const string DreGerencial = "rotina-9815";
+
+    /// <summary>Rentabilidade (9815, aba 2-Vendas, sub-aba 2.3).</summary>
+    public const string Rentabilidade = "rotina-9815-rentabilidade";
 }

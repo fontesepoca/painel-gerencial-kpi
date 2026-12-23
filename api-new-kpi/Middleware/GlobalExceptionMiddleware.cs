@@ -80,7 +80,7 @@ public sealed class GlobalExceptionMiddleware
         }
         catch (BaseIndisponivelException excecao)
         {
-            // A BASE NÃO RESPONDEU — rede, listener, credencial do EDI. Não é erro de código e
+            // A BASE NÃO RESPONDEU — rede, listener, credencial do usuário da API. Não é erro de código e
             // não é "senha incorreta": 503, com o nome da base na mensagem, é o que diz à
             // pessoa (e à TI) onde olhar. O código ORA vai ao log, nunca a string de conexão.
             _logger.LogError(

@@ -40,6 +40,7 @@ import { descreverVariacao, lerVariacao } from "@/lib/leituraDaVariacao";
 import { formatarPercentual, formatarValor } from "@/lib/formato";
 import {
   aplicarOrdem,
+  fixarLogoAbaixo,
   descreverPosicao,
   mover,
   ordemPersonalizada,
@@ -628,9 +629,12 @@ export function TabelaDre({
       const linha = ordenadas[indice];
       // TODA LINHA SE MOVE desde 10/11/2026 (branch de teste), as calculadas inclusive — ver
       // `ehAcumulador`. Um totalizador movido passa a somar o que ficar acima dele.
-      if (!linha) return;
+      // A exceção é a linha PRESA a outra (22/12/2026): ela acompanha a de cima.
+      if (!linha || linha.logoAbaixoDe) return;
 
-      const nova = mover(ordenadas, indice, destino);
+      // A linha presa volta para baixo da dela ANTES de comparar: sem isto, soltar uma conta
+      // entre as duas anunciaria um movimento que a tela não mostra.
+      const nova = fixarLogoAbaixo(linhas, mover(ordenadas, indice, destino));
       if (!ordemPersonalizada(ordenadas, nova)) return;
 
       // Quem a pessoa arrastou à mão, esta linha incluída. Ordem salva antes de a lista existir
@@ -722,11 +726,13 @@ export function TabelaDre({
    * porque é usada por quem costuma ter essa dificuldade.
    *
    * Anda uma linha **visível** por vez: com as zeradas escondidas, pular para um índice
-   * da lista completa pareceria que a linha não se mexeu.
+   * da lista completa pareceria que a linha não se mexeu. A linha presa a outra também é
+   * pulada: parar entre as duas seria desfeito, e a tecla pareceria travada.
    */
   const moverPorTeclado = useCallback(
     (indice: number, direcao: -1 | 1) => {
       const fora = visiveis
+        .filter((v) => !v.logoAbaixoDe)
         .map((v) => indiceCompleto(v.chaveOrdem))
         .filter((i) => i !== indice);
 
@@ -2215,7 +2221,9 @@ function Linha({
 
               O espaço continua reservado, e vazio. Sem ele, o nome dessas linhas saltaria
               24px para a esquerda e a coluna fixa perderia o alinhamento — logo nas linhas
-              que o olho usa como referência ao descer a tabela. */}
+              que o olho usa como referência ao descer a tabela.
+
+              A LINHA PRESA A OUTRA também não (22/12/2026): ela acompanha a de cima. */}
           {/* A SELEÇÃO, antes do punho (06/11/2026, pedido do Gabriel): para exportar o
               detalhamento de várias linhas num zip só. Só a linha que abre detalhamento tem
               o que exportar; as outras ganham o espaço vazio, e os nomes não saltam. */}
@@ -2232,7 +2240,9 @@ function Linha({
               />
             ))}
 
-          {!mostrarPunho ? null : (
+          {!mostrarPunho ? null : linha.logoAbaixoDe ? (
+            <span aria-hidden className="puxador-vazio shrink-0" />
+          ) : (
             <button
               type="button"
               draggable

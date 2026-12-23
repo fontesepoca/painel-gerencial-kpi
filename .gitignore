@@ -459,3 +459,6 @@ apuracao.json
 apuracao-caixa.json
 
 apuracao-2meses.json
+
+# 9815-rentabilidade: os export*.tsv são gerados pelo rt00 a partir dos .xlsx
+docs/rotinas/9815-rentabilidade/referencia-oficial/**/export*.tsv

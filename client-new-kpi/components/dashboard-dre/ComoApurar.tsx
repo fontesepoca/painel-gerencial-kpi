@@ -1,4 +1,4 @@
-import { PlayIcone } from "@/components/dre-gerencial/FiltrosDre";
+import { PlayIcone } from "@/components/ui/BotaoApurar";
 
 /**
  * A tela do dashboard antes da apuração (08/12/2026). Ela não apura sozinha — nem ao entrar,

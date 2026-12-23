@@ -313,7 +313,16 @@ public record LinhaDreDto(
     /// o Provisionado desligado a tela tem de ser a de antes (D9). O front mostra uma linha
     /// sem movimento quando ela tem aberto E o Provisionado está ligado.
     /// </summary>
-    bool ComAberto = false);
+    bool ComAberto = false,
+    /// <summary>
+    /// A <see cref="ChaveOrdem"/> da linha que fica imediatamente acima desta, quando a base
+    /// prende uma à outra (<c>RegrasDaBase.LinhasLogoAbaixoDe</c>); nulo nas demais.
+    ///
+    /// <para>A linha já vem no lugar. O front precisa saber disso porque guarda a ordem que a
+    /// pessoa arrastou, e essa ordem venceria a daqui — ver
+    /// `client-new-kpi/lib/ordemLinhas.ts`.</para>
+    /// </summary>
+    string? LogoAbaixoDe = null);
 
 /// <summary>
 /// Uma parcela de uma linha calculada. Ou aponta para outra linha da apuração, ou traz o

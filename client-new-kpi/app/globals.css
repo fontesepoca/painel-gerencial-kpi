@@ -958,6 +958,13 @@ html[data-leitura="ampliada"] .puxador {
   color: var(--text-secondary);
 }
 
+/* O vazio acompanha o punho na leitura ampliada: sem isto a linha sem punho ficava 4px à
+   esquerda das vizinhas. */
+html[data-leitura="ampliada"] .puxador-vazio {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
 /* A SELEÇÃO DAS LINHAS (06/11/2026, pedido do Gabriel): o checkbox para exportar o
    detalhamento de várias contas num zip só, na mesma coluna do punho e antes dele.
 
@@ -3554,4 +3561,367 @@ col.rpc-inicio-etapa {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RENTABILIDADE — CABEÇALHO E MODAIS (tarefa 20c, 22/12/2026)
+
+   O cabeçalho é o cartão de filtros da DRE (`.grade-filtros`, acima):
+   o mesmo gabarito — uma coluna no celular, duas a partir de 640px,
+   uma linha só no corte. O que muda são os campos, e com eles as
+   larguras da linha única, que `.grade-rentabilidade` troca pelas
+   medidas aqui. Substitui a barra de duas linhas da tarefa 20b.
+
+   Cor nenhuma aqui além do fundo do modal: tudo vem dos tokens, e os
+   dois temas valem sem regra própria. Larguras em `em` (ou em múltiplos
+   de `--fs-base`, onde a regra mora numa célula da grade, cuja fonte
+   não é a do campo), para acompanhar a leitura ampliada. As regras de
+   tela estreita ficam no fim desta seção, e esta seção no fim do
+   arquivo (PADROES_DE_TELA §2).
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── UMA LINHA A PARTIR DE 1360px, MEDIDA EM 22/12/2026 ──────────────────────
+   A grade recebe a janela menos 130px (a barra lateral de 64, o recuo da
+   página e o do cartão). Em 1366 são 1236px, e as larguras medidas foram:
+
+     A ORDEM: Filial · Período · Opções · Agrupar e filtrar · limpar e
+     Apurar. Opções vem antes de Agrupar e filtrar desde 22/12/2026
+     (pedido do Gabriel); as regras por posição abaixo trocaram junto, e
+     cada campo manteve a largura que tinha.
+
+                     Filial  Período   limpar+Apurar  4 vãos   fixo
+     leitura padrão   122      401         162          48     733
+     leitura ampliada 143      497         181          48     869
+
+   O resto é de "Opções" e "Agrupar e filtrar": 503px na leitura padrão e
+   367 na ampliada.
+
+   QUEM TEM LARGURA FIXA, E POR QUÊ:
+   · Filial: o resumo mais longo de três filiais, "12, 125, 130", mede
+     5,3em; mais 46px de recuo, borda e seta (medido na 20b).
+   · Período: o botão de modo e o relógio (dois quadrados da altura do
+     controle), a seta de 17px com os quatro vãos de 6px (41px) e as duas
+     datas de 10em — o que "dd/mm/aaaa" pede sem cortar na leitura
+     ampliada (178px de 180). Largura FIXA, e não a do conteúdo: o campo
+     de data vazio é 11px mais largo que o preenchido, e o cabeçalho
+     inteiro pulava ao escolher um atalho.
+   · Limpar e Apurar: um quadrado e o tamanho do botão da DRE.
+
+   QUEM SE AJUSTA: "Opções" fica do tamanho do conteúdo (o tipo de análise
+   e o balão azul), e "Agrupar e filtrar" leva o resto — é o único campo que
+   trunca, com a cadeia inteira no `title`, porque é o único cujo texto
+   cresce sem limite.
+
+   O CORTE: a 1360px cabe tudo nas duas leituras, sem transbordo (medido em
+   1360 e 1366); abaixo disso, duas colunas, como a DRE. Com os balões só
+   de número (o do menu Exibição da DRE), a 1366 a cadeia "Filial › RCA ›
+   Produto" sai inteira na leitura padrão (Agrupar 351px, Opções 153) e
+   trunca na ampliada (Agrupar 182, Opções 185; 102 dos 173px da cadeia),
+   com a cadeia inteira no `title`. */
+@media (min-width: 1360px) {
+  .grade-filtros.grade-rentabilidade {
+    display: flex;
+    align-items: stretch;
+    column-gap: 0.75rem;
+  }
+
+  .grade-filtros.grade-rentabilidade > * {
+    min-width: 0;
+  }
+
+  .grade-filtros.grade-rentabilidade > :nth-child(1) {
+    flex: 0 0 calc(5.4 * var(--fs-base) + 46px);
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(2) {
+    flex: 0 0 calc(20 * var(--fs-base) + 2 * var(--altura-controle) + 41px);
+  }
+  /* 3: Opções, do tamanho do conteúdo. */
+  .grade-filtros.grade-rentabilidade > :nth-child(3) {
+    flex: 0 0 auto;
+  }
+  /* 4: Agrupar e filtrar, o resto. */
+  .grade-filtros.grade-rentabilidade > :nth-child(4) {
+    flex: 1 1 0;
+  }
+  .grade-filtros.grade-rentabilidade > :nth-child(5) {
+    flex: 0 0 auto;
+  }
+}
+
+/* ── Os modais "Agrupar e filtrar" e "Opções" (`ModalDeEdicao`) ──
+   O desenho do detalhamento da DRE (`.dialogo-detalhe`): centrado, o
+   `display` só no `[open]` (ver o porquê lá), cabeçalho e rodapé fixos
+   e só o corpo rolando. A largura vem de quem abre (`--largura-do-modal`)
+   e nunca passa de 95% da janela; a altura para em 85%. */
+.dialogo-de-edicao {
+  margin: auto;
+  width: min(var(--largura-do-modal), 95vw);
+  max-width: 95vw;
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-modal);
+}
+
+.dialogo-de-edicao[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialogo-de-edicao::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* A busca de dimensões, no alto do "Agrupar e filtrar". */
+.busca-de-dimensoes {
+  width: 16em;
+  font-size: var(--fs-base);
+}
+
+/* Os grupos de dimensões em colunas automáticas. A medida é em `em` da
+   fonte da tabela: em leitura ampliada cabem menos colunas, em vez de
+   colunas espremidas. 24em = caixa, código, rótulo e o filtro de 10,5em
+   com a lupa. */
+.grupos-de-dimensoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(24em, 1fr));
+  gap: 1rem 1.5rem;
+  font-size: var(--fs-base);
+}
+
+/* O filtro ao lado da dimensão: largura fixa, para os campos alinharem em
+   coluna dentro do grupo. Em leitura ampliada cresce com a fonte (em). */
+.filtro-da-dimensao {
+  width: 10.5em;
+  flex-shrink: 0;
+}
+
+/* O modal "Opções": uma linha por opção, o rótulo numa coluna do
+   tamanho do maior e os controles na outra. */
+.linhas-de-opcoes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+/* As listas do "Opções": 50px de recuo e seta mais o texto mais longo,
+   "Só devolução", que mede 6,4em (89px em 14px; 113 em 18px). */
+.campo-de-opcao {
+  width: calc(6.5em + 50px);
+  font-size: var(--fs-base);
+}
+
+.campo-limite {
+  width: 5.5em;
+  font-size: var(--fs-base);
+}
+
+/* O corpo do resultado durante a apuração (ESPECIFICACAO §6.2). */
+.resultado-anterior {
+  opacity: 0.45;
+}
+
+@media (max-width: 767px) {
+  .linhas-de-opcoes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .linhas-de-opcoes > :nth-child(odd):not(:first-child) {
+    margin-top: 0.5rem;
+  }
+
+  .grupos-de-dimensoes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filtro-da-dimensao {
+    width: 45vw;
+  }
+
+  .busca-de-dimensoes {
+    width: auto;
+    flex: 1 1 auto;
+  }
+}
+
+/* O Período no celular (uma coluna, abaixo de 640px). Em 375px o campo
+   tem ~317px, e o botão de modo, as duas datas, a seta e o relógio pedem
+   401 na leitura padrão: as datas saíam cortadas ("dd/mm/a"). A linha
+   quebra, e cada data parte dos 10em que pede sem cortar: a primeira
+   fica com o botão de modo e a seta, a segunda desce com o relógio. */
+@media (max-width: 639px) {
+  .grade-rentabilidade .linha-do-periodo {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .grade-rentabilidade .linha-do-periodo > input[type="date"] {
+    flex: 1 1 calc(10 * var(--fs-base));
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   A GRADE VIRTUAL DA RENTABILIDADE (tarefa 21, `GradeVirtual.tsx`)
+
+   A rolagem, o cabeçalho fixo, a zebra e o realce da linha são os da
+   tabela da DRE (`.tabela-rolagem`). Aqui fica só o que ela não tem:
+   o RODAPÉ fixo, VÁRIAS colunas presas (o Rank e as de agrupamento,
+   cada uma com o `left` medido) e a medida invisível da largura.
+
+   Fica no fim do arquivo porque disputa com regras da DRE de mesma
+   especificidade — `.tabela-rolagem thead th:not(.celula-descricao)`
+   põe `position: relative` em toda célula do cabeçalho que não é a
+   descrição, e derrubaria as colunas presas. Por isso os seletores do
+   cabeçalho repetem `.tabela-rolagem.grade-virtual`.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* O navegador "ancora" a rolagem num elemento à vista quando o que está
+   acima dele muda de tamanho. Aqui o espaçador de cima muda a cada
+   rolagem, e a âncora puxaria a posição de volta: a grade tremeria. */
+.grade-virtual {
+  overflow-anchor: none;
+
+  /* As barras de rolagem: finas, sem setas, com o trilho transparente. As do
+     sistema (largas, com setas e trilho cinza) se encontravam no canto de baixo
+     num quadrado cinza, entre o fim do total e a borda do cartão. Finas e sem
+     trilho, o encontro some: as duas terminam no fundo do cartão. O polegar tem
+     a cor das bordas e acende ao passar o mouse sobre a grade — à vista quando a
+     mão está nela, discreto quando a leitura é dos números. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.grade-virtual:hover {
+  scrollbar-color: var(--text-muted) transparent;
+}
+
+/* A largura da coluna, sem altura nem conteúdo (`Medida`). */
+.medida-da-coluna {
+  display: block;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ── As colunas presas na rolagem lateral ──
+   Fundo opaco, senão os números que rolam aparecem através delas. No
+   cabeçalho, acima das outras células dele (o canto); no corpo, abaixo
+   do cabeçalho e do rodapé, que são `z-index: 20`. */
+.tabela-rolagem.grade-virtual thead th.celula-presa {
+  position: sticky;
+  z-index: 30;
+}
+
+.grade-virtual tbody td.celula-presa,
+.grade-virtual tfoot td.celula-presa {
+  position: sticky;
+  z-index: 10;
+}
+
+.grade-virtual tbody td.celula-presa {
+  background-color: var(--surface-1);
+}
+
+/* A divisória depois da última presa, por dentro (`inset`), como as da
+   DRE: com `border-collapse` a borda é da tabela, e o que rola passaria
+   por baixo dela ("A costura das faixas fixas", acima). */
+.grade-virtual tbody td.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border);
+}
+
+.tabela-rolagem.grade-virtual thead tr:last-child > th.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border), inset 0 -1px 0 var(--border-strong);
+}
+
+/* ── O rodapé fixo ──
+   O total da grade, colado embaixo enquanto as linhas rolam, no fundo
+   das linhas totalizadoras da DRE. O `z-index` fica no `tfoot`, e as
+   células que não são presas ganham `position: relative` pelo mesmo
+   motivo das do cabeçalho ("E o vazamento maior", acima). */
+.grade-virtual tfoot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+}
+
+.grade-virtual tfoot td {
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 0 var(--border-strong);
+}
+
+.grade-virtual tfoot td:not(.celula-presa) {
+  position: relative;
+}
+
+.grade-virtual tfoot td.col-interna {
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 1px 0 var(--border-strong);
+}
+
+.grade-virtual tfoot td.ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border), inset 0 1px 0 var(--border-strong);
+}
+
+/* ── Zebra e realce nas presas ──
+   Como a `.celula-descricao` da DRE: a zebra e o realce vivem na linha,
+   e a célula presa, de fundo opaco, repete os dois como imagem de fundo.
+   O realce vem depois da zebra, com a mesma especificidade: ganha. */
+.grade-virtual tbody tr.zebrada > td.celula-presa {
+  background-image: linear-gradient(var(--zebra), var(--zebra));
+}
+
+.grade-virtual tbody tr:hover > td.celula-presa {
+  background-image: linear-gradient(var(--realce-linha), var(--realce-linha));
+}
+
+/* O espaçador das linhas não desenhadas não é linha: não realça. */
+.tabela-rolagem.grade-virtual tbody tr.espacador > td {
+  background-image: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .grade-virtual tbody tr:hover > td.celula-presa {
+    background-image: none;
+  }
+
+  .grade-virtual tbody tr.zebrada:hover > td.celula-presa {
+    background-image: linear-gradient(var(--zebra), var(--zebra));
+  }
+}
+
+/* Com o gráfico aberto embaixo dela (tarefa 22), a grade não encolhe a
+   menos que isto: o painel é que cede. Só fora do celular, onde vale a
+   altura mínima da `.tabela-rolagem` (65svh) e a página rola. */
+@media (min-width: 768px) {
+  .grade-virtual:has(+ .painel-do-grafico[data-aberto]) {
+    min-height: 10rem;
+  }
+
+  /* A seção guarda os dois pisos (grade 10rem, painel 9,5rem) e a barra: em
+     janela baixa é a página que rola, em vez de o painel passar do cartão. */
+  .area-do-resultado:has(.painel-do-grafico[data-aberto]) {
+    min-height: 24.5rem;
+  }
+}
+
+/* No celular a seção do resultado tem a altura do conteúdo (a página rola),
+   então a grade precisa de um teto: sem ele ela cresceria até a última
+   linha, sem rolagem própria, sem cabeçalho fixo e desenhando todas. */
+@media (max-width: 767px) {
+  .grade-virtual {
+    flex: none;
+    max-height: 65svh;
+  }
+}
+
+/* Com a grade em tela cheia, a espera da apuração vai para a frente dela: sem
+   isto o aviso e o Cancelar ficariam embaixo. Os dois são irmãos na página da
+   Rentabilidade, e a espera vem depois. Fora da tela cheia, valem as
+   utilidades do próprio elemento (`absolute`, `z-40`). */
+.tabela-expandida ~ .espera-da-apuracao {
+  position: fixed;
+  z-index: 60;
 }

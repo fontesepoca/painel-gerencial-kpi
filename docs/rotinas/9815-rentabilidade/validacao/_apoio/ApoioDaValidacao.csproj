@@ -1,0 +1,22 @@
+<!--
+  Apoio comum dos testes golden da Rentabilidade (rt05 em diante): o comparador e a leitura dos
+  cenários. Os testes o referenciam com  #:project _apoio/ApoioDaValidacao.csproj  — o .NET 10
+  não tem #:include, e copiar o comparador em cada teste deixaria as cópias divergirem.
+
+  NÃO entra no build da API: o api-new-kpi.csproj só compila o que está abaixo de api-new-kpi/,
+  e o api-new-kpi.slnx só lista ele. Este projeto só é compilado quando um teste o referencia.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ApoioDaValidacao</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../../api-new-kpi/api-new-kpi.csproj" />
+  </ItemGroup>
+
+</Project>

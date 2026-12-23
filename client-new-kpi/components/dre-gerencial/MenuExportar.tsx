@@ -182,7 +182,7 @@ function ItemDoMenu({
 }
 
 /** Caixa com a seta saindo para cima — o "sair daqui para outro formato". */
-function IconeExportar() {
+export function IconeExportar() {
   return (
     <svg
       aria-hidden

@@ -11,13 +11,10 @@ import {
   atalhosDoDashboard,
   type FiltrosDoDashboard,
 } from "@/lib/dashboardDre/filtros";
-import {
-  AtalhosDePeriodo,
-  CAMPO_DATA,
-  Campo,
-  PlayIcone,
-  Segmentado,
-} from "@/components/dre-gerencial/FiltrosDre";
+import { Segmentado } from "@/components/dre-gerencial/FiltrosDre";
+import { PlayIcone } from "@/components/ui/BotaoApurar";
+import { CAMPO_DATA, Campo } from "@/components/ui/CampoDoFiltro";
+import { AtalhosDePeriodo } from "@/components/ui/MenusDoPeriodo";
 import { SeletorFiliais } from "@/components/ui/SeletorFiliais";
 
 /**

@@ -82,7 +82,8 @@ public static class MontadorDre
         DespesaDre d,
         IReadOnlySet<string> subidas,
         IReadOnlySet<string> operacionaisDaEstrutura,
-        IReadOnlySet<string> descidas)
+        IReadOnlySet<string> descidas,
+        IReadOnlySet<string> subidasDoPos)
     {
         if (d.ContaSubida is not null)
         {
@@ -92,8 +93,20 @@ public static class MontadorDre
         }
 
         var (ro, ll, lf) = FlagsDepoisDaSubida(subidas, d.GrupoConta, d.AntesRo, d.AntesLl, d.AntesLf);
-        return (d.GrupoConta, ro, ll, lf).DepoisDaDescida(descidas);
+        return (d.GrupoConta, ro, ll, lf).DepoisDaDescida(descidas).DepoisDaSubidaDoPos(subidasDoPos);
     }
+
+    /// <summary>
+    /// <b>Espelho de <see cref="SubirDoPosOperacional"/></b>: a chave que está em
+    /// <c>RegrasDaBase.PosOperacionaisAntesDoSubTotal</c> e é pós-operacional (<c>NSS</c>)
+    /// passa a <c>SSS</c>, os mesmos flags que a estrutura recebe. Tem de valer nos DOIS lados
+    /// do casamento, senão a linha aparece zerada — ver <see cref="FlagsDepoisDaSubida"/>.
+    /// </summary>
+    private static (string Chave, string Ro, string Ll, string Lf) DepoisDaSubidaDoPos(
+        this (string Chave, string Ro, string Ll, string Lf) t, IReadOnlySet<string> subidasDoPos) =>
+        subidasDoPos.Contains(t.Chave) && t is { Ro: "N", Ll: "S", Lf: "S" }
+            ? (t.Chave, "S", "S", "S")
+            : t;
 
     /// <summary>
     /// <b>Espelho de <see cref="DescerParaPosOperacional"/></b>: a chave que está em
@@ -185,6 +198,12 @@ public static class MontadorDre
     /// — ver a exceção em <see cref="DreGerencialQueries.EstruturaGrupoDeContas"/> e na
     /// consulta de despesas irmã. Sem a exceção, esta entrada aqui não casa com nada e a
     /// dimensão volta a somar os 177 mil em silêncio. A dc34 é quem percebe.</para>
+    ///
+    /// <para><b>Na Época, desde 21/12/2026, estas entradas não casam com nada</b>: a regra da base
+    /// <c>PosOperacionaisAntesDoSubTotal</c> sobe a linha para as despesas operacionais
+    /// (<see cref="SubirDoPosOperacional"/>) antes deste passo, e a identidade <c>NSS</c> deixa
+    /// de existir. Ficam porque ainda valem onde aquela regra está vazia (Minas Rural), e porque
+    /// esvaziá-la na Época devolve a divergência 10 inteira. Ver DIVERGENCIAS.md §25.</para>
     /// </summary>
     private static readonly Dictionary<string, HashSet<string>> InformativasPorPedido =
         new(StringComparer.OrdinalIgnoreCase)
@@ -224,9 +243,21 @@ public static class MontadorDre
         DespesasFiltroDto filtro,
         long duracaoMs,
         IReadOnlyCollection<long>? contasSubidasParaOperacional = null,
-        IReadOnlyCollection<string>? centrosDepoisDoOperacional = null)
+        IReadOnlyCollection<string>? centrosDepoisDoOperacional = null,
+        IReadOnlyCollection<string>? posOperacionaisAntesDoSubTotal = null,
+        IReadOnlyDictionary<string, string>? linhasLogoAbaixoDe = null)
     {
         var avisos = new List<string>();
+
+        // As linhas pós-operacionais que sobem para antes do Sub-Total, JÁ da dimensão pedida
+        // (`RegrasDaBase.PosOperacionaisAntesDoSubTotalDa`). Vazio, nada sobe. Ver
+        // `SubirDoPosOperacional` e `DepoisDaSubidaDoPos`, que têm de concordar.
+        // Sem a linha do Sub-Total na estrutura, nada sobe: a despesa iria para uma linha que
+        // `SubirDoPosOperacional` não cria, e o valor sumiria da tela.
+        var temSubTotal = estrutura.Any(e => e.CodGruConta.StartsWith('-') && Normalizar(e.Grupo) == SubTotal);
+        IReadOnlySet<string> subidasDoPos = temSubTotal
+            ? (posOperacionaisAntesDoSubTotal ?? []).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
 
         // Os centros que descem das despesas operacionais para depois do RESULTADO OPERACIONAL
         // (`RegrasDaBase.CentrosDepoisDoOperacional`). Só em C. Custo Principal: nas outras
@@ -289,7 +320,7 @@ public static class MontadorDre
             // lançamento, e nenhuma das duas substitui a outra.
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas, subidasDoPos);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -305,7 +336,7 @@ public static class MontadorDre
             .SelectMany(c => (c.Abertos ?? []).Select(d => (Coluna: c.Chave, Despesa: d)))
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas, subidasDoPos);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -318,7 +349,7 @@ public static class MontadorDre
             .SelectMany(c => (c.Confirmados ?? []).Select(d => (Coluna: c.Chave, Despesa: d)))
             .GroupBy(x =>
             {
-                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas);
+                var (chave, ro, ll, lf) = Destino(x.Despesa, subidas, operacionaisDaEstrutura, descidas, subidasDoPos);
                 return (chave, ro, ll, lf, x.Coluna);
             })
             .ToDictionary(
@@ -332,27 +363,32 @@ public static class MontadorDre
         // Provisionado está ligado.
         var qtdAberto = colunas
             .SelectMany(c => c.Abertos ?? [])
-            .GroupBy(d => Destino(d, subidas, operacionaisDaEstrutura, descidas))
+            .GroupBy(d => Destino(d, subidas, operacionaisDaEstrutura, descidas, subidasDoPos))
             .ToDictionary(g => g.Key, g => g.Sum(d => d.QdeReg));
 
         // A ordem destes elos importa. `RemoverTotalDespesas` e `DescerAsInformativas`
         // mexem em quais linhas existem e onde; `AgruparFamilias` só reordena o que sobrou,
-        // e por isso vem por último — ordenar antes de mover seria ordenar uma lista que
-        // ainda vai mudar.
-        var linhas = AgruparFamilias(
-            DescerAsInformativas(
-                RemoverTotalDespesas(
-                    PromoverCreditos(
-                        MarcarInformativas(
-                            SubirParaOperacional(
-                                DescerParaPosOperacional(
-                                    estrutura
-                                        .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
-                                        .ToList(),
-                                    descidas),
-                                subidas),
-                            filtro.Analise),
-                        filtro.Analise))));
+        // e por isso vem depois — ordenar antes de mover seria ordenar uma lista que ainda vai
+        // mudar. `PorLogoAbaixo` é a última: a linha de cima só está no lugar definitivo
+        // depois das famílias.
+        var linhas = PorLogoAbaixo(
+            AgruparFamilias(
+                DescerAsInformativas(
+                    RemoverTotalDespesas(
+                        PromoverCreditos(
+                            MarcarInformativas(
+                                SubirDoPosOperacional(
+                                    SubirParaOperacional(
+                                        DescerParaPosOperacional(
+                                            estrutura
+                                                .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
+                                                .ToList(),
+                                            descidas),
+                                        subidas),
+                                    subidasDoPos),
+                                filtro.Analise),
+                            filtro.Analise)))),
+            linhasLogoAbaixoDe);
 
         // Cada coluna é montada por inteiro, de forma independente — inclusive os
         // totalizadores, que dependem só das linhas daquela coluna.
@@ -504,7 +540,8 @@ public static class MontadorDre
                 Composicao: ResolverComposicao(l, linhas, chavesOrdem),
                 ComAberto: !l.Calculada && qtdAberto.GetValueOrDefault(
                     (l.Estrutura.CodGruConta, l.Estrutura.AntesRo,
-                     l.Estrutura.AntesLl, l.Estrutura.AntesLf)) > 0);
+                     l.Estrutura.AntesLl, l.Estrutura.AntesLf)) > 0,
+                LogoAbaixoDe: l.LogoAbaixoDe);
         }).ToList();
 
         return new ApuracaoDto(
@@ -618,6 +655,97 @@ public static class MontadorDre
             if (i == destino) resultado.AddRange(subindo);
 
             resultado.Add(linhas[i]);
+        }
+
+        return resultado;
+    }
+
+    /// <summary>
+    /// Sobe <c>RegrasDaBase.PosOperacionaisAntesDoSubTotal</c> do bloco pós-operacional
+    /// (<c>NSS</c>) para as despesas operacionais (<c>SSS</c>): a linha passa a somar no
+    /// <c>Sub-Total -> Despesas Operacionais</c> e, por ele, no <c>RESULTADO OPERACIONAL</c> e
+    /// no <c>LUCRO LIQUIDO</c>.
+    ///
+    /// <para>Pedido do Gabriel em 21/12/2026 para a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c>,
+    /// que desde 14/09 era informativa depois do <c>LUCRO LIQUIDO</c>. É a divergência §25.</para>
+    ///
+    /// <para><b>Duas formas de subir, conforme o cadastro.</b> Em C. Custo Principal o
+    /// <c>EPCPARDRE</c> já tem a linha operacional da mesma chave (<c>9701|SSS</c>, que saía
+    /// zerada): a pós-operacional some e a operacional passa a receber os lançamentos — é
+    /// <see cref="DepoisDaSubidaDoPos"/> que os manda para lá. Sem linha operacional da chave,
+    /// como em Conta Gerencial e Grupo de Contas, a própria linha sobe para logo antes do
+    /// Sub-Total, o mesmo destino de <see cref="SubirParaOperacional"/>.</para>
+    ///
+    /// <para><b>O detalhamento continua no bloco de antes.</b> Os lançamentos não mudaram de
+    /// lugar no cadastro, só a soma de que participam (<c>BlocoDeDetalheOriginal</c>). Na linha
+    /// fundida isso tem um custo, aceito porque ela não tem lançamento operacional hoje: se um
+    /// dia tiver, o valor soma os dois blocos e o duplo clique lista só o pós-operacional.</para>
+    ///
+    /// <para><b>Sem o Sub-Total na tela, nada sobe</b> — e o <see cref="Montar"/> zera a lista
+    /// nesse caso, para as despesas não irem para uma linha que não existe.</para>
+    /// </summary>
+    private static List<LinhaEmMontagem> SubirDoPosOperacional(
+        List<LinhaEmMontagem> linhas, IReadOnlySet<string> subidasDoPos)
+    {
+        if (subidasDoPos.Count == 0) return linhas;
+
+        bool Sobe(LinhaEmMontagem l) =>
+            !l.Calculada && subidasDoPos.Contains(l.Estrutura.CodGruConta)
+            && l.Estrutura is { AntesRo: "N", AntesLl: "S", AntesLf: "S" };
+
+        var destino = linhas.FindIndex(l => l.Calculada && l.Rotulo == SubTotal);
+        if (destino < 0 || !linhas.Any(Sobe)) return linhas;
+
+        var operacionais = linhas
+            .Where(l => !l.Calculada && l.Estrutura is { AntesRo: "S", AntesLl: "S", AntesLf: "S" })
+            .Select(l => l.Estrutura.CodGruConta)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Uma linha por chave, como em `SubirParaOperacional`: duas ocorrências da mesma tupla
+        // somariam o valor duas vezes.
+        var subindo = linhas.Where(Sobe)
+            .DistinctBy(l => l.Estrutura.CodGruConta, StringComparer.Ordinal)
+            .ToList();
+
+        var fundidas = subindo
+            .Where(l => operacionais.Contains(l.Estrutura.CodGruConta))
+            .ToDictionary(l => l.Estrutura.CodGruConta, l => BlocoDeDetalhe(l.Estrutura), StringComparer.Ordinal);
+
+        var novas = subindo
+            .Where(l => !fundidas.ContainsKey(l.Estrutura.CodGruConta))
+            .Select(l => l with
+            {
+                BlocoDeDetalheOriginal = BlocoDeDetalhe(l.Estrutura),
+                Estrutura = new LinhaEstruturaDre
+                {
+                    Id = l.Estrutura.Id,
+                    CodGruConta = l.Estrutura.CodGruConta,
+                    Grupo = l.Estrutura.Grupo,
+                    InfContas = l.Estrutura.InfContas,
+                    Cor = l.Estrutura.Cor,
+                    // Os mesmos três 'S' que `DepoisDaSubidaDoPos` grava no índice das
+                    // despesas. Se um dos lados mudar sozinho, a linha aparece zerada.
+                    AntesRo = "S",
+                    AntesLl = "S",
+                    AntesLf = "S",
+                },
+            })
+            .ToList();
+
+        var resultado = new List<LinhaEmMontagem>(linhas.Count);
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            var l = linhas[i];
+            if (Sobe(l)) continue;
+
+            if (i == destino) resultado.AddRange(novas);
+
+            resultado.Add(
+                !l.Calculada
+                && l.Estrutura is { AntesRo: "S", AntesLl: "S", AntesLf: "S" }
+                && fundidas.TryGetValue(l.Estrutura.CodGruConta, out var bloco)
+                    ? l with { BlocoDeDetalheOriginal = bloco }
+                    : l);
         }
 
         return resultado;
@@ -824,6 +952,59 @@ public static class MontadorDre
             {
                 bloco.Add(linha);
             }
+        }
+
+        DespejarBloco();
+        return resultado;
+    }
+
+    /// <summary>
+    /// Põe cada linha de <c>RegrasDaBase.LinhasLogoAbaixoDe</c> logo abaixo da linha a que ela
+    /// está presa.
+    ///
+    /// <para>Pedido do Gabriel em 22/12/2026: a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c> fica
+    /// sempre abaixo da <c>COMPRAS - RAT</c>. É a divergência §26.</para>
+    ///
+    /// <para><b>Só dentro do mesmo bloco</b> — o trecho entre duas calculadas, como em
+    /// <see cref="AgruparFamilias"/> —, e por isso nenhum valor muda. A <c>COMPRAS - RAT</c>
+    /// existe nos dois blocos: a pós-operacional não serve de âncora para a linha operacional.
+    /// Sem a linha de cima no bloco, a de baixo fica onde estava.</para>
+    /// </summary>
+    private static List<LinhaEmMontagem> PorLogoAbaixo(
+        List<LinhaEmMontagem> linhas, IReadOnlyDictionary<string, string>? logoAbaixoDe)
+    {
+        if (logoAbaixoDe is not { Count: > 0 }) return linhas;
+
+        var resultado = new List<LinhaEmMontagem>(linhas.Count);
+        var bloco = new List<LinhaEmMontagem>();
+
+        void DespejarBloco()
+        {
+            foreach (var (chave, chaveDeCima) in logoAbaixoDe)
+            {
+                var de = bloco.FindIndex(l => l.Estrutura.CodGruConta == chave);
+                var deCima = bloco.Find(l => l.Estrutura.CodGruConta == chaveDeCima);
+                if (de < 0 || deCima is null) continue;
+
+                var linha = bloco[de] with { LogoAbaixoDe = Identidade(deCima.Estrutura) };
+                bloco.RemoveAt(de);
+                bloco.Insert(bloco.IndexOf(deCima) + 1, linha);
+            }
+
+            resultado.AddRange(bloco);
+            bloco.Clear();
+        }
+
+        foreach (var linha in linhas)
+        {
+            if (!linha.Calculada)
+            {
+                bloco.Add(linha);
+                continue;
+            }
+
+            DespejarBloco();
+            resultado.Add(linha);
         }
 
         DespejarBloco();
@@ -1527,5 +1708,10 @@ public static class MontadorDre
         /// subiu. Guardar o valor antigo, em vez de deduzir da lista de contas, mantém a
         /// regra certa no dia em que uma delas passar a ser operacional no cadastro.
         /// </summary>
-        string? BlocoDeDetalheOriginal = null);
+        string? BlocoDeDetalheOriginal = null,
+        /// <summary>
+        /// A identidade da linha logo acima, para quem está preso a ela, ou nulo. Ver
+        /// <see cref="PorLogoAbaixo"/>.
+        /// </summary>
+        string? LogoAbaixoDe = null);
 }

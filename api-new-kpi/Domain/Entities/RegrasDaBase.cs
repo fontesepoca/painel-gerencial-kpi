@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Epoca.Kpi.Api.Domain.Entities;
 
@@ -35,6 +36,23 @@ public sealed class RegrasDaBase
     /// </summary>
     public const string MarcadorContaSubida = "@@CONTA_SUBIDA@@";
 
+    /// <summary>O departamento que o estoque da Rentabilidade deixa de fora, como número.</summary>
+    public const string MarcadorDeptoForaDoEstoque = "@@DEPTO_FORA_DO_ESTOQUE@@";
+
+    /// <summary>
+    /// Os fornecedores que o estoque da Rentabilidade deixa de fora. <b>É paramétrico</b>: a
+    /// coluna vem dentro do marcador (<c>@@FORNECEDORES_FORA_DO_ESTOQUE@@PROD.codfornec@@</c>),
+    /// porque o bloco de estoque usa aliases diferentes nos dois ramos (UBase.pas:16306,
+    /// :16424). Um fornecedor vira <c>AND &lt;coluna&gt; &lt;&gt; 3478</c> (o texto do Delphi,
+    /// UBase.pas:16424-16425); dois ou mais, <c>AND &lt;coluna&gt; NOT IN (a,b)</c>; nada se a lista é vazia.
+    ///
+    /// <para><b>Fica FORA de <see cref="Marcadores"/></b>: aquela lista é de marcadores nus, que
+    /// <see cref="Aplicar"/> expande sozinhos — o <c>verificar_regras.cs</c> chama
+    /// <c>Aplicar(marcador)</c> para cada item, e este, sem a coluna e o <c>@@</c> final, não
+    /// casaria a regex e cairia na exceção de "marcador sobrando".</para>
+    /// </summary>
+    public const string MarcadorFornecedoresForaDoEstoque = "@@FORNECEDORES_FORA_DO_ESTOQUE@@";
+
     // O grupo e a conta agrupadora do ICMS, como o Delphi os fixa (UBase.pas GetValorGrupo e
     // ULanc.pas): conta cujo nome tem ICMS e cujo grupo é 303 passa a ser a 3003007.
     private const int GrupoDeContasDoIcms = 303;
@@ -67,10 +85,19 @@ public sealed class RegrasDaBase
         MarcadorCodcontaLanc,
         MarcadorOuContaSubida,
         MarcadorContaSubida,
+        MarcadorDeptoForaDoEstoque,
     ];
 
     /// <summary>Código da seção cujo custo o DRE zera. Época: 1601. Minas Rural (fonte): 1401.</summary>
     public int SecaoSemCusto { get; set; } = 1601;
+
+    /// <summary>Departamento que o estoque da Rentabilidade deixa de fora (Época 16, Minas Rural 14;
+    /// UBase.pas:16311, :16428). Não vale com o FCont.</summary>
+    public int DepartamentoForaDoEstoque { get; set; } = 16;
+
+    /// <summary>Fornecedores que o estoque da Rentabilidade deixa de fora (Época: 3478; Minas
+    /// Rural: nenhum; UBase.pas:16306, :16424).</summary>
+    public List<int> FornecedoresForaDoEstoque { get; set; } = [];
 
     /// <summary>Se as contas de ICMS (grupo 303) viram uma conta só. Ver BASE_MINAS_RURAL.md.</summary>
     public bool AgrupaIcms { get; set; }
@@ -115,6 +142,50 @@ public sealed class RegrasDaBase
     public string CustoMedioPadrao { get; set; } = "WINTHOR";
 
     /// <summary>
+    /// Linhas do bloco pós-operacional (<c>AntesRo = 'N'</c>, entre <c>RESULTADO OPERACIONAL</c>
+    /// e <c>LUCRO LIQUIDO</c>) que sobem para as <b>despesas operacionais</b>, por dimensão: a
+    /// chave é o código da análise (<c>ccusto-principal</c>, <c>conta-gerencial</c>,
+    /// <c>grupo-contas</c>, <c>centro-custo</c>) e o valor, as chaves de linha daquela dimensão.
+    ///
+    /// <para>Época: a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c> — <c>9701</c> em C. Custo
+    /// Principal, <c>3000165</c> em Conta Gerencial e Grupo de Contas —, a pedido do Gabriel em
+    /// 21/12/2026. Minas Rural: nenhuma. <b>Muda o Sub-Total, o RESULTADO OPERACIONAL e o
+    /// LUCRO LIQUIDO</b>. Ver <c>docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md §25</c>.</para>
+    /// </summary>
+    public Dictionary<string, List<string>> PosOperacionaisAntesDoSubTotal { get; set; } = [];
+
+    /// <summary>
+    /// Linhas que ficam <b>sempre logo abaixo de outra</b>, por dimensão: a chave da linha e a
+    /// chave da linha de cima. Só muda a ordem, e só dentro do mesmo bloco — <b>nenhum valor
+    /// muda</b>. Sem a linha de cima no bloco, a de baixo fica onde já estava.
+    ///
+    /// <para>Época: em C. Custo Principal, a <c>INDENIZACAO DE MERC. VENC. E AVARIA</c>
+    /// (<c>9701</c>) abaixo da <c>COMPRAS - RAT</c> (<c>1101</c>), a pedido do Gabriel em
+    /// 22/12/2026. As outras dimensões não têm a <c>COMPRAS - RAT</c>. Minas Rural: nenhuma.
+    /// Ver <c>docs/rotinas/9815-dre-gerencial/DIVERGENCIAS.md §26</c>.</para>
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> LinhasLogoAbaixoDe { get; set; } = [];
+
+    /// <summary>Os pares de <see cref="LinhasLogoAbaixoDe"/> de uma dimensão; vazio se não houver.</summary>
+    public IReadOnlyDictionary<string, string> LinhasLogoAbaixoDa(string? analise) =>
+        LinhasLogoAbaixoDe
+            .FirstOrDefault(p => string.Equals(p.Key, analise, StringComparison.OrdinalIgnoreCase))
+            .Value ?? [];
+
+    /// <summary>As dimensões que as regras por dimensão aceitam como chave.</summary>
+    private static readonly HashSet<string> Dimensoes =
+        new(StringComparer.OrdinalIgnoreCase) { "ccusto-principal", "conta-gerencial", "grupo-contas", "centro-custo" };
+
+    /// <summary>As chaves de <see cref="PosOperacionaisAntesDoSubTotal"/> de uma dimensão; vazio se não houver.</summary>
+    public IReadOnlyCollection<string> PosOperacionaisAntesDoSubTotalDa(string? analise) =>
+        analise is null
+            ? []
+            : PosOperacionaisAntesDoSubTotal
+                .Where(p => string.Equals(p.Key, analise, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(p => p.Value)
+                .ToList();
+
+    /// <summary>
     /// Derruba o boot com a mensagem certa quando a configuração está errada.
     ///
     /// <para><b>Código de filial é só dígito.</b> Esse valor entra no SQL por texto — não
@@ -134,6 +205,23 @@ public sealed class RegrasDaBase
             throw new InvalidOperationException(
                 $"Bases:{baseId}:Regras:CustoMedioPadrao está '{CustoMedioPadrao}'. " +
                 $"Use {string.Join(" ou ", FontesDoCustoMedio)}.");
+        }
+
+        if (DepartamentoForaDoEstoque <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Bases:{baseId}:Regras:DepartamentoForaDoEstoque está {DepartamentoForaDoEstoque}. " +
+                "Use o código do departamento, que é positivo.");
+        }
+
+        foreach (var fornecedor in FornecedoresForaDoEstoque)
+        {
+            if (fornecedor <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:FornecedoresForaDoEstoque tem {fornecedor}. Use o " +
+                    "código do fornecedor, que é positivo: o valor entra no SQL por texto.");
+            }
         }
 
         foreach (var filial in FiliaisForaDoFiltro)
@@ -164,6 +252,48 @@ public sealed class RegrasDaBase
                     $"Bases:{baseId}:Regras:CentrosDepoisDoOperacional tem \"{centro}\". Use o " +
                     "código do centro de custo principal, só dígitos.");
             }
+        }
+
+        foreach (var (dimensao, chaves) in PosOperacionaisAntesDoSubTotal)
+        {
+            if (!Dimensoes.Contains(dimensao))
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:PosOperacionaisAntesDoSubTotal tem a dimensão " +
+                    $"\"{dimensao}\". Use uma destas: {string.Join(", ", Dimensoes)}.");
+            }
+
+            foreach (var chave in chaves)
+            {
+                if (chave.Length == 0 || !chave.All(char.IsAsciiDigit))
+                {
+                    throw new InvalidOperationException(
+                        $"Bases:{baseId}:Regras:PosOperacionaisAntesDoSubTotal:{dimensao} tem " +
+                        $"\"{chave}\". Use a chave da linha naquela dimensão, só dígitos.");
+                }
+            }
+        }
+
+        foreach (var (dimensao, pares) in LinhasLogoAbaixoDe)
+        {
+            if (!Dimensoes.Contains(dimensao))
+            {
+                throw new InvalidOperationException(
+                    $"Bases:{baseId}:Regras:LinhasLogoAbaixoDe tem a dimensão " +
+                    $"\"{dimensao}\". Use uma destas: {string.Join(", ", Dimensoes)}.");
+            }
+
+            foreach (var (linha, deCima) in pares)
+            {
+                if (!SoDigitos(linha) || !SoDigitos(deCima) || linha == deCima)
+                {
+                    throw new InvalidOperationException(
+                        $"Bases:{baseId}:Regras:LinhasLogoAbaixoDe:{dimensao} tem " +
+                        $"\"{linha}\": \"{deCima}\". Use duas chaves de linha diferentes, só dígitos.");
+                }
+            }
+
+            static bool SoDigitos(string? s) => !string.IsNullOrEmpty(s) && s.All(char.IsAsciiDigit);
         }
 
         foreach (var conta in ContasSubidasParaOperacional)
@@ -227,6 +357,21 @@ public sealed class RegrasDaBase
                     ? "cast(null as varchar2(20))"
                     : $"case when FIN.CODCONTA in ({subidas}) then to_char(FIN.CODCONTA) end",
                 StringComparison.Ordinal);
+
+        // O departamento é número validado; o fornecedor traz a coluna dentro do marcador e vira
+        // `AND <coluna> <> N` quando é um só, como o Delphi escreve (UBase.pas:16424-16425); com
+        // vários, `NOT IN (...)`; lista vazia vira nada, pelo mesmo motivo das filiais.
+        pronto = pronto.Replace(
+            MarcadorDeptoForaDoEstoque,
+            DepartamentoForaDoEstoque.ToString(CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+        pronto = Regex.Replace(pronto, @"@@FORNECEDORES_FORA_DO_ESTOQUE@@([A-Za-z_.]+)@@", m =>
+            FornecedoresForaDoEstoque.Count switch
+            {
+                0 => string.Empty,
+                1 => $"AND {m.Groups[1].Value} <> {FornecedoresForaDoEstoque[0].ToString(CultureInfo.InvariantCulture)}",
+                _ => $"AND {m.Groups[1].Value} NOT IN ({string.Join(",", FornecedoresForaDoEstoque)})",
+            });
 
         if (pronto.Contains("@@", StringComparison.Ordinal))
         {

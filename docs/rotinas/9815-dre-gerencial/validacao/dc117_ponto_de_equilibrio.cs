@@ -137,6 +137,23 @@ Afirmar(pe.Contas[0].Atual >= pe.Contas[^1].Atual, "maior gasto primeiro");
 var peOculto = PontoDeEquilibrio.Calcular(leitura, contasAtual, contasBase, ["8101"], ocultarBaixas: true);
 Afirmar(peOculto.Atual!.Variaveis == 7000m, "com 'ocultar baixas', sai a parte estornada", $"{peOculto.Atual.Variaveis}");
 
+// O centro que sobe do bloco pós-operacional para antes do Sub-Total (§25, a indenização da 9701):
+// o Sub-Total já o soma, e a lista tem de o mostrar com a marcação dele. Sem isto ele viraria
+// "diferença" nas fixas, mesmo marcado como variável.
+var comIndenizacao = MontadorDre.Montar(
+    [.. estrutura, Linha(12, "9701", "INDENIZACAO", "SSS"), Linha(32, "9701", "INDENIZACAO", "NSS")],
+    [colunas[0] with { Despesas = [.. colunas[0].Despesas, Despesa("07/2026", "9701", "NSS", -3000m)] }, colunas[1]],
+    filtro, 0, [], posOperacionaisAntesDoSubTotal: ["9701"]);
+var contasComIndenizacao = contasAtual.Append(Conta("9701", "NSS", 3000165, "Indenizacao", "V", -3000m)).ToList();
+var subida = PontoDeEquilibrio.Calcular(new LeituraDaApuracao(comIndenizacao, ocultarBaixas: false),
+    contasComIndenizacao, contasBase, ["8101"], ocultarBaixas: false, ["9701"]);
+Afirmar(subida.Atual!.DespesasOperacionais == 23000m, "§25: o Sub-Total soma a indenização", $"{subida.Atual.DespesasOperacionais}");
+Afirmar(subida.Atual.Variaveis == 11000m && subida.Atual.Conciliacao == 500m,
+    "§25: ela entra nas variáveis, e não na conciliação", $"{subida.Atual.Variaveis} {subida.Atual.Conciliacao}");
+Afirmar(subida.Contas.Any(c => c is { CodConta: 3000165, Classificacao: "variavel", Atual: 3000m }), "§25: e aparece na lista");
+Afirmar(PontoDeEquilibrio.Calcular(leitura, contasComIndenizacao, contasBase, ["8101"], ocultarBaixas: false)
+    .Contas.All(c => c.CodConta != 3000165), "sem centro subido (Minas Rural), a pós-operacional fica fora");
+
 // Sem base.
 var semBase = PontoDeEquilibrio.Calcular(leitura, contasAtual, null, ["8101"], ocultarBaixas: false);
 Afirmar(semBase.Base is null && semBase.Variacao is null && semBase.Contas.All(c => c.Base is null),

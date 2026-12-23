@@ -1,4 +1,4 @@
-import { ROTINA_DRE, podeAbrir } from "@/lib/rotinas";
+import { ROTINA_DRE, ROTINA_RENTABILIDADE, podeAbrir } from "@/lib/rotinas";
 
 /**
  * O mapa de navegação: os módulos da barra lateral e as telas de cada um.
@@ -39,8 +39,8 @@ export interface TelaDoMenu {
   area?: string;
 }
 
-export type IconeDeModulo = "gerencial";
-export type IconeDeTela = "dre" | "preco" | "dashboard";
+export type IconeDeModulo = "gerencial" | "vendas";
+export type IconeDeTela = "dre" | "preco" | "dashboard" | "rentabilidade";
 
 export interface ModuloDoMenu {
   id: string;
@@ -89,6 +89,22 @@ export const MODULOS: readonly ModuloDoMenu[] = [
           "KPIs, margens e centros de custo comparados com o período base que você escolher — e, em cada centro, o que mudou até a conta e o lançamento.",
         href: "/dashboard-dre/executiva",
         area: "/dashboard-dre",
+      },
+    ],
+  },
+  {
+    id: "vendas",
+    nome: "Vendas",
+    icone: "vendas",
+    telas: [
+      {
+        codigo: ROTINA_RENTABILIDADE,
+        nome: "Rentabilidade",
+        icone: "rentabilidade",
+        descricao: "Receita, margem e custo por agrupamento",
+        resumo:
+          "Receita, margem, custo e devolução por fornecedor, comprador, cliente e outros agrupamentos, com comparação de períodos, gráfico e exportação.",
+        href: "/rentabilidade",
       },
     ],
   },

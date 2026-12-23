@@ -50,6 +50,14 @@ export function IconeDoModulo({
           <rect x="12.9" y="3.5" width="2.6" height="13" rx="0.6" />
         </Traco>
       );
+    case "vendas":
+      // Uma etiqueta de preço: a venda, vista de lado.
+      return (
+        <Traco className={className}>
+          <path d="M3.5 3.5h6.2l7 7a1.4 1.4 0 0 1 0 2l-4.2 4.2a1.4 1.4 0 0 1-2 0l-7-7z" />
+          <circle cx="7" cy="7" r="1.1" />
+        </Traco>
+      );
   }
 }
 
@@ -95,6 +103,15 @@ export function IconeDaTela({
           <path d="M4.1 8.3a2.4 2.4 0 0 1 4.8 0" />
           <path d="M6.5 8.3 7.9 6.2" />
           <path d="M4.8 15.9l2.6-1.8 2.4 1 2.8-2.1 2.6.9" />
+        </Traco>
+      );
+    case "rentabilidade":
+      // Uma linha de tendência subindo sobre a base, com o ponto da margem na ponta.
+      return (
+        <Traco className={className}>
+          <path d="M3 16.5h14" />
+          <path d="M3.5 13l4-4 3 2.5 5.5-6" />
+          <circle cx="16" cy="5.5" r="1.1" />
         </Traco>
       );
   }

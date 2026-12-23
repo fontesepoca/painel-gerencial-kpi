@@ -138,7 +138,8 @@ public sealed class DashboardDreService
         c.Atual is null
             ? PontoDeEquilibrio.Indisponivel(c.Motivo ?? "Não calculado.")
             : PontoDeEquilibrio.Calcular(
-                l, c.Atual, c.Base, _baseAtual.Base.Regras.CentrosDepoisDoOperacional, f.OcultarBaixas);
+                l, c.Atual, c.Base, _baseAtual.Base.Regras.CentrosDepoisDoOperacional, f.OcultarBaixas,
+                _baseAtual.Base.Regras.PosOperacionaisAntesDoSubTotalDa(AnaliseDaInvestigacao));
 
     private async Task<Result<LeituraDaApuracao>> ApurarAsync(FiltroDashboardDto f, string analise, CancellationToken ct)
     {

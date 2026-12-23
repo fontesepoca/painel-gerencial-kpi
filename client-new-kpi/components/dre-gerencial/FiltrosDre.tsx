@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import { cn } from "@/lib/cn";
-import { atalhosPeriodo, paraBr, type AtalhoPeriodo } from "@/lib/periodos";
+import { atalhosPeriodo } from "@/lib/periodos";
 import {
   MAXIMO_DE_ANOS,
   MODOS,
@@ -16,7 +16,10 @@ import {
   usaSegundoIntervalo,
 } from "@/lib/modosDePeriodo";
 import { SelecaoDeFornecedores } from "@/components/dre-gerencial/SelecaoDeFornecedores";
-import { SeletorFiliais, Seta } from "@/components/ui/SeletorFiliais";
+import { SeletorDeFiliais, Seta } from "@/components/ui/SeletorDeFiliais";
+import { BotaoApurar } from "@/components/ui/BotaoApurar";
+import { CAMPO, CAMPO_DATA, Campo, ROTULO } from "@/components/ui/CampoDoFiltro";
+import { AtalhosDePeriodo, MenuDePeriodo } from "@/components/ui/MenusDoPeriodo";
 import {
   ANALISES,
   REGIMES,
@@ -26,47 +29,6 @@ import {
   type ModoPeriodo,
   type Regime,
 } from "@/types/dre-gerencial";
-
-const ROTULO =
-  "text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]";
-
-const CAMPO =
-  "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
-  "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
-
-/**
- * O MESMO CAMPO, com 8px de recuo em vez de 12 — só para os inputs de data.
- *
- * <b>Constante separada, e não `cn(CAMPO, "px-2")`.</b> No Tailwind as duas classes têm a
- * mesma especificidade, e quem vence é a ordem no CSS gerado, não a ordem na string: o
- * `px-2` escrito depois continuava perdendo para o `px-3`. Foi medido na tela — o recuo
- * seguia 12px com o `px-2` aplicado.
- *
- * <b>Os 8px importam porque a data não trunca com reticências: ela corta.</b> Em leitura
- * ampliada, `01/10/2026` pede 186px e o campo dava 173 — o que aparecia era `01/10/2` com
- * o calendário comendo o resto. Oito pixels de cada lado são a diferença entre ler a data e
- * adivinhá-la.
- */
-export const CAMPO_DATA =
-  "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-2 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
-  "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
-
-/** Triângulo de "executar", preenchido com a cor do texto do botão — branco quando ativo,
- *  apagado quando desabilitado. */
-export function PlayIcone() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 12 12"
-      className="size-3.5 shrink-0"
-      fill="currentColor"
-    >
-      <path d="M3 1.8v8.4a.6.6 0 0 0 .9.5l6.8-4.2a.6.6 0 0 0 0-1L3.9 1.3a.6.6 0 0 0-.9.5Z" />
-    </svg>
-  );
-}
 
 export function FiltrosDre({
   filtro,
@@ -91,7 +53,6 @@ export function FiltrosDre({
   // normal de quem acabou de abrir a tela, não um erro. Quem escreve isso é o corpo da
   // página, onde há espaço; aqui ele fica no `title` do botão desabilitado.
   const motivo = impedimento(filtro);
-  const podeApurar = motivo === null && !apurando;
 
   return (
     <>
@@ -99,7 +60,7 @@ export function FiltrosDre({
         os mínimos foram medidos e dependem do modo de leitura. Ver o comentário lá. */}
       <section className="grade-filtros">
         <Campo rotulo="Filial">
-          <SeletorFiliais
+          <SeletorDeFiliais
             filiais={filiais}
             carregando={carregandoFiliais}
             selecionadas={filtro.filiais}
@@ -160,29 +121,7 @@ export function FiltrosDre({
         <CampoPeriodo filtro={filtro} onMudar={onMudar} />
 
         <Campo>
-          <button
-            type="button"
-            onClick={onApurar}
-            disabled={!podeApurar}
-            title={motivo ?? undefined}
-            className={cn(
-              "flex h-[var(--altura-controle)] w-full items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap xl:w-auto",
-              // `h-full` para o botão ocupar a célula inteira da grade — rótulo mais controle
-              // —, que é como ele sempre foi e o que o deixa com a presença de ação principal.
-              // Nos modos com mais de uma linha de controles ele acompanha a altura; é o preço
-              // de preencher a célula, e preferível a um botão flutuando no meio dela.
-              "transition-colors duration-[var(--dur-fast)] h-full",
-              podeApurar
-                ? "bg-[var(--primary)] text-white hover:brightness-110"
-                : "cursor-not-allowed bg-[var(--surface-3)] text-[var(--text-muted)]",
-            )}
-          >
-            {/* O PLAY (26/10/2026, pedido do Gabriel): é o botão que dispara a consulta, e o
-                triângulo diz "executar" antes de a palavra ser lida. Some enquanto apura — aí
-                não há o que disparar, e o texto já diz o que está acontecendo. */}
-            {!apurando && <PlayIcone />}
-            {apurando ? "Apurando" : "Apurar"}
-          </button>
+          <BotaoApurar motivo={motivo} apurando={apurando} onApurar={onApurar} />
         </Campo>
       </section>
     </>
@@ -263,7 +202,13 @@ function CampoPeriodo({
         <div className="flex items-center gap-1.5">
           {/* À esquerda das datas: o botão qualifica o período que vem depois dele, e é
               onde o Gabriel pediu. O menu abre alinhado por aqui, e não pela direita. */}
-          <MenuDePeriodo modo={filtro.modo} onModo={trocarModo} />
+          <MenuDePeriodo
+            modos={MODOS}
+            modo={filtro.modo}
+            padrao={filtro.modo === "meses"}
+            rotulo={`Período: ${rotuloDoModo(filtro.modo)}`}
+            onModo={trocarModo}
+          />
 
           {usaDatas(filtro.modo) && (
             <>
@@ -302,6 +247,7 @@ function CampoPeriodo({
                   comparativo cada intervalo tem o seu, porque os dois são independentes.
                   Um atalho mexe só no par de datas da própria linha. */}
               <AtalhosDePeriodo
+                atalhos={atalhosPeriodo}
                 rotulo={
                   usaSegundoIntervalo(filtro.modo)
                     ? "Atalhos de período — primeiro intervalo"
@@ -357,6 +303,7 @@ function CampoPeriodo({
               className={cn(CAMPO_DATA, "tabular")}
             />
             <AtalhosDePeriodo
+              atalhos={atalhosPeriodo}
               rotulo="Atalhos de período — segundo intervalo"
               onEscolher={(comparacaoInicio, comparacaoFim) =>
                 onMudar({ ...filtro, comparacaoInicio, comparacaoFim })
@@ -366,151 +313,6 @@ function CampoPeriodo({
         )}
       </div>
     </div>
-  );
-}
-
-/**
- * Um campo do filtro: rótulo em cima, controle embaixo.
- *
- * É um grupo, não um `<label>`. Um rótulo só pode nomear **um** controle, e o campo
- * Período tem dois inputs de data mais o botão do menu — envolvê-los num `<label>`
- * deixaria os dois sem nome para o leitor de tela e, pior, devolveria o foco ao
- * primeiro input a cada clique no botão.
- */
-export function Campo({
-  rotulo,
-  children,
-}: {
-  rotulo?: string;
-  children: React.ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div
-      role={rotulo ? "group" : undefined}
-      aria-labelledby={rotulo ? id : undefined}
-      className="flex min-w-0 flex-col gap-2"
-    >
-      {/* Sem rótulo o espaço é preservado, para o botão alinhar com os campos. */}
-      <span id={id} className={ROTULO} aria-hidden={rotulo === undefined}>
-        {rotulo ?? " "}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-/**
- * Como as colunas são formadas, atrás de um botão de ícone à esquerda das datas.
- *
- * **Vizinho do relógio dos atalhos, não fundido com ele.** Os dois chegaram a virar um menu
- * só, por eu supor que não havia espaço para ambos — a medição que sustentava isso era do
- * campo *Tipo de Análise*, e não deste. O campo Período tem 27rem de mínimo e precisa de uns
- * 400px para dois botões de 40px, duas datas e a seta: os dois cabem, e são coisas
- * diferentes. Modo é estrutura da tabela; atalho é um intervalo pronto.
- */
-function MenuDePeriodo({
-  modo,
-  onModo,
-}: {
-  modo: ModoPeriodo;
-  onModo: (modo: ModoPeriodo) => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = (e: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(e.target as Node))
-        setAberto(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
-    document.addEventListener("mousedown", fechar);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", fechar);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [aberto]);
-
-  // Fora do modo padrão o botão fica aceso. É o que impede a tabela de mudar de significado
-  // sem nada visível dizendo por quê — e cabe sem crescer, porque é só cor.
-  const padrao = modo === "meses";
-
-  return (
-    <div ref={caixa} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-        aria-haspopup="menu"
-        aria-label={`Período: ${rotuloDoModo(modo)}`}
-        title={`Período: ${rotuloDoModo(modo)}`}
-        className={cn(
-          "grid aspect-square h-[var(--altura-controle)] place-items-center rounded-[var(--radius-md)] border",
-          "transition-colors duration-[var(--dur-fast)]",
-          padrao
-            ? "border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            : "border-[var(--primary)] bg-[var(--primary-ring)] text-[var(--text-primary)]",
-          aberto && "border-[var(--primary)]",
-        )}
-      >
-        <IconeColunas />
-      </button>
-
-      {aberto && (
-        <div
-          role="menu"
-          className="absolute top-full left-0 z-20 mt-1 w-[min(22rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)]"
-        >
-          {MODOS.map((m) => (
-            <button
-              key={m.valor}
-              type="button"
-              role="menuitemradio"
-              aria-checked={m.valor === modo}
-              onClick={() => {
-                onModo(m.valor);
-                setAberto(false);
-              }}
-              className={cn(
-                "flex w-full flex-col gap-0.5 rounded-[var(--radius-sm)] px-3 py-[var(--celula-y)] text-left",
-                m.valor === modo
-                  ? "bg-[var(--surface-3)]"
-                  : "hover:bg-[var(--surface-3)]",
-              )}
-            >
-              <span className="text-[length:var(--fs-base)] text-[var(--text-primary)]">
-                {m.rotulo}
-              </span>
-              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                {m.explicacao}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Três colunas de alturas diferentes — o que este botão decide é como elas se formam. */
-function IconeColunas() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      className="size-[1.25em] shrink-0"
-    >
-      <path d="M5 20V10" />
-      <path d="M12 20V4" />
-      <path d="M19 20v-7" />
-    </svg>
   );
 }
 
@@ -603,123 +405,5 @@ function ChipsDeAno({
         );
       })}
     </div>
-  );
-}
-
-/**
- * Atalhos de período, atrás de um relógio ao lado das datas.
- *
- * Cada opção **mostra o intervalo que vai aplicar**. "Últimos 3 meses" pode significar
- * três meses completos ou os noventa dias anteriores, e nenhuma das duas leituras é
- * óbvia — exibir `01/05/2026 a 31/07/2026` encerra a dúvida sem precisar de legenda.
- *
- * A lista é calculada a cada abertura, não uma vez na montagem: uma tela deixada
- * aberta durante a virada da meia-noite ofereceria o "ontem" de ontem.
- */
-export function AtalhosDePeriodo({
-  onEscolher,
-  rotulo = "Atalhos de período",
-  atalhos = atalhosPeriodo,
-}: {
-  /** O `id` diz QUAL atalho foi escolhido — o Dashboard trata "período anterior" como regra. */
-  onEscolher: (dataInicio: string, dataFim: string, id: string) => void;
-  /**
-   * Como o botão se anuncia. No comparativo existem DOIS, um por intervalo, e o mesmo
-   * rótulo nos dois deixaria quem navega por leitor de tela sem saber qual é qual —
-   * "Atalhos de período, botão" duas vezes seguidas não distingue nada.
-   */
-  rotulo?: string;
-  /**
-   * Os intervalos oferecidos, calculados a cada abertura. O padrão é o do DRE (mês atual até
-   * ontem, mês passado…); o Dashboard passa os dele, que só oferecem meses FECHADOS.
-   */
-  atalhos?: () => AtalhoPeriodo[];
-}) {
-  const [aberto, setAberto] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fechar = (e: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(e.target as Node))
-        setAberto(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
-    document.addEventListener("mousedown", fechar);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", fechar);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [aberto]);
-
-  return (
-    <div ref={caixa} className="relative shrink-0">
-      <button
-        type="button"
-        onClick={() => setAberto((a) => !a)}
-        aria-expanded={aberto}
-        aria-haspopup="menu"
-        aria-label={rotulo}
-        title={rotulo}
-        className={cn(
-          "grid aspect-square h-[var(--altura-controle)] place-items-center rounded-[var(--radius-md)]",
-          "border border-[var(--border-strong)] bg-[var(--surface-2)]",
-          "transition-colors duration-[var(--dur-fast)]",
-          aberto
-            ? "border-[var(--primary)] text-[var(--text-primary)]"
-            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
-        )}
-      >
-        <Relogio />
-      </button>
-
-      {aberto && (
-        <div
-          role="menu"
-          className="absolute top-full right-0 z-20 mt-1 w-[min(20rem,90vw)] rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-2 shadow-[var(--shadow-float)]"
-        >
-          {atalhos().map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                onEscolher(a.dataInicio, a.dataFim, a.id);
-                setAberto(false);
-              }}
-              className="flex w-full flex-col gap-0.5 rounded-[var(--radius-sm)] px-3 py-[var(--celula-y)] text-left hover:bg-[var(--surface-3)]"
-            >
-              <span className="text-[length:var(--fs-base)] text-[var(--text-primary)]">
-                {a.rotulo}
-              </span>
-              <span className="tabular text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                {paraBr(a.dataInicio)}
-                {a.dataInicio !== a.dataFim && ` a ${paraBr(a.dataFim)}`}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Relógio em traço, herdando a cor e a espessura do botão. */
-function Relogio() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-[1.25em]"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </svg>
   );
 }

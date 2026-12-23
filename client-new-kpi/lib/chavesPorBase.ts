@@ -49,3 +49,15 @@ export const chaveDeFiliais = (baseId: string | null, matricula: number | null) 
  */
 export const chaveDeFornecedores = (baseId: string | null, termo: string) =>
   ["dre-gerencial", "fornecedores", baseId, termo] as const;
+
+/** As opções da Rentabilidade (acessos, filiais, catálogo). A matrícula entra: os acessos são dela. */
+export const chaveDeOpcoesRentabilidade = (baseId: string | null, matricula: number | null) =>
+  ["rentabilidade", "opcoes", baseId, matricula] as const;
+
+/** A busca da lupa da Rentabilidade, por base, matrícula (os acessos 10, 21 e 22 restringem) e dimensão. */
+export const chaveDeBuscaRentabilidade = (
+  baseId: string | null,
+  matricula: number | null,
+  dimensao: string,
+  termo: string,
+) => ["rentabilidade", "busca", baseId, matricula, dimensao, termo] as const;

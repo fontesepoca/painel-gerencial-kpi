@@ -29,7 +29,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const COMMIT_BASE = "e89143f"; // 06/11/2026: a filial 35 volta ao filtro (comentário da consulta). Antes: 1d0b714 — 30/10/2026: o sinal OCULTAVEL nas despesas (divergência 21). Antes: b0dde42, 6202e2e, b758c42 e cb4ad69.
+const COMMIT_BASE = "df1a485"; // 21/12/2026: o login lê os acessos da Rentabilidade (controles 2 e 19). Antes: e89143f — 06/11/2026: a filial 35 volta ao filtro (comentário da consulta). Antes: 1d0b714 — 30/10/2026: o sinal OCULTAVEL nas despesas (divergência 21). Antes: b0dde42, 6202e2e, b758c42 e cb4ad69.
 const DIR = "api-new-kpi/Infrastructure/Persistence/Queries";
 const ARQUIVOS = ["DreGerencialQueries.cs", "DreDetalheQueries.cs", "AutenticacaoQueries.cs"];
 const REGRAS_CS = "api-new-kpi/Domain/Entities/RegrasDaBase.cs";
@@ -50,6 +50,9 @@ const EPOCA = new Map([
   // (DIVERGENCIAS.md §14). Não eram literais: são SQL NOVO, que só a Época liga.
   ["@@OU_CONTA_SUBIDA@@", "or FIN.CODCONTA in (3000067, 3000080)"],
   ["@@CONTA_SUBIDA@@", "case when FIN.CODCONTA in (3000067, 3000080) then to_char(FIN.CODCONTA) end"],
+  // Rentabilidade: nenhuma consulta da DRE usa este marcador; ele só precisa estar aqui porque
+  // o C# o conhece (UBase.pas:16311 — a Época deixa o departamento 16 fora do estoque).
+  ["@@DEPTO_FORA_DO_ESTOQUE@@", "16"],
 ]);
 
 let n = 0;
