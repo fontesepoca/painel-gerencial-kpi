@@ -10,7 +10,7 @@ import type { ApuracaoRentabilidade, OpcoesRentabilidade } from "@/types/rentabi
  * - **Filiais:** a única da sessão, se for uma só; senão `[]` — não se apura filial que a
  *   pessoa não marcou.
  * - **Filtros:** os travados pelos acessos, já preenchidos (a API os impõe de qualquer jeito).
- * - FCont, CKT, fornecedor exclusivo e situação da venda: desligados.
+ * - FCont, CKT, fornecedor exclusivo, situação da venda e comparação de períodos: desligados.
  */
 export function pedidoPadrao(
   opcoes: Pick<OpcoesRentabilidade, "padroes" | "acessos" | "filiais">,
@@ -32,6 +32,7 @@ export function pedidoPadrao(
     filtros: { ...acessos.filtrosTravados },
     limiteGrafico: padroes.limiteGrafico,
     fornecedorExclusivo: false,
+    comparacao: null,
   };
 }
 
@@ -49,12 +50,21 @@ function mesesTocados(inicio: string, fim: string): number {
  * que a pessoa faz de cabeça e a que erra para o lado seguro (avisa a mais, nunca a menos).
  * Sem período informado não há o que medir, e o aviso fica para depois (a API recusa o pedido
  * sem período).
+ *
+ * **Na comparação, os meses dos dois períodos se somam**: são duas consultas. Com mais de uma
+ * filial, ela sempre avisa.
  */
 export function pedidoPesado(pedido: ApuracaoRentabilidade): string | null {
   const motivos: string[] = [];
 
-  if (pedido.inicio && pedido.fim && pedido.filiais.length > 1 && mesesTocados(pedido.inicio, pedido.fim) > 1) {
-    motivos.push("Há mais de uma filial em um período de mais de um mês.");
+  const { inicio, fim, comparacao } = pedido;
+  const comparados = comparacao?.inicio && comparacao.fim ? mesesTocados(comparacao.inicio, comparacao.fim) : 0;
+  if (inicio && fim && pedido.filiais.length > 1 && mesesTocados(inicio, fim) + comparados > 1) {
+    motivos.push(
+      comparados > 0
+        ? "Há mais de uma filial em dois períodos."
+        : "Há mais de uma filial em um período de mais de um mês.",
+    );
   }
   if (pedido.agrupamentos.includes("nf")) {
     motivos.push("Agrupar por NF gera uma linha por nota.");

@@ -11,6 +11,19 @@ export interface BaseDaSessao {
   rotulo: string;
 }
 
+/**
+ * O período de comparação do pedido (`PeriodoDto`); as datas são `null` até a pessoa informar.
+ *
+ * `regra` é só da tela, e não vai à API: diz se o segundo período acompanha o primeiro (o atalho
+ * relativo de onde ele veio) ou ficou onde a pessoa o pôs (`"fixo"`). Ver
+ * `lib/rentabilidade/pedidoComparado.ts`.
+ */
+export interface ComparacaoDoPedido {
+  inicio: string | null;
+  fim: string | null;
+  regra?: "mes-anterior" | "anterior" | "ano-anterior" | "fixo";
+}
+
 /** O pedido de apuração (`ApuracaoRentabilidadeDto`). Período `null` até a pessoa informar. */
 export interface ApuracaoRentabilidade {
   filiais: string[];
@@ -35,6 +48,8 @@ export interface ApuracaoRentabilidade {
   filtros: Record<string, string>;
   limiteGrafico: number;
   fornecedorExclusivo: boolean;
+  /** O segundo período, na comparação; `null` na apuração de um período só. */
+  comparacao: ComparacaoDoPedido | null;
 }
 
 /** `tipo` da coluna: `texto` (agrupamento), `valor`, `percentual`, `quantidade` ou `dias`. */
@@ -62,6 +77,19 @@ export interface ResultadoRentabilidade {
   estoqueApuradoEm: string | null;
   filtroAplicado: ApuracaoRentabilidade;
   base: BaseDaSessao;
+  /** O segundo período; `null` na apuração de um período só. */
+  comparacao: ComparacaoDoResultado | null;
+}
+
+/**
+ * O segundo período do resultado (`ComparacaoDto`): só as métricas, na ordem delas em `colunas`. A
+ * linha `i` é a mesma linha `i` de `linhas`, no outro período.
+ */
+export interface ComparacaoDoResultado {
+  linhas: CelulaRentabilidade[][];
+  rodape: CelulaRentabilidade[];
+  percentualDespesas: number | null;
+  estoqueApuradoEm: string | null;
 }
 
 export interface FilialRentabilidade {

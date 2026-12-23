@@ -206,6 +206,29 @@ eq(impedimento({ ...r01, inicio: null }, acessos), "Informe o período.", "sem i
 eq(impedimento({ ...r01, fim: "" }, acessos), "Informe o período.", "fim apagado no campo");
 eq(impedimento({ ...r01, inicio: "2026-12-01" }, acessos), "O fim do período não pode ser anterior ao início.", "fim antes do início");
 eq(impedimento({ ...r01, agrupamentos: [] }, acessos), "Marque ao menos um agrupamento.", "sem agrupamento");
+{
+  // A comparação de períodos: as recusas da API, ditas antes de pedir.
+  const vs = (comparacao, mais = {}) => impedimento({ ...r01, inicio: "2026-11-01", fim: "2026-11-30", comparacao, ...mais }, acessos, dimensoes);
+  const outubro = { inicio: "2026-10-01", fim: "2026-10-31" };
+  eq(vs(outubro), null, "novembro contra outubro: pode apurar");
+  eq(vs({ inicio: "2026-11-15", fim: "2026-12-31" }), null, "dias em comum e durações diferentes: pode");
+  eq(vs({ inicio: null, fim: null }), "Informe as duas datas do período de comparação.", "o segundo vazio");
+  eq(vs({ inicio: "2026-10-01", fim: "" }), "Informe as duas datas do período de comparação.", "uma data só");
+  eq(vs({ inicio: "2026-10-31", fim: "2026-10-01" }), "O fim do período de comparação não pode ser anterior ao início.", "invertido");
+  eq(vs({ inicio: "2026-11-01", fim: "2026-11-30" }), "Os dois períodos são iguais: escolha outro período para comparar.", "iguais");
+  for (const chave of ["data", "pedido", "nf"]) {
+    eq(vs(outubro, { agrupamentos: ["rca", chave] }),
+      `Na comparação de períodos não há agrupamento por ${porChave[chave].rotulo}: quase nada se repete nos dois períodos. Desmarque-o, ou apure um período só.`,
+      `agrupado por ${chave}`);
+    eq(vs(null, { agrupamentos: ["rca", chave] }), null, `num período só, por ${chave} apura`);
+  }
+  eq(vs(outubro, { inicio: null }), "Informe o período.", "falta o primeiro: ele vem antes");
+}
+{
+  const envio = pedidoParaEnvio({ ...r01, comparacao: { inicio: "2026-10-01", fim: "2026-10-31", regra: "mes-anterior" } }, acessos);
+  eq(envio.comparacao, { inicio: "2026-10-01", fim: "2026-10-31" }, "para a API vão só as datas do segundo período");
+  eq(pedidoParaEnvio(r01, acessos).comparacao, null, "sem comparação: null");
+}
 ok(/fornecedor/i.test(impedimento(r01, { ...acessos, filtrosTravados: { fornecedor: "" } }) ?? ""),
   "fornecedor travado vazio (sem o acesso 10 e PCLIB 3 vazio): impede, dizendo que não há fornecedor liberado");
 eq(impedimento(r01, { ...acessos, filtrosTravados: { fornecedor: "197,198" } }), null, "fornecedor travado com códigos: apura");
@@ -454,6 +477,11 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   for (const [campo, valor] of Object.entries(escalares)) ok(!mesmoPedido(base, { ...base, [campo]: valor }), `${campo} diferente: mudou`);
   // O gráfico é desenhado na tela, com o limite de agora: mudar o limite não pede nova apuração.
   ok(mesmoPedido(base, { ...base, limiteGrafico: 25 }), "colunas no gráfico: não é mudança de apuração");
+  const vs = { ...base, comparacao: { inicio: "2026-10-01", fim: "2026-10-31", regra: "mes-anterior" } };
+  ok(!mesmoPedido(base, vs) && !mesmoPedido(vs, base), "ligar ou desligar a comparação: mudou");
+  ok(mesmoPedido(vs, { ...vs, comparacao: { inicio: "2026-10-01", fim: "2026-10-31" } }), "as mesmas datas, vindas de outra regra: não mudou");
+  ok(!mesmoPedido(vs, { ...vs, comparacao: { ...vs.comparacao, fim: "2026-10-30" } }), "outra data no segundo período: mudou");
+  ok(mesmoPedido({ ...base, comparacao: null }, { ...base, comparacao: undefined }), "null e ausente são o mesmo");
 
   // Correção da 20c (M-3): o aviso compara o significado, como o balão das opções. Nos tipos de
   // cliente e na situação da venda, nenhum marcado e todos marcados são o mesmo filtro — desmarcar

@@ -1,3 +1,4 @@
+import { impedimentoDaComparacao } from "@/lib/rentabilidade/pedidoComparado";
 import type {
   AcessosDaTela,
   ApuracaoRentabilidade,
@@ -133,9 +134,14 @@ export function motivoDaTrava(chave: string, valor: string): string {
 
 /**
  * O que impede apurar, em texto; `null` se nada impede. Só o que a tela sabe sozinha — o resto
- * (combinações que a 9815 não apura) a API recusa com a razão, e a tela a mostra.
+ * (combinações que a 9815 não apura) a API recusa com a razão, e a tela a mostra. As `dimensoes` são
+ * para dizer pelo nome a que não agrupa na comparação de períodos.
  */
-export function impedimento(pedido: ApuracaoRentabilidade, acessos: AcessosDaTela): string | null {
+export function impedimento(
+  pedido: ApuracaoRentabilidade,
+  acessos: AcessosDaTela,
+  dimensoes: readonly DimensaoRentabilidade[] = [],
+): string | null {
   if (acessos.filtrosTravados.fornecedor?.trim() === "") {
     return "Nenhum fornecedor está liberado para você no Winthor (PCLIB 3), e sem o acesso 10 a apuração precisa dessa lista. Peça a liberação.";
   }
@@ -143,7 +149,7 @@ export function impedimento(pedido: ApuracaoRentabilidade, acessos: AcessosDaTel
   if (!pedido.inicio || !pedido.fim) return "Informe o período.";
   if (pedido.fim < pedido.inicio) return "O fim do período não pode ser anterior ao início.";
   if (pedido.agrupamentos.length === 0) return "Marque ao menos um agrupamento.";
-  return null;
+  return impedimentoDaComparacao(pedido, dimensoes);
 }
 
 /** Quantos códigos a API aceita num filtro (`PedidoRentabilidade.MaximoDeCodigos`). */
@@ -168,7 +174,8 @@ export function codigosDaTravaGrande(valor: string): number | null {
  * - **o GA travado só vai com o RCA vazio** — é quando a 9815 o impõe (§10 nº 16). Mandá-lo com
  *   RCA preenchido acrescentaria uma restrição que a 9815 não faz;
  * - filtro vazio não vai; o texto vai aparado;
- * - situação da venda só em VENDA; FCont só com o acesso 15; CKT só com o 48.
+ * - situação da venda só em VENDA; FCont só com o acesso 15; CKT só com o 48;
+ * - do período de comparação vão só as datas (a `regra` é da tela).
  */
 export function pedidoParaEnvio(pedido: ApuracaoRentabilidade, acessos: AcessosDaTela): ApuracaoRentabilidade {
   const filtros: Record<string, string> = {};
@@ -196,6 +203,7 @@ export function pedidoParaEnvio(pedido: ApuracaoRentabilidade, acessos: AcessosD
     situacaoVenda: pedido.tipoAnalise === "venda" ? pedido.situacaoVenda : [],
     fCont: acessos.veCusto && pedido.fCont,
     ckt: acessos.veCkt && pedido.ckt,
+    comparacao: pedido.comparacao ? { inicio: pedido.comparacao.inicio, fim: pedido.comparacao.fim } : null,
   };
 }
 
@@ -508,6 +516,7 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
   if (
     (a.inicio ?? "") !== (b.inicio ?? "") ||
     (a.fim ?? "") !== (b.fim ?? "") ||
+    !mesmaComparacao(a, b) ||
     a.tipoAnalise !== b.tipoAnalise ||
     a.clienteEspecial !== b.clienteEspecial ||
     a.fCont !== b.fCont ||
@@ -527,6 +536,13 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
     return false;
   }
   return mesmosFiltros(a.filtros, b.filtros);
+}
+
+/** O mesmo período de comparação, ou nenhum nos dois. De onde ele veio (`regra`) não muda o resultado. */
+function mesmaComparacao(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade): boolean {
+  const [ca, cb] = [a.comparacao ?? null, b.comparacao ?? null];
+  if (ca === null || cb === null) return ca === cb;
+  return (ca.inicio ?? "") === (cb.inicio ?? "") && (ca.fim ?? "") === (cb.fim ?? "");
 }
 
 /** Os mesmos filtros efetivos (aparados; vazio é ausente), em qualquer ordem. */
@@ -551,6 +567,7 @@ export function foraDoPadrao(pedido: ApuracaoRentabilidade, padrao: ApuracaoRent
     pedido.tipoAnalise !== padrao.tipoAnalise ||
     (pedido.inicio || null) !== (padrao.inicio || null) ||
     (pedido.fim || null) !== (padrao.fim || null) ||
+    !mesmaComparacao(pedido, padrao) ||
     !mesmoConjunto(pedido.filiais, padrao.filiais) ||
     !mesmoConjunto(pedido.agrupamentos, padrao.agrupamentos) ||
     pedido.fornecedorExclusivo !== padrao.fornecedorExclusivo ||

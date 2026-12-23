@@ -75,6 +75,7 @@ eq([padrao.fCont, padrao.ckt, padrao.fornecedorExclusivo], [false, false, false]
 eq(padrao.situacaoVenda, [], "padrão: situação da venda sem filtro");
 eq(padrao.agrupamentos, [], "padrão: nenhum agrupamento (a pessoa escolhe)");
 eq([padrao.inicio, padrao.fim], [null, null], "padrão: sem período (é obrigatório e a pessoa informa)");
+eq(padrao.comparacao, null, "padrão: um período só");
 eq(padrao.filiais, ["7"], "uma filial só na sessão: já vem marcada");
 eq(padrao.filtros, { rca: "123" }, "o filtro travado já entra no pedido");
 // Os padrões da API, não constantes do front: mudar o /opcoes muda o pedido.
@@ -103,6 +104,15 @@ eq(pedidoPesado({ ...base, filiais: ["7", "8"], inicio: null, fim: null }), null
 {
   const dois = pedidoPesado({ ...base, filiais: ["7", "8"], inicio: "2026-09-01", fim: "2026-11-30", agrupamentos: ["nf"] });
   ok(/filial/.test(dois) && /NF/.test(dois), "os dois motivos juntos aparecem no mesmo aviso");
+}
+
+{
+  // Na comparação os meses dos dois períodos se somam: são duas consultas.
+  const nov = { ...base, inicio: "2026-11-01", fim: "2026-11-30", comparacao: { inicio: "2026-10-01", fim: "2026-10-31" } };
+  ok(/dois períodos/.test(pedidoPesado({ ...nov, filiais: ["7", "8"] })), "duas filiais, novembro contra outubro: aviso que cita os dois períodos");
+  eq(pedidoPesado({ ...nov, filiais: ["7"] }), null, "uma filial, novembro contra outubro: sem aviso");
+  eq(pedidoPesado({ ...nov, filiais: ["7", "8"], comparacao: { inicio: null, fim: null } }), null,
+    "o segundo período ainda vazio: sem aviso (a validação é outra)");
 }
 
 // ── lerNdjson genérico: ordem e pacote partido ──────────────────────────────────────────
