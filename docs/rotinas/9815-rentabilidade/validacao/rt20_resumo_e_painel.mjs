@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fatosDoResumo, resumo } from "../../../../client-new-kpi/lib/rentabilidade/resumo.ts";
+import { fatosDoResumo, nomeCurtoDoPeriodo, resumo } from "../../../../client-new-kpi/lib/rentabilidade/resumo.ts";
 import { fatosDoResultado } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import {
   GRUPOS_DE_DIMENSOES,
@@ -171,6 +171,24 @@ eq(par(fatosDoResultado(275, 64_000, 33.516, "2026-11-30T00:00:00")),
   "%Despesas=33,516 | Estoque de=30/11/2026 | Linhas=275 | Apurado em=1 min 4 s",
   "com %Desp e estoque, eles vêm antes das linhas");
 eq(par(fatosDoResultado(275, null, 0, null)), "%Despesas=0,000 | Linhas=275", "%Desp zero aparece");
+eq(par(fatosDoResultado(286, null, 33.516, "2026-11-30", { percentualDespesas: 31.2, estoqueApuradoEm: "2026-10-31" })),
+  "%Despesas=33,516 vs 31,200 | Estoque de=30/11/2026 vs 31/10/2026 | Linhas=286", "comparação: os dois períodos, na ordem da grade");
+eq(par(fatosDoResultado(286, null, 33.516, null, { percentualDespesas: null, estoqueApuradoEm: null })),
+  "%Despesas=33,516 vs — | Linhas=286", "um lado sem valor: o traço");
+eq(par(fatosDoResultado(286, null, null, null, { percentualDespesas: null, estoqueApuradoEm: null })), "Linhas=286",
+  "sem o acesso 17 e sem estoque: nada, também na comparação");
+
+// ── O nome curto do período, no cabeçalho da comparação ──
+for (const [inicio, fim, esperado] of [
+  ["2026-11-01", "2026-11-30", "nov/2026"],
+  ["2024-02-01", "2024-02-29", "fev/2024"],
+  ["2024-02-01", "2024-02-28", "01/02 a 28/02/2024"],
+  ["2026-01-01", "2026-12-31", "2026"],
+  ["2026-12-01", "2026-12-22", "01/12 a 22/12/2026"],
+  ["2026-07-01", "2026-09-30", "01/07 a 30/09/2026"],
+  ["2025-12-15", "2026-01-14", "15/12/2025 a 14/01/2026"],
+  ["2026-11-30", "2026-11-30", "30/11/2026"],
+]) eq(nomeCurtoDoPeriodo(inicio, fim), esperado, `nome curto de ${inicio} a ${fim}`);
 eq(resumo({ ...r01, tipoAnalise: "venda", agrupamentos: ["xyz"] }, opcoes, null, null),
   "Filial 7 · 01/11 a 30/11/2026 · Venda · por xyz",
   "agrupamento fora do catálogo: a chave, em vez de sumir");

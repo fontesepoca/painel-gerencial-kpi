@@ -58,6 +58,17 @@ eq(formatar("1234.5", VALOR), "1.234,50", "número que chegou como texto numa co
 eq(formatar(6890, col("CODRCA", "texto", 0)), "6890", "código no texto: sem separador de milhar");
 eq(formatar(4.5, col("PERCICM", "texto", 0)), "4,5", "decimal no texto: vírgula, sem casas forçadas");
 eq(formatar("WAGNER LUIZ PACHECO", TEXTO), "WAGNER LUIZ PACHECO", "texto como veio");
+{
+  // A variação da comparação de períodos: com sinal, e não entre parênteses.
+  const VAR = col("RB|variacao", "variacao", 1);
+  eq(formatar(-14.04, VAR), "-14,0", "variação negativa: o sinal, sem parênteses");
+  eq(formatar(14.05, VAR), "+14,1", "variação positiva: o sinal também");
+  eq([formatar(0, VAR), formatar(-0.04, VAR), formatar(0.04, VAR)], ["0,0", "0,0", "0,0"], "o que arredonda a zero sai sem sinal");
+  eq(formatar(41656.66, VAR), "+41.656,7", "variação enorme: milhar");
+  eq([formatar(null, VAR), formatar("", VAR)], ["—", ""], "sem variação (comparado zero) é o traço; sem número, vazia");
+  const linhasVar = [[-14.04], [null], [1234.5], [""], [3]];
+  eq(larguraEmCaracteres(linhasVar, 0, VAR, 5), "+1.234,5".length, "a largura cabe o texto mais comprido, com o sinal");
+}
 eq(formatar("2026-11-30", col("DATA", "texto", 0)), "30/11/2026", "data ISO vira dd/mm/aaaa");
 eq(formatar("2026-11-30T14:05:09", col("DATA", "texto", 0)), "30/11/2026 14:05:09", "data com hora");
 

@@ -1,5 +1,6 @@
 import { formatarDuracao } from "@/lib/formato";
-import type { CelulaRentabilidade, ColunaRentabilidade } from "@/types/rentabilidade";
+import { dataBr } from "@/lib/rentabilidade/resumo";
+import type { CelulaRentabilidade, ColunaRentabilidade, ComparacaoDoResultado } from "@/types/rentabilidade";
 
 /**
  * O texto de cada célula da grade da Rentabilidade (ESPECIFICACAO §6.3) e o que dele se deriva:
@@ -26,6 +27,16 @@ function formatoDe(casas: number): Intl.NumberFormat {
   return f;
 }
 
+/** A variação: uma casa, com o sinal dos dois lados; o que arredonda a zero, sem sinal. */
+const VARIACAO = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
+/** O lugar de uma variação que não existe: o período comparado é zero. */
+export const SEM_VARIACAO = "—";
+
 /** `2026-11-30` ou `2026-11-30T14:05:09` — as datas que a API manda nas colunas de agrupamento. */
 const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}:\d{2}))?$/;
 
@@ -38,9 +49,15 @@ const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}:\d{2}))?$/;
  * - **coluna de agrupamento** (`texto`): o valor como veio. Código numérico **sem separador de
  *   milhar** (o RCA 6890 não é "6.890"), decimal com vírgula (%ICMS 4,5) e data ISO em
  *   `dd/mm/aaaa`;
- * - `null` é `""` — no rodapé, as colunas que a 9815 deixa em branco (§3.5).
+ * - `null` é `""` — no rodapé, as colunas que a 9815 deixa em branco (§3.5);
+ * - **variação** (só na comparação de períodos): com sinal, e não entre parênteses — "+14,1" e
+ *   "-14,0" dizem subiu e desceu. Nela `null` é "—" (ver `variacao`, em `tabelaDaGrade`).
  */
 export function formatar(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): string {
+  if (coluna.tipo === "variacao") {
+    if (valor === null) return SEM_VARIACAO;
+    return valor === "" ? "" : VARIACAO.format(Number(valor));
+  }
   if (valor === null) return "";
 
   if (coluna.tipo === "texto") {
@@ -145,19 +162,24 @@ const TRES_CASAS = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 3, ma
  * do estoque (quando vêm), quantas linhas e quanto levou. O que foi PEDIDO (filiais, período,
  * tipo, agrupamentos) não vai à barra — pedido do Gabriel em 22/12/2026: está à vista no
  * cabeçalho de filtros, e a grade abaixo já diz como foi agrupada.
+ *
+ * Na comparação, o %Despesas e o estoque saem dos dois períodos, na ordem da grade: "33,516 vs 31,200".
  */
 export function fatosDoResultado(
   linhas: number,
   duracaoMs: number | null,
   percentualDespesas: number | null = null,
   estoqueApuradoEm: string | null = null,
+  comparacao: Pick<ComparacaoDoResultado, "percentualDespesas" | "estoqueApuradoEm"> | null = null,
 ): { rotulo: string; valor: string }[] {
   const fatos: { rotulo: string; valor: string }[] = [];
-  if (percentualDespesas !== null) fatos.push({ rotulo: "%Despesas", valor: TRES_CASAS.format(percentualDespesas) });
-  if (estoqueApuradoEm) {
-    const [a = "", m = "", d = ""] = estoqueApuradoEm.slice(0, 10).split("-");
-    fatos.push({ rotulo: "Estoque de", valor: `${d}/${m}/${a}` });
-  }
+  const dosDois = <T,>(rotulo: string, principal: T | null, comparado: T | null, texto: (v: T) => string) => {
+    if (principal === null && comparado === null) return;
+    const lados = comparacao === null ? [principal] : [principal, comparado];
+    fatos.push({ rotulo, valor: lados.map((v) => (v === null ? "—" : texto(v))).join(" vs ") });
+  };
+  dosDois("%Despesas", percentualDespesas, comparacao?.percentualDespesas ?? null, (v) => TRES_CASAS.format(v));
+  dosDois("Estoque de", estoqueApuradoEm, comparacao?.estoqueApuradoEm ?? null, dataBr);
   fatos.push({ rotulo: "Linhas", valor: linhas === 0 ? "nenhuma" : INTEIRO.format(linhas) });
   if (duracaoMs !== null) fatos.push({ rotulo: "Apurado em", valor: formatarDuracao(duracaoMs) });
   return fatos;

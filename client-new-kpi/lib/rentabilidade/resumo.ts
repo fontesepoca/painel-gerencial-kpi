@@ -20,6 +20,23 @@ export function periodo(inicio: string, fim: string): string {
   return ai === partes(fim)[2] ? `${di}/${mi} a ${dataBr(fim)}` : `${dataBr(inicio)} a ${dataBr(fim)}`;
 }
 
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * O nome do período no cabeçalho da comparação: `nov/2026` para o mês inteiro, `2026` para o ano
+ * inteiro, e as datas (`periodo`) nos demais.
+ */
+export function nomeCurtoDoPeriodo(inicio: string, fim: string): string {
+  const [di, mi, ai] = partes(inicio);
+  const [df, mf, af] = partes(fim);
+  if (di === "01" && ai === af) {
+    if (mi === "01" && mf === "12" && df === "31") return af;
+    const ultimo = new Date(Date.UTC(Number(af), Number(mf), 0)).getUTCDate();
+    if (mi === mf && Number(df) === ultimo) return `${MESES[Number(mf) - 1] ?? mf}/${af}`;
+  }
+  return periodo(inicio, fim);
+}
+
 /** "a", "a e b", "a, b e c". */
 function lista(itens: string[]): string {
   if (itens.length <= 1) return itens.join("");

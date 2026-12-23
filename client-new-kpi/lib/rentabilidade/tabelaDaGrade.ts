@@ -1,0 +1,206 @@
+import { ordenar } from "@/lib/rentabilidade/ordenacao";
+import { nomeCurtoDoPeriodo, periodo } from "@/lib/rentabilidade/resumo";
+import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+
+/**
+ * A tabela que a grade e o Excel desenham. Na apuração de um período ela é o próprio resultado; na
+ * comparação (ESPECIFICACAO_COMPARATIVO §5.2 e §5.3), cada métrica marcada vira três colunas — o
+ * período principal, o comparado e a variação —, lado a lado.
+ *
+ * **As colunas saem planas**, cada uma com a sua chave (`LB`, `LB|comparado`, `LB|variacao`): é o
+ * que deixa a grade virtual, a ordenação, a largura das colunas e o Excel serem os mesmos dos dois
+ * modos. Só o cabeçalho sabe dos grupos. Puro, para o `rt26b` provar sem navegador.
+ */
+
+export interface ColunaDaTabela extends ColunaRentabilidade {
+  /** O nome embaixo do grupo ("nov/2026", "Var. %"); o `rotulo` é o inteiro ("Lucro Bruto nov/2026"). */
+  curto?: string;
+  /** As datas completas, para o `title`. */
+  dica?: string;
+  /** A primeira das três colunas do grupo: leva a divisória mais forte. */
+  abreGrupo?: boolean;
+}
+
+/** Uma métrica no andar de cima do cabeçalho. */
+export interface GrupoDaTabela {
+  chave: string;
+  rotulo: string;
+  colunas: number;
+}
+
+export interface TabelaDaGrade {
+  /** O resultado de onde ela saiu: outro resultado volta a rolagem ao começo; outra coluna, não. */
+  origem: ResultadoRentabilidade;
+  colunas: readonly ColunaDaTabela[];
+  linhas: readonly (readonly CelulaRentabilidade[])[];
+  rodape: readonly CelulaRentabilidade[];
+  /** As métricas do andar de cima; `null` na apuração de um período. */
+  grupos: readonly GrupoDaTabela[] | null;
+  /** A coluna que dá a ordem das linhas quando ninguém ordenou nada; `null`: a ordem da API. */
+  ordemInicial: string | null;
+}
+
+/** As métricas com que a comparação abre (decisão do Gabriel, 23/12/2026). */
+export const METRICAS_INICIAIS: readonly string[] = [
+  "RECEITA_BRUTA",
+  "Perc_Desc",
+  "Perc_Dev",
+  "RECEITA_LIQUIDA",
+  "LB",
+  "PERC_LB",
+];
+
+const CHAVE_DA_RL = "RECEITA_LIQUIDA";
+
+/** As métricas do resultado (tudo que não é agrupamento), na ordem da API. */
+export function metricasDe(colunas: readonly ColunaRentabilidade[]): ColunaRentabilidade[] {
+  return colunas.filter((c) => c.tipo !== "texto");
+}
+
+/**
+ * As métricas que a grade mostra: as `marcadas` que existem neste resultado, na ordem da API.
+ * `null`, ou nenhuma delas aqui (o acesso mudou, ou eram as do estoque num agrupamento sem
+ * estoque), é o padrão; e, se nem o padrão existe, são todas.
+ */
+export function metricasVisiveis(
+  metricas: readonly ColunaRentabilidade[],
+  marcadas: readonly string[] | null,
+): string[] {
+  const existentes = metricas.map((c) => c.chave);
+  for (const lista of [marcadas ?? [], METRICAS_INICIAIS]) {
+    const visiveis = existentes.filter((chave) => lista.includes(chave));
+    if (visiveis.length > 0) return visiveis;
+  }
+  return existentes;
+}
+
+/**
+ * A escolha depois de marcar ou desmarcar uma métrica. O que estava marcado e não existe neste
+ * resultado continua guardado: o estoque só sai em alguns agrupamentos, e mexer noutra coluna por
+ * RCA não pode apagar a escolha feita por Produto.
+ */
+export function alternarMetrica(
+  metricas: readonly ColunaRentabilidade[],
+  marcadas: readonly string[] | null,
+  chave: string,
+  marcar: boolean,
+): string[] {
+  const existentes = metricas.map((c) => c.chave);
+  const visiveis = metricasVisiveis(metricas, marcadas);
+  const novas = existentes.filter((c) => (c === chave ? marcar : visiveis.includes(c)));
+  // Ao menos uma fica: desmarcar a última não faz nada.
+  if (novas.length === 0) return [...(marcadas ?? visiveis)];
+  return [...novas, ...(marcadas ?? []).filter((c) => !existentes.includes(c))];
+}
+
+/** Quantas métricas estão diferentes do padrão, para o balão do botão Colunas. */
+export function metricasForaDoPadrao(
+  metricas: readonly ColunaRentabilidade[],
+  marcadas: readonly string[] | null,
+): number {
+  const agora = metricasVisiveis(metricas, marcadas);
+  const padrao = metricasVisiveis(metricas, null);
+  return metricas.filter((c) => agora.includes(c.chave) !== padrao.includes(c.chave)).length;
+}
+
+const vazio = (v: CelulaRentabilidade): boolean => v === null || v === "";
+
+/**
+ * A variação do comparado para o principal — a única conta dela no sistema:
+ *
+ * - **percentual:** a diferença, em pontos percentuais;
+ * - **valor, quantidade e dias:** `(principal − comparado) ÷ |comparado|`, em %. Pelo valor absoluto,
+ *   o sinal diz se o número subiu: de −10 mil para +5 mil é +150%.
+ *
+ * `null` = não há variação (o comparado é zero): a tela mostra "—". `""` = não há número de um dos
+ * lados (o rodapé que a 9815 deixa vazio): fica vazia.
+ */
+export function variacao(principal: CelulaRentabilidade, comparado: CelulaRentabilidade, tipo: string): number | null | "" {
+  if (vazio(principal) || vazio(comparado)) return "";
+  const p = Number(principal);
+  const c = Number(comparado);
+  if (!Number.isFinite(p) || !Number.isFinite(c)) return "";
+  if (tipo === "percentual") return p - c;
+  return c === 0 ? null : ((p - c) / Math.abs(c)) * 100;
+}
+
+/**
+ * O resultado como tabela. `marcadas` são as métricas escolhidas no botão Colunas (`null` = as do
+ * padrão), e só valem na comparação.
+ *
+ * As linhas da comparação saem pela Receita Líq. do período principal, da maior para a menor: a API
+ * manda primeiro as do principal e depois as que só existem no comparado, e uma receita negativa no
+ * principal ficaria acima dos zeros delas.
+ */
+export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: readonly string[] | null): TabelaDaGrade {
+  const { colunas, linhas, rodape, filtroAplicado } = resultado;
+  const comparacao = resultado.comparacao ?? null;
+  const pedida = filtroAplicado.comparacao ?? null;
+  if (comparacao === null || pedida === null) {
+    return { origem: resultado, colunas, linhas, rodape, grupos: null, ordemInicial: null };
+  }
+
+  const principal = { inicio: filtroAplicado.inicio ?? "", fim: filtroAplicado.fim ?? "" };
+  const comparado = { inicio: pedida.inicio ?? "", fim: pedida.fim ?? "" };
+  const nome = {
+    principal: nomeCurtoDoPeriodo(principal.inicio, principal.fim),
+    comparado: nomeCurtoDoPeriodo(comparado.inicio, comparado.fim),
+  };
+  const datas = {
+    principal: periodo(principal.inicio, principal.fim),
+    comparado: periodo(comparado.inicio, comparado.fim),
+  };
+
+  const textos = colunas.flatMap((coluna, indice) => (coluna.tipo === "texto" ? [{ coluna, indice }] : []));
+  // `lado`: a posição da métrica nas linhas do comparado, que só têm métricas.
+  const metricas = colunas
+    .flatMap((coluna, indice) => (coluna.tipo === "texto" ? [] : [{ coluna, indice }]))
+    .map((m, lado) => ({ ...m, lado }));
+  const visiveis = new Set(metricasVisiveis(metricasDe(colunas), marcadas));
+  const mostradas = metricas.filter((m) => visiveis.has(m.coluna.chave));
+
+  const planas = mostradas.flatMap(({ coluna }): ColunaDaTabela[] => {
+    const unidade = coluna.tipo === "percentual" ? "p.p." : "%";
+    return [
+      { ...coluna, rotulo: `${coluna.rotulo} ${nome.principal}`, curto: nome.principal, dica: datas.principal, abreGrupo: true },
+      {
+        ...coluna,
+        chave: `${coluna.chave}|comparado`,
+        rotulo: `${coluna.rotulo} ${nome.comparado}`,
+        curto: nome.comparado,
+        dica: datas.comparado,
+      },
+      {
+        chave: `${coluna.chave}|variacao`,
+        rotulo: `${coluna.rotulo} var. ${unidade}`,
+        curto: `Var. ${unidade}`,
+        dica: `${datas.principal} contra ${datas.comparado}`,
+        tipo: "variacao",
+        casas: 1,
+      },
+    ];
+  });
+
+  const tripla = (a: readonly CelulaRentabilidade[], b: readonly CelulaRentabilidade[]) =>
+    mostradas.flatMap(({ coluna, indice, lado }): CelulaRentabilidade[] => {
+      const p = a[indice] ?? null;
+      const c = b[lado] ?? null;
+      return [p, c, variacao(p, c, coluna.tipo)];
+    });
+
+  const rl = colunas.findIndex((c) => c.chave === CHAVE_DA_RL);
+  const ordem = linhas.map((linha, i): CelulaRentabilidade[] => [linha[rl] ?? null, i]);
+  const emOrdem = (rl < 0 ? ordem : ordenar(ordem, 0, "desc")).map(([, i]) => i as number);
+
+  return {
+    origem: resultado,
+    colunas: [...textos.map((t) => t.coluna), ...planas],
+    linhas: emOrdem.map((i) => {
+      const linha = linhas[i] ?? [];
+      return [...textos.map((t) => linha[t.indice] ?? null), ...tripla(linha, comparacao.linhas[i] ?? [])];
+    }),
+    rodape: [...textos.map((t) => rodape[t.indice] ?? null), ...tripla(rodape, comparacao.rodape)],
+    grupos: mostradas.map(({ coluna }) => ({ chave: coluna.chave, rotulo: coluna.rotulo, colunas: 3 })),
+    ordemInicial: rl < 0 ? null : `${colunas[rl]!.rotulo} ${nome.principal}`,
+  };
+}
