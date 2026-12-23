@@ -1,4 +1,5 @@
 import { ApiError } from "@/services/apiClient";
+import { exigirMesmaBase } from "@/lib/baseDaResposta";
 import { lerNdjson, SILENCIO_MAXIMO_MS, SilencioDoServidor } from "@/lib/loteDeDetalhe";
 import type {
   ApuracaoRentabilidade,
@@ -97,6 +98,22 @@ export async function* apurar(
 
   // Daqui em diante, o vigia do `lerNdjson`: a API manda um `aguarde` a cada 15 s.
   yield* lerNdjson<PacoteDaApuracao>(resposta.body, silencioMaximoMs);
+}
+
+/**
+ * Os pacotes, conferidos contra a base da sessão: a segunda barreira da DRE (`exigirMesmaBase`).
+ * No `inicio`, para parar logo — lançar aqui fecha o fluxo, e a API cancela a consulta — e de novo
+ * no `resultado`, que é o que vai para a tela. O erro sai do `resultadoDoFluxo` como
+ * `ErroDaApuracao`, com a mensagem que a DRE usa.
+ */
+export async function* daMesmaBase(
+  pacotes: AsyncGenerator<PacoteDaApuracao>,
+  baseDaSessao: string | undefined,
+): AsyncGenerator<PacoteDaApuracao> {
+  for await (const pacote of pacotes) {
+    if (pacote.tipo === "inicio" || pacote.tipo === "resultado") exigirMesmaBase(pacote.dados, baseDaSessao);
+    yield pacote;
+  }
 }
 
 /**

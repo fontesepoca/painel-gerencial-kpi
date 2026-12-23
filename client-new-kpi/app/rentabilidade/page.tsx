@@ -14,7 +14,15 @@ import { cn } from "@/lib/cn";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
 import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
-import { destinoDoFoco, impedimento, mesmoPedido, pedidoParaEnvio, reconciliarTravas } from "@/lib/rentabilidade/painel";
+import {
+  avisoDoExclusivo,
+  destinoDoFoco,
+  faseDasOpcoes,
+  impedimento,
+  mesmoPedido,
+  pedidoParaEnvio,
+  reconciliarTravas,
+} from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
@@ -41,8 +49,9 @@ export default function RentabilidadePage() {
    * O pedido da barra. `null` = o padrão do `/opcoes` (sem efeito para copiá-lo ao chegar: o
    * padrão é derivado, e "Limpar filtros" só volta a `null`).
    *
-   * Guarda junto os travados de quando foi editado: o `/opcoes` revalida a cada minuto, e se os
-   * acessos mudarem `reconciliarTravas` tira do pedido a trava que deixou de existir e põe a nova.
+   * Guarda junto os travados de quando foi editado: o `/opcoes` recarrega quando a rede volta (depois
+   * de vencido, em um minuto), e se os acessos mudarem `reconciliarTravas` tira do pedido a trava que
+   * deixou de existir e põe a nova.
    */
   const [editado, setEditado] = useState<{
     pedido: ApuracaoRentabilidade;
@@ -98,9 +107,11 @@ export default function RentabilidadePage() {
   const envioDoExibido = exibido !== null && origem?.resultado === exibido ? origem.envio : null;
 
   // Sem o `/opcoes` (carregando ou com erro), o cabeçalho de filtros já aparece, fixo e travado,
-  // como o da DRE enquanto as filiais carregam: a tela não pula quando as opções chegam.
-  if (opcoes.isPending || opcoes.isError || !opcoes.data || !pedido) {
-    const carregando = opcoes.isPending;
+  // como o da DRE enquanto as filiais carregam: a tela não pula quando as opções chegam. Uma recarga
+  // que falha, com as opções de antes na mão, não passa por aqui (`faseDasOpcoes`).
+  const fase = faseDasOpcoes(opcoes);
+  if (fase !== "pronta" || !opcoes.data || !pedido) {
+    const carregando = fase === "carregando";
     return (
       <Casca>
         <CartaoDeFiltros>
@@ -202,7 +213,8 @@ export default function RentabilidadePage() {
       {exibido ? (
         // A espera, no desenho da DRE, flutua centralizada sobre a grade anterior esmaecida: a
         // grade continua montada (ordem, rolagem e gráfico de quem a usava voltam ao cancelar).
-        // No celular a página rola e a área é alta: o cartão fica no topo dela, à vista.
+        // No celular a página rola e a área é alta: o cartão fica no topo dela, à vista. Com a grade em
+        // tela cheia, `espera-da-apuracao` (globals.css) a põe por cima, com o Cancelar à mão.
         <div className="relative flex min-h-0 flex-1 flex-col max-md:flex-none">
           <AreaDoResultado
             resultado={exibido}
@@ -210,10 +222,11 @@ export default function RentabilidadePage() {
             apurando={apurando}
             devolvido={devolvido}
             filtrosMudaram={filtrosMudaram}
+            limiteDoGrafico={pedido.limiteGrafico}
             motivo={textoDoMotivo}
           />
           {apurando && (
-            <div className="pointer-events-none absolute inset-0 z-40 flex items-center-safe justify-center p-4 max-md:items-start max-md:pt-16">
+            <div className="espera-da-apuracao pointer-events-none absolute inset-0 z-40 flex items-center-safe justify-center p-4 max-md:items-start max-md:pt-16">
               <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior />
             </div>
           )}
@@ -281,15 +294,15 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
 /**
  * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
- * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado e
- *   o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
+ * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado, o do
+ *   Exclusivo que não achou fornecedor e o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
  *   %Despesas, estoque, linhas e duração), a **Tela cheia** (como a da DRE; `Esc` volta) e o
  *   Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
  *
- * A região viva do aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
+ * A região viva de cada aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
  * vivo que nasce junto com o texto nem sempre é anunciado. Vazia, ela é `sr-only` (fora do
  * desenho, mas na árvore de acessibilidade), e não `hidden`: `display: none` a tiraria da árvore,
  * e o aviso voltaria a nascer junto com o texto.
@@ -300,6 +313,7 @@ function AreaDoResultado({
   apurando,
   devolvido,
   filtrosMudaram,
+  limiteDoGrafico,
   motivo,
 }: {
   resultado: ResultadoRentabilidade;
@@ -308,6 +322,8 @@ function AreaDoResultado({
   /** %Despesas, estoque, linhas e duração (`fatosDoResultado`); vazio enquanto apura. */
   devolvido: { rotulo: string; valor: string }[];
   filtrosMudaram: boolean;
+  /** "Colunas no gráfico" de agora: o gráfico o segue sem nova apuração. */
+  limiteDoGrafico: number;
   motivo: React.ReactNode;
 }) {
   /** A ordem escolhida na grade. Mora aqui porque a exportação sai na mesma ordem. */
@@ -342,6 +358,9 @@ function AreaDoResultado({
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
           </p>
+          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
+            {!apurando && avisoDoExclusivo(resultado.filtroAplicado)}
+          </p>
           {motivo}
         </div>
 
@@ -365,7 +384,7 @@ function AreaDoResultado({
         )}
       >
         <GradeVirtual resultado={resultado} ordem={ordem} aoMudarOrdem={setOrdem} />
-        <GraficoDeColunas resultado={resultado} />
+        <GraficoDeColunas resultado={resultado} limite={limiteDoGrafico} />
       </div>
     </section>
   );

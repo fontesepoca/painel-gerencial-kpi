@@ -191,15 +191,21 @@ function LinhaDaDimensao({ dimensao: d, opcoes, pedido, onMudar }: PropsDaLinha 
         </p>
       )}
 
-      {/* O Exclusivo da 9815: modo do filtro do fornecedor principal, só com ele marcado. */}
+      {/* O Exclusivo da 9815: modo do filtro do fornecedor principal, só com ele marcado. Ligado, a
+          lista é o filtro: o campo ao lado trava, e o que estava digitado volta ao desligar. */}
       {d.chave === "fornecprinc" && marcado && (
-        <div className="pl-6">
+        <div className="flex flex-col gap-1 pl-6">
           <Marca
             rotulo="Exclusivo"
             marcado={pedido.fornecedorExclusivo}
             title="Usa a lista de fornecedores exclusivos como filtro do fornecedor principal."
             onMudar={(m) => onMudar({ ...pedido, fornecedorExclusivo: m })}
           />
+          {pedido.fornecedorExclusivo && (
+            <p className="text-[length:var(--fs-apoio)] leading-snug text-[var(--text-muted)]">
+              O filtro é a lista de fornecedores exclusivos das filiais escolhidas.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -256,6 +262,8 @@ function FiltroDaDimensao({
     );
   }
 
+  const peloExclusivo = d.chave === "fornecprinc" && pedido.fornecedorExclusivo;
+
   return (
     <div className="filtro-da-dimensao flex items-center gap-1">
       <input
@@ -263,22 +271,30 @@ function FiltroDaDimensao({
         // `numeric` só onde é um número só: nos outros o teclado numérico do celular não tem a
         // vírgula de "197, 198" nem o ponto e vírgula de "12,5; 7".
         inputMode={d.chave === "pedido" || d.chave === "nf" ? "numeric" : undefined}
-        value={valor}
-        placeholder={exemploDoFiltro(d)}
-        aria-label={`Filtro de ${d.rotulo}`}
+        value={peloExclusivo ? "" : valor}
+        disabled={peloExclusivo}
+        placeholder={peloExclusivo ? "lista de exclusivos" : exemploDoFiltro(d)}
+        aria-label={`Filtro de ${d.rotulo}${peloExclusivo ? " (travado: o filtro é a lista de exclusivos)" : ""}`}
         title={
-          d.filtro === "decimal"
-            ? "Separe os valores com ponto e vírgula; o decimal pode ser vírgula ou ponto."
-            : d.chave === "pedido" || d.chave === "nf"
-              ? "Um número só, como na 9815."
-              : "Códigos separados por vírgula."
+          peloExclusivo
+            ? "Com o Exclusivo ligado, o filtro é a lista de fornecedores exclusivos."
+            : d.filtro === "decimal"
+              ? "Separe os valores com ponto e vírgula; o decimal pode ser vírgula ou ponto."
+              : d.chave === "pedido" || d.chave === "nf"
+                ? "Um número só, como na 9815."
+                : "Códigos separados por vírgula."
         }
         onChange={(e) => mudar(e.target.value)}
         className={cn(CAMPO_FILTRO, "tabular placeholder:text-[var(--text-muted)]")}
       />
       {/* Lupa só onde o catálogo diz que há: nas outras a API responde 404. */}
       {d.temLupa && (
-        <LupaDaDimensao chave={d.chave} rotulo={d.rotulo} onEscolher={(codigo) => mudar(acrescentarCodigo(valor, codigo))} />
+        <LupaDaDimensao
+          chave={d.chave}
+          rotulo={d.rotulo}
+          desabilitada={peloExclusivo}
+          onEscolher={(codigo) => mudar(acrescentarCodigo(valor, codigo))}
+        />
       )}
     </div>
   );

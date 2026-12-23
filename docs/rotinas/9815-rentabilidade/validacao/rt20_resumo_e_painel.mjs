@@ -38,6 +38,9 @@ import {
   rotuloCurto,
   etiquetasDeFiltro,
   opcoesAlteradas,
+  opcoesDiferentes,
+  avisoDoExclusivo,
+  faseDasOpcoes,
   filtrarDimensoes,
   mesmoPedido,
   resumoDoAgrupamento,
@@ -232,6 +235,33 @@ ok(/RCA/.test(motivoDaTrava("ga", "5,6")), "a do GA diz que vale com o RCA vazio
     "FCont não vai sem o acesso 15");
   eq(pedidoParaEnvio({ ...r01, fCont: true, ckt: true }, { ...acessos, veCusto: false, veCkt: false }).ckt, false,
     "CKT não vai sem o acesso 48");
+
+  // O Exclusivo substitui o filtro do fornecedor principal (na 9815, o texto do campo): o que
+  // estava digitado não vai, e continua no pedido editado para voltar quando ele é desligado.
+  const comExclusivo = { ...r01, agrupamentos: ["fornecprinc"], fornecedorExclusivo: true, filtros: { fornecprinc: "197", rca: "5" } };
+  eq(pedidoParaEnvio(comExclusivo, acessos).filtros, { rca: "5" }, "Exclusivo ligado: o fornecedor principal digitado não vai");
+  eq(comExclusivo.filtros.fornecprinc, "197", "… e o pedido editado o guarda");
+  eq(pedidoParaEnvio({ ...comExclusivo, fornecedorExclusivo: false }, acessos).filtros, { fornecprinc: "197", rca: "5" },
+    "desligado: o digitado volta a valer");
+
+  // A API recusa filtro com mais de 1.000 códigos, e a lista travada pode passar disso (PCLIB 3).
+  // Ela impõe a trava de qualquer jeito: a lista grande não vai no pedido.
+  const lista = (quantos) => Array.from({ length: quantos }, (_, i) => i + 1).join(",");
+  eq(pedidoParaEnvio({ ...r01, filtros: { fornecedor: lista(1001) } }, { ...acessos, filtrosTravados: { fornecedor: lista(1001) } }).filtros, {},
+    "trava com 1.001 códigos: não vai (a API a impõe)");
+  eq(pedidoParaEnvio(r01, { ...acessos, filtrosTravados: { fornecedor: lista(1000) } }).filtros, { fornecedor: lista(1000) },
+    "trava com 1.000: vai, como sempre");
+}
+
+// ── O /opcoes que recarrega com a tela em uso (revisão final, I-1) ────────────────────────
+// Uma recarga que falha deixa o React Query com erro E com o dado de antes: a tela continua, com o
+// resultado, o Exportar e o Cancelar. O cabeçalho travado é só para quando não há dado nenhum.
+{
+  const dado = { filiais: [] };
+  eq(faseDasOpcoes({ data: undefined, isPending: true }), "carregando", "sem dado, a caminho: carregando");
+  eq(faseDasOpcoes({ data: undefined, isPending: false }), "erro", "sem dado e com erro: erro");
+  eq(faseDasOpcoes({ data: dado, isPending: false }), "pronta", "com dado: pronta");
+  eq(faseDasOpcoes({ data: dado, isPending: false, isError: true }), "pronta", "erro na recarga e dado em cache: a tela fica");
 }
 
 // ── Travas que mudam com o painel já editado (correção 1, item 8) ────────────────────────
@@ -351,7 +381,16 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
     "colunas no gráfico": { limiteGrafico: 25 },
   };
   for (const [nome, m] of Object.entries(mudancas)) eq(opcoesAlteradas({ ...padrao, ...m }, padrao), 1, `${nome}: conta 1`);
-  eq(opcoesAlteradas({ ...padrao, ...Object.assign({}, ...Object.values(mudancas)) }, padrao), 8, "todas mudadas: 8");
+  eq(opcoesAlteradas({ ...padrao, ...Object.assign({}, ...Object.values(mudancas)) }, padrao), 6,
+    "todas mudadas: 6 das 8 (com o FCont ligado, cliente especial e tipos de venda não valem)");
+  // O FCont tira da consulta o cliente especial e os tipos de venda, em todos os ramos
+  // (MontadorRentabilidade.cs): mudados, não mexem em número nenhum. O resto continua valendo.
+  eq(opcoesDiferentes({ ...padrao, fCont: true, clienteEspecial: "apenas", tiposVenda: [] }, padrao), ["FCont: Sim"],
+    "FCont ligado: só ele aparece");
+  eq(opcoesDiferentes({ ...padrao, clienteEspecial: "apenas", tiposVenda: [1] }, padrao), ["Cliente especial: Apenas", "Tipos de venda: 1"],
+    "FCont desligado: os dois aparecem");
+  eq(opcoesDiferentes({ ...padrao, fCont: true, deduzirDevolucao: false, ckt: true, tiposCliente: ["J"], situacaoVenda: ["faturado"] }, padrao).length, 5,
+    "com o FCont, deduzir devolução, CKT, tipo de cliente e situação da venda continuam contando");
   eq(opcoesAlteradas({ ...padrao, tiposVenda: [1, 3, 5, 6, 8, 9] }, padrao), 1, "um tipo de venda a mais conta como o campo, uma vez");
 
   // Decisão do controlador (20b, rodada 2): o balão compara o SIGNIFICADO. Onde vazio quer dizer
@@ -410,9 +449,11 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   ok(!mesmoPedido(base, { ...base, tiposVenda: [1, 3] }), "tipos de venda diferentes: mudou");
   const escalares = {
     inicio: "2026-11-02", fim: "2026-11-29", tipoAnalise: "venda", clienteEspecial: "sim", fCont: true,
-    deduzirDevolucao: false, ckt: true, limiteGrafico: 25, fornecedorExclusivo: true,
+    deduzirDevolucao: false, ckt: true, fornecedorExclusivo: true,
   };
   for (const [campo, valor] of Object.entries(escalares)) ok(!mesmoPedido(base, { ...base, [campo]: valor }), `${campo} diferente: mudou`);
+  // O gráfico é desenhado na tela, com o limite de agora: mudar o limite não pede nova apuração.
+  ok(mesmoPedido(base, { ...base, limiteGrafico: 25 }), "colunas no gráfico: não é mudança de apuração");
 
   // Correção da 20c (M-3): o aviso compara o significado, como o balão das opções. Nos tipos de
   // cliente e na situação da venda, nenhum marcado e todos marcados são o mesmo filtro — desmarcar
@@ -539,6 +580,17 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
 
   const exclusivo = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["fornecprinc"], fornecedorExclusivo: true, filtros: {} }, semTrava);
   eq(exclusivo.texto, "Fornec. princ. (exclusivo)", "o Exclusivo aparece na cadeia");
+  const digitado = { ...r01, agrupamentos: ["fornecprinc"], fornecedorExclusivo: true, filtros: { fornecprinc: "197", rca: "5" } };
+  const comDigitado = resumoDoAgrupamento(dims, digitado, semTrava);
+  eq([comDigitado.filtrosAlterados, comDigitado.titulo], [1, "Fornec. princ. (exclusivo)\nFiltros: RCA 5"],
+    "com o Exclusivo, o fornecedor principal digitado não conta no balão nem no title");
+  eq(resumoDoAgrupamento(dims, { ...digitado, fornecedorExclusivo: false }, semTrava).filtrosAlterados, 2, "desligado, volta a contar");
+
+  // O aviso do resultado: o Exclusivo sem nenhum fornecedor cadastrado não filtra nada (R27 = R26).
+  eq(avisoDoExclusivo({ ...digitado, filtros: { fornecprinc: "12,34" } }), null, "o Exclusivo achou fornecedores: sem aviso");
+  eq(avisoDoExclusivo({ ...r01, filtros: {} }), null, "sem o Exclusivo: sem aviso");
+  const aviso = avisoDoExclusivo({ ...digitado, filtros: { rca: "5" } });
+  ok(/nenhum fornecedor exclusivo/i.test(aviso) && /todos/.test(aviso), "Exclusivo sem código no resultado: diz que não há cadastro e que saíram todos");
 
   const um = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: " 197, 198 ", produto: "  " } }, semTrava);
   eq([um.filtrosAlterados, um.travas], [1, []], "um filtro digitado (o só com espaço não conta): balão 1, sem cadeado");
@@ -590,6 +642,20 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   for (const [oque, mudanca] of Object.entries(mudancas)) {
     eq(foraDoPadrao({ ...padrao, ...mudanca }, padrao), true, `${oque} fora do padrão: limpar habilitado`);
   }
+}
+
+// ── A espera e o Cancelar com a grade em tela cheia (revisão final, M-2) ──────────────────
+// A tela cheia é uma sobreposição da página (z-index 50), e a espera é irmã dela. Sem navegador só dá
+// para provar a regra: na tela cheia a espera é `fixed`, por cima, e a página usa a classe.
+{
+  const css = readFileSync(path.resolve(aqui, "../../../../client-new-kpi/app/globals.css"), "utf8");
+  const pagina = readFileSync(path.resolve(aqui, "../../../../client-new-kpi/app/rentabilidade/page.tsx"), "utf8");
+  const z = (regra) => Number(/z-index:\s*(\d+)/.exec(regra ?? "")?.[1] ?? NaN);
+  const cheia = /^\.tabela-expandida \{([^}]*)\}/m.exec(css)?.[1];
+  const espera = /^\.tabela-expandida ~ \.espera-da-apuracao \{([^}]*)\}/m.exec(css)?.[1];
+  ok(espera !== undefined && /position:\s*fixed/.test(espera), "na tela cheia, a espera é fixa na janela");
+  ok(z(espera) > z(cheia), "… e fica por cima da grade");
+  ok(/<AreaDoResultado[\s\S]*?\/>\s*\{apurando && \(\s*<div className="espera-da-apuracao /.test(pagina), "a espera é irmã da área do resultado, depois dela");
 }
 
 // ── 20c: a lista da lupa dentro do modal ─────────────────────────────────────────────────

@@ -2540,3 +2540,12 @@ html[data-tema="claro"] .cartao-login {
     max-height: 65svh;
   }
 }
+
+/* Com a grade em tela cheia, a espera da apuração vai para a frente dela: sem
+   isto o aviso e o Cancelar ficariam embaixo. Os dois são irmãos na página da
+   Rentabilidade, e a espera vem depois. Fora da tela cheia, valem as
+   utilidades do próprio elemento (`absolute`, `z-40`). */
+.tabela-expandida ~ .espera-da-apuracao {
+  position: fixed;
+  z-index: 60;
+}

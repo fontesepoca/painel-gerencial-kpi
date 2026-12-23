@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { chaveDeBuscaRentabilidade, chaveDeOpcoesRentabilidade } from "@/lib/chavesPorBase";
-import { apurar as abrirApuracao, ErroDaApuracao, resultadoDoFluxo } from "@/lib/rentabilidade/fluxo";
+import { apurar as abrirApuracao, daMesmaBase, ErroDaApuracao, resultadoDoFluxo } from "@/lib/rentabilidade/fluxo";
 import { estadoInicial, reduzir } from "@/lib/rentabilidade/estado";
 import { useSessao } from "@/hooks/useSessao";
 import type {
@@ -17,8 +17,10 @@ import type {
  * As opções da tela: filiais, tipos de venda, catálogo, acessos, travas e padrões.
  *
  * **Curto de propósito.** A API não guarda cache (os acessos têm de valer sem novo login,
- * ESPECIFICACAO §3.4), então o `staleTime` é de um minuto: a pessoa que ganha um acesso o vê ao
- * voltar para a aba, não só no próximo login. A matrícula e a base entram na chave.
+ * ESPECIFICACAO §3.4), então o `staleTime` é de um minuto. Vencido, nada recarrega sozinho: a
+ * consulta se repete ao montar a tela de novo e quando a rede volta — não ao voltar para a aba
+ * (`refetchOnWindowFocus: false`, no `QueryProvider`). É assim que a pessoa que ganha um acesso o vê
+ * sem novo login. A matrícula e a base entram na chave.
  */
 export function useOpcoesRentabilidade() {
   const { data: usuario } = useSessao();
@@ -68,9 +70,13 @@ export function useBuscaRentabilidade(dimensao: string | null, termo: string) {
  * início da apuração (o clique), a cada segundo, e zera ao concluir; `duracao` (ms, do clique ao
  * resultado) é a do `resultado` — volta com ele ao cancelar ou falhar.
  *
+ * Resposta de outra base que a da sessão é falha (`daMesmaBase`), como na DRE.
+ *
  * Sai da tela: aborta o que estiver em curso.
  */
 export function useApuracaoRentabilidade() {
+  const { data: usuario } = useSessao();
+  const baseId = usuario?.base.id;
   const [estado, despachar] = useReducer(reduzir, estadoInicial);
   /** A apuração em curso. Quem termina depois de trocada (ou cancelada) não mexe no estado. */
   const atual = useRef<AbortController | null>(null);
@@ -97,7 +103,7 @@ export function useApuracaoRentabilidade() {
       }, 1000);
 
       try {
-        const resultado = await resultadoDoFluxo(abrirApuracao(pedido, controle.signal), controle.signal);
+        const resultado = await resultadoDoFluxo(daMesmaBase(abrirApuracao(pedido, controle.signal), baseId), controle.signal);
         if (!vigente() || resultado === null) return;
         // Do mesmo clique que o relógio: a legenda diz quanto a pessoa esperou.
         despachar({ tipo: "concluir", resultado, duracao: Date.now() - inicio });
@@ -114,7 +120,7 @@ export function useApuracaoRentabilidade() {
         }
       }
     },
-    [pararRelogio],
+    [pararRelogio, baseId],
   );
 
   const cancelar = useCallback(() => {

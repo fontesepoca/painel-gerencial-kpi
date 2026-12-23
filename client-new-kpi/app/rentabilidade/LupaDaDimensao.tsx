@@ -23,10 +23,12 @@ import { botaoAVista, posicaoDaLupa } from "@/lib/rentabilidade/painel";
 export function LupaDaDimensao({
   chave,
   rotulo,
+  desabilitada = false,
   onEscolher,
 }: {
   chave: string;
   rotulo: string;
+  desabilitada?: boolean;
   onEscolher: (codigo: string) => void;
 }) {
   const [aberta, setAberta] = useState(false);
@@ -135,6 +137,7 @@ export function LupaDaDimensao({
       <button
         ref={botao}
         type="button"
+        disabled={desabilitada}
         // No Safari um clique não dá foco ao botão, e o `onBlur` acima veria `relatedTarget` nulo
         // e fecharia antes do clique; sem o foco sair do campo, o clique só alterna.
         onMouseDown={(e) => aberta && e.preventDefault()}
@@ -143,7 +146,7 @@ export function LupaDaDimensao({
         aria-label={`Procurar ${rotulo}`}
         title={`Procurar ${rotulo}`}
         className={cn(
-          "grid size-8 place-items-center rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+          "grid size-8 place-items-center rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:bg-[var(--surface-3)] disabled:text-[var(--text-muted)]",
           aberta && "border-[var(--primary)] text-[var(--text-primary)]",
         )}
       >

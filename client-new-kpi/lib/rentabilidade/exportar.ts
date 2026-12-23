@@ -2,7 +2,9 @@ import { baixar, gerarPlanilha as escreverXlsx, type Celula, type Estilo, type P
 import { formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { ordenar, resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
+  avisoDoExclusivo,
   cadeiaDeAgrupamento,
+  codigosDaTravaGrande,
   etiquetasDeFiltro,
   opcoesDiferentes,
   rotuloDoTipo,
@@ -65,13 +67,23 @@ function cabecalho(
   const filtro = resultado.filtroAplicado;
 
   // Os valores são os do pedido aplicado. Dos acessos vem só a marca "travado", e só para o
-  // filtro que de fato foi (o GA travado não vai quando há RCA).
+  // filtro que de fato foi (o GA travado não vai quando há RCA). A lista de fornecedores grande demais
+  // para o pedido não foi, mas a API a impõe: sai a quantidade.
   const travados = Object.fromEntries(
-    Object.keys(opcoes.acessos.filtrosTravados)
-      .filter((chave) => filtro.filtros[chave] !== undefined)
-      .map((chave) => [chave, filtro.filtros[chave]!]),
+    Object.entries(opcoes.acessos.filtrosTravados).flatMap(([chave, trava]) => {
+      const aplicado = filtro.filtros[chave];
+      if (aplicado !== undefined) return [[chave, aplicado]];
+      const quantos = chave === "ga" ? null : codigosDaTravaGrande(trava);
+      return quantos === null ? [] : [[chave, `${quantos.toLocaleString("pt-BR")} liberados`]];
+    }),
   );
-  const filtros = etiquetasDeFiltro(opcoes.dimensoes, filtro, { ...opcoes.acessos, filtrosTravados: travados });
+  // Sem a marca do Exclusivo: aqui o `fornecprinc` não é o digitado, são os códigos que a lista trouxe.
+  const filtros = etiquetasDeFiltro(
+    opcoes.dimensoes,
+    { ...filtro, fornecedorExclusivo: false },
+    { ...opcoes.acessos, filtrosTravados: travados },
+  );
+  const avisoExclusivo = avisoDoExclusivo(filtro);
   // A mesma regra do balão do campo Opções, sobre o pedido aplicado.
   const alteradas = opcoesDiferentes(filtro, pedidoPadrao(opcoes));
   const agrupamentos = cadeiaDeAgrupamento(opcoes.dimensoes, filtro.agrupamentos, filtro.fornecedorExclusivo);
@@ -91,6 +103,7 @@ function cabecalho(
     `Tipo de análise: ${rotuloDoTipo(filtro.tipoAnalise)}`,
     `Agrupado por: ${agrupamentos.map((a) => a.rotulo).join(" › ")}`,
     `Filtros: ${filtros.length === 0 ? "nenhum" : filtros.map(textoDoFiltro).join(" · ")}`,
+    ...(avisoExclusivo ? [avisoExclusivo] : []),
     `Opções: ${alteradas.length === 0 ? "no padrão" : alteradas.join(" · ")}`,
     ...(resultado.percentualDespesas === null
       ? []

@@ -75,6 +75,14 @@ eq(barras(resultado(["filial", "rca", "produto"], [RL], []), 10), null, "três �
 // ── zero linhas e limites ──────────────────────────────────────────────────────────────────
 eq(barras(resultado(["rca"], [texto("CODRCA"), texto("RCA"), RL], []), 10), [], "zero linhas → []");
 eq(barras(r01, 0), [], "limite 0 → nenhuma barra");
+// O limite é o do pedido de agora, passado pela página, e não o do `filtroAplicado` (10): mudar
+// "Colunas no gráfico" redesenha sem apurar de novo.
+eq(barras(r01, 25).length, 25, "limite 25 com o filtroAplicado em 10 → 25 barras");
+{
+  const ler = (arquivo) => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../client-new-kpi/app/rentabilidade", arquivo), "utf8");
+  ok(!ler("GraficoDeColunas.tsx").includes("filtroAplicado.limiteGrafico"), "o gráfico não lê o limite do resultado");
+  ok(ler("page.tsx").includes("limiteDoGrafico={pedido.limiteGrafico}"), "a página passa o limite do pedido de agora");
+}
 eq(barras(r01, 1000).length, 275, "limite maior que as linhas → todas");
 
 // ── o rótulo ───────────────────────────────────────────────────────────────────────────────

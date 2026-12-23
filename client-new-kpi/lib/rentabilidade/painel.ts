@@ -146,10 +146,25 @@ export function impedimento(pedido: ApuracaoRentabilidade, acessos: AcessosDaTel
   return null;
 }
 
+/** Quantos códigos a API aceita num filtro (`PedidoRentabilidade.MaximoDeCodigos`). */
+const MAXIMO_DE_CODIGOS = 1000;
+
+/**
+ * Quantos códigos tem a trava que é grande demais para ir no pedido; `null` se ela cabe. Só a lista
+ * de fornecedores do PCLIB 3 chega a isso.
+ */
+export function codigosDaTravaGrande(valor: string): number | null {
+  const quantos = valor.split(",").filter((c) => c.trim() !== "").length;
+  return quantos > MAXIMO_DE_CODIGOS ? quantos : null;
+}
+
 /**
  * O pedido como vai para a API:
+ * - **com o Exclusivo, o fornecedor principal digitado não vai**: o filtro é a lista de exclusivos,
+ *   que a API lê (na 9815, ela substitui o texto do campo);
  * - **filtro travado sempre com o valor da API** (ela o reimpõe de qualquer jeito; aqui é para o
- *   `filtroAplicado` e a tela contarem a mesma história);
+ *   `filtroAplicado` e a tela contarem a mesma história). Só não vai a lista com mais códigos do
+ *   que um filtro aceita: a API recusaria o pedido, e a trava vale sem ele;
  * - **o GA travado só vai com o RCA vazio** — é quando a 9815 o impõe (§10 nº 16). Mandá-lo com
  *   RCA preenchido acrescentaria uma restrição que a 9815 não faz;
  * - filtro vazio não vai; o texto vai aparado;
@@ -161,9 +176,11 @@ export function pedidoParaEnvio(pedido: ApuracaoRentabilidade, acessos: AcessosD
     const limpo = texto.trim();
     if (limpo !== "") filtros[chave] = limpo;
   }
+  if (pedido.fornecedorExclusivo) delete filtros.fornecprinc;
   for (const [chave, valor] of Object.entries(acessos.filtrosTravados)) {
     if (chave === "ga") continue;
-    filtros[chave] = valor;
+    if (codigosDaTravaGrande(valor) === null) filtros[chave] = valor;
+    else delete filtros[chave];
   }
   const ga = acessos.filtrosTravados.ga;
   if (ga !== undefined) {
@@ -183,9 +200,9 @@ export function pedidoParaEnvio(pedido: ApuracaoRentabilidade, acessos: AcessosD
 }
 
 /**
- * O pedido editado quando os travados mudam depois da edição. O `/opcoes` revalida a cada minuto
- * (os acessos valem sem novo login, ESPECIFICACAO §3.4), então a pessoa pode ganhar ou perder um
- * acesso com o painel já mexido:
+ * O pedido editado quando os travados mudam depois da edição. O `/opcoes` vence em um minuto e
+ * recarrega quando a rede volta (os acessos valem sem novo login, ESPECIFICACAO §3.4), então a pessoa
+ * pode ganhar ou perder um acesso com o painel já mexido:
  * - **trava que sumiu sai dos filtros.** O campo travado não é editável, então o valor que está lá
  *   é o da trava antiga, não algo que a pessoa digitou — e mandado à API viraria um filtro que
  *   ninguém escolheu;
@@ -292,7 +309,7 @@ export type EtiquetaDeFiltro =
  * filtrar"** (`resumoDoAgrupamento`): a lista do `title`, o balão (os digitados) e o cadeado (os
  * travados). O nome vem da tarefa 20b, quando cada filtro era uma etiqueta à vista na barra. O travado vale o valor da API (é o que o campo mostra e o que
  * `pedidoParaEnvio` manda), não o que estiver no pedido; o digitado vazio ou só com espaço não
- * conta (também não vai à API).
+ * conta (também não vai à API), nem o do fornecedor principal com o Exclusivo ligado.
  */
 export function etiquetasDeFiltro(
   dimensoes: readonly DimensaoRentabilidade[],
@@ -317,6 +334,7 @@ export function etiquetasDeFiltro(
       });
       continue;
     }
+    if (chave === "fornecprinc" && pedido.fornecedorExclusivo) continue;
     const valor = (pedido.filtros[chave] ?? "").trim();
     if (valor !== "") etiquetas.push({ posicao, etiqueta: { tipo: "digitado", chave, rotulo, valor } });
   }
@@ -367,6 +385,9 @@ const TIPO_DE_CLIENTE: Readonly<Record<string, string>> = { F: "CPF", J: "CNPJ" 
  * **Compara o significado, não a lista** (decisão do controlador, 22/12/2026): nos tipos de
  * cliente e na situação da venda, desmarcar tudo é o mesmo que marcar tudo, e não conta.
  * Nos tipos de venda não: `[]` são os 15, e o padrão da 9815 é 1, 3, 5, 6, 8.
+ *
+ * **Com o FCont ligado, cliente especial e tipos de venda não entram**: a consulta da 9815 deixa os
+ * dois de fora (`MontadorRentabilidade.cs`), e listá-los diria que valeram.
  */
 export function opcoesDiferentes(pedido: ApuracaoRentabilidade, padrao: ApuracaoRentabilidade): string[] {
   const simNao = (v: boolean) => (v ? "Sim" : "Não");
@@ -380,7 +401,7 @@ export function opcoesDiferentes(pedido: ApuracaoRentabilidade, padrao: Apuracao
       () => marcados(pedido.situacaoVenda, SITUACAO),
     ],
     [
-      pedido.clienteEspecial !== padrao.clienteEspecial,
+      !pedido.fCont && pedido.clienteEspecial !== padrao.clienteEspecial,
       "Cliente especial",
       () => CLIENTE_ESPECIAL[pedido.clienteEspecial] ?? pedido.clienteEspecial,
     ],
@@ -393,13 +414,33 @@ export function opcoesDiferentes(pedido: ApuracaoRentabilidade, padrao: Apuracao
       () => marcados(pedido.tiposCliente, TIPO_DE_CLIENTE),
     ],
     [
-      !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
+      !pedido.fCont && !mesmoConjunto(pedido.tiposVenda, padrao.tiposVenda),
       "Tipos de venda",
       () => (pedido.tiposVenda.length === 0 ? "todos" : [...pedido.tiposVenda].sort((a, b) => a - b).join(", ")),
     ],
     [pedido.limiteGrafico !== padrao.limiteGrafico, "Colunas no gráfico", () => String(pedido.limiteGrafico)],
   ];
   return opcoes.filter(([difere]) => difere).map(([, rotulo, valor]) => `${rotulo}: ${valor()}`);
+}
+
+/**
+ * O aviso de que o Exclusivo não filtrou nada, na barra do resultado e na planilha; `null` se não é o
+ * caso. Sem fornecedor exclusivo cadastrado nas filiais, a 9815 (e a API) deixa o filtro vazio e apura
+ * todos. `filtro` é o `filtroAplicado`: nele a API devolve os códigos que a lista trouxe.
+ */
+export function avisoDoExclusivo(filtro: ApuracaoRentabilidade): string | null {
+  if (!filtro.fornecedorExclusivo || (filtro.filtros.fornecprinc ?? "").trim() !== "") return null;
+  return "Nenhum fornecedor exclusivo está cadastrado nestas filiais: o Exclusivo não filtrou nada, e saíram todos os fornecedores principais.";
+}
+
+/**
+ * O que a tela mostra conforme o `/opcoes`. **Com dado, é sempre a tela pronta**: uma recarga que falha
+ * deixa a consulta com erro E com o dado de antes, e trocar a tela pelo erro levaria junto o resultado,
+ * o Exportar e o Cancelar.
+ */
+export function faseDasOpcoes(opcoes: { data: unknown; isPending: boolean }): "pronta" | "carregando" | "erro" {
+  if (opcoes.data) return "pronta";
+  return opcoes.isPending ? "carregando" : "erro";
 }
 
 /** Quantas opções diferem do padrão — o balão azul do campo Opções (`ContagemDeAlteracoes`). */
@@ -460,6 +501,8 @@ function filtrosEfetivos(filtros: Readonly<Record<string, string>>): Map<string,
  * **Compara o significado**, como o balão das opções (correção da 20c): nos tipos de cliente e na
  * situação da venda, nenhum marcado e todos marcados são o mesmo filtro — desmarcar CPF e CNPJ
  * depois de apurar com os dois não acende o aviso. Nos tipos de venda não: `[]` são os 15.
+ *
+ * "Colunas no gráfico" fica de fora: o gráfico é desenhado na tela, com o limite de agora.
  */
 export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade): boolean {
   if (
@@ -470,7 +513,6 @@ export function mesmoPedido(a: ApuracaoRentabilidade, b: ApuracaoRentabilidade):
     a.fCont !== b.fCont ||
     a.deduzirDevolucao !== b.deduzirDevolucao ||
     a.ckt !== b.ckt ||
-    a.limiteGrafico !== b.limiteGrafico ||
     a.fornecedorExclusivo !== b.fornecedorExclusivo
   ) {
     return false;

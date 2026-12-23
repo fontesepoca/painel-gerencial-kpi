@@ -8,7 +8,8 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
 
 /**
  * O gráfico de colunas da receita líquida (ESPECIFICACAO §6.4): um painel recolhível abaixo da
- * grade, com as N primeiras pela RL decrescente (`limiteGrafico` do pedido que produziu o resultado). Com dois ou mais
+ * grade, com as N primeiras pela RL decrescente. O N é o "Colunas no gráfico" de agora, e não o do
+ * pedido que produziu o resultado: mudá-lo redesenha, sem apurar de novo. Com dois ou mais
  * agrupamentos o painel não existe, como na 9815.
  *
  * **Abre recolhido**, no padrão da DRE: a grade é o principal e fica com a altura toda; quem quer
@@ -27,11 +28,17 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
  * `memo`: a página se redesenha a cada segundo da apuração, e o estado de aberto/recolhido mora
  * aqui — abrir o gráfico não redesenha a grade.
  */
-export const GraficoDeColunas = memo(function GraficoDeColunas({ resultado }: { resultado: ResultadoRentabilidade }) {
+export const GraficoDeColunas = memo(function GraficoDeColunas({
+  resultado,
+  limite,
+}: {
+  resultado: ResultadoRentabilidade;
+  limite: number;
+}) {
   const [aberto, setAberto] = useState(false);
   const idCorpo = useId();
 
-  const lista = barras(resultado, resultado.filtroAplicado.limiteGrafico);
+  const lista = barras(resultado, limite);
   const colunaDaRl = resultado.colunas.find((c) => c.chave === "RECEITA_LIQUIDA");
   if (lista === null) return null;
 
@@ -75,7 +82,7 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({ resultado }: { 
             <p className="px-4 pb-3 text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
               {total === 0
                 ? "Nenhuma linha para desenhar."
-                : "Nada para desenhar: confira “Colunas no gráfico”, em Opções, e apure de novo."}
+                : "Nada para desenhar: confira “Colunas no gráfico”, em Opções."}
             </p>
           ) : (
             <Colunas resultado={resultado} lista={lista} coluna={colunaDaRl} />

@@ -168,10 +168,40 @@ eq(await opcoesDe({ tiposVenda: [5, 1, 8] }), "Opções: Tipos de venda: 1, 5, 8
 eq(await opcoesDe({ tiposVenda: [] }), "Opções: Tipos de venda: todos", "todos os tipos de venda");
 eq(await opcoesDe({ tiposCliente: ["J"] }), "Opções: Tipo cliente: CNPJ", "só CNPJ");
 eq(
+  // Com o FCont a API ignora o cliente especial e os tipos de venda: a planilha não diz que valeram.
+  await opcoesDe({ clienteEspecial: "apenas", tiposVenda: [], fCont: true, ckt: true }),
+  "Opções: FCont: Sim · CKT: Sim",
+  "FCont ligado: o que não valeu não aparece",
+);
+eq(
   await opcoesDe({ tipoAnalise: "venda", situacaoVenda: ["nao-faturado"], fCont: true, deduzirDevolucao: false, ckt: true, limiteGrafico: 30 }),
   "Opções: Situação da venda: Não faturado · FCont: Sim · Deduzir devolução: Não · CKT: Sim · Colunas no gráfico: 30",
   "as demais",
 );
+
+// ── o Exclusivo e a trava com muitos fornecedores ─────────────────────────────────────────
+{
+  const dimensoes = [...contexto.opcoes.dimensoes, dimensao("fornecprinc", "Fornec. princ.", 4)];
+  const cabecalhoCom = async (mudancas, filtrosTravados = {}) =>
+    cabecalhoDe(await abrir(await gerarPlanilha({ ...resultado, filtroAplicado: { ...filtroAplicado, ...mudancas } }, todas, emitido,
+      { ...contexto, opcoes: { ...contexto.opcoes, dimensoes, acessos: { ...contexto.opcoes.acessos, filtrosTravados } } })));
+  const exclusivo = { agrupamentos: ["fornecprinc"], fornecedorExclusivo: true };
+
+  const achou = await cabecalhoCom({ ...exclusivo, filtros: { fornecprinc: "12,34" } });
+  ok(achou.includes("Agrupado por: Fornec. princ. (exclusivo)") && achou.includes("Filtros: Fornec. princ. 12,34"),
+    "Exclusivo com fornecedores: a planilha lista os que a API usou");
+  ok(!achou.some((l) => /exclusivo est/i.test(l)), "… sem aviso");
+
+  const vazio = await cabecalhoCom({ ...exclusivo, filtros: {} });
+  const aviso = vazio.find((l) => /nenhum fornecedor exclusivo/i.test(l));
+  ok(aviso !== undefined && /todos/.test(aviso), "Exclusivo sem cadastro: a planilha avisa que saíram todos");
+  eq(vazio[vazio.indexOf(aviso) - 1], "Filtros: nenhum", "… logo abaixo dos filtros");
+
+  const grande = Array.from({ length: 1234 }, (_, i) => i + 1).join(",");
+  ok((await cabecalhoCom({ filtros: { rca: "5" } }, { fornecedor: grande })).includes("Filtros: Fornecedor 1.234 liberados (travado) · RCA 5"),
+    "trava com mais de 1.000 códigos: não foi no pedido, e a planilha diz quantos a API impôs");
+  ok((await cabecalhoCom({ filtros: { rca: "5" } }, { ga: "3" })).includes("Filtros: RCA 5"), "trava que não valeu (GA com RCA) continua fora");
+}
 
 // ── a ordem da tela e as colunas visíveis ─────────────────────────────────────────────────
 const porNome = await abrir(

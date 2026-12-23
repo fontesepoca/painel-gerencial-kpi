@@ -88,8 +88,8 @@ export function FiltrosRentabilidade({
   const refOpcoes = useRef<HTMLButtonElement>(null);
 
   /**
-   * O modal aberto e o rascunho dele, com os travados de quando abriu. O `/opcoes` revalida a
-   * cada minuto: se os acessos mudarem com o modal aberto, o Aplicar passa o rascunho por
+   * O modal aberto e o rascunho dele, com os travados de quando abriu. O `/opcoes` recarrega quando a
+   * rede volta: se os acessos mudarem com o modal aberto, o Aplicar passa o rascunho por
    * `reconciliarTravas` — a trava que deixou de existir sai, a nova entra —, como a página faz
    * com o pedido editado.
    */

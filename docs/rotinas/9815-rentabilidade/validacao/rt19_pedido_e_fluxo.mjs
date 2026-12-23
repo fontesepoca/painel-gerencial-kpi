@@ -12,6 +12,7 @@ import { lerNdjson } from "../../../../client-new-kpi/lib/loteDeDetalhe.ts";
 import { pedidoPadrao, pedidoPesado } from "../../../../client-new-kpi/lib/rentabilidade/pedido.ts";
 import {
   apurar,
+  daMesmaBase,
   resultadoDoFluxo,
   ErroDaApuracao,
 } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
@@ -215,6 +216,51 @@ const inicio = { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12
   ok(erro instanceof ErroDaApuracao, "falha no fluxo: ErroDaApuracao");
   eq(erro.message, "Não foi possível apurar: a base Época Distribuição não respondeu.", "falha no fluxo: a razão do pacote");
   eq(erro.status, 200, "falha no fluxo: status 200");
+}
+// A base da resposta (daMesmaBase, a `exigirMesmaBase` da DRE): conferida no `inicio`, para parar
+// logo, e no `resultado`. Sem a base da sessão, ou sem a da resposta, também recusa.
+{
+  const minas = { id: "MinasRural", rotulo: "Minas Rural" };
+  const rodar = async (pacotes, baseDaSessao) => {
+    let cancelado = false;
+    const corpo = new ReadableStream({
+      start(c) { for (const p of pacotes) c.enqueue(cod.encode(JSON.stringify(p) + "\n")); },
+      cancel() { cancelado = true; },
+    });
+    falsoFetch(new Response(corpo, { status: 200 }));
+    const ctl = new AbortController();
+    const vistos = [];
+    try {
+      const r = await resultadoDoFluxo(daMesmaBase(apurar(pedido, ctl.signal), baseDaSessao), ctl.signal, undefined, (p) => vistos.push(p.tipo));
+      return { r, erro: null, vistos, cancelado };
+    } catch (erro) {
+      return { r: null, erro, vistos, cancelado };
+    }
+  };
+  const aguarde = { tipo: "aguarde", dados: { segundos: 15 } };
+  const pronto = { tipo: "resultado", dados: resultado };
+
+  const mesma = await rodar([inicio, aguarde, pronto], "Epoca");
+  eq([mesma.r, mesma.erro], [resultado, null], "mesma base: o resultado passa intacto");
+  eq(mesma.vistos, ["inicio", "aguarde", "resultado"], "… e todos os pacotes chegam a quem consome");
+
+  const noInicio = await rodar([{ ...inicio, dados: { ...inicio.dados, base: minas } }, aguarde, pronto], "Epoca");
+  ok(noInicio.erro instanceof ErroDaApuracao, "outra base no inicio: ErroDaApuracao");
+  ok(noInicio.erro.message.includes("veio de outra base (MinasRural)") && noInicio.erro.message.includes("não foram exibidos"),
+    "… com a mensagem que a DRE usa");
+  eq([noInicio.vistos, noInicio.cancelado], [[], true], "… sem ler mais nada, e com o fluxo solto (a API cancela a consulta)");
+
+  const noFim = await rodar([inicio, aguarde, { tipo: "resultado", dados: { ...resultado, base: minas } }], "Epoca");
+  ok(noFim.erro instanceof ErroDaApuracao && noFim.erro.message.includes("MinasRural") && noFim.r === null,
+    "outra base no resultado: os números não saem");
+
+  const semBase = await rodar([{ tipo: "inicio", dados: { inicio: inicio.dados.inicio } }, pronto], "Epoca");
+  ok(semBase.erro instanceof ErroDaApuracao && semBase.erro.message.includes("(nenhuma)"), "resposta sem base: recusada");
+  const semSessao = await rodar([inicio, pronto], undefined);
+  ok(semSessao.erro instanceof ErroDaApuracao && /base da sessão/.test(semSessao.erro.message), "sessão sem base: recusada");
+
+  const recusa = await rodar([inicio, { tipo: "falha", dados: { mensagem: "Sem acesso." } }], "Epoca");
+  eq(recusa.erro?.message, "Sem acesso.", "o pacote falha, que não traz base, segue com a razão dele");
 }
 // Fluxo que acaba sem resultado nem falha (e sem cancelamento): erro, não silêncio.
 {
