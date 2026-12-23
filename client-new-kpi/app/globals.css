@@ -2485,6 +2485,22 @@ html[data-tema="claro"] .cartao-login {
   box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 1px 0 var(--border-strong);
 }
 
+/* A comparação de períodos: a métrica abre com a divisória forte também no total. */
+.grade-virtual tfoot td.col-bloco {
+  box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 1px 0 var(--border-strong);
+}
+
+/* Com o cabeçalho em dois andares, o Rank e os agrupamentos ocupam os dois a partir da primeira linha.
+   Quem termina no corpo são eles, e a linha de baixo deles é a do fim do cabeçalho, não a que separa
+   os andares. */
+.tabela-rolagem.grade-virtual thead tr > th[rowspan] {
+  box-shadow: inset 0 -1px 0 var(--border-strong);
+}
+
+.tabela-rolagem.grade-virtual thead tr > th[rowspan].ultima-presa {
+  box-shadow: inset -1px 0 0 var(--border), inset 0 -1px 0 var(--border-strong);
+}
+
 .grade-virtual tfoot td.ultima-presa {
   box-shadow: inset -1px 0 0 var(--border), inset 0 1px 0 var(--border-strong);
 }

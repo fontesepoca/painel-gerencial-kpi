@@ -78,6 +78,15 @@ ela, ou com `null`, valem as seis iniciais.
 - Falhou a leitura: a tela fica no padrão. Falhou a gravação: a escolha vale até fechar a aba.
   Nenhuma das duas mostra erro.
 
+## A tela da Rentabilidade
+
+- `lib/rentabilidade/colunasDoComparativo.ts` — a leitura defensiva e a loja. Sem rede: o
+  [rt26b](../rotinas/9815-rentabilidade/validacao/rt26b_tabela_da_comparacao.mjs) roda este módulo.
+- `hooks/useColunasDoComparativo.ts` — a loja com o `POST` em fila e a carga, uma por base e matrícula.
+- **Métrica que a pessoa não pode mais ver, ou que não existe no agrupamento da vez, é ignorada na leitura e continua
+  guardada**: o estoque só sai em alguns agrupamentos, e não pode sumir da escolha por causa de uma apuração por RCA.
+- Falhas de leitura e de gravação: como no DRE.
+
 ## Para uma tela nova guardar as suas opções
 
 1. Acrescentar a rota da tela em `PreferenciasService.Telas` (e um caso no pr2).

@@ -2,10 +2,11 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
+import { SEM_VARIACAO, colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { alturaDaLinha, colunasPresas, escalaDaCaixa, janela, passoDasLinhas } from "@/lib/rentabilidade/janela";
 import { ordenar, proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
-import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+import type { ColunaDaTabela, TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
+import type { CelulaRentabilidade, ColunaRentabilidade } from "@/types/rentabilidade";
 
 /**
  * A grade da Rentabilidade (ESPECIFICACAO §6.3), no desenho da tabela da DRE (`TabelaDre`): as
@@ -31,6 +32,8 @@ import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade }
  * - **Ordem:** a da 9815 (RL decrescente) ao abrir; o clique no cabeçalho alterna a direção. O
  *   Rank é a posição na ordem atual. A escolha mora em quem usa a grade (`ordem` / `aoMudarOrdem`),
  *   porque a exportação sai na mesma ordem.
+ * - **Na comparação de períodos** (`tabelaDaGrade`) o cabeçalho tem dois andares: a métrica em cima,
+ *   os dois períodos e a variação embaixo. O resto é igual: para o corpo, são só mais colunas.
  */
 
 const CELULA = "px-[var(--celula-x)] py-[var(--celula-y)] whitespace-nowrap";
@@ -52,11 +55,13 @@ const EM_POR_LETRA = 0.62;
 type Forma = "numero" | "codigo" | "nome";
 
 interface ColunaDaGrade {
-  coluna: ColunaRentabilidade;
+  coluna: ColunaDaTabela;
   indice: number;
   forma: Forma;
   /** A largura do texto mais comprido da coluna, em CSS (`13ch` nos números, `em` nos nomes). */
   largura: string;
+  /** A divisória à esquerda: a forte abre o grupo da métrica, a fina separa as outras. */
+  divisoria: "col-bloco" | "col-interna" | undefined;
 }
 
 /** A coluna presa: a classe e o `left` medido. A última leva a divisória da direita. */
@@ -70,17 +75,18 @@ interface Presa {
  * na tela é o mesmo objeto — a grade não tem por que se desenhar de novo.
  */
 export const GradeVirtual = memo(function GradeVirtual({
-  resultado,
+  tabela,
   ordem,
   aoMudarOrdem,
 }: {
-  resultado: ResultadoRentabilidade;
+  tabela: TabelaDaGrade;
   /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
   aoMudarOrdem: (ordem: Ordem) => void;
 }) {
-  const { colunas, linhas, rodape } = resultado;
+  const { origem, colunas, linhas, rodape, grupos } = tabela;
   const total = linhas.length;
+  const andares = grupos === null ? 1 : 2;
 
   const rolagem = useRef<HTMLDivElement>(null);
   const cabecalho = useRef<HTMLTableRowElement>(null);
@@ -105,6 +111,7 @@ export const GradeVirtual = memo(function GradeVirtual({
           indice,
           forma,
           largura: forma === "nome" ? `${(caracteres * EM_POR_LETRA).toFixed(2)}em` : `${caracteres}ch`,
+          divisoria: forma !== "numero" ? undefined : coluna.abreGrupo ? "col-bloco" : "col-interna",
         };
       }),
     [colunas, linhas, rodape],
@@ -165,13 +172,14 @@ export const GradeVirtual = memo(function GradeVirtual({
     setLefts((l) => (l.length === presas.length && l.every((x, i) => Math.abs(x - (presas[i] ?? 0)) < 0.01) ? l : presas));
   }, [candidatas, total]);
 
-  // Resultado novo: volta ao topo e à esquerda. Antes da medida abaixo, que lê a posição.
+  // Resultado novo: volta ao topo e à esquerda. Antes da medida abaixo, que lê a posição. Marcar uma
+  // coluna faz outra tabela do MESMO resultado, e a rolagem fica onde estava.
   useLayoutEffect(() => {
     const caixa = rolagem.current;
     if (!caixa) return;
     caixa.scrollTop = 0;
     caixa.scrollLeft = 0;
-  }, [resultado]);
+  }, [origem]);
 
   // Depois de cada desenho, antes da pintura: a linha medida e as colunas presas nunca aparecem
   // erradas, nem no primeiro quadro.
@@ -217,6 +225,49 @@ export const GradeVirtual = memo(function GradeVirtual({
   const altura = alturaLinha ?? ALTURA_INICIAL;
   const totalDeColunas = grade.length + 1;
 
+  /** O título de uma coluna, que a ordena. Embaixo de um grupo, o nome é o curto. */
+  const titulo = (c: ColunaDaGrade, p: Presa | null, rowSpan?: number) => {
+    const ativa = c.indice === indiceDaOrdem;
+    const { coluna } = c;
+    const dica = ativa
+      ? `Ordenado por ${coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
+      : `Ordenar por ${coluna.rotulo}`;
+    return (
+      <th
+        key={coluna.chave}
+        scope="col"
+        rowSpan={rowSpan}
+        aria-sort={ativa ? (direcao === "asc" ? "ascending" : "descending") : undefined}
+        className={cn(
+          CABECALHO,
+          // Títulos centralizados, como na DRE; só os nomes à esquerda (a Descrição de lá).
+          c.forma === "nome" ? "text-left" : "text-center",
+          ativa ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]",
+          c.divisoria,
+          classeDaPresa(p),
+        )}
+        style={estiloDaPresa(p)}
+      >
+        <button
+          type="button"
+          onClick={() => aoOrdenar(coluna)}
+          title={coluna.dica ? `${coluna.dica}\n${dica}` : dica}
+          className={cn(
+            "inline-flex w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] uppercase transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            c.forma === "nome" ? "justify-start" : "justify-center",
+          )}
+        >
+          {coluna.curto ?? coluna.rotulo}
+          {/* A seta só na coluna ordenada, mas o lugar dela em todas: ordenar não
+              alarga a coluna e não empurra as outras. */}
+          <span aria-hidden className={cn("text-[0.85em] leading-none", !ativa && "invisible")}>
+            {direcao === "asc" ? "▲" : "▼"}
+          </span>
+        </button>
+      </th>
+    );
+  };
+
   return (
     <div
       ref={rolagem}
@@ -227,59 +278,39 @@ export const GradeVirtual = memo(function GradeVirtual({
       aria-label="Grade da rentabilidade"
       className="tabela-rolagem grade-virtual focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
-      <table aria-rowcount={total + 2} className="w-full border-collapse text-[length:var(--fs-base)]">
+      <table aria-rowcount={total + andares + 1} className="w-full border-collapse text-[length:var(--fs-base)]">
         <thead>
           <tr ref={cabecalho} aria-rowindex={1}>
+            {/* Com dois andares, o Rank e os agrupamentos ocupam os dois; é esta linha que `medir` lê
+                para prendê-los. */}
             <th
               scope="col"
+              rowSpan={grupos ? 2 : undefined}
               className={cn(CABECALHO, "text-center text-[var(--text-muted)]", classeDaPresa(presaDoRank))}
               style={estiloDaPresa(presaDoRank)}
               title="A posição na ordem atual da grade"
             >
               Rank
             </th>
-            {grade.map((c, j) => {
-              const ativa = c.indice === indiceDaOrdem;
-              const p = presasDaGrade[j] ?? null;
-              return (
-                <th
-                  key={c.coluna.chave}
-                  scope="col"
-                  aria-sort={ativa ? (direcao === "asc" ? "ascending" : "descending") : undefined}
-                  className={cn(
-                    CABECALHO,
-                    // Títulos centralizados, como na DRE; só os nomes à esquerda (a Descrição de lá).
-                    c.forma === "nome" ? "text-left" : "text-center",
-                    ativa ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]",
-                    c.forma === "numero" && "col-interna",
-                    classeDaPresa(p),
-                  )}
-                  style={estiloDaPresa(p)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => aoOrdenar(c.coluna)}
-                    title={
-                      ativa
-                        ? `Ordenado por ${c.coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
-                        : `Ordenar por ${c.coluna.rotulo}`
-                    }
-                    className={cn(
-                      "inline-flex w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] uppercase transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-                      c.forma === "nome" ? "justify-start" : "justify-center",
-                    )}
-                  >
-                    {c.coluna.rotulo}
-                    {/* A seta só na coluna ordenada, mas o lugar dela em todas: ordenar não
-                        alarga a coluna e não empurra as outras. */}
-                    <span aria-hidden className={cn("text-[0.85em] leading-none", !ativa && "invisible")}>
-                      {direcao === "asc" ? "▲" : "▼"}
-                    </span>
-                  </button>
-                </th>
-              );
-            })}
+            {grade.map((c, j) =>
+              grupos === null
+                ? titulo(c, presasDaGrade[j] ?? null)
+                : c.coluna.tipo === "texto" && titulo(c, presasDaGrade[j] ?? null, 2),
+            )}
+            {grupos?.map((g) => (
+              <th
+                key={g.chave}
+                scope="colgroup"
+                colSpan={g.colunas}
+                className={cn(CABECALHO, "col-bloco text-center text-[var(--text-secondary)]")}
+              >
+                {g.rotulo}
+              </th>
+            ))}
           </tr>
+          {grupos && (
+            <tr aria-rowindex={2}>{grade.map((c) => c.coluna.tipo !== "texto" && titulo(c, null))}</tr>
+          )}
         </thead>
 
         <tbody ref={corpo}>
@@ -288,6 +319,7 @@ export const GradeVirtual = memo(function GradeVirtual({
             <LinhaDaGrade
               key={inicio + k}
               posicao={inicio + k}
+              indiceAria={inicio + k + andares + 1}
               linha={linha}
               grade={grade}
               presaDoRank={presaDoRank}
@@ -301,14 +333,14 @@ export const GradeVirtual = memo(function GradeVirtual({
                 colSpan={totalDeColunas}
                 className="px-[var(--celula-x)] py-12 text-center text-[length:var(--fs-base)] text-[var(--text-muted)]"
               >
-                Nenhuma linha: não houve movimento com estes filtros no período.
+                Nenhuma linha: não houve movimento com estes filtros {grupos ? "em nenhum dos dois períodos" : "no período"}.
               </td>
             </tr>
           )}
         </tbody>
 
         <tfoot>
-          <tr aria-rowindex={total + 2}>
+          <tr aria-rowindex={total + andares + 1}>
             <td
               className={cn(CELULA, "text-left font-semibold text-[var(--text-primary)]", classeDaPresa(presaDoRank))}
               style={estiloDaPresa(presaDoRank)}
@@ -325,7 +357,7 @@ export const GradeVirtual = memo(function GradeVirtual({
                   className={cn(
                     CELULA,
                     c.forma === "nome" ? "text-left" : "tabular text-right font-bold",
-                    c.forma === "numero" && "col-interna",
+                    c.divisoria,
                     corDoNumero(texto),
                     classeDaPresa(p),
                   )}
@@ -349,12 +381,15 @@ export const GradeVirtual = memo(function GradeVirtual({
  */
 const LinhaDaGrade = memo(function LinhaDaGrade({
   posicao,
+  indiceAria,
   linha,
   grade,
   presaDoRank,
   presas,
 }: {
   posicao: number;
+  /** A linha da tabela, contando o cabeçalho. */
+  indiceAria: number;
   linha: readonly CelulaRentabilidade[];
   grade: ColunaDaGrade[];
   presaDoRank: Presa | null;
@@ -363,7 +398,7 @@ const LinhaDaGrade = memo(function LinhaDaGrade({
   return (
     <tr
       data-posicao={posicao}
-      aria-rowindex={posicao + 2}
+      aria-rowindex={indiceAria}
       className={cn(
         "border-b border-[var(--border)] transition-colors duration-[var(--dur-instant)]",
         // A zebra da DRE, pela posição na lista inteira (e não `odd:`, que contaria o espaçador
@@ -398,7 +433,7 @@ const LinhaDaGrade = memo(function LinhaDaGrade({
               CELULA,
               "tabular text-right",
               c.forma === "numero" ? corDoNumero(texto) : "text-[var(--text-primary)]",
-              c.forma === "numero" && "col-interna",
+              c.divisoria,
               classeDaPresa(p),
             )}
             style={estiloDaPresa(p)}
@@ -432,11 +467,12 @@ function Medida({ largura }: { largura: string }) {
 /**
  * A cor do número, pelo texto que aparece: negativo (entre parênteses) na cor negativa, zero
  * apagado — como na DRE —, o resto na cor do texto. Sem o verde do positivo da DRE: numa grade de
- * 27 colunas de valores quase todos positivos, tudo verde não destaca nada.
+ * 27 colunas de valores quase todos positivos, tudo verde não destaca nada. A variação negativa
+ * ("-14,0") fica na cor do texto: devolução que cai é boa, receita que cai é ruim, e a grade não julga.
  */
 function corDoNumero(texto: string): string {
   if (texto.startsWith("(")) return "text-[var(--negative)]";
-  if (texto === "" || /^[0.,]+$/.test(texto)) return "text-[var(--text-muted)]";
+  if (texto === "" || texto === SEM_VARIACAO || /^[0.,]+$/.test(texto)) return "text-[var(--text-muted)]";
   return "text-[var(--text-primary)]";
 }
 

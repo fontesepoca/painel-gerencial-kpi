@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
@@ -8,7 +8,9 @@ import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
 import { FiltrosRentabilidade, OPCOES_CARREGANDO } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
+import { MenuDeColunas } from "@/app/rentabilidade/MenuDeColunas";
 import { BotaoExpandir } from "@/components/ui/BotaoExpandir";
+import { useColunasDoComparativo } from "@/hooks/useColunasDoComparativo";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
@@ -24,6 +26,8 @@ import {
   reconciliarTravas,
 } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
+import { metricasDe, metricasVisiveis, tabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
+import type { Escolha } from "@/lib/rentabilidade/colunasDoComparativo";
 import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -163,7 +167,7 @@ export default function RentabilidadePage() {
   // resultado na tela (volta com ele ao cancelar ou falhar).
   const devolvido =
     !apurando && exibido
-      ? fatosDoResultado(exibido.linhas.length, apuracao.duracao, exibido.percentualDespesas, exibido.estoqueApuradoEm)
+      ? fatosDoResultado(exibido.linhas.length, apuracao.duracao, exibido.percentualDespesas, exibido.estoqueApuradoEm, exibido.comparacao)
       : [];
   // O envio que a tela representa: o em curso, ou o que produziu o resultado na tela.
   const referencia = apurando ? enviado : envioDoExibido;
@@ -296,8 +300,8 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  *
  * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado, o do
  *   Exclusivo que não achou fornecedor e o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
- *   %Despesas, estoque, linhas e duração), a **Tela cheia** (como a da DRE; `Esc` volta) e o
- *   Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
+ *   %Despesas, estoque, linhas e duração), as **Colunas** (só na comparação de períodos), a
+ *   **Tela cheia** (como a da DRE; `Esc` volta) e o Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
@@ -330,6 +334,22 @@ function AreaDoResultado({
   const [ordem, setOrdem] = useState<Ordem | null>(null);
   /** A grade em tela cheia, como a tabela da DRE (`.tabela-expandida`). */
   const [expandida, setExpandida] = useState(false);
+  /** As métricas da comparação de períodos, lembradas por usuário. */
+  const [escolha, mudarEscolha] = useColunasDoComparativo();
+  // A mesma tabela enquanto nada muda: a página se redesenha a cada segundo da apuração, e a grade é
+  // `memo`. Num período só ela não depende da escolha.
+  const marcadas = resultado.comparacao ? escolha : null;
+  const tabela = useMemo(() => tabelaDaGrade(resultado, marcadas), [resultado, marcadas]);
+
+  const aoMudarColunas = (nova: Escolha) => {
+    mudarEscolha(nova);
+    // Saiu a coluna que dava a ordem: volta a inicial, e marcá-la de novo não traz a ordem de volta.
+    const metrica = ordem?.chave.split("|")[0];
+    const metricas = metricasDe(resultado.colunas);
+    if (metricas.some((c) => c.chave === metrica) && !metricasVisiveis(metricas, nova).includes(metrica ?? "")) {
+      setOrdem(null);
+    }
+  };
 
   // `Esc` sai da tela cheia — só sem modal aberto, como na DRE: o `<dialog>` fecha no `Esc`
   // por conta própria, e um `Esc` não deve fechar os dois de uma vez.
@@ -367,6 +387,9 @@ function AreaDoResultado({
         {/* O que a apuração devolveu, ao lado da Tela cheia e do Exportar. */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {devolvido.length > 0 && <FatosDaBarra titulo="O que a apuração devolveu" fatos={devolvido} discreto />}
+          {resultado.comparacao && (
+            <MenuDeColunas metricas={metricasDe(resultado.colunas)} escolha={escolha} onMudar={aoMudarColunas} />
+          )}
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={resultado}
@@ -383,7 +406,7 @@ function AreaDoResultado({
           apurando && "resultado-anterior",
         )}
       >
-        <GradeVirtual resultado={resultado} ordem={ordem} aoMudarOrdem={setOrdem} />
+        <GradeVirtual tabela={tabela} ordem={ordem} aoMudarOrdem={setOrdem} />
         <GraficoDeColunas resultado={resultado} limite={limiteDoGrafico} />
       </div>
     </section>
