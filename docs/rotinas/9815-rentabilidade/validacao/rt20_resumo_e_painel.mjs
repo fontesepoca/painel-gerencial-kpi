@@ -9,7 +9,7 @@
  * aviso de filtros mudados, o resumo do seletor de filiais e o novo destino do foco.
  *
  * Tarefa 20c (o cabeçalho no padrão da DRE, com os filtros em modais): o menu de modo do Período
- * (compartilhado com a DRE, "Comparar períodos" em breve), os atalhos de período em datas de dia,
+ * (compartilhado com a DRE), os atalhos de período em datas de dia,
  * o texto do campo "Agrupar e filtrar" e a posição da lista da lupa dentro do modal.
  *
  *   node --experimental-transform-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt20_resumo_e_painel.mjs
@@ -559,20 +559,19 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
 }
 
 // ── 20c: o menu de modo do Período na Rentabilidade ──────────────────────────────────────
-// Decisão do Gabriel (22/12/2026): a Comparativa fica para a fatia dela, e até lá o modo
-// aparece no menu como "em breve", com a explicação — o recurso das análises da DRE.
+// "Comparar períodos" esteve "em breve" até a fatia do comparativo (23/12/2026).
 {
   const itens = itensDoMenuDePeriodo(MODOS_DE_PERIODO, "periodo");
   eq(itens, [
     { valor: "periodo", rotulo: "Período", explicacao: "Um intervalo de datas, como na 9815.", marcado: true, desabilitado: false },
     {
       valor: "comparar",
-      rotulo: "Comparar períodos — em breve",
-      explicacao: "Dois períodos lado a lado, a comparativa da 9815.",
+      rotulo: "Comparar períodos",
+      explicacao: "Dois períodos lado a lado, com a variação entre eles.",
       marcado: false,
-      desabilitado: true,
+      desabilitado: false,
     },
-  ], "Período ativo e marcado; 'Comparar períodos — em breve', desabilitado, com a explicação");
+  ], "os dois modos, com o atual marcado");
 }
 
 // ── 20c: os atalhos de período, em datas de dia ──────────────────────────────────────────

@@ -12,6 +12,7 @@ import {
   motivoDaTrava,
   mudarTipoAnalise,
 } from "@/lib/rentabilidade/painel";
+import { SEM_COMPARACAO, comparando } from "@/lib/rentabilidade/pedidoComparado";
 import { LupaDaDimensao } from "@/app/rentabilidade/LupaDaDimensao";
 import { CAMPO, ROTULO } from "@/components/ui/CampoDoFiltro";
 import { ModalDeEdicao } from "@/components/ui/ModalDeEdicao";
@@ -152,16 +153,27 @@ interface PropsDaLinha {
 function LinhaDaDimensao({ dimensao: d, opcoes, pedido, onMudar }: PropsDaLinha & { dimensao: DimensaoRentabilidade }) {
   const marcado = pedido.agrupamentos.includes(d.chave);
   const subopcao = d.pai !== null;
+  // Já marcada quando a comparação foi ligada, ela continua marcada e se desmarca; desmarcada, não
+  // volta. Quem diz que assim não se apura é o Apurar.
+  const naoAgrupa = comparando(pedido) && SEM_COMPARACAO.includes(d.chave);
   const travado = d.filtro !== "nenhum" ? opcoes.acessos.filtrosTravados[d.chave] : undefined;
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-1", subopcao && "pl-6")}>
       <div className="flex min-w-0 items-center gap-2">
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-0.5 text-[length:var(--fs-base)] text-[var(--text-primary)]">
+        <label
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2 py-0.5 text-[length:var(--fs-base)]",
+            naoAgrupa && !marcado
+              ? "cursor-not-allowed text-[var(--text-muted)]"
+              : "cursor-pointer text-[var(--text-primary)]",
+          )}
+        >
           <input
             type="checkbox"
             className={CAIXA}
             checked={marcado}
+            disabled={naoAgrupa && !marcado}
             onChange={(e) => onMudar(marcarDimensao(pedido, opcoes.dimensoes, d.chave, e.target.checked))}
           />
           {!subopcao && (
@@ -177,6 +189,12 @@ function LinhaDaDimensao({ dimensao: d, opcoes, pedido, onMudar }: PropsDaLinha 
           <FiltroDaDimensao dimensao={d} acessos={opcoes.acessos} pedido={pedido} onMudar={onMudar} />
         )}
       </div>
+
+      {naoAgrupa && (
+        <p className="pl-6 text-[length:var(--fs-apoio)] leading-snug text-[var(--text-muted)]">
+          Não agrupa na comparação de períodos: quase nada se repete nos dois.
+        </p>
+      )}
 
       {/* A razão da trava, em texto e na largura da linha (no campo estreito ela viraria cinco
           linhas). Fornecedor travado e vazio: em vermelho, porque impede a apuração. */}

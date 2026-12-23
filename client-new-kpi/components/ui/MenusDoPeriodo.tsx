@@ -159,7 +159,8 @@ export function AtalhosDePeriodo({
 }: {
   /** Os atalhos da tela, calculados a cada abertura (cada tela tem a sua regra de datas). */
   atalhos: () => AtalhoPeriodo[];
-  onEscolher: (dataInicio: string, dataFim: string) => void;
+  /** O `id` diz qual atalho foi escolhido: a comparação da Rentabilidade trata os relativos como regra. */
+  onEscolher: (dataInicio: string, dataFim: string, id: string) => void;
   /**
    * Como o botão se anuncia. No comparativo existem DOIS, um por intervalo, e o mesmo
    * rótulo nos dois deixaria quem navega por leitor de tela sem saber qual é qual —
@@ -217,7 +218,7 @@ export function AtalhosDePeriodo({
               type="button"
               role="menuitem"
               onClick={() => {
-                onEscolher(a.dataInicio, a.dataFim);
+                onEscolher(a.dataInicio, a.dataFim, a.id);
                 setAberto(false);
               }}
               className="flex w-full flex-col gap-0.5 rounded-[var(--radius-sm)] px-3 py-[var(--celula-y)] text-left hover:bg-[var(--surface-3)]"

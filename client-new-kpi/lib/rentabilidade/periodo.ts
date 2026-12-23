@@ -9,19 +9,13 @@ import { atalhosPeriodo, paraIso, type AtalhoPeriodo } from "@/lib/periodos";
 
 export type ModoDoPeriodo = "periodo" | "comparar";
 
-/**
- * Os modos do menu. **"Comparar períodos" fica "em breve"** até a fatia da Comparativa
- * (ESPECIFICACAO §2, "Fica para as próximas fatias"), por decisão do Gabriel em 22/12/2026: o
- * recurso aparece onde vai morar, desabilitado e explicado, como as análises da DRE que ainda
- * não estão prontas.
- */
+/** Os modos do menu. "Comparar períodos" abre a segunda linha de datas (ESPECIFICACAO_COMPARATIVO §5.1). */
 export const MODOS_DE_PERIODO = [
   { valor: "periodo", rotulo: "Período", explicacao: "Um intervalo de datas, como na 9815." },
   {
     valor: "comparar",
     rotulo: "Comparar períodos",
-    explicacao: "Dois períodos lado a lado, a comparativa da 9815.",
-    pronto: false,
+    explicacao: "Dois períodos lado a lado, com a variação entre eles.",
   },
 ] as const satisfies readonly ModoDoMenu<ModoDoPeriodo>[];
 

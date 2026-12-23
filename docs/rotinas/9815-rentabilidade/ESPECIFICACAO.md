@@ -35,9 +35,9 @@ rodapé.
 ### Fica para as próximas fatias
 
 Comparativa (com as divergências nº 5 e nº 6), curva ABC, impressão, colunas calculadas,
-preferências de coluna (o equivalente da `tab_grid_control`). Até a Comparativa chegar, o modo
-"Comparar períodos" aparece no menu do Período como "em breve", desabilitado e explicado
-(decisão do Gabriel em 22/12/2026; §6.1).
+preferências de coluna (o equivalente da `tab_grid_control`). A Comparativa veio depois, com a
+[ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md): até ela, o modo "Comparar períodos"
+aparecia no menu do Período como "em breve" (decisão do Gabriel em 22/12/2026; §6.1).
 
 ### Não entra (decidido)
 
@@ -276,9 +276,9 @@ primeira versão (tarefa 20).
     de cada filial.
   - **Período**, como o da DRE: o botão de modo à esquerda, duas datas de dia, o relógio dos
     atalhos à direita (`components/ui/MenusDoPeriodo`, compartilhado). O menu de modo tem
-    "Período" ("Um intervalo de datas, como na 9815.") e **"Comparar períodos — em breve"**,
-    desabilitado, com a explicação "Dois períodos lado a lado, a comparativa da 9815." — fica
-    assim até a fatia da Comparativa (§2). Os atalhos são a lista e os nomes da DRE em datas de
+    "Período" ("Um intervalo de datas, como na 9815.") e **"Comparar períodos"** ("Dois períodos
+    lado a lado, com a variação entre eles."), que abre a segunda linha de datas
+    ([ESPECIFICACAO_COMPARATIVO §5.1](ESPECIFICACAO_COMPARATIVO.md#51-o-filtro)). Os atalhos são a lista e os nomes da DRE em datas de
     dia, com uma diferença: o **"Mês atual" vai do dia 1 até hoje** (na DRE, até ontem), porque a
     Rentabilidade apura em Tempo Real (DIVERGENCIAS nº 1); no dia 1 ele é o próprio dia.
   - **Opções** — um campo-botão com o tipo de análise e o balão com **quantas opções** do modal

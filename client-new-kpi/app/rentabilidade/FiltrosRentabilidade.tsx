@@ -4,7 +4,17 @@ import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { foraDoPadrao, opcoesAlteradas, reconciliarTravas, resumoDoAgrupamento, rotuloDoTipo } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
+import {
+  atalhosDaComparacao,
+  comparando,
+  desligarComparacao,
+  escolherComparado,
+  ligarComparacao,
+  mudarComparado,
+  mudarPeriodo,
+} from "@/lib/rentabilidade/pedidoComparado";
 import { MODOS_DE_PERIODO, atalhosDaRentabilidade } from "@/lib/rentabilidade/periodo";
+import { avisoDeDuracoes } from "@/lib/periodoComparado";
 import { ModalAgruparEFiltrar, ModalOpcoes } from "@/app/rentabilidade/ModaisDeFiltros";
 import { BotaoApurar } from "@/components/ui/BotaoApurar";
 import { CAMPO, CAMPO_DATA, Campo, ROTULO } from "@/components/ui/CampoDoFiltro";
@@ -262,13 +272,16 @@ export function FiltrosRentabilidade({
 
 /**
  * O Período, no desenho do da DRE (`CampoPeriodo` de `FiltrosDre`): o botão de modo à esquerda,
- * as duas datas de dia, o relógio dos atalhos à direita. O modo é um só por ora — "Comparar
- * períodos" aparece no menu como "em breve" (`MODOS_DE_PERIODO`) —, e os atalhos terminam hoje
- * no "Mês atual", porque a Rentabilidade apura em Tempo Real (`atalhosDaRentabilidade`).
+ * as duas datas de dia, o relógio dos atalhos à direita. Os atalhos terminam hoje no "Mês atual",
+ * porque a Rentabilidade apura em Tempo Real (`atalhosDaRentabilidade`).
+ *
+ * **Comparar períodos** abre a segunda linha, com o "vs" no lugar do botão de modo, como o
+ * comparativo da DRE. O segundo período acompanha o primeiro até a pessoa digitar uma data nele
+ * (`lib/rentabilidade/pedidoComparado.ts`).
  *
  * Equivalente, e não o da DRE: o de lá edita o `FiltroApuracao` (modos por mês, por ano,
- * comparativo com segundo intervalo), que não tem par aqui. As peças, as classes e a ordem são
- * as mesmas.
+ * comparativo em que os intervalos são independentes), que não tem par aqui. As peças, as classes e
+ * a ordem são as mesmas.
  */
 function CampoPeriodo({
   pedido,
@@ -278,6 +291,8 @@ function CampoPeriodo({
   onMudar: (pedido: ApuracaoRentabilidade) => void;
 }) {
   const rotuloId = useId();
+  const ligada = comparando(pedido);
+  const comparado = pedido.comparacao ?? { inicio: null, fim: null };
   return (
     <div role="group" aria-labelledby={rotuloId} className="flex min-w-0 flex-col gap-2">
       <span id={rotuloId} className={ROTULO}>
@@ -288,18 +303,17 @@ function CampoPeriodo({
       <div className="linha-do-periodo flex items-center gap-1.5">
         <MenuDePeriodo
           modos={MODOS_DE_PERIODO}
-          modo="periodo"
-          padrao
-          rotulo="Período: um intervalo de datas"
-          // O único modo pronto é o atual: escolhê-lo não muda nada.
-          onModo={() => {}}
+          modo={ligada ? "comparar" : "periodo"}
+          padrao={!ligada}
+          rotulo={ligada ? "Período: dois períodos comparados" : "Período: um intervalo de datas"}
+          onModo={(modo) => onMudar(modo === "comparar" ? ligarComparacao(pedido) : desligarComparacao(pedido))}
         />
         <input
           type="date"
           aria-label="Data inicial"
           value={pedido.inicio ?? ""}
           max={pedido.fim ?? undefined}
-          onChange={(e) => onMudar({ ...pedido, inicio: e.target.value || null })}
+          onChange={(e) => onMudar(mudarPeriodo(pedido, { inicio: e.target.value || null }))}
           className={cn(CAMPO_DATA, "tabular")}
         />
         <span aria-hidden className="text-[var(--text-muted)]">
@@ -310,14 +324,54 @@ function CampoPeriodo({
           aria-label="Data final"
           value={pedido.fim ?? ""}
           min={pedido.inicio ?? undefined}
-          onChange={(e) => onMudar({ ...pedido, fim: e.target.value || null })}
+          onChange={(e) => onMudar(mudarPeriodo(pedido, { fim: e.target.value || null }))}
           className={cn(CAMPO_DATA, "tabular")}
         />
         <AtalhosDePeriodo
           atalhos={atalhosDaRentabilidade}
-          onEscolher={(inicio, fim) => onMudar({ ...pedido, inicio, fim })}
+          onEscolher={(inicio, fim) => onMudar(mudarPeriodo(pedido, { inicio, fim }))}
         />
       </div>
+      {ligada && (
+        <div className="linha-do-periodo flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="grid h-[var(--altura-controle)] w-[var(--altura-controle)] shrink-0 place-items-center text-[length:var(--fs-rotulo)] font-semibold tracking-[0.08em] text-[var(--text-muted)] uppercase"
+          >
+            vs
+          </span>
+          <input
+            type="date"
+            aria-label="Comparar com: data inicial"
+            value={comparado.inicio ?? ""}
+            max={comparado.fim ?? undefined}
+            onChange={(e) => onMudar(mudarComparado(pedido, { inicio: e.target.value || null }))}
+            className={cn(CAMPO_DATA, "tabular")}
+          />
+          <span aria-hidden className="text-[var(--text-muted)]">
+            →
+          </span>
+          <input
+            type="date"
+            aria-label="Comparar com: data final"
+            value={comparado.fim ?? ""}
+            min={comparado.inicio ?? undefined}
+            onChange={(e) => onMudar(mudarComparado(pedido, { fim: e.target.value || null }))}
+            className={cn(CAMPO_DATA, "tabular")}
+          />
+          <AtalhosDePeriodo
+            atalhos={() => atalhosDaComparacao(pedido)}
+            rotulo="Atalhos do período de comparação"
+            onEscolher={(inicio, fim, id) => onMudar(escolherComparado(pedido, inicio, fim, id))}
+          />
+        </div>
+      )}
+      {/* A região viva existe com o modo ligado, e só o texto entra e sai (ver `AreaDoResultado`). */}
+      {ligada && (
+        <p role="status" className="text-[length:var(--fs-apoio)] leading-snug text-[var(--warning)] empty:sr-only">
+          {avisoDeDuracoes(pedido, comparado)}
+        </p>
+      )}
     </div>
   );
 }

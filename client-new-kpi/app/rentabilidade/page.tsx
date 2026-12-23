@@ -146,7 +146,7 @@ export default function RentabilidadePage() {
   }
 
   const dados = opcoes.data;
-  const motivo = impedimento(pedido, dados.acessos);
+  const motivo = impedimento(pedido, dados.acessos, dados.dimensoes);
 
   const executar = (envio: ApuracaoRentabilidade) => {
     setPesado(null);
