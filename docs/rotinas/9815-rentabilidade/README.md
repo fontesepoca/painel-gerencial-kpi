@@ -14,8 +14,10 @@ defeito, salvo divergência aprovada.
 | [ROTEIRO_DE_CENARIOS.md](ROTEIRO_DE_CENARIOS.md) | os cenários a rodar na rotina, o protocolo de coleta e o que cada um prova |
 | [DIVERGENCIAS.md](DIVERGENCIAS.md) | o que a web faz diferente da rotina, com a medida e a decisão |
 | [ESPECIFICACAO.md](ESPECIFICACAO.md) | o desenho da web, fatia a fatia — a 1 é a apuração linear |
+| [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md) | o desenho do comparativo de períodos, sobre a linear |
 | [MEDICOES.md](MEDICOES.md) | o que cada cenário rodado provou, com números |
 | [PLANO_FATIA_1.md](PLANO_FATIA_1.md) | o plano de implementação da fatia 1 — registro histórico |
+| [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md) | o plano de implementação do comparativo de períodos |
 | [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) | o tempo de cada cenário na 9815 e na web, e os ganhos ligados |
 | `referencia-oficial/` | prints, exportações e logs do monitor, um diretório por cenário |
 
@@ -29,3 +31,4 @@ defeito, salvo divergência aprovada.
 | Especificação da fatia 1 (linear) | ✅ [ESPECIFICACAO.md](ESPECIFICACAO.md) — 21/12/2026 |
 | Plano da fatia 1 | ✅ [PLANO_FATIA_1.md](PLANO_FATIA_1.md) executado; os ganhos de tempo foram ligados em 23/12/2026. A consulta enxuta foi retirada em 22/12/2026 |
 | Implementação da fatia 1 | ✅ API e tela. Rodada final na Época em 23/12/2026: 41 cenários batem e 10 divergem, os já conhecidos ([TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) §4). No Minas Rural os quatro cenários batem (R59 a R62). Falta reexportar R28, R29 e R40c |
+| Comparativo de períodos | especificação aprovada em 23/12/2026; [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md) escrito, aguarda a revisão do Gabriel. Nada implementado |
