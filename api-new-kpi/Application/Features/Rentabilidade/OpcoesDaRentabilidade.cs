@@ -13,6 +13,12 @@ public sealed class OpcoesDaRentabilidade
     public bool PercentualEmParalelo { get; set; } = false;
 
     /// <summary>
+    /// No comparativo, as consultas dos dois períodos rodam juntas; desligado, primeiro a do principal e depois a do comparado. Com o
+    /// <see cref="PercentualEmParalelo"/> são até quatro conexões por apuração. Só se liga depois de medido (<c>rt24</c>).
+    /// </summary>
+    public bool PeriodosEmParalelo { get; set; } = false;
+
+    /// <summary>
     /// A partir de quantos meses-calendário o faturamento leva o hint <c>PARALLEL</c>, preso às tabelas dele; <c>0</c> desliga. O
     /// grau é o da seção <c>Oracle</c> (<see cref="Infrastructure.Persistence.OpcoesDeParalelismo"/>). O limiar é próprio porque
     /// num mês o hint não compensa.

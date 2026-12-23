@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.DreGerencial;
@@ -29,6 +28,8 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// <item>as regras da base da sessão (<see cref="Domain.Entities.RegrasDaBase.Aplicar"/>);</item>
 /// <item>a apuração, o rodapé e o resultado.</item>
 /// </list>
+/// <para>No comparativo, os passos 6 a 9 rodam uma vez por período (<see cref="ApurarPeriodoAsync"/>), com os acessos, o Exclusivo e o
+/// "hoje" lidos uma vez só; depois a <see cref="JuncaoDosPeriodos"/> põe as linhas lado a lado.</para>
 /// <para>Toda recusa vira um pacote <c>falha</c> com a razão, e nada toca o banco depois dela.</para>
 /// </summary>
 public sealed class RentabilidadeService
@@ -190,46 +191,40 @@ public sealed class RentabilidadeService
                 }
             }
 
-            var regras = _baseAtual.Base.Regras;
-
-            // 6. O %Desp, só com o acesso 17, antes da apuração (como na 9815). NULL segue null até o montador, que escreve
-            //    "PERC_LB - 0" (sPercDesp := '0', UBase.pas:15284-15297); na tela, o percentual é 0. Em paralelo, ele não
-            //    entra no SQL: fica para o passo 9, e o LB_DE é calculado aqui.
-            var sqlDoPercentual = acessos.VeDespesas ? regras.Aplicar(PercentualDeDespesas.Montar(pedido)) : null;
-            var emParalelo = sqlDoPercentual is not null && _opcoes.PercentualEmParalelo;
-            decimal? percentual = null;
-            if (sqlDoPercentual is not null && !emParalelo)
-                percentual = await _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, cancellationToken);
-
-            // 7 e 8. O SQL, com o "hoje" de Brasília (decide entre pcest e pchistest) e as regras da base da sessão.
+            // 6 a 9. A apuração do período; no comparativo, dos dois, com o mesmo "hoje" de Brasília.
             var hoje = DateOnly.FromDateTime(HoraDeBrasilia.Em(_relogio.GetUtcNow()).DateTime);
-            var consulta = MontadorRentabilidade.Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentual, emParalelo, Hint(pedido)));
-            var sql = regras.Aplicar(consulta.Sql);
+            var principal = pedido.SoDoPeriodo(new Periodo(pedido.Inicio, pedido.Fim));
+            if (pedido.Comparacao is not { } periodoComparado)
+            {
+                var unico = await ApurarPeriodoAsync(principal, acessos, hoje, cancellationToken);
+                return PacoteDaApuracao.Resultado(new ResultadoRentabilidadeDto(
+                    [.. unico.Colunas.Select(ColunaDto.De)], unico.Linhas, unico.Rodape, unico.PercentualDespesas, unico.EstoqueApuradoEm,
+                    FiltroAplicado(pedido, dto.FornecedorExclusivo), baseDaSessao));
+            }
 
-            // 9. A apuração: as colunas de agrupamento (texto) e as métricas que a sessão vê, lidas por nome.
-            IReadOnlyList<Coluna> colunas =
-            [
-                .. pedido.Agrupamentos.SelectMany(d => d.Colunas.Select((nome, i) =>
-                    new Coluna(nome, CatalogoDeDimensoes.TituloDaColuna(d, i), TipoDeColuna.Texto, 0, null))),
-                .. consulta.Colunas,
-            ];
-            IReadOnlyList<object?[]> linhas;
-            if (emParalelo)
-                (percentual, linhas) = await ApurarEmParaleloAsync(sqlDoPercentual!, sql, colunas, cancellationToken);
+            var comparado = pedido.SoDoPeriodo(periodoComparado);
+            ApuracaoDoPeriodo a, b;
+            if (_opcoes.PeriodosEmParalelo)
+            {
+                (a, b) = await AoMesmoTempo.ExecutarAsync(
+                    ct => ApurarPeriodoAsync(principal, acessos, hoje, ct),
+                    ct => ApurarPeriodoAsync(comparado, acessos, hoje, ct),
+                    cancellationToken);
+            }
             else
-                linhas = await _repositorio.ApurarAsync(sql, colunas, cancellationToken);
+            {
+                a = await ApurarPeriodoAsync(principal, acessos, hoje, cancellationToken);
+                b = await ApurarPeriodoAsync(comparado, acessos, hoje, cancellationToken);
+            }
 
-            // 10. O rodapé e o resultado.
-            var rodape = RodapeDaRentabilidade.Calcular(colunas, linhas);
+            // 10. Lado a lado. As colunas são as mesmas nos dois: dependem dos acessos, do agrupamento e do tipo de análise, e não das
+            //     datas. Os rodapés já vieram prontos, de antes dos zeros da junção: o Pz. Médio é a média simples das linhas.
+            var junto = JuncaoDosPeriodos.Juntar(a.Colunas, a.Linhas, b.Linhas, _opcoes.LimiteDeLinhas);
+            var metricas = a.Colunas.Count(c => c.Tipo != TipoDeColuna.Texto);
             return PacoteDaApuracao.Resultado(new ResultadoRentabilidadeDto(
-                [.. colunas.Select(ColunaDto.De)],
-                linhas,
-                rodape,
-                // Com as 3 casas que o SQL recebeu ("0.000"): a tela mostra o número que entrou no %LB−%DE, não a divisão inteira.
-                acessos.VeDespesas ? LbMenosDespesas.Arredondar(percentual ?? 0m) : null,
-                consulta.EstoqueApuradoEm,
-                FiltroAplicado(pedido, dto.FornecedorExclusivo),
-                baseDaSessao));
+                [.. a.Colunas.Select(ColunaDto.De)], junto.Principal, a.Rodape, a.PercentualDespesas, a.EstoqueApuradoEm,
+                FiltroAplicado(pedido, dto.FornecedorExclusivo), baseDaSessao,
+                new ComparacaoDto(junto.Comparado, [.. b.Rodape.TakeLast(metricas)], b.PercentualDespesas, b.EstoqueApuradoEm)));
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -263,6 +258,50 @@ public sealed class RentabilidadeService
         }
     }
 
+    /// <summary>O que uma apuração devolve de um período: as colunas lidas, as linhas, o rodapé, o %Desp e a data do estoque.</summary>
+    private sealed record ApuracaoDoPeriodo(
+        IReadOnlyList<Coluna> Colunas, IReadOnlyList<object?[]> Linhas, IReadOnlyList<object?> Rodape,
+        decimal? PercentualDespesas, DateOnly? EstoqueApuradoEm);
+
+    /// <summary>Os passos 6 a 9, para um período: é a apuração normal, e o comparativo a roda duas vezes.</summary>
+    private async Task<ApuracaoDoPeriodo> ApurarPeriodoAsync(
+        PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, DateOnly hoje, CancellationToken cancellationToken)
+    {
+        var regras = _baseAtual.Base.Regras;
+
+        // 6. O %Desp, só com o acesso 17, antes da apuração (como na 9815). NULL segue null até o montador, que escreve
+        //    "PERC_LB - 0" (sPercDesp := '0', UBase.pas:15284-15297); na tela, o percentual é 0. Em paralelo, ele não
+        //    entra no SQL: fica para o passo 9, e o LB_DE é calculado aqui.
+        var sqlDoPercentual = acessos.VeDespesas ? regras.Aplicar(PercentualDeDespesas.Montar(pedido)) : null;
+        var emParalelo = sqlDoPercentual is not null && _opcoes.PercentualEmParalelo;
+        decimal? percentual = null;
+        if (sqlDoPercentual is not null && !emParalelo)
+            percentual = await _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, cancellationToken);
+
+        // 7 e 8. O SQL, com o "hoje" (decide entre pcest e pchistest) e as regras da base da sessão.
+        var consulta = MontadorRentabilidade.Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentual, emParalelo, Hint(pedido)));
+        var sql = regras.Aplicar(consulta.Sql);
+
+        // 9. A apuração: as colunas de agrupamento (texto) e as métricas que a sessão vê, lidas por nome.
+        IReadOnlyList<Coluna> colunas =
+        [
+            .. pedido.Agrupamentos.SelectMany(d => d.Colunas.Select((nome, i) =>
+                new Coluna(nome, CatalogoDeDimensoes.TituloDaColuna(d, i), TipoDeColuna.Texto, 0, null))),
+            .. consulta.Colunas,
+        ];
+        IReadOnlyList<object?[]> linhas;
+        if (emParalelo)
+            (percentual, linhas) = await ApurarEmParaleloAsync(sqlDoPercentual!, sql, colunas, cancellationToken);
+        else
+            linhas = await _repositorio.ApurarAsync(sql, colunas, cancellationToken);
+
+        return new ApuracaoDoPeriodo(
+            colunas, linhas, RodapeDaRentabilidade.Calcular(colunas, linhas),
+            // Com as 3 casas que o SQL recebeu ("0.000"): a tela mostra o número que entrou no %LB−%DE, não a divisão inteira.
+            acessos.VeDespesas ? LbMenosDespesas.Arredondar(percentual ?? 0m) : null,
+            consulta.EstoqueApuradoEm);
+    }
+
     /// <summary>
     /// O hint do faturamento: sai quando o período toca <see cref="OpcoesDaRentabilidade.MesesParaParalelizar"/> meses-calendário
     /// ou mais; vai preso às tabelas do faturamento, com o grau e o liga/desliga do <see cref="OpcoesDeParalelismo"/>.
@@ -276,8 +315,7 @@ public sealed class RentabilidadeService
     }
 
     /// <summary>
-    /// O %Desp e a apuração ao mesmo tempo, cada um na própria conexão, e o LB_DE calculado aqui. A que falhar cancela a outra;
-    /// as duas terminam antes de o método sair, e o erro que sobe é o da que falhou primeiro — nunca o do nosso cancelamento.
+    /// O %Desp e a apuração ao mesmo tempo (<see cref="AoMesmoTempo"/>), cada um na própria conexão, e o LB_DE calculado aqui.
     /// </summary>
     private async Task<(decimal? Percentual, IReadOnlyList<object?[]> Linhas)> ApurarEmParaleloAsync(
         string sqlDoPercentual, string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)
@@ -287,36 +325,14 @@ public sealed class RentabilidadeService
         List<Coluna> lidas = [.. colunas.Where(c => c.Chave != "LB_DE")];
         lidas.AddRange(CatalogoDeColunas.Metricas.Where(m => m.Chave is "RECEITA_LIQUIDA" or "PERC_LB" && !lidas.Any(c => c.Chave == m.Chave)));
 
-        using var cancelamento = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        ExceptionDispatchInfo? primeiraFalha = null;
-        async Task<T> OuCancelarAOutra<T>(Func<Task<T>> consulta)
-        {
-            try
-            {
-                return await consulta();
-            }
-            catch (Exception e)
-            {
-                if (Interlocked.CompareExchange(ref primeiraFalha, ExceptionDispatchInfo.Capture(e), null) is null) cancelamento.Cancel();
-                throw;
-            }
-        }
+        var (desp, apuradas) = await AoMesmoTempo.ExecutarAsync(
+            ct => _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, ct),
+            ct => _repositorio.ApurarAsync(sql, lidas, ct),
+            cancellationToken);
 
-        var percentual = OuCancelarAOutra(() => _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, cancelamento.Token));
-        var apuracao = OuCancelarAOutra(() => _repositorio.ApurarAsync(sql, lidas, cancelamento.Token));
-        try
-        {
-            await Task.WhenAll(percentual, apuracao);
-        }
-        catch
-        {
-            primeiraFalha!.Throw();
-        }
-
-        var desp = await percentual;
         int receita = lidas.FindIndex(c => c.Chave == "RECEITA_LIQUIDA"), lb = lidas.FindIndex(c => c.Chave == "PERC_LB");
         var origem = colunas.Select(c => lidas.FindIndex(l => l.Chave == c.Chave)).ToArray(); // -1 = o LB_DE
-        var linhas = (await apuracao).Select(lida =>
+        var linhas = apuradas.Select(lida =>
         {
             object? lbDe = lida[receita] is decimal rl && lida[lb] is decimal percLb ? LbMenosDespesas.Calcular(rl, percLb, desp ?? 0m) : null;
             return origem.Select(i => i < 0 ? lbDe : lida[i]).ToArray();
@@ -329,7 +345,7 @@ public sealed class RentabilidadeService
     /// tem milhares de linhas e não diz mais do que o pedido, que o remonta.
     /// </summary>
     private const string Contexto =
-        "Base {Base}, matrícula {Matricula}, filiais {Filiais}, período {Inicio} a {Fim}, tipo {Tipo}, agrupamentos {Agrupamentos}.";
+        "Base {Base}, matrícula {Matricula}, filiais {Filiais}, período {Inicio:yyyy-MM-dd} a {Fim:yyyy-MM-dd}{Comparacao}, tipo {Tipo}, agrupamentos {Agrupamentos}.";
 
     private object?[] Argumentos(ApuracaoRentabilidadeDto dto, SessaoDaRentabilidade sessao) =>
     [
@@ -338,6 +354,7 @@ public sealed class RentabilidadeService
         string.Join(",", dto.Filiais ?? []),
         dto.Inicio,
         dto.Fim,
+        dto.Comparacao is { } c ? $" comparado com {c.Inicio:yyyy-MM-dd} a {c.Fim:yyyy-MM-dd}" : "",
         dto.TipoAnalise,
         string.Join(",", dto.Agrupamentos ?? []),
     ];
@@ -374,5 +391,6 @@ public sealed class RentabilidadeService
             f => f.Key,
             f => string.Join(CatalogoDeDimensoes.Por(f.Key)?.Filtro == TipoDeFiltro.Decimal ? ";" : ",", f.Value)),
         p.LimiteGrafico,
-        fornecedorExclusivo);
+        fornecedorExclusivo,
+        p.Comparacao is { } c ? new PeriodoDto(c.Inicio, c.Fim) : null);
 }

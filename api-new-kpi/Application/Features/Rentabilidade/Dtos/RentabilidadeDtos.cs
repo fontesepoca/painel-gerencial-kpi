@@ -12,6 +12,7 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 /// <param name="Filtros">chave da dimensão → texto digitado. Códigos separados por vírgula
 /// ("197, 198"); no %ICMS, itens separados por <c>;</c> e decimal com vírgula ou ponto ("12,5; 7").</param>
 /// <param name="FornecedorExclusivo">subopção do fornecedor principal; só vale com <c>fornecprinc</c> agrupado.</param>
+/// <param name="Comparacao">o segundo período do comparativo (ESPECIFICACAO_COMPARATIVO §4.2); <c>null</c> = a apuração normal.</param>
 public sealed record ApuracaoRentabilidadeDto(
     IReadOnlyList<string> Filiais, DateOnly? Inicio, DateOnly? Fim,
     string TipoAnalise,                    // faturamento | venda | so-devolucao | resultado
@@ -23,7 +24,11 @@ public sealed record ApuracaoRentabilidadeDto(
     IReadOnlyList<string> Agrupamentos,    // chaves do catálogo, em qualquer ordem
     IReadOnlyDictionary<string, string> Filtros,
     int LimiteGrafico,
-    bool FornecedorExclusivo = false) : IPedidoComFiliais;
+    bool FornecedorExclusivo = false,
+    PeriodoDto? Comparacao = null) : IPedidoComFiliais;
+
+/// <summary>Um intervalo de datas como chega da tela, ainda sem validar.</summary>
+public sealed record PeriodoDto(DateOnly? Inicio, DateOnly? Fim);
 
 /// <summary>
 /// Uma coluna do resultado como a tela a lê (ESPECIFICACAO §4.2). <c>Tipo</c> é <c>texto</c> (agrupamento), <c>valor</c>,
@@ -46,6 +51,8 @@ public sealed record ColunaDto(string Chave, string Rotulo, string Tipo, int Cas
 /// <param name="PercentualDespesas">o %Desp que entrou no %LB−%DE; <c>null</c> sem o acesso 17.</param>
 /// <param name="EstoqueApuradoEm">a data do estoque; <c>null</c> quando o estoque não entra.</param>
 /// <param name="FiltroAplicado">o pedido normalizado (filtros sem repetição, %ICMS com ponto, Exclusivo já resolvido).</param>
+/// <param name="Comparacao">o segundo período; <c>null</c> na apuração normal. Com ele, os outros campos são os do período principal,
+/// e <paramref name="Linhas"/> tem também as linhas que só existem no comparado, com zero nas métricas.</param>
 public sealed record ResultadoRentabilidadeDto(
     IReadOnlyList<ColunaDto> Colunas,
     IReadOnlyList<object?[]> Linhas,
@@ -53,7 +60,18 @@ public sealed record ResultadoRentabilidadeDto(
     decimal? PercentualDespesas,
     DateOnly? EstoqueApuradoEm,
     ApuracaoRentabilidadeDto FiltroAplicado,
-    BaseDto Base);
+    BaseDto Base,
+    ComparacaoDto? Comparacao = null);
+
+/// <summary>
+/// O segundo período do comparativo (ESPECIFICACAO_COMPARATIVO §4.3). Só as métricas, na ordem das colunas do resultado: a linha
+/// <c>i</c> daqui é a do mesmo agrupamento da linha <c>i</c> de lá.
+/// </summary>
+public sealed record ComparacaoDto(
+    IReadOnlyList<object?[]> Linhas,
+    IReadOnlyList<object?> Rodape,
+    decimal? PercentualDespesas,
+    DateOnly? EstoqueApuradoEm);
 
 /// <summary>O que vem no pacote <c>inicio</c>: a base da sessão e o momento, no horário de Brasília.</summary>
 public sealed record InicioDaApuracao(BaseDto Base, DateTimeOffset Inicio);

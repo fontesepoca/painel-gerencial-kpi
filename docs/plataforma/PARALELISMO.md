@@ -200,13 +200,14 @@ mesmas listas. A dc34 (o `LUCRO LIQUIDO` igual nas três análises) e a dc35 con
 
 ## Na Rentabilidade (rotina 9815, sub-aba 2.3)
 
-Duas chaves próprias, **as duas ligadas no `appsettings.json`** (23/12/2026). Sem a seção, valem os padrões do C#, que não
-ligam nada.
+Três chaves próprias. No `appsettings.json`, **as duas primeiras estão ligadas** (23/12/2026) e a `PeriodosEmParalelo`,
+**desligada**. Sem a seção, valem os padrões do C#, que não ligam nada.
 
 ```json
 "Rentabilidade": {
   "PercentualEmParalelo": true,
-  "MesesParaParalelizar": 3
+  "MesesParaParalelizar": 3,
+  "PeriodosEmParalelo": false
 }
 ```
 
@@ -221,14 +222,18 @@ ligam nada.
 - **`PercentualEmParalelo`** — o %Desp roda ao mesmo tempo que a consulta principal (duas conexões por apuração), e o
   %LB−%DE, que entrava no SQL como literal, passa a ser calculado na API (`LbMenosDespesas`). Se uma das consultas falha, a
   outra é cancelada. Sem o acesso 17 não há %Desp, e nada muda.
+- **`PeriodosEmParalelo`** — na comparação de períodos, as consultas dos dois períodos rodam juntas; desligada, primeiro a do
+  principal e depois a do comparado. Com o `PercentualEmParalelo`, são até quatro conexões por apuração, de um pool de 20 por
+  processo. Se uma falha, as outras são canceladas. O hint é decidido por período. **Só se liga depois de medida** com o
+  [rt24](../rotinas/9815-rentabilidade/validacao/rt24_sequencia_ou_junto.mjs), porque dobra a carga no banco durante a apuração.
 
 A mesma seção tem o `LimiteDeLinhas`, que não é de paralelismo: ver [DEPLOY_DOCKER.md](./DEPLOY_DOCKER.md).
 
 As medições estão em [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Onde vai o tempo".
 
 **Para reverter:** `false` e `0` no appsettings e reinicie a API; o SQL e a ordem das consultas voltam a ser os de antes. No
-container, o `docker-compose.yml` repassa as duas chaves (`RENTABILIDADE_PERCENTUAL_EM_PARALELO` e
-`RENTABILIDADE_MESES_PARA_PARALELIZAR`, no `.env`), e elas valem por cima do appsettings; o passo a passo está no
+container, o `docker-compose.yml` repassa as três chaves (`RENTABILIDADE_PERCENTUAL_EM_PARALELO`,
+`RENTABILIDADE_MESES_PARA_PARALELIZAR` e `RENTABILIDADE_PERIODOS_EM_PARALELO`, no `.env`), e elas valem por cima do appsettings; o passo a passo está no
 [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Como reverter". Para arrancar o `OpcoesDeParalelismo` (abaixo), tire antes o
 uso dele no `RentabilidadeService`.
 

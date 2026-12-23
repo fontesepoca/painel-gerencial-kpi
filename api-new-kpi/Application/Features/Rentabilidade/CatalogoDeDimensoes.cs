@@ -49,6 +49,15 @@ public static class CatalogoDeDimensoes
     public const string ChaveCfop = "cfop";
     public const string ChaveIcms = "icms";
     public const string ChaveTributacao = "tributacao";
+    public const string ChavePedido = "pedido";
+    public const string ChaveNf = "nf";
+
+    /// <summary>
+    /// As dimensões que o comparativo de períodos recusa: quase nunca se repetem de um período para o outro, e cada linha teria um lado
+    /// só (ESPECIFICACAO_COMPARATIVO §4.2). A tela repete a lista em <c>lib/rentabilidade/pedidoComparado.ts</c>.
+    /// </summary>
+    public static IReadOnlySet<string> SemComparacao { get; } =
+        new HashSet<string>(StringComparer.Ordinal) { ChaveData, ChavePedido, ChaveNf };
 
     private static readonly IReadOnlyDictionary<Ramo, string> SemFiltro = new Dictionary<Ramo, string>();
 
@@ -121,9 +130,9 @@ public static class CatalogoDeDimensoes
         Sem("classe", 8, "Classe", 29, ["CLASSE"], false),
         Sem("emitente", 26, "Emitente", 30, ["CODEMITENTE", "EMITENTE"], true),
         // Pedido e NF: o Delphi filtra com "=" (um número só), não com IN.
-        Cod("pedido", 27, "Número do pedido", 31, ["NUMPED"],
+        Cod(ChavePedido, 27, "Número do pedido", 31, ["NUMPED"],
             Em("NFS.numped", "PED.numped", "MV.numped"), true),
-        Cod("nf", 28, "Número da NF", 32, ["NUMNOTA"],
+        Cod(ChaveNf, 28, "Número da NF", 32, ["NUMNOTA"],
             Em("NFS.numnota", "PED.numnota", "NFE.numnota"), true),
         Sem("motorista", 29, "Motorista", 33, ["CODMOTORISTA", "MOTORISTA"], true),
         Sem("cobranca", 30, "Cobrança", 34, ["CODCOB", "COBRANCA"], true),

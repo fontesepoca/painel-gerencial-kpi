@@ -19,6 +19,7 @@ services:
       Compressao__Habilitada: ${COMPRESSAO_HABILITADA:-true}
       # Os ganhos de tempo da Rentabilidade (docs/plataforma/PARALELISMO.md).
       Rentabilidade__PercentualEmParalelo: ${RENTABILIDADE_PERCENTUAL_EM_PARALELO:-true}
+      Rentabilidade__PeriodosEmParalelo: ${RENTABILIDADE_PERIODOS_EM_PARALELO:-false}
       Rentabilidade__MesesParaParalelizar: ${RENTABILIDADE_MESES_PARA_PARALELIZAR:-3}
       # O teto de linhas de uma apuração (docs/plataforma/DEPLOY_DOCKER.md).
       Rentabilidade__LimiteDeLinhas: ${RENTABILIDADE_LIMITE_DE_LINHAS:-100000}

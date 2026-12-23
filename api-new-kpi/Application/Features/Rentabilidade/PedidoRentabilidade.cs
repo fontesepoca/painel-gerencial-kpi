@@ -9,6 +9,9 @@ public enum TipoAnalise { Faturamento, Venda, SoDevolucao, Resultado }
 
 public enum ClienteEspecial { Sim, Nao, Apenas }
 
+/// <summary>Um intervalo de datas já validado.</summary>
+public sealed record Periodo(DateOnly Inicio, DateOnly Fim);
+
 /// <summary>
 /// O pedido já normalizado e validado: é o que o montador de SQL recebe. Nada aqui é texto livre —
 /// filtros são códigos só com dígitos ou decimais já reescritos com ponto, e as datas são
@@ -22,7 +25,8 @@ public sealed record PedidoRentabilidade(
     IReadOnlyList<Dimensao> Agrupamentos,                   // já na ordem fixa
     IReadOnlyDictionary<string, IReadOnlyList<string>> Filtros,
     int LimiteGrafico,
-    bool FornecedorExclusivo = false)
+    bool FornecedorExclusivo = false,
+    Periodo? Comparacao = null)
 {
     /// <summary>
     /// Quantos códigos cabem num <c>IN</c> do Oracle (acima, ORA-01795). É o limite de um filtro digitado; as listas que vêm do banco
@@ -49,6 +53,19 @@ public sealed record PedidoRentabilidade(
 
         if (dto.Inicio is not { } inicio || dto.Fim is not { } fim) return Recusa("Informe o período.");
         if (fim < inicio) return Recusa("O fim do período não pode ser anterior ao início.");
+
+        // O segundo período. Dias em comum e durações diferentes são aceitos: cada período é uma consulta própria.
+        Periodo? comparacao = null;
+        if (dto.Comparacao is { } outro)
+        {
+            if (outro.Inicio is not { } inicioComparado || outro.Fim is not { } fimComparado)
+                return Recusa("Informe as duas datas do período de comparação.");
+            if (fimComparado < inicioComparado)
+                return Recusa("O fim do período de comparação não pode ser anterior ao início.");
+            if (inicioComparado == inicio && fimComparado == fim)
+                return Recusa("Os dois períodos são iguais: escolha outro período para comparar.");
+            comparacao = new Periodo(inicioComparado, fimComparado);
+        }
 
         TipoAnalise tipo;
         switch (dto.TipoAnalise)
@@ -97,6 +114,9 @@ public sealed record PedidoRentabilidade(
         }
         agrupamentos.Sort((a, b) => a.Posicao.CompareTo(b.Posicao));
 
+        if (comparacao is not null && agrupamentos.Find(d => CatalogoDeDimensoes.SemComparacao.Contains(d.Chave)) is { } semPar)
+            return Recusa($"Na comparação de períodos não há agrupamento por {semPar.Rotulo}: quase nada se repete nos dois períodos. Desmarque-o, ou apure um período só.");
+
         var filtros = new Dictionary<string, IReadOnlyList<string>>();
         foreach (var (chave, texto) in dto.Filtros ?? new Dictionary<string, string>())
         {
@@ -126,8 +146,15 @@ public sealed record PedidoRentabilidade(
             filiais, inicio, fim, tipo, faturado && !naoFaturado, naoFaturado && !faturado, especial,
             dto.FCont, dto.DeduzirDevolucao, dto.Ckt,
             tiposCliente.Count == 1 ? tiposCliente[0] : null,
-            tiposVenda, agrupamentos, filtros, dto.LimiteGrafico, dto.FornecedorExclusivo));
+            tiposVenda, agrupamentos, filtros, dto.LimiteGrafico, dto.FornecedorExclusivo, comparacao));
     }
+
+    /// <summary>
+    /// O pedido de um período só: o mesmo, com as datas trocadas e sem a comparação. É o que faz o SQL de cada lado do comparativo ser
+    /// o da apuração normal daquele período.
+    /// </summary>
+    public PedidoRentabilidade SoDoPeriodo(Periodo periodo) =>
+        this with { Inicio = periodo.Inicio, Fim = periodo.Fim, Comparacao = null };
 
     /// <summary>
     /// O botão <b>Exclusivo</b> da 9815 (<c>btFiltroRentExclusivoClick</c>, UBase.pas:20264-20310) não escreve SQL próprio: lê

@@ -52,6 +52,8 @@ Opcionais, com padrão já definido — só mexa se precisar:
   da consulta principal. `false` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `RENTABILIDADE_MESES_PARA_PARALELIZAR` (padrão `3`): a partir de quantos meses o faturamento
   da Rentabilidade usa o paralelismo do Oracle. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
+- `RENTABILIDADE_PERIODOS_EM_PARALELO` (padrão `false`): na comparação de períodos, as consultas dos dois
+  períodos rodam juntas. Só ligue depois de medir. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `RENTABILIDADE_LIMITE_DE_LINHAS` (padrão `100000`): quantas linhas uma apuração da Rentabilidade
   pode ter. Passou disso, ela para e a tela diz o que fazer (agrupar por menos campos, ou reduzir o
   período ou as filiais); nunca sai resultado cortado. Protege a memória da API e do navegador. `0`
