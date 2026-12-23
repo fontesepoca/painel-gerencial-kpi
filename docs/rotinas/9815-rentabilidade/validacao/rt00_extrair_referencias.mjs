@@ -61,6 +61,8 @@ function entradas() {
   }));
   lista.push({ chave: "R55", pasta: "R55", monitor: "monitor.txt", planilha: "export.xlsx" });
   lista.push({ chave: "R58", pasta: "R58", monitor: "monitor.txt", planilha: "export.xlsx" });
+  // Minas Rural: sem monitor (não funciona na 9815 de lá), só a exportação.
+  lista.push({ chave: "R59", pasta: "R59", monitor: "monitor.txt", planilha: "export.xlsx" });
   return lista;
 }
 

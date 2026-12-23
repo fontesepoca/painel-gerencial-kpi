@@ -8,7 +8,7 @@
  * lê o fluxo NDJSON até o pacote `resultado` e compara com o `export.tsv` da 9815 (o que o rt00 gera a partir
  * dos .xlsx de `referencia-oficial/`; sem ele, rode o rt00 antes).
  *
- * ESTE SCRIPT FALA COM A API REAL, e a API fala com o Oracle da Época. Quem o roda é o Gabriel.
+ * ESTE SCRIPT FALA COM A API REAL, e a API fala com o Oracle da base escolhida. Quem o roda é o Gabriel.
  *
  * Opções
  *   --rotulo <nome>   nome da rodada; grava `validacao/tempos/<nome>.tsv` (padrão: fiel)
@@ -21,13 +21,15 @@
  *
  * Ambiente
  *   KPI_LOGIN, KPI_SENHA   obrigatórios; nunca impressos nem gravados
- *   KPI_BASE               Epoca (padrão) ou MinasRural
+ *   KPI_BASE               Epoca (padrão) ou MinasRural. No Minas Rural os cenários são os do `cenarios_minas_rural.json`
+ *                          (o monitor não funciona na 9815 de lá: só a exportação) e os tempos saem em `<rótulo>_minas_rural.tsv`
  *   API_URL                padrão http://localhost:5207
  *
  * Como cada cenário é tratado
  *   BATE                     todas as linhas, colunas e o rodapé dentro da tolerância
  *   DIVERGE                  qualquer diferença (linha a mais, linha a menos, valor, rodapé)
  *   ESPERADO (mês aberto)    o R18 (dezembro ainda aberto): compara e lista, mas não conta como falha
+ *   ESPERADO (divergência aprovada nº 4)   o R11, enquanto a web devolver zero linhas (DIVERGENCIAS.md)
  *   SEM REFERÊNCIA           não há `export.tsv` (R43, R47+): não chama a API
  *   RECUSADO: <razão>        a API devolveu 400/401/403 ou o pacote `falha`; conta como falha
  *   TEMPO ESGOTADO           20 minutos sem `resultado`; conta como falha
@@ -58,6 +60,9 @@ const REF = path.join(PASTA_DA_ROTINA, "referencia-oficial");
 const TEMPOS = path.join(import.meta.dirname, "tempos");
 const LIMITE_MS = 20 * 60 * 1000;
 const MES_ABERTO = new Set(["R18"]);
+// DIVERGENCIAS nº 4: com APENAS, a 9815 mostra a devolução de todos os clientes; a web, só a dos especiais, que no R11 não há.
+// Só vale com zero linhas na web: se vier alguma, volta a ser DIVERGE.
+const divergenciaAprovada = (chave, c) => !minasRural && chave === "R11" && c.linhasWeb === 0;
 
 // ── argumentos ──
 function lerArgumentos(argv) {
@@ -84,7 +89,10 @@ Opcionais: KPI_BASE (Epoca | MinasRural; padrão Epoca) e API_URL (padrão http:
 const args = lerArgumentos(process.argv.slice(2));
 if (args.ajuda) { console.error(USO); process.exit(2); }
 
-const cenarios = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "cenarios.json"), "utf8"));
+// Cada base tem os seus cenários e o seu arquivo de tempos: uma rodada no Minas Rural não compara com a Época nem apaga os tempos dela.
+const minasRural = !args.tempos9815 && (process.env.KPI_BASE ?? "").toLowerCase() === "minasrural";
+if (minasRural) args.rotulo += "_minas_rural";
+const cenarios = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, minasRural ? "cenarios_minas_rural.json" : "cenarios.json"), "utf8"));
 const dimensoes = lerDimensoes(fs.readFileSync(path.join(RAIZ, "api-new-kpi/Application/Features/Rentabilidade/CatalogoDeDimensoes.cs"), "utf8"));
 const chaves = Object.keys(cenarios);
 
@@ -306,7 +314,8 @@ for (const chave of selecionados) {
   const c = compararResultado(tsv, r.resultado, colunasChave(corpo.agrupamentos, dimensoes));
   tempos.push({ chave, segundos: r.segundos, linhas: r.resultado.linhas.length });
   const aberto = MES_ABERTO.has(chave);
-  const status = c.status === "BATE" ? "BATE" : c.status === "VAZIO" ? "VAZIO" : aberto ? "ESPERADO (mês aberto)" : "DIVERGE";
+  const status = c.status === "BATE" ? "BATE" : c.status === "VAZIO" ? "VAZIO" : aberto ? "ESPERADO (mês aberto)"
+    : divergenciaAprovada(chave, c) ? "ESPERADO (divergência aprovada nº 4)" : "DIVERGE";
   console.log(`\n${chave.padEnd(5)} ${status}  ${s1(r.segundos)} s · ${c.linhasWeb} linhas na web, ${c.linhasRef} na planilha`);
   if (aberto && c.status === "DIVERGE") console.log("    (dezembro ainda está aberto: a base continua mudando depois da exportação; não se força)");
   c.falhas.forEach((f) => console.log(`    ${f}`));

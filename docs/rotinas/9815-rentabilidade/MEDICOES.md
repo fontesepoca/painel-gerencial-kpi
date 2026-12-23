@@ -1539,6 +1539,11 @@ as regras do Minas Rural ficam documentadas pelo fonte
 | %Despesas | **70,904**, contra 33,516 na filial 7 da Época. Lê o `EPCPARDRE` e o `PCLANC` do Minas Rural; não medido o porquê de ser tão alto |
 | Rodapé | %MKP **5.168,245** (ΣLB ÷ ΣCMV Dev., §10.7: 202.830,42 ÷ 3.924,55) · Pz. Médio 28,9474, média simples das 19 linhas (§10.14) |
 
+**Web contra esta exportação, em 23/12/2026: BATE**, 19 de 19 linhas, todas as colunas e o rodapé, em 13,8 s
+(`KPI_BASE=MinasRural`, `rt14 --so R59`). Prova o faturamento, a devolução, o CMV e o %Desp de lá. **Não prova** as regras do estoque
+(por RCA a grade não o mostra) nem a da seção 1401 (não se sabe se a filial 10 a vendeu no mês): é para isso que servem o R60, o R61 e o
+R62, por filial, departamento e seção.
+
 **Para a web:** as quatro regras da tabela do §9 viram campos de `Bases` (seção sem custo,
 departamento e fornecedor fora do estoque). Pela regra do projeto, **uma regra do Minas Rural só se
 liga depois de medida contra a 9815 de lá**; sem monitor, a medição é a grade da web contra esta
