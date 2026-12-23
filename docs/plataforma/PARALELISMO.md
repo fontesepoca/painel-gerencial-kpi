@@ -208,7 +208,10 @@ Duas chaves próprias, **as duas desligadas por padrão**:
 - **`MesesParaParalelizar`** — com N ≥ 1, o `SELECT` do ramo de faturamento leva o hint quando o período toca N
   meses-calendário ou mais; `0` desliga. O grau continua sendo o de `Oracle:GrauDeParalelismo`, e `0` ou `1` lá desliga
   aqui também (assim como o `Oracle:MesesParaParalelizar`, se um dia passar do período apurado). O limiar é próprio porque,
-  num mês com o banco quente, o hint atrasa a consulta. O valor a homologar é `2`.
+  num mês o hint não compensa. O valor a homologar é `3` (dois meses não foi medido). O hint é **por tabela**
+  (`PARALLEL(NFS 4) PARALLEL(RCA 4) …`), e não `PARALLEL(4)`: sem tabela ele passa do ramo, abre o dobro dos processos e
+  atrasa a consulta inteira ([rt16b](../rotinas/9815-rentabilidade/validacao/rt16b_paralelo_so_no_faturamento.sql), um mês;
+  [rt16c](../rotinas/9815-rentabilidade/validacao/rt16c_paralelo_em_tres_meses.sql), três meses).
 - **`PercentualEmParalelo`** — o %Desp roda ao mesmo tempo que a consulta principal (duas conexões por apuração), e o
   %LB−%DE, que entrava no SQL como literal, passa a ser calculado na API (`LbMenosDespesas`). Se uma das consultas falha, a
   outra é cancelada. Sem o acesso 17 não há %Desp, e nada muda.

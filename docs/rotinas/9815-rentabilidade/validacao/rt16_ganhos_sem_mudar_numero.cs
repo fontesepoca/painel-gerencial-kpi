@@ -62,7 +62,11 @@ static bool MesmasCelulas(ResultadoRentabilidadeDto a, ResultadoRentabilidadeDto
     return a.Linhas.Count == b.Linhas.Count
         && a.Linhas.Zip(b.Linhas).All(par => par.First.Where((_, i) => i != de).SequenceEqual(par.Second.Where((_, i) => i != de)));
 }
-static int Hints(string? sql) => Regex.Matches(sql ?? "", "PARALLEL").Count;
+static int Hints(string? sql) => Regex.Matches(sql ?? "", @"/\*\+ PARALLEL\(").Count; // comentários de hint, não tabelas
+// O hint preso às tabelas, como a rt16b e a rt16c o mediram (c_tabelas), escrito aqui à parte do código.
+static string HintPorTabela(int grau) => "/*+ " + string.Join(" ",
+    ("NFS RCA GA PL CLI MV MVC PROD PF FORN COMPR CLIPRINC CID PCA REG ROTA DEP SEC CAT SUBCAT " +
+     "RAMO EMIT CAR MOT PED FORNECPRINC DIST GER COB CATCLI").Split(' ').Select(a => $"PARALLEL({a} {grau})")) + " */";
 
 // ── A. A conta fora do SQL ─────────────────────────────────────────────────────────────────
 Console.WriteLine("A — LbMenosDespesas contra o %LB−%DE do R55");
@@ -123,11 +127,41 @@ Console.WriteLine("C — o hint no ramo de faturamento, com o limiar de meses da
     }
 
     var r58 = cenarios["R58"];
-    var com = await Sql(r58, limiar: 2);
+    var com = await Sql(r58, limiar: 3);
     var sem = await Sql(r58, limiar: 0);
-    Afirmar(Hints(com) == 1 && Regex.Matches(com!, Regex.Escape("/*+ PARALLEL(4) */")).Count == 1, "3 meses, limiar 2: um /*+ PARALLEL(4) */", $"({Hints(com)})");
-    Afirmar(Regex.IsMatch(com!, @"SELECT /\*\+ PARALLEL\(4\) \*/ NFS\.CODFILIAL,"), "no SELECT do ramo de faturamento");
-    Afirmar(com!.Replace("/*+ PARALLEL(4) */ ", "") == sem, "e é a única diferença no SQL");
+    var hint = HintPorTabela(4);
+    Afirmar(Hints(com) == 1 && com!.Contains(hint), "3 meses, limiar 3: um hint, preso às 30 tabelas do faturamento",
+        Regex.Match(com!, @"/\*\+.{0,60}").Value);
+    Afirmar(com!.Contains($"SELECT {hint} NFS.CODFILIAL,"), "no SELECT do ramo de faturamento");
+    Afirmar(com!.Replace(hint + " ", "") == sem, "e é a única diferença no SQL");
+    var antesDoHint = com![..Math.Max(0, com!.IndexOf("/*+", StringComparison.Ordinal))];
+    Afirmar(antesDoHint.Contains("PCNFENT") && !antesDoHint.Contains("PARALLEL"), "o ramo de devolução sai sem hint");
+    foreach (var (grau, escrito) in new[] { (2, 2), (99, 16) })
+    {
+        var outro = await Sql(r58, limiar: 3, grau: grau);
+        Afirmar(outro!.Replace(HintPorTabela(escrito) + " ", "") == sem, $"grau {grau}: {escrito} em todas as tabelas");
+    }
+    Afirmar(new OpcoesDeParalelismo().HintPara(1) == "/*+ PARALLEL(4) */" && new OpcoesDeParalelismo().HintPara(3) == "/*+ PARALLEL(4) */",
+        "o HintPara(meses), o da DRE, não mudou");
+
+    // Uma tabela que falte no hint fica serial em silêncio: os apelidos são conferidos contra o FROM do SQL montado.
+    var (conferidos, comProblema) = (0, new List<string>());
+    foreach (var (chave, dto) in cenarios.Where(c => c.Value.TipoAnalise is "faturamento" or "resultado"))
+    {
+        var (s, repo, _) = Montar(limiar: 1);
+        var p = await Apurar(s, dto);
+        if (p.Tipo != PacoteDaApuracao.TipoResultado) { comProblema.Add($"{chave}: {Mensagem(p)}"); continue; }
+        conferidos++;
+        var sql = repo.SqlDaApuracao!;
+        var from = Regex.Match(sql, @"\bFROM\s+(PCNFSAID\s.*?)\bWHERE\b", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        var noFrom = from.Groups[1].Value.Split(',').Select(x => x.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[^1].ToUpperInvariant()).ToList();
+        var noHint = Regex.Matches(sql, @"PARALLEL\(([A-Z_0-9]+) \d+\)").Select(m => m.Groups[1].Value).ToList();
+        if (!from.Success || Hints(sql) != 1 || !noHint.SequenceEqual(noFrom))
+            comProblema.Add($"{chave}: FROM [{string.Join(" ", noFrom)}] hint [{string.Join(" ", noHint)}]");
+        if (Regex.IsMatch(sql, @"PARALLEL\s*\(\s*\d+\s*\)")) comProblema.Add($"{chave}: PARALLEL sem tabela");
+    }
+    Afirmar(conferidos >= 40 && comProblema.Count == 0, "em todos os cenários de faturamento e resultado, o hint tem os apelidos do FROM, sem PARALLEL sem tabela",
+        $"({conferidos} cenários) {string.Join(" | ", comProblema.Take(3))}");
     Afirmar(Hints(sem) == 0, "limiar 0: nenhum");
     Afirmar(Hints(await Sql(r58, limiar: -1)) == 0, "limiar negativo: nenhum");
     Afirmar(Hints(await Sql(r58, limiar: 2, grau: 1)) == 0, "grau 1: nenhum");

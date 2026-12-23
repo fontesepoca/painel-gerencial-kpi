@@ -318,7 +318,8 @@ public static class BlocosDaRentabilidade
                 "( DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) ) as VLTABELA,",
                 "DECODE(NFS.CONDVENDA , 4, (MV.punitcont * MV.qtcont) , (MV.ptabela * MV.qt) ) as VLTABELA,");
         }
-        // O hint vai no SELECT deste ramo, o que domina o tempo (docs/plataforma/PARALELISMO.md).
+        // O hint vai no SELECT deste ramo, o que domina o tempo, preso às tabelas dele (ApelidosDoFaturamento): um PARALLEL
+        // sem tabela passa do ramo (docs/plataforma/PARALELISMO.md).
         if (hint.Length > 0) texto = Trocar(texto, "(  SELECT ", $"(  SELECT {hint} ");
         return texto;
     }
@@ -394,6 +395,16 @@ public static class BlocosDaRentabilidade
                                  AND MV.numregiao      = REG.numregiao 
                                  AND PCA.rota          = ROTA.codrota 
         """;
+
+    /// <summary>
+    /// Os apelidos do FROM de <see cref="FromWhereFaturamento"/>, na ordem dele, para o hint. Quem mexer no FROM mexe aqui: a
+    /// tabela que faltar fica serial em silêncio (o rt16 confere).
+    /// </summary>
+    public static IReadOnlyList<string> ApelidosDoFaturamento { get; } =
+    [
+        "NFS", "RCA", "GA", "PL", "CLI", "MV", "MVC", "PROD", "PF", "FORN", "COMPR", "CLIPRINC", "CID", "PCA", "REG", "ROTA",
+        "DEP", "SEC", "CAT", "SUBCAT", "RAMO", "EMIT", "CAR", "MOT", "PED", "FORNECPRINC", "DIST", "GER", "COB", "CATCLI",
+    ];
 
     /// <summary>
     /// Linha 192. O RESULTADO filtra por <c>RCA.CODFILIAL</c> (UBase.pas:14046-14059) e a DIVERGENCIAS nº 3 acrescenta o

@@ -61,14 +61,17 @@ public sealed class OpcoesDeParalelismo
     /// qualquer. Sem ele o Oracle <b>ignora em silêncio</b>: nada falha, nada avisa, e a
     /// consulta continua lenta enquanto todo mundo jura que foi otimizada.</para>
     /// </summary>
-    public string HintPara(int meses)
-    {
-        if (GrauDeParalelismo <= 1 || meses < MesesParaParalelizar)
-        {
-            return string.Empty;
-        }
+    public string HintPara(int meses) =>
+        GrauPara(meses) is { } grau ? $"/*+ PARALLEL({grau}) */" : string.Empty;
 
-        var grau = Math.Clamp(GrauDeParalelismo, 2, 16);
-        return $"/*+ PARALLEL({grau}) */";
-    }
+    /// <summary>
+    /// O mesmo hint preso a cada tabela (<c>PARALLEL(apelido grau)</c>), que não passa do bloco delas. Liga e desliga como o
+    /// <see cref="HintPara(int)"/>. Os apelidos vêm do código, nunca de fora.
+    /// </summary>
+    public string HintPara(int meses, IEnumerable<string> apelidos) =>
+        GrauPara(meses) is { } grau ? $"/*+ {string.Join(" ", apelidos.Select(a => $"PARALLEL({a} {grau})"))} */" : string.Empty;
+
+    /// <summary>O grau já limitado, ou <c>null</c> quando o hint não sai.</summary>
+    private int? GrauPara(int meses) =>
+        GrauDeParalelismo <= 1 || meses < MesesParaParalelizar ? null : Math.Clamp(GrauDeParalelismo, 2, 16);
 }

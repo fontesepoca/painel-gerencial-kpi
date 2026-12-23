@@ -13,9 +13,9 @@ public sealed class OpcoesDaRentabilidade
     public bool PercentualEmParalelo { get; set; } = false;
 
     /// <summary>
-    /// A partir de quantos meses-calendário o faturamento leva o hint <c>PARALLEL</c>; <c>0</c> desliga. O grau é o da seção
-    /// <c>Oracle</c> (<see cref="Infrastructure.Persistence.OpcoesDeParalelismo.HintPara"/>). O limiar é próprio porque num mês,
-    /// com o banco quente, o hint atrasa a consulta.
+    /// A partir de quantos meses-calendário o faturamento leva o hint <c>PARALLEL</c>, preso às tabelas dele; <c>0</c> desliga. O
+    /// grau é o da seção <c>Oracle</c> (<see cref="Infrastructure.Persistence.OpcoesDeParalelismo"/>). O limiar é próprio porque
+    /// num mês o hint não compensa.
     /// </summary>
     public int MesesParaParalelizar { get; set; } = 0;
 }

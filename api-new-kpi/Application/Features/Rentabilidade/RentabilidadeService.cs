@@ -257,13 +257,13 @@ public sealed class RentabilidadeService
 
     /// <summary>
     /// O hint do faturamento: sai quando o período toca <see cref="OpcoesDaRentabilidade.MesesParaParalelizar"/> meses-calendário
-    /// ou mais; o texto e o grau são os do <see cref="OpcoesDeParalelismo.HintPara"/>.
+    /// ou mais; vai preso às tabelas do faturamento, com o grau e o liga/desliga do <see cref="OpcoesDeParalelismo"/>.
     /// </summary>
     private string Hint(PedidoRentabilidade p)
     {
         var meses = (p.Fim.Year - p.Inicio.Year) * 12 + p.Fim.Month - p.Inicio.Month + 1;
         return _paralelismo is not null && _opcoes.MesesParaParalelizar > 0 && meses >= _opcoes.MesesParaParalelizar
-            ? _paralelismo.HintPara(meses)
+            ? _paralelismo.HintPara(meses, BlocosDaRentabilidade.ApelidosDoFaturamento)
             : "";
     }
 
