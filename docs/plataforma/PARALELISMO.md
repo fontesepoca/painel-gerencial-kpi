@@ -58,6 +58,10 @@ deu 5,97 s nas duas. Um DRE que às vezes leva 6 s e às vezes 12 é pior de con
 leva 6 sempre — e paralelizar o `SELECT` externo alcançaria também os blocos 2 e 3, que juntos
 custam 16 s e não precisam de ajuda.
 
+> **Essa explicação está em dúvida (23/12/2026).** Na Rentabilidade, a
+> [rt16b](../rotinas/9815-rentabilidade/validacao/rt16b_paralelo_so_no_faturamento.sql) indica que um `PARALLEL(n)` sem
+> tabela passa do bloco onde está escrito. Os ganhos da DRE foram medidos pela API (dc51) e continuam valendo.
+
 ## Na apuração inteira, medido pela API
 
 Os números acima são da consulta sozinha. Na tela o ganho é menor, porque o faturamento é

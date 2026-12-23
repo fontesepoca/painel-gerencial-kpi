@@ -15,6 +15,8 @@ defeito, salvo divergência aprovada.
 | [DIVERGENCIAS.md](DIVERGENCIAS.md) | o que a web faz diferente da rotina, com a medida e a decisão |
 | [ESPECIFICACAO.md](ESPECIFICACAO.md) | o desenho da web, fatia a fatia — a 1 é a apuração linear |
 | [MEDICOES.md](MEDICOES.md) | o que cada cenário rodado provou, com números |
+| [PLANO_FATIA_1.md](PLANO_FATIA_1.md) | o plano de implementação da fatia 1 — registro histórico |
+| [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) | o tempo de cada cenário na 9815 e na web, e os ganhos ligados |
 | `referencia-oficial/` | prints, exportações e logs do monitor, um diretório por cenário |
 
 ## Estado
@@ -25,5 +27,5 @@ defeito, salvo divergência aprovada.
 | Reconhecimento da tela (R00) | ✅ 17/12/2026 |
 | Cenários R01–R59 | em andamento — R01 a R16, R18 a R26 e R28 a R58 ✅ · R59 ◐ (Minas Rural sem monitor; regras pelo fonte) · R27 ➖ (Exclusivo sem cadastro na Época) · R17 ❌ (a rotina dá erro; OFF fora da web — DIVERGENCIAS §1) — 21/12/2026 |
 | Especificação da fatia 1 (linear) | ✅ [ESPECIFICACAO.md](ESPECIFICACAO.md) — 21/12/2026 |
-| Plano da fatia 1 | 📝 [PLANO_FATIA_1.md](PLANO_FATIA_1.md) em execução — a consulta e a tela prontas; ganhos de tempo ligados em 23/12/2026, falta medir a rodada final. A consulta enxuta foi retirada em 22/12/2026 |
-| Implementação | ⬜ |
+| Plano da fatia 1 | ✅ [PLANO_FATIA_1.md](PLANO_FATIA_1.md) executado; os ganhos de tempo foram ligados em 23/12/2026. A consulta enxuta foi retirada em 22/12/2026 |
+| Implementação da fatia 1 | ✅ API e tela; homologação: rodada final em andamento — [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) |

@@ -1398,6 +1398,10 @@ regra da poda, está no histórico deste arquivo, até o commit `0f0ffdf`. Os n�
 - [ ] **Passo 2: rodar e ver falhar.** Depois, **implementar** o `resumo` e ver passar.
 
 - [ ] **Passo 3: montar a página (spec §6.1, §6.2).**
+
+  > **Nota (23/12/2026):** o painel de três blocos que recolhe foi substituído, em 22/12/2026, pelo cartão de
+  > filtros da DRE com dois modais. Vale a [ESPECIFICACAO §6.1](ESPECIFICACAO.md).
+
   - **Painel com três blocos:**
     - Opções;
     - Filiais;

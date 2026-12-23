@@ -13,7 +13,8 @@ services:
       Cors__OrigensPermitidas__0: ${FRONTEND_ORIGIN:-http://localhost:3000}
       # Duplo sublinhado separa a seção da chave: Oracle__GrauDeParalelismo é
       # "Oracle": { "GrauDeParalelismo": ... } no appsettings. Sem a variável, vale o
-      # padrão que está na imagem. Ver docs/PARALELISMO.md e docs/COMPRESSAO.md.
+      # padrão que está na imagem. Ver docs/plataforma/PARALELISMO.md e
+      # docs/plataforma/COMPRESSAO.md.
       Oracle__GrauDeParalelismo: ${GRAU_DE_PARALELISMO:-4}
       Compressao__Habilitada: ${COMPRESSAO_HABILITADA:-true}
       # Os ganhos de tempo da Rentabilidade (docs/plataforma/PARALELISMO.md).

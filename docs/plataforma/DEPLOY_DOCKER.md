@@ -44,7 +44,7 @@ Preencha:
 Opcionais, com padrão já definido — só mexa se precisar:
 
 - `GRAU_DE_PARALELISMO` (padrão `4`): processos que o Oracle usa na consulta de faturamento
-  do DRE. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
+  do DRE e da Rentabilidade. `0` desliga nos dois. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `COMPRESSAO_HABILITADA` (padrão `true`): compressão das respostas da API. Ver
   [COMPRESSAO.md](./COMPRESSAO.md).
 - `RENTABILIDADE_PERCENTUAL_EM_PARALELO` (padrão `true`): na Rentabilidade, o %Desp roda junto
@@ -148,7 +148,7 @@ O ASP.NET Core lê configuração em camadas, e variável de ambiente sobrepõe 
 `appsettings.json` que está dentro da imagem. O separador de seção é **duplo sublinhado**:
 `Oracle__GrauDeParalelismo` corresponde a `"Oracle": { "GrauDeParalelismo": ... }`.
 
-Para desligar o paralelismo, por exemplo:
+Para desligar o paralelismo (no DRE e na Rentabilidade), por exemplo:
 
 ```bash
 nano .env                      # GRAU_DE_PARALELISMO=0

@@ -15,6 +15,7 @@ inclusive nos pontos que parecem defeito.
 | [4](#4-mostra-cli-esp-apenas-filtra-também-a-devolução) | Com Mostra cli. esp. = APENAS, a devolução também fica só com os clientes especiais | na filial 7, em novembro, sai da grade a devolução de R$ 961.455,64 dos outros clientes; fica só a dos clientes especiais (não medida) | **decidida** em 21/12/2026 |
 | [5](#5-comparativa-com-as-mesmas-contas-da-linear) | Na COMPARATIVA, Lucro Bruto, %LB e %MKP descontam o ST como na LINEAR, e a % Part Receita Liq. é dentro de cada período | filial 7, novembro: LB 7.414.377,11 na web contra 11.191.131,11 na 9815 (−3.776.754,00, o ST líquido); % Part de cada mês soma 100% na web, contra 52,98% + 47,02% na 9815 | **decidida** em 21/12/2026 |
 | [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
+| [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, decidido na implementação, falta o Gabriel confirmar |
 
 ---
 
@@ -78,6 +79,8 @@ empresa (levantamento §10.8).
 
 **Decisão do Gabriel, em 21/12/2026:** no APENAS, a web aplica à devolução o mesmo filtro de cliente
 especial da venda (só os clientes principais de `cliente_especial` com `mostra_dre = N` da filial).
+Esse filtro entra **no lugar** da linha `nvl(esp.mostra_dre,'S') = 'S'` da devolução, e não além dela:
+com as duas, sairia o cliente especial que é o próprio principal.
 O **SIM** e o **NÃO** ficam como na 9815, porque neles a devolução já é coerente.
 
 - **Homologação:** com APENAS, a web **não** bate com a 9815 na devolução: a 9815 mostra a devolução
@@ -128,3 +131,27 @@ inteiro**, de 01/01 a 31/12. O 1º período continua de 01/01 a 31/12 do ano ini
 
 **Homologação:** na comparativa por ano, a banda do ano final **não** bate com a 9815. Conferir cada
 ano contra uma apuração LINEAR de 01/01 a 31/12 daquele ano (com as fórmulas do nº 5).
+
+## 7. Pedidos que a 9815 não apura são recusados antes de consultar
+
+É diferença de forma, não de número: nos três casos a rotina monta um SQL que o Oracle rejeita e
+mostra o erro técnico; a web não manda a consulta e diz a razão em português.
+
+| Pedido | Na 9815 | Medida |
+|---|---|---|
+| VENDA + agrupar por CFOP, %ICMS ou Tributação | `ORA-01789` | [R43](MEDICOES.md#r43--venda-agrupada-por-cfop), com CFOP; %ICMS e Tributação não testados (LEVANTAMENTO_FONTE §10 nº 17) |
+| RESULTADO + deduzir NÃO, com o estoque na grade | falta um `union all` | LEVANTAMENTO_FONTE §10 nº 3, lido no fonte; não medido |
+| SÓ DEVOLUÇÃO + deduzir NÃO | não sobra ramo nenhum no `FROM` | lido no fonte; não medido |
+
+**Decisão:** os dois primeiros estão na [ESPECIFICACAO §3.6](ESPECIFICACAO.md#36-combinações-que-a-9815-não-apura),
+aprovada em 21/12/2026. O terceiro foi decidido na implementação, pelo mesmo critério, e falta o
+Gabriel confirmar.
+
+---
+
+## Em aberto no Minas Rural
+
+**Acesso à tela (controles 2 e 19 do `PCCONTROI`).** Foram conferidos no fonte Delphi, que é único
+para as duas bases (ESPECIFICACAO §5). Falta medir no Minas Rural, onde o executável é de outra
+versão ([R59](MEDICOES.md#r59--cenário-base-no-minas-rural-sem-monitor)). Não é divergência de
+número.

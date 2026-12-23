@@ -23,7 +23,8 @@
 --   processos= é o da última consulta paralela da sessão: no A, é resíduo da anterior.
 --
 -- RESULTADO (23/12/2026 08:52)
---   C 107,90 s · A 162,57 s · C 99,68 s · A 144,96 s, todos IGUAIS, com 300 linhas e 8 processos.
+--   C 107,90 s · A 162,57 s · C 99,68 s · A 144,96 s, todos IGUAIS, com 300 linhas. As C usaram 8
+--   processos; nas A o número é resíduo da consulta anterior.
 --   O C ganha até do último A: em três meses o PARALLEL preso ao faturamento compensa, mesmo com os
 --   dados em memória. A API passa a mandá-lo assim.
 --

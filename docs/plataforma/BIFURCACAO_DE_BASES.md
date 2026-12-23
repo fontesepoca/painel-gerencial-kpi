@@ -132,8 +132,11 @@ precaução".
 | `AgrupaIcms` | não existe | não | sim |
 | `FiliaisForaDoFiltro` | `NOT IN ('20','31','91')` (a 35 voltou ao filtro em 06/11/2026) | esses três | nenhuma, por ora |
 | `FiliaisForaDaPermissao` | `NOT IN (2, 99)` no `PCLIB` | 2 e 99 | nenhuma, por ora |
-| `DepartamentoForaDoEstoque` | 9815 Rentabilidade: `codepto <> 16` no estoque, sem FCont | 16 | 14 |
-| `FornecedorForaDoEstoque` | 9815 Rentabilidade: `CODFORNEC <> 3478` (pallet) no estoque, só na Época | 3478 | nenhum |
+| `DepartamentoForaDoEstoque` | **ligada** na Rentabilidade: `codepto <> N` no estoque, sem FCont | 16 | 14 |
+| `FornecedoresForaDoEstoque` | **ligada** na Rentabilidade: `CODFORNEC <> 3478` (pallet) no estoque, só na Época | 3478 | nenhum |
+
+As duas do estoque já estão no `appsettings.json` com os valores da tabela, nas duas bases. Os do
+Minas Rural vêm do fonte e **não foram medidos** contra a 9815 de lá (§9).
 
 A Rentabilidade usa também o `SecaoSemCusto` (1601/1401), no CMV e no filtro do faturamento. O
 inventário com as linhas do fonte está em

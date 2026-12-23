@@ -169,7 +169,8 @@ problema, e não o "depois": a coluna "Web final" não sai dele.
 | [rt16c](validacao/rt16c_paralelo_em_tres_meses.sql), 08:52 | três meses | C 107,90 · A 162,57 · C 99,68 · A 144,96 | C ganha 34% da primeira consulta e 31% com os dados em memória |
 
 Na rt16b, o B abriu 16 processos e o C, 8: o hint sem tabela passou do faturamento. O outro trecho é provavelmente a devolução; o
-plano não pôde ser lido. Na rt16c, todas na filial 7, as quatro consultas deram o mesmo resultado, com 300 linhas e 8 processos.
+plano não pôde ser lido. Na rt16c, todas na filial 7, as quatro consultas deram o mesmo resultado, com 300 linhas. As duas C
+usaram 8 processos; nas A, o número que o script imprime é resíduo da consulta anterior.
 
 **3. `rt14` de 7 cenários com o hint por tabela** (23/12), com o limiar em 1 só para o hint rodar num mês: R01, R06, R08, R09,
 R10, R22 e R46, **7 de 7 BATE**. Tempos em [`tempos/hint-por-tabela.tsv`](validacao/tempos/hint-por-tabela.tsv). O hint rodou pela
@@ -179,7 +180,9 @@ explica por que são 9 consultas para 7 cenários (não investigado), e 52 proce
 
 ### O que não foi medido ou ficou sem explicação
 
-- **Não foi medido:** dois meses; oito filiais e outros agrupamentos com o hint por tabela na consulta inteira.
+- **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele
+  (R06 e R22, na rodada de 7); falta compará-los com e sem hint na mesma foto do banco. Nessa rodada, com o limiar em 1, o R09
+  (19,3 → 37,8 s) e o R22 (29,5 → 52,8 s) saíram mais lentos que na rodada fiel, o que combina com "num mês não compensa".
 - **Sem explicação:** o R07 em 8 s com o hint antigo, contra cerca de 30 s do faturamento sozinho com o hint.
 
 ### Decisão

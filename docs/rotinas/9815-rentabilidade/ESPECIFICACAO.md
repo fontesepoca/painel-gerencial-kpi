@@ -1,6 +1,7 @@
 # 9815 — Rentabilidade · Especificação da fatia 1 (linear)
 
-> **Estado:** aprovada em conversa em 21/12/2026, aguardando revisão do texto pelo Gabriel.
+> **Estado:** aprovada em conversa em 21/12/2026; a fatia 1 está implementada e a rodada final de homologação está em
+> andamento. Atualizada em 23/12/2026 com o que foi construído.
 > Desenho feito sobre o [LEVANTAMENTO_FONTE.md](LEVANTAMENTO_FONTE.md) e as medições R01–R59
 > ([MEDICOES.md](MEDICOES.md)). Onde esta spec diz "como a 9815", a regra exata, com linha do
 > fonte e cenário que a prova, está no levantamento: aqui não se repete fórmula.
@@ -91,7 +92,8 @@ tela leem dela. Cada entrada declara:
 
 ### 3.2 Montador
 
-Função pura `(pedido, acessos, regras da base, %Desp) → (sql, binds)`, sem banco. Reproduz a
+Função pura `(pedido, acessos, hoje, %Desp) → sql`, sem banco; as regras da base entram depois, pelo
+`RegrasDaBase.Aplicar`. Reproduz a
 montagem da 9815 em Tempo Real: blocos de faturamento, venda e devolução, o bloco de estoque, o
 agregador e o SELECT externo das 27 colunas (levantamento §2 e §3).
 
@@ -102,9 +104,10 @@ agregador e o SELECT externo das 27 colunas (levantamento §2 e §3).
 - **Divergências** viram trechos isolados e nomeados: nº 3 (RESULTADO só com as filiais liberadas)
   e nº 4 (APENAS filtra também a devolução).
 - **O %Desp entra como literal de três casas** (`PERC_LB - 33.516`), como na 9815 — é número que
-  o servidor calculou, não texto do usuário.
-- **Texto do usuário só por bind.** Códigos de filtro validados como só dígitos antes de chegar
-  ao montador.
+  o servidor calculou, não texto do usuário. Quando roda em paralelo (§3.7) ele não entra no SQL.
+- **Sem bind: valores validados e formatados pelo servidor.** Nenhum filtro da tela é texto livre:
+  códigos (só dígitos), %ICMS (decimal), datas e listas fixas entram como literal. O golden test
+  compara o texto do SQL com o do monitor, e o ODP.NET não aceita lista em bind de `IN`.
 
 ### 3.3 Percentual de despesas
 
@@ -137,22 +140,38 @@ Calculado na API, para a tela e a exportação lerem o mesmo número (levantamen
 medido no R01):
 
 - somas nas colunas de valor e quantidade;
-- %Desc = ΣDesc/ΣRB · %Dev = ΣDev/ΣRB · %LB = ΣLB/ΣRL · %P.RL = 100;
+- %Desc = ΣDesc/ΣRB · %Dev = ΣDev/ΣRB · %LB = ΣLB/ΣRL;
+- **%P.RL e %P.Est. = a soma das linhas**, e não 100 fixo (100,0003 e 100,0001 no R22 exportado);
 - **%MKP = ΣLB / ΣCMV Dev. × 100** (§10 nº 7 — o defeito é reproduzido);
 - **Pz. Médio = média simples das linhas** (§10 nº 14);
 - Pr.Unit, Pr.CX e %LB−%DE em branco.
 
 ### 3.6 Combinações que a 9815 não apura
 
-A 9815 monta SQL inválido e mostra o erro do Oracle. A web **recusa antes de consultar**, com a
+A 9815 monta SQL inválido e mostra o erro do Oracle. A web **recusa antes da consulta da apuração**, com a
 razão em português — o resultado é o mesmo (nenhum número), sem o erro técnico:
 
 | Combinação | Na 9815 | Fonte |
 |---|---|---|
 | RESULTADO + deduzir NÃO + estoque | falta `union all` | §10 nº 3 |
 | VENDA + agrupar por CFOP, %ICMS ou Tributação | `ORA-01789` (R43) | §10 nº 17 |
+| SÓ DEVOLUÇÃO + deduzir NÃO | sem ramo nenhum no `FROM`: erro do Oracle (pelo fonte, não medido) | [DIVERGENCIAS nº 7](DIVERGENCIAS.md#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) |
 
-Entra no DIVERGENCIAS como forma, não como número.
+Entra no [DIVERGENCIAS nº 7](DIVERGENCIAS.md#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar)
+como forma, não como número.
+
+### 3.7 O tempo da consulta
+
+A consulta é a da 9815, provada contra o monitor (golden tests, §7). O tempo se ganha sem mudar
+número, por duas chaves da seção `Rentabilidade` do appsettings
+([PARALELISMO.md](../../plataforma/PARALELISMO.md#na-rentabilidade-rotina-9815-sub-aba-23)):
+
+- `PercentualEmParalelo` — o %Desp roda ao mesmo tempo que a consulta principal, e o %LB−%DE é
+  calculado na API;
+- `MesesParaParalelizar` — o hint `PARALLEL`, preso às tabelas do faturamento, entra nos períodos
+  longos (ligado em `3` meses).
+
+As medições estão no [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md).
 
 ## 4. API
 
@@ -196,23 +215,24 @@ Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Ora
 - `linhas` são **arrays alinhados às `colunas`**, não objetos: com milhares de linhas, repetir
   os nomes dos campos dobra o tráfego.
 - Só as colunas permitidas vêm, já na ordem fixa.
+- O Rank não vem: a tela numera as linhas na ordem em que as mostra (§6.3).
 - Valores com a precisão do Oracle; o arredondamento é só de exibição.
 
 ### 4.3 Validação (400 com a razão)
 
 Período obrigatório e fim ≥ início · pelo menos um agrupamento · dimensões e filtros só do
 catálogo · códigos só com dígitos · filiais dentro da sessão (`[FiliaisDaSessao]`) · as
-combinações da 3.6.
+combinações da 3.6 (a do estoque depende do acesso 20 e chega como `falha` no fluxo).
 
 ## 5. Login por tela
 
-- A `AutenticacaoService` aceita quem tem a 9815 (`PCCONTRO`), ao menos uma filial no `PCLIB` e
-  **ao menos uma tela**: DRE = controle 3; Rentabilidade = controles 2 **e** 19
-  (`UBase.pas:26391-26394`).
-- O token leva a claim `tela` com as telas liberadas; `Politicas.DreGerencial` e
-  `Politicas.Rentabilidade` cobram cada uma a sua.
+- Cada tela exige a 9815 (`PCCONTRO`), ao menos uma filial no `PCLIB` e os seus controles: DRE =
+  controle 3; Rentabilidade = controles 2 **e** 19 (`UBase.pas:26391-26394`). Falta de permissão
+  não barra o login: só a tela não aparece.
+- O token leva a claim `rotina` com as telas liberadas (a Rentabilidade é o valor
+  `9815-rentabilidade`); `Politicas.DreGerencial` e `Politicas.Rentabilidade` cobram cada uma a sua.
 - A barra de módulos mostra só as telas da claim; a Rentabilidade entra num módulo **Vendas**.
-- Atualizar [AUTENTICACAO.md](../../plataforma/AUTENTICACAO.md).
+- Detalhes em [AUTENTICACAO.md](../../plataforma/AUTENTICACAO.md).
 
 ## 6. Tela
 
@@ -342,9 +362,12 @@ Painel recolhível abaixo da grade: colunas da receita líquida dos N primeiros 
 
 ### 6.5 Exportação
 
-ExcelJS (aprovado em 16/10/2026): colunas visíveis na ordem e formato da tela, rodapé na última
-linha, cabeçalho com base, filiais, período, tipo de análise, agrupamentos, filtros, %Despesas e
-emissão. Nome `rentabilidade_<agrupamento>_<periodo>.xlsx`.
+ExcelJS (aprovado em 16/10/2026): o resultado exibido, com o Rank e as colunas no formato da tela,
+**as linhas na ordem da tela** (a que o cabeçalho clicado deixou) e o rodapé na última linha. O
+cabeçalho descreve o pedido que produziu aquele resultado: base, filiais, período, tipo de análise,
+agrupamentos, filtros, **Opções** (só as que diferem do padrão, pela regra do balão da §6.1; sem
+nenhuma, "no padrão"), %Despesas, data do estoque (os dois só quando há), ordem e emissão. Nome
+`rentabilidade_<agrupamento>_<periodo>.xlsx`.
 
 ## 7. Testes e homologação
 
