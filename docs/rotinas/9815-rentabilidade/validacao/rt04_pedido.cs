@@ -48,7 +48,7 @@ Afirmar(soDev.Falha && soDev.Erro == "Com SÓ DEVOLUÇÃO é preciso deduzir a d
     "SÓ DEVOLUÇÃO sem deduzir a devolução recusado", soDev.Erro ?? "");
 Afirmar(PedidoRentabilidade.De(Base() with { TipoAnalise = "so-devolucao", DeduzirDevolucao = true }).Sucesso, "SÓ DEVOLUÇÃO deduzindo a devolução aceito");
 // Exclusivo do fornecedor principal
-Afirmar(PedidoRentabilidade.De(Base() with { Agrupamentos = ["fornecprinc"], FornecedorExclusivo = true }).Valor.FornecedorExclusivo, "exclusivo com fornecprinc");
+Afirmar(PedidoRentabilidade.De(Base() with { Agrupamentos = ["fornecprinc"], FornecedorExclusivo = true }).Valor!.FornecedorExclusivo, "exclusivo com fornecprinc");
 var ex = PedidoRentabilidade.De(Base() with { FornecedorExclusivo = true });
 Afirmar(ex.Falha && ex.Erro!.Contains("Exclusivo"), "exclusivo sem fornecprinc recusado", ex.Erro ?? "");
 // Demais campos
@@ -65,6 +65,47 @@ Afirmar(PedidoRentabilidade.De(Base() with { Filiais = ["7);--"] }).Falha, "fili
 Afirmar(PedidoRentabilidade.De(Base() with { Filiais = ["+7"] }).Falha, "filial \"+7\" recusada");
 var fil = PedidoRentabilidade.De(Base() with { Filiais = [" 7 "] });
 Afirmar(fil.Sucesso && fil.Valor!.Filiais.SequenceEqual(["7"]), "filial \" 7 \" vira \"7\"");
+var zero = PedidoRentabilidade.De(Base() with { Filiais = ["07", "7", "012"] });
+Afirmar(zero.Sucesso && zero.Valor!.Filiais.SequenceEqual(["7", "12"]), "filial \"07\" é a 7: o código do cadastro, sem repetir", string.Join(",", zero.Valor?.Filiais ?? []));
+
+// O que não pode virar erro 500 nem erro do Oracle: item nulo, lista maior que a do IN e código que não cabe no cadastro.
+Exception? doNulo = null;
+var nulo = PedidoRentabilidade.De(Base());
+try { nulo = PedidoRentabilidade.De(Base() with { Agrupamentos = [null!] }); } catch (Exception e) { doNulo = e; }
+Afirmar(doNulo is null && nulo.Falha && nulo.Erro!.Contains("grupamento"), "agrupamento nulo: recusa com a razão, sem exceção", doNulo?.GetType().Name ?? nulo.Erro ?? "");
+string Codigos(int n, string sep = ",") => string.Join(sep, Enumerable.Range(1, n));
+var mil = PedidoRentabilidade.De(Base() with { Filtros = Filtro("produto", Codigos(1000)) });
+Afirmar(mil.Sucesso && mil.Valor!.Filtros["produto"].Count == 1000, "1.000 códigos num filtro: aceito");
+Afirmar(PedidoRentabilidade.De(Base() with { Filtros = Filtro("produto", Codigos(1000) + "," + Codigos(1000)) }).Sucesso, "o limite conta os códigos sem repetição");
+var milEUm = PedidoRentabilidade.De(Base() with { Filtros = Filtro("produto", Codigos(1001)) });
+Afirmar(milEUm.Falha && milEUm.Erro!.Contains("Produto") && milEUm.Erro.Contains("1.000 códigos"), "1.001 códigos: recusado, com a dimensão e o limite", milEUm.Erro ?? "");
+Afirmar(PedidoRentabilidade.De(Base() with { Filtros = Filtro("icms", Codigos(1001, ";")) }).Falha, "o %ICMS tem o mesmo limite");
+Afirmar(PedidoRentabilidade.De(Base() with { Filtros = Filtro("produto", new string('9', 18)) }).Sucesso, "código de 18 dígitos: aceito");
+var dezenove = PedidoRentabilidade.De(Base() with { Filtros = Filtro("produto", new string('9', 19)) });
+Afirmar(dezenove.Falha && dezenove.Erro!.Contains("18 dígitos"), "código de 19 dígitos: recusado, com a razão", dezenove.Erro ?? "");
+
+// A lista do PCLIB (e a da tab_ger_fornec_exclusivo) não passa pelo De: acima de 1.000 o IN sai em blocos, porque o Oracle recusa
+// a lista maior (ORA-01795). Até 1.000 o texto é o de sempre.
+var hoje = new DateOnly(2026, 12, 21);
+string SqlComFornecedores(int n) => MontadorRentabilidade.Montar(PedidoRentabilidade.De(Base() with { Agrupamentos = ["fornecedor"] }).Valor!,
+    AcessosDaRentabilidade.Total with { TodosFornecedores = false, FornecedoresLiberados = [.. Enumerable.Range(1, n).Select(i => i.ToString())] },
+    0m, hoje).Sql;
+var sqlMil = SqlComFornecedores(1000);
+Afirmar(sqlMil.Contains($"AND PROD.codfornec IN ({Codigos(1000)})") && !sqlMil.Contains(" OR PROD.codfornec IN"), "PCLIB 3 com 1.000 fornecedores: um IN só, como sempre");
+var sql2500 = SqlComFornecedores(2500);
+string Bloco(int de, int ate) => "PROD.codfornec IN (" + string.Join(",", Enumerable.Range(de, ate - de + 1)) + ")";
+Afirmar(sql2500.Contains($"AND ({Bloco(1, 1000)} OR {Bloco(1001, 2000)} OR {Bloco(2001, 2500)})"), "PCLIB 3 com 2.500: três blocos ligados por OR, entre parênteses");
+Afirmar(System.Text.RegularExpressions.Regex.Matches(sql2500, @"IN \(([0-9,]+)\)").All(m => m.Groups[1].Value.Split(',').Length <= 1000), "e nenhum IN passa de 1.000, em ramo nenhum");
+
+// O valor do %ICMS entra por texto: nem uma quebra de linha no fim passa.
+Exception? comQuebra = null;
+try
+{
+    MontadorRentabilidade.Montar(PedidoRentabilidade.De(Base()).Valor! with { Filtros = new Dictionary<string, IReadOnlyList<string>> { ["icms"] = ["12.5\n"] } },
+        AcessosDaRentabilidade.Total, 0m, hoje);
+}
+catch (Exception e) { comQuebra = e; }
+Afirmar(comQuebra is ArgumentException, "%ICMS terminado em quebra de linha: o montador recusa", comQuebra?.GetType().Name ?? "passou");
 
 Console.WriteLine(falhas == 0 ? "\nrt04: tudo certo" : $"\nrt04: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;

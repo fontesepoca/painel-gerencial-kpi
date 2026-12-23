@@ -18,7 +18,9 @@ public sealed class RentabilidadeModule : IModuleInstaller
         services.TryAddSingleton(TimeProvider.System);
 
         // Lida uma vez no boot, como a seção Oracle: mudar exige reiniciar.
-        services.AddSingleton(configuration.GetSection(OpcoesDaRentabilidade.Secao).Get<OpcoesDaRentabilidade>() ?? new OpcoesDaRentabilidade());
+        var opcoes = configuration.GetSection(OpcoesDaRentabilidade.Secao).Get<OpcoesDaRentabilidade>() ?? new OpcoesDaRentabilidade();
+        opcoes.Validar();
+        services.AddSingleton(opcoes);
 
         services.AddScoped<IRentabilidadeRepository, RentabilidadeRepository>();
         services.AddScoped<RentabilidadeService>();

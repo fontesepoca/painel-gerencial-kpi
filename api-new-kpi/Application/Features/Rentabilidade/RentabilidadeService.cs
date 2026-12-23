@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Epoca.Kpi.Api.Application.Common;
@@ -243,10 +244,17 @@ public sealed class RentabilidadeService
         }
         catch (OperationCanceledException e)
         {
-            // Cancelamento que não veio do token: é o commandTimeout do ODP.NET (ver FalhaTransitoria).
+            // Cancelamento que não veio do token: é o commandTimeout do ODP.NET (o repositório converte o ORA-01013 dele nisto).
             _log.LogWarning(e, "Rentabilidade: a apuração passou do tempo limite. " + Contexto, Argumentos(dto, sessao));
             return PacoteDaApuracao.Falha(
                 $"{NaoFoiPossivel}: a consulta passou do tempo limite. Reduza o período ou o número de filiais e tente de novo.");
+        }
+        catch (LimiteDeLinhasException e)
+        {
+            _log.LogWarning("Rentabilidade: a apuração passou de {Limite} linhas. " + Contexto, [e.Limite, .. Argumentos(dto, sessao)]);
+            var limite = e.Limite.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.');
+            return PacoteDaApuracao.Falha(
+                $"{NaoFoiPossivel}: o resultado passa de {limite} linhas, o limite da tela. Agrupe por menos campos, ou reduza o período ou as filiais, e tente de novo.");
         }
         catch (Exception e)
         {

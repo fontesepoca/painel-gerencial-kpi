@@ -305,6 +305,7 @@ Console.WriteLine("G — a seção Rentabilidade do appsettings chega ao serviç
     var arquivo = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath("api-new-kpi/appsettings.json")).Build();
     var secao = arquivo.GetSection("Rentabilidade");
     Afirmar(secao["PercentualEmParalelo"] == "True" && secao["MesesParaParalelizar"] == "3", "o appsettings.json liga o %Desp em paralelo e o hint a partir de 3 meses");
+    Afirmar(secao["LimiteDeLinhas"] == "100000", "e traz o limite de 100.000 linhas");
 
     async Task<string> SqlPelaDi(params (string Chave, string Valor)[] valores)
     {
@@ -328,6 +329,20 @@ Console.WriteLine("G — a seção Rentabilidade do appsettings chega ao serviç
     Afirmar(Hints(desligado) == 0 && desligado.Contains("LB_DE"), "sem a seção, nada se liga");
     var ligado = await SqlPelaDi(("Rentabilidade:PercentualEmParalelo", "true"), ("Rentabilidade:MesesParaParalelizar", "2"), ("Oracle:GrauDeParalelismo", "4"));
     Afirmar(Hints(ligado) == 1 && !ligado.Contains("LB_DE"), "com a seção, o serviço da DI liga as duas coisas");
+
+    static OpcoesDaRentabilidade? OpcoesDoModulo(string? limite)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(
+            limite is null ? [] : new Dictionary<string, string?> { ["Rentabilidade:LimiteDeLinhas"] = limite }).Build();
+        var services = new ServiceCollection();
+        new RentabilidadeModule().Instalar(services, config);
+        return services.Single(d => d.ServiceType == typeof(OpcoesDaRentabilidade)).ImplementationInstance as OpcoesDaRentabilidade;
+    }
+    Afirmar(OpcoesDoModulo(null)?.LimiteDeLinhas == 100_000 && OpcoesDoModulo("0")?.LimiteDeLinhas == 0 && OpcoesDoModulo("500")?.LimiteDeLinhas == 500,
+        "LimiteDeLinhas: 100.000 sem a chave; 0 e 500 como estão na configuração");
+    Exception? naSubida = null;
+    try { OpcoesDoModulo("-1"); } catch (Exception e) { naSubida = e; }
+    Afirmar(naSubida is InvalidOperationException && naSubida.Message.Contains("LimiteDeLinhas"), "negativo: a API não sobe", naSubida?.Message ?? "subiu");
 }
 
 Console.WriteLine(falhas == 0 ? "\nrt16: tudo ok" : $"\nrt16: {falhas} falha(s)");

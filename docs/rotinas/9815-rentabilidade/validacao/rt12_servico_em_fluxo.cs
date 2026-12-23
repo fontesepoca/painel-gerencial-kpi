@@ -9,6 +9,9 @@
 // revisão nº 3), o acesso 15 fora do resultado (Foco nº 5), o "hoje" de Brasília, a leitura das linhas por nome de coluna, a busca
 // das lupas e o registro do módulo na DI.
 using System.Data;
+using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Security.Claims;
 using System.Text.Json;
 using ApoioDaValidacao;
@@ -20,11 +23,13 @@ using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 using Epoca.Kpi.Api.Configurations;
 using Epoca.Kpi.Api.Domain.Entities;
 using Epoca.Kpi.Api.Domain.Interfaces;
+using Epoca.Kpi.Api.Infrastructure.Persistence.Context;
 using Epoca.Kpi.Api.Infrastructure.Persistence.Queries;
 using Epoca.Kpi.Api.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Oracle.ManagedDataAccess.Client;
 
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
@@ -33,11 +38,13 @@ var sessao = new SessaoDaRentabilidade(144, ["7", "12"]);
 // 21/12/2026 15:00 em Brasília.
 var dezembro = new DateTimeOffset(2026, 12, 21, 18, 0, 0, TimeSpan.Zero);
 
-(RentabilidadeService Servico, RepositorioFalso Repo, LogFalso Log) Montar(RepositorioFalso? repo = null, DateTimeOffset? agora = null, int intervaloMs = 150)
+(RentabilidadeService Servico, RepositorioFalso Repo, LogFalso Log) Montar(
+    RepositorioFalso? repo = null, DateTimeOffset? agora = null, int intervaloMs = 150, bool paralelo = false)
 {
     repo ??= new RepositorioFalso();
     var log = new LogFalso();
-    var servico = new RentabilidadeService(repo, new BaseFalsa(), new RelogioFalso(agora ?? dezembro), log)
+    var servico = new RentabilidadeService(repo, new BaseFalsa(), new RelogioFalso(agora ?? dezembro), log,
+        new OpcoesDaRentabilidade { PercentualEmParalelo = paralelo })
     {
         Intervalo = TimeSpan.FromMilliseconds(intervaloMs),
     };
@@ -483,6 +490,100 @@ Console.WriteLine("N — a sessão vem do token e o módulo se registra");
     Afirmar(erroDeDi is null, "a DI valida no build (ValidateOnBuild) e resolve o serviço", erroDeDi?.Message ?? "");
 }
 
+// ── O. Tempo limite do ODP.NET ─────────────────────────────────────────────────────────────
+Console.WriteLine("O — ORA-01013 que ninguém pediu é tempo limite, em série e em paralelo");
+{
+    // O repositório é o de verdade, com uma conexão falsa: quem converte o erro do driver é ele.
+    static RentabilidadeRepository Driver(Func<CancellationToken, Task<DbDataReader>> executar) => new(new FabricaFalsa(executar));
+    static Func<CancellationToken, Task<DbDataReader>> Falha(int ora) => async _ => { await Task.Delay(30); throw ErroDoOracle(ora); };
+    // A outra consulta, cancelada pela que falhou: o ODP.NET avisa o cancelamento com o mesmo ORA-01013.
+    static async Task<DbDataReader> AteCancelar(CancellationToken ct)
+    {
+        try { await Task.Delay(Timeout.Infinite, ct); } catch (OperationCanceledException) { }
+        throw ErroDoOracle(1013);
+    }
+
+    foreach (var paralelo in new[] { false, true })
+    {
+        var modo = paralelo ? "em paralelo" : "em série";
+        foreach (var onde in new[] { "%Desp", "apuração" })
+        {
+            async Task<(string Mensagem, LogFalso Log, Exception? Erro)> Rodar(int ora)
+            {
+                var repo = onde == "%Desp"
+                    ? new RepositorioFalso { DriverDoPercentual = Driver(Falha(ora)), DriverDaApuracao = Driver(AteCancelar) }
+                    : new RepositorioFalso { DriverDoPercentual = paralelo ? Driver(AteCancelar) : null, DriverDaApuracao = Driver(Falha(ora)) };
+                var (s, _, log) = Montar(repo, intervaloMs: 20_000, paralelo: paralelo);
+                var (pacotes, erro) = await Coletar(s.ApurarAsync(Pedido(), sessao));
+                return (Mensagem(pacotes) ?? "", log, erro);
+            }
+            var estouro = await Rodar(1013);
+            Afirmar(estouro.Erro is null && estouro.Mensagem.Contains("tempo limite") && estouro.Mensagem.Contains("Reduza o período"), $"{modo}, 1013 no {onde}: tempo limite", estouro.Mensagem);
+            Afirmar(estouro.Log.Entradas is [{ Nivel: LogLevel.Warning }] && estouro.Log.Entradas[0].Excecao?.InnerException is OracleException { Number: 1013 },
+                $"{modo}, 1013 no {onde}: um aviso no log, com o erro do driver dentro");
+            var queda = await Rodar(3113);
+            Afirmar(!queda.Mensagem.Contains("tempo limite") && queda.Mensagem.Contains("Tente de novo"), $"{modo}, queda de conexão (3113) no {onde}: não é tempo limite", queda.Mensagem);
+            // Em paralelo, a consulta cancelada pela outra também devolve 1013: a causa que sobe é a original.
+            var original = await Rodar(942);
+            Afirmar(!original.Mensagem.Contains("tempo limite") && original.Log.Entradas is [{ Nivel: LogLevel.Error, Excecao: OracleException { Number: 942 } }],
+                $"{modo}, 942 no {onde}: a causa é o 942, não o 1013 da outra", original.Mensagem);
+        }
+
+        // Cancelado pela pessoa, o mesmo 1013 é cancelamento.
+        var (sc, _, logc) = Montar(new RepositorioFalso { DriverDaApuracao = Driver(AteCancelar) }, intervaloMs: 50, paralelo: paralelo);
+        using var cts = new CancellationTokenSource();
+        var (pc, ec) = await Coletar(sc.ApurarAsync(Pedido(), sessao, cts.Token), p => { if (p.Tipo == PacoteDaApuracao.TipoAguarde) cts.Cancel(); });
+        Afirmar(ec is OperationCanceledException && !pc.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha) && logc.Entradas.Count == 0,
+            $"{modo}, 1013 com o token da pessoa cancelado: cancelamento, sem falha e sem log", ec?.GetType().Name ?? Tipos(pc));
+    }
+}
+
+// ── P. Limite de linhas ────────────────────────────────────────────────────────────────────
+Console.WriteLine("P — o limite de linhas: para de ler, cancela o comando e diz o que fazer");
+{
+    var tabela = new DataTable();
+    tabela.Columns.Add("CODRCA", typeof(decimal));
+    for (var i = 1; i <= 5; i++) tabela.Rows.Add((decimal)i);
+    List<Coluna> coluna = [new("CODRCA", "CODRCA", TipoDeColuna.Texto, 0, null)];
+
+    async Task<(int Linhas, Exception? Erro, int Cancelamentos, bool Sobrou)> Ler(int limite)
+    {
+        var cancelamentos = 0;
+        using var leitor = tabela.CreateDataReader();
+        try
+        {
+            var linhas = await RentabilidadeRepository.LerLinhasAsync(leitor, coluna, CancellationToken.None, limite, () => cancelamentos++);
+            return (linhas.Count, null, cancelamentos, leitor.Read());
+        }
+        catch (Exception e) { return (0, e, cancelamentos, leitor.Read()); }
+    }
+    var exato = await Ler(5);
+    Afirmar(exato is { Linhas: 5, Erro: null, Cancelamentos: 0 }, "exatamente o limite: passa inteiro");
+    var passou = await Ler(3);
+    Afirmar(passou.Erro is LimiteDeLinhasException { Limite: 3 }, "uma a mais: LimiteDeLinhasException com o limite", passou.Erro?.GetType().Name ?? $"{passou.Linhas} linhas");
+    Afirmar(passou is { Cancelamentos: 1, Sobrou: true }, "o comando é cancelado, e o que faltava nem é lido");
+    Afirmar(await Ler(0) is { Linhas: 5, Erro: null }, "0 desliga o limite");
+
+    foreach (var paralelo in new[] { false, true })
+    {
+        var (s, _, log) = Montar(new RepositorioFalso { ErroNaApuracao = () => new LimiteDeLinhasException(100_000) }, paralelo: paralelo);
+        var (p, e) = await Coletar(s.ApurarAsync(Pedido("nf"), sessao));
+        var m = Mensagem(p) ?? "";
+        Afirmar(e is null && Tipos(p) == "inicio,falha" && m.Contains("100.000 linhas") && m.Contains("menos campos") && m.Contains("período") && m.Contains("filiais"),
+            $"{(paralelo ? "em paralelo" : "em série")}: falha com o número e o que fazer", m);
+        Afirmar(log.Entradas is [{ Nivel: LogLevel.Warning }], "um aviso no log, não um erro");
+    }
+
+    Afirmar(new OpcoesDaRentabilidade().LimiteDeLinhas == 100_000, "o padrão do C# é 100.000");
+    static Exception? Validar(int limite)
+    {
+        try { new OpcoesDaRentabilidade { LimiteDeLinhas = limite }.Validar(); return null; } catch (Exception e) { return e; }
+    }
+    Afirmar(Validar(0) is null && Validar(100_000) is null, "0 e positivo: válidos");
+    Afirmar(Validar(-1) is InvalidOperationException negativo && negativo.Message.Contains("Rentabilidade:LimiteDeLinhas") && negativo.Message.Contains("Rentabilidade__LimiteDeLinhas"),
+        "negativo: recusado, dizendo a chave e a variável", Validar(-1)?.Message ?? "passou");
+}
+
 Console.WriteLine(falhas == 0 ? "rt12: tudo ok" : $"rt12: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;
 
@@ -494,6 +595,10 @@ static IEnumerable<string> MetricasDoTsv(string cenario)
     // Rank e as duas colunas do RCA ficam de fora; Pr.Unit/Pr.CX são "Preço unit."/"Preço caixa" na web (§10.13).
     return cabecalho.Skip(3).Select(r => r switch { "Pr.Unit" => "Preço unit.", "Pr.CX" => "Preço caixa", _ => r });
 }
+
+// O driver só cria a exceção por dentro. O construtor (número, base, procedimento, mensagem, índice) é o do ODP.NET 23.26.
+static OracleException ErroDoOracle(int numero) => (OracleException)Activator.CreateInstance(
+    typeof(OracleException), BindingFlags.NonPublic | BindingFlags.Instance, null, [numero, "", "", $"ORA-{numero:D5}: erro de teste", 0], null)!;
 
 // ── Falsos ─────────────────────────────────────────────────────────────────────────────────
 
@@ -513,6 +618,9 @@ sealed class RepositorioFalso : IRentabilidadeRepository
     public Func<Exception>? ErroNoPercentual { get; init; }
     public Func<Exception>? ErroAoCancelar { get; init; }
     public bool EsperarCancelamento { get; init; }
+    /// <summary>O repositório de verdade, com uma conexão falsa, no lugar da resposta pronta.</summary>
+    public RentabilidadeRepository? DriverDoPercentual { get; init; }
+    public RentabilidadeRepository? DriverDaApuracao { get; init; }
 
     public List<string> Chamadas { get; } = [];
     public string? SqlDoPercentual { get; private set; }
@@ -554,6 +662,7 @@ sealed class RepositorioFalso : IRentabilidadeRepository
     {
         Chamadas.Add("percentual");
         SqlDoPercentual = sql;
+        if (DriverDoPercentual is not null) return DriverDoPercentual.ObterPercentualDespesasAsync(sql, ct);
         if (ErroNoPercentual is not null) return Task.FromException<decimal?>(ErroNoPercentual());
         return Task.FromResult(Percentual);
     }
@@ -563,6 +672,7 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         Chamadas.Add("apurar");
         SqlDaApuracao = sql;
         ColunasRecebidas = colunas;
+        if (DriverDaApuracao is not null) return await DriverDaApuracao.ApurarAsync(sql, colunas, ct);
         if (EsperarCancelamento)
         {
             try { await Task.Delay(Timeout.Infinite, ct); }
@@ -586,6 +696,46 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         (DimensaoDaBusca, TermoDaBusca, AcessosDaBusca) = (dimensao, termo, acessos);
         return Task.FromResult<IReadOnlyList<ItemDeBusca>>([new ItemDeBusca("197", "MONDELEZ BRASIL LTDA")]);
     }
+}
+
+/// <summary>Uma conexão que não abre nada: cada comando executa o que o teste mandar.</summary>
+sealed class FabricaFalsa(Func<CancellationToken, Task<DbDataReader>> executar) : IOracleConnectionFactory
+{
+    public Task<IDbConnection> CriarConexaoAsync(CancellationToken cancellationToken = default) => Task.FromResult<IDbConnection>(new ConexaoFalsa(executar));
+    public Task<IDbConnection> CriarConexaoAsync(BaseConfigurada baseAlvo, CancellationToken cancellationToken = default) => CriarConexaoAsync(cancellationToken);
+}
+
+sealed class ConexaoFalsa(Func<CancellationToken, Task<DbDataReader>> executar) : DbConnection
+{
+    [AllowNull] public override string ConnectionString { get; set; } = "";
+    public override string Database => "";
+    public override string DataSource => "";
+    public override string ServerVersion => "";
+    public override ConnectionState State => ConnectionState.Open;
+    public override void ChangeDatabase(string databaseName) { }
+    public override void Close() { }
+    public override void Open() { }
+    protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
+    protected override DbCommand CreateDbCommand() => new ComandoFalso(executar);
+}
+
+sealed class ComandoFalso(Func<CancellationToken, Task<DbDataReader>> executar) : DbCommand
+{
+    [AllowNull] public override string CommandText { get; set; } = "";
+    public override int CommandTimeout { get; set; }
+    public override CommandType CommandType { get; set; }
+    public override bool DesignTimeVisible { get; set; }
+    public override UpdateRowSource UpdatedRowSource { get; set; }
+    protected override DbConnection? DbConnection { get; set; }
+    protected override DbParameterCollection DbParameterCollection => throw new NotSupportedException();
+    protected override DbTransaction? DbTransaction { get; set; }
+    public override void Cancel() { }
+    public override int ExecuteNonQuery() => throw new NotSupportedException();
+    public override object? ExecuteScalar() => throw new NotSupportedException();
+    public override void Prepare() { }
+    protected override DbParameter CreateDbParameter() => throw new NotSupportedException();
+    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => throw new NotSupportedException();
+    protected override Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken) => executar(cancellationToken);
 }
 
 sealed class BaseFalsa : IBaseAtual

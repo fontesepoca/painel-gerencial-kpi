@@ -25,9 +25,17 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     /// </summary>
     private const int FolegoDaApuracao = 2400;
 
-    private readonly IOracleConnectionFactory _conexoes;
+    /// <summary>ORA-01013: a consulta foi interrompida, por um cancelamento ou pelo tempo limite.</summary>
+    private const int CanceladoNoOracle = 1013;
 
-    public RentabilidadeRepository(IOracleConnectionFactory conexoes) => _conexoes = conexoes;
+    private readonly IOracleConnectionFactory _conexoes;
+    private readonly int _limiteDeLinhas;
+
+    public RentabilidadeRepository(IOracleConnectionFactory conexoes, OpcoesDaRentabilidade? opcoes = null)
+    {
+        _conexoes = conexoes;
+        _limiteDeLinhas = (opcoes ?? new OpcoesDaRentabilidade()).LimiteDeLinhas;
+    }
 
     public async Task<IReadOnlyList<AcessoRentabilidade>> ObterAcessosAsync(int matricula, CancellationToken cancellationToken)
     {
@@ -78,29 +86,49 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
         return codigos.Select(c => c ?? "").ToList();
     }
 
-    public async Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken cancellationToken)
-    {
-        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-        using var comando = CriarComandoDaApuracao(conexao, sql);
-        using var cancelamento = cancellationToken.Register(comando.Cancel);
-        using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
-        ArredondarNumeroLongo(leitor);
-        // A 9815 (UBase.pas:15284-15297) usa a primeira linha; sem linha, "0" — que o serviço decide, pelo null.
-        if (!await leitor.ReadAsync(cancellationToken) || await leitor.IsDBNullAsync(0, cancellationToken)) return null;
-        // GetDecimal, como a apuração: o SQL do %Desp é uma divisão sem ROUND, e o NUMBER passa das 28 casas do decimal; com o
-        // ArredondarNumeroLongo do leitor (ligado após o ExecuteReader; na conexão aberta o ODP.NET lança ORA-50090) o ODP.NET arredonda em vez de lançar.
-        return leitor.GetDecimal(0);
-    }
+    public Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken cancellationToken) =>
+        ComTempoLimiteAsync<decimal?>(async () =>
+        {
+            using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+            using var comando = CriarComandoDaApuracao(conexao, sql);
+            using var cancelamento = cancellationToken.Register(comando.Cancel);
+            using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+            ArredondarNumeroLongo(leitor);
+            // A 9815 (UBase.pas:15284-15297) usa a primeira linha; sem linha, "0" — que o serviço decide, pelo null.
+            if (!await leitor.ReadAsync(cancellationToken) || await leitor.IsDBNullAsync(0, cancellationToken)) return null;
+            // GetDecimal, como a apuração: o SQL do %Desp é uma divisão sem ROUND, e o NUMBER passa das 28 casas do decimal; com o
+            // ArredondarNumeroLongo do leitor (ligado após o ExecuteReader; na conexão aberta o ODP.NET lança ORA-50090) o ODP.NET arredonda em vez de lançar.
+            return leitor.GetDecimal(0);
+        }, cancellationToken);
 
-    public async Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken) =>
+        ComTempoLimiteAsync(async () =>
+        {
+            using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+            // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
+            using var comando = CriarComandoDaApuracao(conexao, sql);
+            using var cancelamento = cancellationToken.Register(comando.Cancel);
+            using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
+            ArredondarNumeroLongo(leitor);
+            return await LerLinhasAsync(leitor, colunas, cancellationToken, _limiteDeLinhas, comando.Cancel);
+        }, cancellationToken);
+
+    /// <summary>
+    /// O <c>commandTimeout</c> do ODP.NET chega como <see cref="OperationCanceledException"/> ou como ORA-01013, o mesmo código de um
+    /// cancelamento. Com o token NÃO cancelado ninguém pediu para parar: é tempo limite, e sai sempre como
+    /// <see cref="OperationCanceledException"/>, que é o que o serviço trata. Com o token cancelado — pela pessoa, ou pela outra
+    /// consulta, que falhou — o erro segue como veio.
+    /// </summary>
+    private static async Task<T> ComTempoLimiteAsync<T>(Func<Task<T>> consulta, CancellationToken cancellationToken)
     {
-        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-        // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
-        using var comando = CriarComandoDaApuracao(conexao, sql);
-        using var cancelamento = cancellationToken.Register(comando.Cancel);
-        using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
-        ArredondarNumeroLongo(leitor);
-        return await LerLinhasAsync(leitor, colunas, cancellationToken);
+        try
+        {
+            return await consulta();
+        }
+        catch (OracleException e) when (e.Number == CanceladoNoOracle && !cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException("A consulta passou do tempo limite (ORA-01013).", e);
+        }
     }
 
     /// <summary>
@@ -167,8 +195,10 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     /// <para>Número sai <see cref="decimal"/> (o NUMBER do Oracle, sem passar por <c>double</c>); data, texto ISO — sem a hora
     /// quando é meia-noite; nulo, <c>null</c>. Pública e estática para o teste ler um <c>DataTable</c> sem banco.</para>
     /// </summary>
+    /// <param name="limite">quantas linhas cabem (<see cref="OpcoesDaRentabilidade.LimiteDeLinhas"/>); <c>0</c> = sem limite. Na primeira
+    /// a mais, chama <paramref name="aoPassarDoLimite"/> — o cancelamento do comando — e lança <see cref="LimiteDeLinhasException"/>.</param>
     public static async Task<IReadOnlyList<object?[]>> LerLinhasAsync(
-        DbDataReader leitor, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)
+        DbDataReader leitor, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken, int limite = 0, Action? aoPassarDoLimite = null)
     {
         var porNome = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < leitor.FieldCount; i++) porNome.TryAdd(leitor.GetName(i), i);
@@ -181,6 +211,11 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
         var linhas = new List<object?[]>();
         while (await leitor.ReadAsync(cancellationToken))
         {
+            if (limite > 0 && linhas.Count == limite)
+            {
+                aoPassarDoLimite?.Invoke();
+                throw new LimiteDeLinhasException(limite);
+            }
             var linha = new object?[indices.Length];
             for (var j = 0; j < indices.Length; j++) linha[j] = Valor(leitor, indices[j]);
             linhas.Add(linha);

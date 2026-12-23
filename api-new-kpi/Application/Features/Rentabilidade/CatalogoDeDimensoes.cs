@@ -36,7 +36,8 @@ public sealed record Dimensao(
 ///    das colunas vem de <c>Posicao</c>;
 ///  • CARREGAMENTO (<c>ckRentCarreg</c>, NUMCAR) existe no fonte mas não aparece no print, nem com o
 ///    Tempo Real ligado, e nenhum cenário o usa: fica FORA deste catálogo (o print tem exatamente
-///    37 linhas numeradas, e Carregamento não é uma delas). Dúvida em aberto — ver relatório da tarefa 3;
+///    37 linhas numeradas, e Carregamento não é uma delas). Onde ele está foi visto no R08: a caixa
+///    "DET. CARREGAMENTO" só aparece, ao lado do 29, depois de marcar o FCont (MEDICOES.md, R08 e R09);
 ///  • subopções (CNPJ, Categoria do cliente, CPF) não têm número próprio; usam 71, 72 e 171
 ///    (7.1, 7.2 e 17.1). O "Exclusivo" do fornecedor principal não é dimensão: é um modo do filtro
 ///    de fornecedor principal (tab_ger_fornec_exclusivo) e não tem coluna de agrupamento.

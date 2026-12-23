@@ -50,7 +50,7 @@ public static class RodapeDaRentabilidade
                 "PzMedio" => Media(c.Chave, indice, linhas),
                 // Preços médios e %LB−%DE não têm item de rodapé na 9815.
                 "PUNIT_MED" or "PUNIT_MED_CX" or "LB_DE" => null,
-                // %P. RL e %P. Est. são somas das linhas (100 ± arredondamento: 100,0001 e 100,0003 no R22).
+                // %P. RL e %P. Est. são somas das linhas (100 ± arredondamento: no R22, 100,0003 na %P. RL e 100,0001 na %P. Est.).
                 _ when c.Tipo == TipoDeColuna.Texto => null,
                 _ => Soma(c.Chave),
             };

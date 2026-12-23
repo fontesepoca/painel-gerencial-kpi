@@ -1,3 +1,4 @@
+using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.Autenticacao;
 using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
@@ -127,19 +128,21 @@ public sealed record OpcoesRentabilidadeDto(
     AcessosDaTelaDto Acessos,
     PadroesDaTelaDto Padroes)
 {
+    /// <summary>As opções com o cadastro como o serviço o devolve: a falha dele sobe com a razão, e não vira uma tela sem filial.</summary>
+    public static Result<OpcoesRentabilidadeDto> Montar(
+        AcessosDaRentabilidade acessos, IReadOnlyList<string> filiaisDaSessao, Result<IReadOnlyList<FilialDto>> cadastro) =>
+        cadastro.Map(filiais => Montar(acessos, filiaisDaSessao, filiais));
+
     /// <summary>
-    /// Monta as opções sem tocar no banco (as filiais e os acessos já vêm lidos). Filial da sessão que o cadastro não devolveu entra
-    /// só com o código, para a pessoa não perder uma filial liberada por um cadastro incompleto.
+    /// Monta as opções sem tocar no banco (as filiais e os acessos já vêm lidos). As filiais são só o cruzamento do cadastro com as da
+    /// sessão, como na DRE: a que o cadastro exclui (de outra base, por dblink, ou escondida pela configuração da base) não aparece
+    /// (DIVERGENCIAS nº 2).
     /// </summary>
     public static OpcoesRentabilidadeDto Montar(
         AcessosDaRentabilidade acessos, IReadOnlyList<string> filiaisDaSessao, IReadOnlyList<FilialDto> cadastro)
     {
         var liberadas = filiaisDaSessao.Select(FiliaisDaSessao.Normalizar).ToHashSet();
         var filiais = cadastro.Where(f => liberadas.Contains(FiliaisDaSessao.Normalizar(f.CodFilial))).ToList();
-        var conhecidas = filiais.Select(f => FiliaisDaSessao.Normalizar(f.CodFilial)).ToHashSet();
-        foreach (var codigo in filiaisDaSessao.Select(FiliaisDaSessao.Normalizar).Distinct())
-            if (!conhecidas.Contains(codigo))
-                filiais.Add(new FilialDto(codigo, codigo, "", "", "", "", null));
 
         var travados = new Dictionary<string, string>();
         if (!acessos.TodosCompradores) travados["comprador"] = acessos.Matricula.ToString();

@@ -20,6 +20,8 @@ services:
       # Os ganhos de tempo da Rentabilidade (docs/plataforma/PARALELISMO.md).
       Rentabilidade__PercentualEmParalelo: ${RENTABILIDADE_PERCENTUAL_EM_PARALELO:-true}
       Rentabilidade__MesesParaParalelizar: ${RENTABILIDADE_MESES_PARA_PARALELIZAR:-3}
+      # O teto de linhas de uma apuração (docs/plataforma/DEPLOY_DOCKER.md).
+      Rentabilidade__LimiteDeLinhas: ${RENTABILIDADE_LIMITE_DE_LINHAS:-100000}
       # SEM VALOR PADRÃO, de propósito: uma chave de assinatura com fallback no compose
       # seria uma chave versionada, e qualquer um que lesse o repositório poderia forjar um
       # token. O `:?` faz o `docker compose up` parar com a mensagem em vez de subir com ela.

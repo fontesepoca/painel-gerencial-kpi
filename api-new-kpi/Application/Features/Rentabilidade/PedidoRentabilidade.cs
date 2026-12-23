@@ -1,5 +1,6 @@
 using System.Globalization;
 using Epoca.Kpi.Api.Application.Common;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 
 namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
@@ -23,6 +24,14 @@ public sealed record PedidoRentabilidade(
     int LimiteGrafico,
     bool FornecedorExclusivo = false)
 {
+    /// <summary>
+    /// Quantos códigos cabem num <c>IN</c> do Oracle (acima, ORA-01795). É o limite de um filtro digitado; as listas que vêm do banco
+    /// — PCLIB e Exclusivo — não passam pelo <see cref="De"/>, e o montador as divide em blocos deste tamanho.
+    /// </summary>
+    public const int MaximoDeCodigos = 1000;
+
+    private const int MaximoDeDigitos = 18;
+
     private static Result<PedidoRentabilidade> Recusa(string mensagem) => Result<PedidoRentabilidade>.Invalido(mensagem);
 
     /// <summary>
@@ -35,6 +44,8 @@ public sealed record PedidoRentabilidade(
         if (filiais.Count == 0) return Recusa("Informe ao menos uma filial.");
         // A filial entra como literal no SQL (sem bind): só dígitos passam.
         if (filiais.Any(f => !f.All(char.IsAsciiDigit))) return Recusa("Filial inválida: use apenas dígitos.");
+        // "07" é a 7, como na trava de filiais da sessão: o SQL compara o código como texto. Depois dos dígitos, porque o Normalizar aceita "+7".
+        filiais = [.. filiais.Select(FiliaisDaSessao.Normalizar).Distinct()];
 
         if (dto.Inicio is not { } inicio || dto.Fim is not { } fim) return Recusa("Informe o período.");
         if (fim < inicio) return Recusa("O fim do período não pode ser anterior ao início.");
@@ -79,7 +90,8 @@ public sealed record PedidoRentabilidade(
         var agrupamentos = new List<Dimensao>();
         foreach (var chave in chaves)
         {
-            var d = CatalogoDeDimensoes.Por(chave);
+            // O JSON aceita null na lista.
+            var d = chave is null ? null : CatalogoDeDimensoes.Por(chave);
             if (d is null) return Recusa($"Agrupamento desconhecido: \"{chave}\".");
             agrupamentos.Add(d);
         }
@@ -143,7 +155,8 @@ public sealed record PedidoRentabilidade(
     /// <summary>
     /// Códigos: separados por vírgula, sem vazios nem repetidos, só dígitos ("197, 197,," → ["197"]).
     /// Decimal (%ICMS): separados por <c>;</c>, com vírgula ou ponto como separador decimal, reescritos
-    /// com ponto ("12,5; 7" → ["12.5", "7"]).
+    /// com ponto ("12,5; 7" → ["12.5", "7"]). Recusa mais de <see cref="MaximoDeCodigos"/> itens e código com mais de 18 dígitos:
+    /// os dois terminariam em erro do Oracle.
     /// </summary>
     private static List<string> NormalizarFiltro(Dimensao d, string? texto, out string? erro)
     {
@@ -168,7 +181,18 @@ public sealed record PedidoRentabilidade(
                 erro = $"Filtro de {d.Rotulo}: \"{item}\" inválido — só dígitos, separados por vírgula.";
                 return itens;
             }
-            if (!itens.Contains(item)) itens.Add(item);
+            else if (item.Length > MaximoDeDigitos)
+            {
+                erro = $"Filtro de {d.Rotulo}: há um código com {item.Length} dígitos, e o máximo é {MaximoDeDigitos} dígitos.";
+                return itens;
+            }
+            if (itens.Contains(item)) continue;
+            if (itens.Count == MaximoDeCodigos)
+            {
+                erro = $"Filtro de {d.Rotulo}: a lista passa de 1.000 códigos, o máximo de um filtro. Use menos códigos ou filtre por um nível acima.";
+                return itens;
+            }
+            itens.Add(item);
         }
         return itens;
     }

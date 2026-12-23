@@ -68,8 +68,16 @@ public sealed class RentabilidadeController : ControllerBase
 
         // As filiais saem do cadastro (a janela de filiais da 9815: empresa, unidade, UF) e são cortadas pelas da sessão.
         var cadastro = await _cadastroDeFiliais.ObterFiliaisAsync(cancellationToken);
-        var opcoes = OpcoesRentabilidadeDto.Montar(acessos, sessao.Filiais, cadastro.Valor ?? []);
-        return Ok(ApiResponse<OpcoesRentabilidadeDto>.Ok(opcoes));
+        var opcoes = OpcoesRentabilidadeDto.Montar(acessos, sessao.Filiais, cadastro);
+        if (opcoes.Falha) return RespostaDaFalha(opcoes);
+
+        var fora = sessao.Filiais.Select(FiliaisDaSessao.Normalizar)
+            .Except(opcoes.Valor!.Filiais.Select(f => FiliaisDaSessao.Normalizar(f.CodFilial))).ToList();
+        if (fora.Count > 0)
+            _log.LogInformation("Rentabilidade: filiais {Filiais} da sessão da matrícula {Matricula} não estão no cadastro da tela e ficaram de fora",
+                string.Join(",", fora), sessao.Matricula);
+
+        return Ok(ApiResponse<OpcoesRentabilidadeDto>.Ok(opcoes.Valor!));
     }
 
     /// <summary>
@@ -92,17 +100,7 @@ public sealed class RentabilidadeController : ControllerBase
             return CodigoInvalidoNosAcessos(e, sessao);
         }
 
-        if (resultado.Falha)
-        {
-            var resposta = ApiResponse<object>.Falha(resultado.Erro!);
-            return resultado.TipoErro switch
-            {
-                ResultErrorType.NaoEncontrado => NotFound(resposta),
-                ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, resposta),
-                ResultErrorType.Conflito => Conflict(resposta),
-                _ => BadRequest(resposta),
-            };
-        }
+        if (resultado.Falha) return RespostaDaFalha(resultado);
 
         return Ok(ApiResponse<IReadOnlyList<ItemDeBusca>>.Ok(resultado.Valor!));
     }
@@ -162,6 +160,18 @@ public sealed class RentabilidadeController : ControllerBase
     {
         Response.StatusCode = status;
         await Response.WriteAsJsonAsync(ApiResponse<object>.Falha(mensagem), _json, cancellationToken);
+    }
+
+    private ObjectResult RespostaDaFalha<T>(Result<T> resultado)
+    {
+        var resposta = ApiResponse<object>.Falha(resultado.Erro!);
+        return resultado.TipoErro switch
+        {
+            ResultErrorType.NaoEncontrado => NotFound(resposta),
+            ResultErrorType.Proibido => StatusCode(StatusCodes.Status403Forbidden, resposta),
+            ResultErrorType.Conflito => Conflict(resposta),
+            _ => BadRequest(resposta),
+        };
     }
 
     private ObjectResult CodigoInvalidoNosAcessos(ArgumentException e, SessaoDaRentabilidade sessao)

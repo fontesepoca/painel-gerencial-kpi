@@ -250,11 +250,18 @@ public static class MontadorRentabilidade
     /// pedido não o traz ou se a 9815 não filtra a dimensão naquele ramo (a coluna vem do <see cref="CatalogoDeDimensoes"/>).
     /// Pedido e NF levam <c>=</c> quando há um código só: na 9815 o campo é único (<c>= edPedFatVen.Text</c>); com dois ou
     /// mais, a web usa <c>IN</c> — a 9815 não aceita lista ali, então nenhum número diverge.
+    /// Lista acima de <see cref="PedidoRentabilidade.MaximoDeCodigos"/> (só as do banco: PCLIB e Exclusivo) sai em blocos,
+    /// <c>AND (coluna IN (…) OR coluna IN (…))</c>: o Oracle recusa a lista maior.
     /// </summary>
     private static string? LinhaDoFiltro(PedidoRentabilidade p, Ramo ramo, string chave)
     {
         if (!p.Filtros.TryGetValue(chave, out var codigos)) return null;
         if (!CatalogoDeDimensoes.Por(chave)!.ExpressaoDoFiltro.TryGetValue(ramo, out var expressao)) return null;
+        if (codigos.Count > PedidoRentabilidade.MaximoDeCodigos)
+        {
+            var blocos = codigos.Chunk(PedidoRentabilidade.MaximoDeCodigos).Select(b => $"{expressao} IN ({string.Join(",", b)})");
+            return $"{Recuo(ramo, chave)}AND ({string.Join(" OR ", blocos)})";
+        }
         var lista = string.Join(",", codigos);
         var igual = chave is "pedido" or "nf" && codigos.Count == 1;
         return $"{Recuo(ramo, chave)}AND {expressao} {(igual ? "= " + lista : $"IN ({lista})")}";
@@ -398,8 +405,8 @@ public static class MontadorRentabilidade
         }
     }
 
-    // O %ICMS já vem reescrito com ponto pelo De: dígitos, com no máximo uma parte decimal.
-    private static bool SoDecimal(string c) => System.Text.RegularExpressions.Regex.IsMatch(c, @"^[0-9]+(\.[0-9]+)?$");
+    // O %ICMS já vem reescrito com ponto pelo De: dígitos, com no máximo uma parte decimal. \z, e não $, que aceita uma quebra de linha no fim.
+    private static bool SoDecimal(string c) => System.Text.RegularExpressions.Regex.IsMatch(c, @"^[0-9]+(\.[0-9]+)?\z");
 
     /// <summary>
     /// A situação da venda como a 9815 a lê: o combo só vale no tipo Venda (<c>ckcbSitVenFatVen.Enabled</c>,

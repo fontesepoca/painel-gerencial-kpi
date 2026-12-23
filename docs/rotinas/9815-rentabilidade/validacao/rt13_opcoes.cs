@@ -2,10 +2,23 @@
 #:property PublishAot=false
 // rt13b — o conteúdo do GET /opcoes (tarefa 13), sem banco: o que as opções montam a partir dos acessos e do cadastro de filiais.
 // Rode da RAIZ com --no-cache e -p:BaseOutputPath="$TEMP/rt13b/". Com --json, imprime a resposta de um usuário só com o 21 e o 17.
+using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json;
+using Epoca.Kpi.Api.Application.Common;
+using Epoca.Kpi.Api.Application.Features.Autenticacao;
+using Epoca.Kpi.Api.Application.Features.DreGerencial;
 using Epoca.Kpi.Api.Application.Features.DreGerencial.Dtos;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
+using Epoca.Kpi.Api.Controllers;
+using Epoca.Kpi.Api.Domain.Entities;
+using Epoca.Kpi.Api.Domain.Interfaces;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
@@ -61,9 +74,42 @@ Afirmar(comprador.Acessos.FiltrosTravados.OrderBy(k => k.Key).Select(k => $"{k.K
 var semSupervisor = OpcoesRentabilidadeDto.Montar(Acessos([10, 21, 22], supervisores: []), ["7"], cadastro);
 Afirmar(semSupervisor.Acessos.FiltrosTravados.Count == 0, "PCLIB 7 vazio = campo vazio = sem filtro de GA");
 
-// ── filial da sessão fora do cadastro: entra só com o código ──
+// ── filial da sessão fora do cadastro (dblink, 20/31/91): não aparece, como na DRE (DIVERGENCIAS nº 2) ──
 var incompleto = OpcoesRentabilidadeDto.Montar(Acessos([10]), ["7", "07", "99"], cadastro);
-Afirmar(incompleto.Filiais.Select(f => f.CodFilial).SequenceEqual(["7", "99"]) && incompleto.Filiais[1].Label == "99", "filial sem cadastro entra pelo código, sem duplicar o \"07\"");
+Afirmar(incompleto.Filiais.Select(f => f.CodFilial).SequenceEqual(["7"]), "filial fora do cadastro não aparece, e o \"07\" não duplica a 7",
+    string.Join(",", incompleto.Filiais.Select(f => f.CodFilial)));
+
+// ── pelo controller: o que ficou de fora vai para o log, e a falha do cadastro não vira tela sem filial ──
+(RentabilidadeController Controller, LogFalso Log) Controller(string[] filiais, Func<Task<IReadOnlyList<Filial>>> lerCadastro)
+{
+    var log = new LogFalso();
+    var rentabilidade = DispatchProxy.Create<IRentabilidadeRepository, RentabilidadeFalsa>();
+    var dre = DispatchProxy.Create<IDreGerencialRepository, DreFalsa>();
+    ((DreFalsa)(object)dre).LerCadastro = lerCadastro;
+    var controller = new RentabilidadeController(
+        new RentabilidadeService(rentabilidade, null!, TimeProvider.System, NullLogger<RentabilidadeService>.Instance),
+        new DreGerencialService(dre, null!, NullLogger<DreGerencialService>.Instance), log, Options.Create(new JsonOptions()));
+    var usuario = new ClaimsPrincipal(new ClaimsIdentity(
+        [new Claim(GeradorDeToken.ClaimMatricula, "4893"), .. filiais.Select(f => new Claim(GeradorDeToken.ClaimFilial, f))], "teste"));
+    controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = usuario } };
+    return (controller, log);
+}
+IReadOnlyList<Filial> doBanco = [new Filial { CodFilial = "7", Label = "7 - MATRIZ" }, new Filial { CodFilial = "12", Label = "12 - FILIAL 12" }];
+
+var (c1, log1) = Controller(["7", "1", "01", "31"], () => Task.FromResult(doBanco));
+var r1 = (await c1.ObterOpcoes(CancellationToken.None) as OkObjectResult)?.Value as ApiResponse<OpcoesRentabilidadeDto>;
+Afirmar(r1?.Dados?.Filiais.Select(f => f.CodFilial).SequenceEqual(["7"]) == true, "/opcoes: só a 7; a 1 (dblink) e a 31 não aparecem");
+Afirmar(log1.Linhas is [var linha] && linha.Contains("1,31") && !linha.Contains("01") && linha.Contains("4893"), "e uma linha no log, com os códigos que ficaram de fora", string.Join(" | ", log1.Linhas));
+var (c2, log2) = Controller(["7", "12"], () => Task.FromResult(doBanco));
+await c2.ObterOpcoes(CancellationToken.None);
+Afirmar(log2.Linhas.Count == 0, "todas no cadastro: nada no log");
+
+var (c3, _) = Controller(["7"], () => Task.FromException<IReadOnlyList<Filial>>(new InvalidOperationException("a base caiu")));
+Exception? subiu = null;
+try { await c3.ObterOpcoes(CancellationToken.None); } catch (Exception e) { subiu = e; }
+Afirmar(subiu?.Message == "a base caiu", "cadastro que lança: a exceção sobe até o middleware, como no /filiais da DRE", subiu?.Message ?? "(respondeu)");
+var falhou = OpcoesRentabilidadeDto.Montar(Acessos([10]), ["7"], Result<IReadOnlyList<FilialDto>>.Conflito("O cadastro de filiais não pôde ser lido."));
+Afirmar(falhou.Falha && falhou.TipoErro == ResultErrorType.Conflito && falhou.Erro == "O cadastro de filiais não pôde ser lido.", "cadastro que devolve falha: a mesma razão e o mesmo tipo, sem lista vazia", falhou.Erro ?? "(sem erro)");
 
 if (args.Contains("--json"))
 {
@@ -74,3 +120,33 @@ if (args.Contains("--json"))
 
 Console.WriteLine(falhas == 0 ? "\n✓ rt13b passou\n" : $"\n✗ {falhas} falha(s)\n");
 return falhas == 0 ? 0 : 1;
+
+// ── Falsos ── só o que o /opcoes usa; o resto lança, para o teste não passar por engano.
+public class RentabilidadeFalsa : DispatchProxy
+{
+    protected override object? Invoke(MethodInfo? metodo, object?[]? args) => metodo!.Name switch
+    {
+        nameof(IRentabilidadeRepository.ObterAcessosAsync) =>
+            Task.FromResult<IReadOnlyList<AcessoRentabilidade>>([.. new[] { 10, 21, 22 }.Select(c => new AcessoRentabilidade { CodControle = c, Acesso = "S" })]),
+        nameof(IRentabilidadeRepository.ObterCodUsurAsync) => Task.FromResult<int?>(0),
+        nameof(IRentabilidadeRepository.ObterLiberadosAsync) => Task.FromResult<IReadOnlyList<string>>(["9999"]),
+        _ => throw new NotSupportedException(metodo.Name),
+    };
+}
+
+public class DreFalsa : DispatchProxy
+{
+    public Func<Task<IReadOnlyList<Filial>>> LerCadastro { get; set; } = null!;
+
+    protected override object? Invoke(MethodInfo? metodo, object?[]? args) =>
+        metodo!.Name == nameof(IDreGerencialRepository.ObterFiliaisAsync) ? LerCadastro() : throw new NotSupportedException(metodo.Name);
+}
+
+public sealed class LogFalso : ILogger<RentabilidadeController>
+{
+    public List<string> Linhas { get; } = [];
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Linhas.Add(formatter(state, exception));
+}
