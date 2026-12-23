@@ -885,6 +885,8 @@ function Simulador() {
     } finally {
       document.documentElement.classList.remove("imprimindo-relatorio");
       setFolhasDoRelatorio(null);
+      // A resposta (custo, margem, contatos) sai da memória, como ao cancelar (Gabriel, 23/12/2026).
+      relatorio.limpar();
     }
   };
   /** As folhas a partir da resposta: as linhas com as MESMAS funções da grade, agrupadas e paginadas. */

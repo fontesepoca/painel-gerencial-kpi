@@ -66,11 +66,17 @@ public sealed class SimuladorPrecoService
     }
 
     /// <summary>
-    /// O Relatório Pré-Compra (plano 2026-12-15): todas as páginas da consulta, com os mesmos
+    /// O Relatório Pré-Compra (plano 2026-12-15): todos os produtos da consulta, com os mesmos
     /// filtros e a mesma validação, mais os campos da 9815 que a grade não tem e o cabeçalho de
     /// cada fornecedor. Só leitura. Acima de <see cref="LimiteDoRelatorio"/> produtos recusa logo
-    /// na primeira página, antes do SQL dos campos da 9815.
+    /// na leitura dos produtos, antes do SQL dos campos da 9815.
     /// </summary>
+    /// <remarks>
+    /// <b>UMA leitura de produtos</b>, do tamanho do teto (23/12/2026, spec relatorio-mais-rapido). Antes
+    /// eram páginas de 100 em fila, e cada uma custava quase o mesmo que a consulta inteira: o peso é
+    /// rodar o SELECT, não a quantidade de linhas. Como era: commit <c>99d8dad</c>. A GRADE não passa
+    /// por aqui: continua em <see cref="TamanhoDaPagina"/> produtos por consulta.
+    /// </remarks>
     public async Task<Result<RelatorioPreCompraDto>> GerarRelatorioAsync(
         SimuladorPrecoFiltroDto filtro,
         int matricula,
@@ -84,27 +90,18 @@ public sealed class SimuladorPrecoService
 
         var (pares, fornecedores, busca, classes, codigos, semResultado) = validado.Valor!;
 
-        var linhas = new List<ProdutoSimulado>();
+        IReadOnlyList<ProdutoSimulado> linhas = [];
         if (!semResultado)
         {
-            for (var pagina = 1; ; pagina++)
+            (linhas, var totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
+                pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
+                // O papel não lê o PCMOV: o C.Méd.F dele é o CUSTOFIN, com ou sem a flag (18/12/2026).
+                pagina: 1, LimiteDoRelatorio, busca, classes, codigos, tresEntradas: false, cancellationToken);
+
+            if (totalProdutos > LimiteDoRelatorio)
             {
-                var (itens, totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
-                    pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
-                    // O papel não lê o PCMOV: o C.Méd.F dele é o CUSTOFIN, com ou sem a flag (18/12/2026).
-                    pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas: false, cancellationToken);
-
-                if (totalProdutos > LimiteDoRelatorio)
-                {
-                    return Result<RelatorioPreCompraDto>.Invalido(
-                        $"Mais de {LimiteDoRelatorio} produtos: filtre a consulta para imprimir.");
-                }
-
-                linhas.AddRange(itens);
-                if (itens.Count == 0 || pagina * TamanhoDaPagina >= totalProdutos)
-                {
-                    break;
-                }
+                return Result<RelatorioPreCompraDto>.Invalido(
+                    $"Mais de {LimiteDoRelatorio} produtos: filtre a consulta para imprimir.");
             }
         }
 

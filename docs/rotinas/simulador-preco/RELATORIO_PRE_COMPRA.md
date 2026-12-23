@@ -11,6 +11,13 @@ os **números da linha 1**, os **rótulos da linha 2** e os **números da linha 
 coluna logo acima do número. O TOTAL vem sem rótulos, logo abaixo da última filial. Os números saem
 em 8pt.
 
+**De onde vêm os dados, e por quanto tempo ficam** (Gabriel, 23/12/2026). O relatório só é buscado no clique em
+Imprimir: ele leva custo, margem, faturamento e contatos do fornecedor, e só quem vai imprimir recebe. A API lê todos os
+produtos da consulta numa vez só, até 1.000 (antes eram páginas de 100, uma depois da outra); a grade continua de 100 em
+100. Ao cancelar ou depois de imprimir, a resposta sai da memória do navegador na hora, e nada é gravado nele. Spec, com as
+medições e a referência de como era: [2026-12-23-simulador-relatorio-mais-rapido-design.md](../../superpowers/specs/2026-12-23-simulador-relatorio-mais-rapido-design.md).
+Por que a tela continua contando as folhas ao abrir o quadro: [POR_QUE_A_IMPRESSAO_NAO_MUDOU.md](POR_QUE_A_IMPRESSAO_NAO_MUDOU.md).
+
 **Quantos produtos por folha.** Medido em 21/12/2026: um produto leva 21mm mais 12,1mm por filial, e a
 folha tem 180mm para os produtos. Quando o próximo produto quase cabe, a folha leva um **aperto**: a
 entrelinha encolhe de 1,15 até 1,0, de 5 em 5%, só o necessário para ele entrar (Gabriel, 21/12/2026:

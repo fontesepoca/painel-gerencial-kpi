@@ -114,13 +114,25 @@ Console.WriteLine("C — fora de linha (02/12/2026): o pedido sem o campo é \"N
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
-Console.WriteLine("D — o Relatório Pré-Compra (15/12/2026): todas as páginas, o teto e os lotes de produtos");
+Console.WriteLine("D — o Relatório Pré-Compra (15/12/2026): todos os produtos, o teto e os lotes de produtos");
 {
     var (s, repo) = Montar();
     repo.ProdutosDoRelatorio = 250;
     var r = await s.GerarRelatorioAsync(F(["7"]), Matricula);
     Conferir("250 produtos: Ok, com as 250 linhas", r.Sucesso && r.Valor!.Linhas.Count == 250);
-    Conferir("leu as 3 páginas da grade (100 por página)", repo.Pedidos.Count == 3);
+    // A LEITURA ÚNICA (23/12/2026, spec relatorio-mais-rapido): antes, uma consulta a cada 100 produtos.
+    Conferir("a impressão lê os produtos numa consulta só, do tamanho do teto (1000)",
+        repo.Paginas.SequenceEqual([(1, 1000)]));
+    Conferir("os produtos saem na ordem da consulta, sem repetir",
+        r.Valor!.Linhas.Select(l => l.CodProd).SequenceEqual(Enumerable.Range(100001, 250).Select(i => (decimal)i)));
+    await s.ConsultarAsync(new SimuladorPrecoFiltroDto(["7"], Fornecedor, Pagina: 2), Matricula);
+    Conferir("a GRADE continua de 100 em 100, uma consulta por página", repo.Paginas[^1] == (2, 100));
+
+    var (sTeto, repoTeto) = Montar();
+    repoTeto.ProdutosDoRelatorio = 1000;
+    var noTeto = await sTeto.GerarRelatorioAsync(F(["7"]), Matricula);
+    Conferir("1000 produtos, exatamente o teto: Ok, os 1000, numa consulta só",
+        noTeto.Sucesso && noTeto.Valor!.Linhas.Count == 1000 && repoTeto.Paginas.Count == 1);
     Conferir("o SQL da 9815 recebe só os produtos da grade (e não o fornecedor inteiro), uma vez",
         repo.PedidosDeExtras.Count == 1
         && repo.PedidosDeExtras[0].Order().SequenceEqual(Enumerable.Range(100001, 250).Select(i => (decimal)i)));
@@ -144,7 +156,7 @@ Console.WriteLine("D — o Relatório Pré-Compra (15/12/2026): todas as página
     var demais = await s3.GerarRelatorioAsync(F(["7"]), Matricula);
     Conferir("1001 produtos: \"Mais de 1000 produtos: filtre a consulta para imprimir.\"",
         demais.Erro == "Mais de 1000 produtos: filtre a consulta para imprimir.");
-    Conferir("a recusa vem na 1ª página, sem o SQL da 9815 nem o dos fornecedores",
+    Conferir("a recusa vem na leitura dos produtos, sem o SQL da 9815 nem o dos fornecedores",
         repo3.Pedidos.Count == 1 && repo3.PedidosDeExtras.Count == 0 && repo3.LeiturasDeFornecedores == 0);
 }
 
@@ -160,6 +172,8 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
     public int LeiturasDeVinculos { get; private set; }
     public List<IReadOnlyList<FilialRegiao>> Pedidos { get; } = [];
     public List<bool> Inclusoes { get; } = [];
+    /// <summary>A página e o tamanho de cada consulta de produtos.</summary>
+    public List<(int Pagina, int Tamanho)> Paginas { get; } = [];
 
     public Task<IReadOnlyList<VinculoDeRegiao>> ObterVinculosDeRegiaoAsync(int matricula, CancellationToken cancellationToken = default)
     {
@@ -178,6 +192,7 @@ sealed class RepositorioFalso(IReadOnlyList<VinculoDeRegiao> vinculos) : ISimula
     {
         Pedidos.Add(pares);
         Inclusoes.Add(incluirForaDeLinha);
+        Paginas.Add((pagina, produtosPorPagina));
         if (ProdutosDoRelatorio > 0)
         {
             var de = (pagina - 1) * produtosPorPagina;

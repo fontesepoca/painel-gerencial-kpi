@@ -329,6 +329,15 @@ if (rel) {
     "o Cancelar e o Esc funcionam durante o Preparando");
   ok(page.includes("catch (e)") && page.includes("setErroDoPapel("), "erro ao montar as folhas aparece no quadro");
 
+  // A MEMÓRIA (Gabriel, 23/12/2026, spec relatorio-mais-rapido): a resposta leva custo, margem, faturamento e
+  // contatos. Depois de imprimir ou cancelar ela sai na hora, sem os 5 minutos do React Query.
+  const corpoDoImprimir = page.slice(page.indexOf("const imprimirRelatorio = () => {"), page.indexOf("const montarOPapel"));
+  ok(/finally \{[\s\S]*?relatorio\.limpar\(\);[\s\S]*?\n {4}\}/.test(corpoDoImprimir), "depois de imprimir, a tela descarta a resposta (mesmo se a impressão falhar)");
+  const corpoDoFechar = page.slice(page.indexOf("const fecharRelatorio = () => {"), page.indexOf("const imprimirRelatorio"));
+  ok(corpoDoFechar.includes("relatorio.limpar()"), "ao cancelar, a tela descarta a resposta");
+  ok(/useMutation\(\{[\s\S]*?gcTime: 0,/.test(hook), "o React Query não guarda a resposta depois do uso (gcTime 0)");
+  ok(!/localStorage|sessionStorage/.test(hook), "nada do relatório vai ao navegador");
+
   if (rel && typeof rel.regiaoNoPapel === "function") {
     const { regiaoNoPapel } = rel;
     eq(regiaoNoPapel([{ codFilial: "7", numRegiao: 1, nome: "MINAS GERAIS" }, { codFilial: "27", numRegiao: 1, nome: "MINAS GERAIS" }]),
