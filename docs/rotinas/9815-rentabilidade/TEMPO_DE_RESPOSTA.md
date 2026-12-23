@@ -16,7 +16,7 @@ O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida 
 | **9815 · %Desp** | o `Elapsed time` da consulta do percentual de despesas (`SELECT decode(Sum(NVL(VLVENDA,0) …`), que a 9815 roda **antes**, em série |
 | **9815 · total** | principal + %Desp: o que o usuário esperou na tela, fora o desenho da grade |
 | **Web fiel** | `validacao/tempos/fiel.tsv`: do envio do POST ao pacote `resultado`, com a consulta fiel à 9815 (tarefa 14). Em branco até a rodada ser feita |
-| **Web final** | `validacao/tempos/final.tsv`, a mesma medida com a configuração final (`rt14 --rotulo final`, tarefa 18). Em branco até a rodada ser feita |
+| **Web final** | `validacao/tempos/final.tsv`, a mesma medida com a configuração final (`rt14 --rotulo final`, tarefa 18). Em branco até a rodada ser feita. **Ela não exercita o hint:** com o limiar em 3, só o R58 tem três meses, e o login do Gabriel o recusa (403, filial 24); a coluna mede o efeito do %Desp em paralelo, mais o ruído, e a prova do hint em três meses é a rt16c |
 | **Ganho (s) · Ganho (%)** | Web fiel − Web final, em segundos e em % da Web fiel. Negativo é mais lento. Em branco se faltar um dos dois |
 
 Tudo em segundos, com uma casa.
@@ -172,12 +172,14 @@ Na rt16b, o B abriu 16 processos e o C, 8: o hint sem tabela passou do faturamen
 plano não pôde ser lido. Na rt16c, todas na filial 7, as quatro consultas deram o mesmo resultado, com 300 linhas e 8 processos.
 
 **3. `rt14` de 7 cenários com o hint por tabela** (23/12), com o limiar em 1 só para o hint rodar num mês: R01, R06, R08, R09,
-R10, R22 e R46, **7 de 7 BATE**. Tempos em [`tempos/hint-por-tabela.tsv`](validacao/tempos/hint-por-tabela.tsv).
+R10, R22 e R46, **7 de 7 BATE**. Tempos em [`tempos/hint-por-tabela.tsv`](validacao/tempos/hint-por-tabela.tsv). O hint rodou pela
+API e abriu processos paralelos: na `V$SQL`, logo depois da rodada, filtrando `PARALLEL(NFS 4)` na última hora, o módulo
+`api-new-kpi.exe` tinha 9 consultas e `px_servers_executions` 52 (o `SQL Developer`, à parte, 3 e 16: as rt16b/rt16c). O número não
+explica por que são 9 consultas para 7 cenários (não investigado), e 52 processos para 9 consultas mostram que nem todas usaram 8.
 
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais e outros agrupamentos com o hint por tabela na consulta inteira.
-- **Não foi conferido** na `V$SQL` que as opções estavam ligadas na rodada de 7 cenários (a de 22/12 foi conferida pela rt16b).
 - **Sem explicação:** o R07 em 8 s com o hint antigo, contra cerca de 30 s do faturamento sozinho com o hint.
 
 ### Decisão

@@ -139,7 +139,7 @@ O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida 
 | **9815 · %Desp** | o \`Elapsed time\` da consulta do percentual de despesas (\`SELECT decode(Sum(NVL(VLVENDA,0) …\`), que a 9815 roda **antes**, em série |
 | **9815 · total** | principal + %Desp: o que o usuário esperou na tela, fora o desenho da grade |
 | **Web fiel** | \`validacao/tempos/fiel.tsv\`: do envio do POST ao pacote \`resultado\`, com a consulta fiel à 9815 (tarefa 14). Em branco até a rodada ser feita |
-| **Web final** | \`validacao/tempos/final.tsv\`, a mesma medida com a configuração final (\`rt14 --rotulo final\`, tarefa 18). Em branco até a rodada ser feita |
+| **Web final** | \`validacao/tempos/final.tsv\`, a mesma medida com a configuração final (\`rt14 --rotulo final\`, tarefa 18). Em branco até a rodada ser feita. **Ela não exercita o hint:** com o limiar em 3, só o R58 tem três meses, e o login do Gabriel o recusa (403, filial 24); a coluna mede o efeito do %Desp em paralelo, mais o ruído, e a prova do hint em três meses é a rt16c |
 | **Ganho (s) · Ganho (%)** | Web fiel − Web final, em segundos e em % da Web fiel. Negativo é mais lento. Em branco se faltar um dos dois |
 
 Tudo em segundos, com uma casa.
