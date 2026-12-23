@@ -47,6 +47,10 @@ Opcionais, com padrão já definido — só mexa se precisar:
   do DRE. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `COMPRESSAO_HABILITADA` (padrão `true`): compressão das respostas da API. Ver
   [COMPRESSAO.md](./COMPRESSAO.md).
+- `RENTABILIDADE_PERCENTUAL_EM_PARALELO` (padrão `true`): na Rentabilidade, o %Desp roda junto
+  da consulta principal. `false` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
+- `RENTABILIDADE_MESES_PARA_PARALELIZAR` (padrão `3`): a partir de quantos meses o faturamento
+  da Rentabilidade usa o paralelismo do Oracle. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
 
 ## Subir
 

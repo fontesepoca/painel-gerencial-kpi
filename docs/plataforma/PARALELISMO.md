@@ -196,19 +196,21 @@ mesmas listas. A dc34 (o `LUCRO LIQUIDO` igual nas três análises) e a dc35 con
 
 ## Na Rentabilidade (rotina 9815, sub-aba 2.3)
 
-Duas chaves próprias, **as duas desligadas por padrão**:
+Duas chaves próprias, **as duas ligadas no `appsettings.json`** (23/12/2026). Sem a seção, valem os padrões do C#, que não
+ligam nada.
 
 ```json
 "Rentabilidade": {
-  "PercentualEmParalelo": false,
-  "MesesParaParalelizar": 0
+  "PercentualEmParalelo": true,
+  "MesesParaParalelizar": 3
 }
 ```
 
 - **`MesesParaParalelizar`** — com N ≥ 1, o `SELECT` do ramo de faturamento leva o hint quando o período toca N
   meses-calendário ou mais; `0` desliga. O grau continua sendo o de `Oracle:GrauDeParalelismo`, e `0` ou `1` lá desliga
-  aqui também (assim como o `Oracle:MesesParaParalelizar`, se um dia passar do período apurado). O limiar é próprio porque,
-  num mês o hint não compensa. O valor a homologar é `3` (dois meses não foi medido). O hint é **por tabela**
+  aqui também. O `Oracle:MesesParaParalelizar` funciona como piso do hint daqui: abaixo dele o hint não sai, mesmo que o
+  limiar da Rentabilidade já tenha sido atingido (hoje ele é `1` e não interfere). O limiar é próprio porque num mês o hint
+  não compensa. O valor ligado é `3` (dois meses não foi medido). O hint é **por tabela**
   (`PARALLEL(NFS 4) PARALLEL(RCA 4) …`), e não `PARALLEL(4)`: sem tabela ele passa do ramo, abre o dobro dos processos e
   atrasa a consulta inteira ([rt16b](../rotinas/9815-rentabilidade/validacao/rt16b_paralelo_so_no_faturamento.sql), um mês;
   [rt16c](../rotinas/9815-rentabilidade/validacao/rt16c_paralelo_em_tres_meses.sql), três meses).
@@ -218,8 +220,10 @@ Duas chaves próprias, **as duas desligadas por padrão**:
 
 As medições estão em [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Onde vai o tempo".
 
-**Para reverter:** `false` e `0` no appsettings e reinicie a API; o SQL e a ordem das consultas voltam a ser os de antes. O
-`docker-compose.yml` ainda não repassa essas chaves ao container. Para arrancar o `OpcoesDeParalelismo` (abaixo), tire antes o
+**Para reverter:** `false` e `0` no appsettings e reinicie a API; o SQL e a ordem das consultas voltam a ser os de antes. No
+container, o `docker-compose.yml` repassa as duas chaves (`RENTABILIDADE_PERCENTUAL_EM_PARALELO` e
+`RENTABILIDADE_MESES_PARA_PARALELIZAR`, no `.env`), e elas valem por cima do appsettings; o passo a passo está no
+[TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Como reverter". Para arrancar o `OpcoesDeParalelismo` (abaixo), tire antes o
 uso dele no `RentabilidadeService`.
 
 ## O que NÃO funcionou, e por quê

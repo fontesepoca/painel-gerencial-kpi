@@ -304,7 +304,7 @@ Console.WriteLine("G — a seção Rentabilidade do appsettings chega ao serviç
 {
     var arquivo = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath("api-new-kpi/appsettings.json")).Build();
     var secao = arquivo.GetSection("Rentabilidade");
-    Afirmar(secao["PercentualEmParalelo"] == "False" && secao["MesesParaParalelizar"] == "0", "o appsettings.json traz a seção com tudo desligado");
+    Afirmar(secao["PercentualEmParalelo"] == "True" && secao["MesesParaParalelizar"] == "3", "o appsettings.json liga o %Desp em paralelo e o hint a partir de 3 meses");
 
     async Task<string> SqlPelaDi(params (string Chave, string Valor)[] valores)
     {

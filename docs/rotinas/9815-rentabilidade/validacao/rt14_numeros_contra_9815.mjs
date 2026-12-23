@@ -15,8 +15,9 @@
  *   --so R01,R22      só esses cenários (a tabela de tempos do rótulo é mesclada, não apagada)
  *   --detalhe         imprime TODAS as divergências (sem ele, até 10 por cenário)
  *   --tempos-9815     não chama a API: lê os monitores da 9815 e (re)gera `TEMPO_DE_RESPOSTA.md`,
- *                     preenchendo "web fiel" e "web enxuta" com `tempos/fiel.tsv` e `tempos/enxuta.tsv`
- *                     quando existirem
+ *                     preenchendo "web fiel" e "web final" com `tempos/fiel.tsv` e `tempos/final.tsv`
+ *                     quando existirem, e o ganho quando o cenário tiver os dois. O que está escrito à mão a partir
+ *                     de "## Onde vai o tempo" ou "## Como reverter" é preservado
  *
  * Ambiente
  *   KPI_LOGIN, KPI_SENHA   obrigatórios; nunca impressos nem gravados
@@ -101,7 +102,7 @@ function lerTemposWeb(rotulo) {
 }
 
 function gerarTempoDeResposta() {
-  const fiel = lerTemposWeb("fiel"), enxuta = lerTemposWeb("enxuta");
+  const fiel = lerTemposWeb("fiel"), final = lerTemposWeb("final");
   const linhas = [], semMonitor = [];
   let somaP = 0, somaD = 0;
   for (const chave of chaves) {
@@ -113,16 +114,22 @@ function gerarTempoDeResposta() {
     else { somaP += p; somaD += d ?? 0; }
     const total = p === null ? null : p + (d ?? 0);
     const w = (m) => (m.has(chave) ? s1(m.get(chave).segundos) : "");
-    linhas.push(`| ${chave} | ${agrup} | ${s1(p) || "—"} | ${s1(d) || "—"} | ${s1(total) || "—"} | ${w(fiel)} | ${w(enxuta)} |`);
+    // O ganho só existe com os dois lados medidos; negativo é a web final mais lenta que a fiel.
+    const antes = fiel.get(chave)?.segundos, depois = final.get(chave)?.segundos;
+    const temOsDois = antes > 0 && depois !== undefined;
+    const ganho = temOsDois ? s1(antes - depois) : "";
+    const ganhoPct = temOsDois ? `${s1((100 * (antes - depois)) / antes)}%` : "";
+    linhas.push(`| ${chave} | ${agrup} | ${s1(p) || "—"} | ${s1(d) || "—"} | ${s1(total) || "—"} | ${w(fiel)} | ${w(final)} | ${ganho} | ${ganhoPct} |`);
   }
   const md = `# 9815 — Rentabilidade · Tempo de resposta
 
-O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida que a etapa enxuta
+O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida que a etapa dos ganhos de tempo
 (tarefas 15–18) tem de melhorar. Os números da 9815 saem dos monitores de \`referencia-oficial/\`; os da web, do
 \`rt14\`.
 
-> **Gerado.** Não edite à mão: o \`rt14_numeros_contra_9815.mjs --tempos-9815\` regera a página a partir dos monitores e de
-> \`validacao/tempos/fiel.tsv\` e \`validacao/tempos/enxuta.tsv\`. Rode-o de novo depois de cada rodada.
+> **Gerado até o fim da tabela.** Não edite essa parte à mão: o \`rt14_numeros_contra_9815.mjs --tempos-9815\` a regera a partir
+> dos monitores e de \`validacao/tempos/fiel.tsv\` e \`validacao/tempos/final.tsv\`. Rode-o de novo depois de cada rodada.
+> De "Onde vai o tempo" em diante o texto é escrito à mão, e o gerador o mantém.
 
 ## Como cada coluna foi medida
 
@@ -132,7 +139,8 @@ O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida 
 | **9815 · %Desp** | o \`Elapsed time\` da consulta do percentual de despesas (\`SELECT decode(Sum(NVL(VLVENDA,0) …\`), que a 9815 roda **antes**, em série |
 | **9815 · total** | principal + %Desp: o que o usuário esperou na tela, fora o desenho da grade |
 | **Web fiel** | \`validacao/tempos/fiel.tsv\`: do envio do POST ao pacote \`resultado\`, com a consulta fiel à 9815 (tarefa 14). Em branco até a rodada ser feita |
-| **Web enxuta** | \`validacao/tempos/enxuta.tsv\`, a mesma medida com a consulta enxuta (tarefa 18). Em branco até a tarefa 18 |
+| **Web final** | \`validacao/tempos/final.tsv\`, a mesma medida com a configuração final (\`rt14 --rotulo final\`, tarefa 18). Em branco até a rodada ser feita |
+| **Ganho (s) · Ganho (%)** | Web fiel − Web final, em segundos e em % da Web fiel. Negativo é mais lento. Em branco se faltar um dos dois |
 
 Tudo em segundos, com uma casa.
 
@@ -147,14 +155,18 @@ ${semMonitor.length ? `- **Sem tempo da principal na 9815:** ${semMonitor.join("
 
 ## Cenário a cenário
 
-| Cenário | Agrupamento | 9815 · principal (s) | 9815 · %Desp (s) | 9815 · total (s) | Web fiel (s) | Web enxuta (s) |
-|---|---|---:|---:|---:|---:|---:|
+| Cenário | Agrupamento | 9815 · principal (s) | 9815 · %Desp (s) | 9815 · total (s) | Web fiel (s) | Web final (s) | Ganho (s) | Ganho (%) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
 ${linhas.join("\n")}
 `;
+  // O que é escrito à mão vai do primeiro destes títulos até o fim do arquivo, e volta como estava, no mesmo fim de linha.
   const destino = path.join(PASTA_DA_ROTINA, "TEMPO_DE_RESPOSTA.md");
-  fs.writeFileSync(destino, md, "utf8");
+  const antigo = fs.existsSync(destino) ? fs.readFileSync(destino, "utf8") : "";
+  const aMao = antigo.replace(/\r\n/g, "\n").match(/^## (?:Onde vai o tempo|Como reverter)[\s\S]*/m)?.[0];
+  const pagina = aMao ? `${md}\n${aMao.replace(/\n+$/, "")}\n` : md;
+  fs.writeFileSync(destino, antigo.includes("\r\n") ? pagina.replace(/\n/g, "\r\n") : pagina, "utf8");
   console.log(`TEMPO_DE_RESPOSTA.md gerado: ${chaves.length} cenários, ${chaves.length - semMonitor.length} com tempo da 9815` +
-    `${fiel.size ? `, ${fiel.size} da web fiel` : ""}${enxuta.size ? `, ${enxuta.size} da web enxuta` : ""}.`);
+    `${fiel.size ? `, ${fiel.size} da web fiel` : ""}${final.size ? `, ${final.size} da web final` : ""}.`);
 }
 
 if (args.tempos9815) { gerarTempoDeResposta(); process.exit(0); }

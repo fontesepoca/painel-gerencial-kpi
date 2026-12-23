@@ -16,6 +16,9 @@ services:
       # padrão que está na imagem. Ver docs/PARALELISMO.md e docs/COMPRESSAO.md.
       Oracle__GrauDeParalelismo: ${GRAU_DE_PARALELISMO:-4}
       Compressao__Habilitada: ${COMPRESSAO_HABILITADA:-true}
+      # Os ganhos de tempo da Rentabilidade (docs/plataforma/PARALELISMO.md).
+      Rentabilidade__PercentualEmParalelo: ${RENTABILIDADE_PERCENTUAL_EM_PARALELO:-true}
+      Rentabilidade__MesesParaParalelizar: ${RENTABILIDADE_MESES_PARA_PARALELIZAR:-3}
       # SEM VALOR PADRÃO, de propósito: uma chave de assinatura com fallback no compose
       # seria uma chave versionada, e qualquer um que lesse o repositório poderia forjar um
       # token. O `:?` faz o `docker compose up` parar com a mensagem em vez de subir com ela.
