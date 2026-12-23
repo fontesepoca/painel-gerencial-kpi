@@ -46,6 +46,7 @@ linha no índice.
 | [23](#23-o-checkbox-confirmados-separa-o-confirmado-do-realizado--24112026) | Checkbox **"Confirmados"**, desmarcado por padrão: marcado, o Vl. Realizado volta a ser só o pago (o da 9815) e o **Vl. Confirmado** ganha coluna; o Total soma o que está na tela | todas as linhas de despesa, só em competência | **nenhum valor muda** — separa a divergência 20 em duas colunas; %AV e %AH iguais | **a pedido** em 24/11/2026 · dc110, dc111, dc112 |
 | [24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) | `8101 DESPESAS FINANCEIRAS` sai das despesas operacionais e vai para depois do `RESULTADO OPERACIONAL`, junto da 8001 | só C. Custo Principal, só Época | **Sub-Total e RESULTADO OPERACIONAL mudam** pelo valor da 8101; LUCRO LIQUIDO igual | **a pedido** em 03/12/2026 · dc113 |
 | [25](#25-indenizacao-de-merc-venc-e-avaria-nas-despesas-operacionais--21122026) | `INDENIZACAO DE MERC. VENC. E AVARIA` deixa de ser informativa e passa a somar nas despesas operacionais, antes do `Sub-Total`; substitui a 10 | as três dimensões conferidas · só Época | **Sub-Total e RESULTADO OPERACIONAL** mudam pelo valor da conta; **LUCRO LIQUIDO volta a bater** com a 9815 | **a pedido** em 21/12/2026 · dc114 30/30 |
+| [26](#26-indenizacao-de-merc-venc-e-avaria-logo-abaixo-da-compras---rat--22122026) | `INDENIZACAO DE MERC. VENC. E AVARIA` fica sempre logo abaixo da `COMPRAS - RAT` | só C. Custo Principal · só Época | **nenhum valor muda** — só a ordem | **a pedido** em 22/12/2026 · dc115 32/32, dc116 13/13 |
 
 ---
 
@@ -1968,6 +1969,49 @@ corrigida junto e agora confere que ela continua fora.
 Esvaziar `PosOperacionaisAntesDoSubTotal` da base no `appsettings.json`. A divergência 10 volta
 sozinha: a linha `NSS` reaparece e `InformativasPorPedido` volta a marcá-la.
 
+## 26. INDENIZACAO DE MERC. VENC. E AVARIA logo abaixo da COMPRAS - RAT — 22/12/2026
+
+**Pedido do Gabriel.** Desde a divergência 25 a linha somava nas despesas operacionais, no fim do
+bloco. Agora ela fica **sempre logo abaixo da `COMPRAS - RAT`**. Se a `COMPRAS - RAT` não existir,
+fica na posição de antes. **Nenhum valor muda**: a linha não sai do bloco.
+
+| Análise | Onde fica |
+|---|---|
+| C. Custo Principal | logo abaixo da `COMPRAS - RAT` (`1101`) |
+| Conta Gerencial, Grupo de Contas | como antes, logo acima do `Sub-Total` — elas não têm a `COMPRAS - RAT` |
+
+### Como
+
+- **Regra da base:** `Bases:<Id>:Regras:LinhasLogoAbaixoDe`, por dimensão. Época:
+  `ccusto-principal: { "9701": "1101" }`. Minas Rural: `{}`. `RegrasDaBase.Validar` recusa
+  dimensão desconhecida, chave que não é só dígito e linha presa a ela mesma.
+- **`MontadorDre.PorLogoAbaixo`** roda depois de `AgruparFamilias` e só dentro do bloco. A
+  `1101` existe nos dois blocos; a pós-operacional não serve de âncora, senão a indenização
+  sairia do `Sub-Total`.
+- **A ordem salva no navegador não vence esta.** Quem já arrastou qualquer linha guardou a posição
+  antiga da indenização junto. A API manda `logoAbaixoDe` na linha, e `fixarLogoAbaixo`
+  (`client-new-kpi/lib/ordemLinhas.ts`) a recoloca por cima da ordem salva. Vale para a tela, o
+  papel e o Excel.
+- **A linha presa não se arrasta** (não tem o punho ⠿) e acompanha a `COMPRAS - RAT` quando esta se
+  move dentro do bloco. Se a pessoa levar a `COMPRAS - RAT` para **outro** bloco, a indenização
+  fica no dela, no começo: acompanhar tiraria o valor dela do `Sub-Total` sem o aviso falar nisso.
+
+### Provas
+
+| | |
+|---|---|
+| dc115 32/32 | a posição, as outras linhas no lugar, todos os valores iguais com e sem a regra, o bloco sem a `COMPRAS - RAT`, a configuração das duas bases |
+| dc116 13/13 | a ordem salva antes da mudança, a `COMPRAS - RAT` movida dentro e fora do bloco, soltar uma conta entre as duas |
+| dc36 117, dc91 15, dc93 33, dc101 24, dc109 9, dc110 36, dc112 13, dc113 12, dc114 30 | sem regressão |
+
+A dc65 confere as famílias (`- RAT`, `TRANSPORTE T`, resto) e passou a ignorar a linha presa, que
+fica no meio das de rateio; ganhou a conferência da posição dela. **Ainda não rodou contra a API
+real** depois desta mudança, só contra uma resposta montada à mão.
+
+### Como reverter
+
+Esvaziar `LinhasLogoAbaixoDe` da base no `appsettings.json`.
+
 ## As regras que nenhuma branch pode desfazer
 
 Tudo nesta página que está marcado **a pedido** é decisão do Gabriel, não defeito. Elas se
@@ -1996,8 +2040,9 @@ mudança de 22/09, quando a chave da dimensão deixou de ser o centro de dois d�
 | `MontadorDre.CreditosPromovidos` | `["9601\|NSS", "9001\|NSS"]` | `["96\|NSS", "90\|NSS"]` |
 | `MontadorDre.InformativasPorPedido["ccusto-principal"]` | `["9701\|NSS"]` | `["97\|NSS"]` |
 | `appsettings.json` → `Bases:Epoca:Regras:PosOperacionaisAntesDoSubTotal` | `ccusto-principal: ["9701"]`, `conta-gerencial` e `grupo-contas: ["3000165"]` | não existia antes de 21/12/2026 |
+| `appsettings.json` → `Bases:Epoca:Regras:LinhasLogoAbaixoDe` | `ccusto-principal: { "9701": "1101" }` | não existia antes de 22/12/2026 |
 
-A armadilha dessas três: **errar a chave não quebra nada**. As identidades simplesmente
+A armadilha dessas: **errar a chave não quebra nada**. As identidades simplesmente
 deixam de casar, a regra para de valer e o relatório sai com outra cara, sem erro nenhum.
 Foi assim com a indenização, e quem percebeu foi a dc34.
 

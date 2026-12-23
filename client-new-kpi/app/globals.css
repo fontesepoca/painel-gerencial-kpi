@@ -822,6 +822,13 @@ html[data-leitura="ampliada"] .puxador {
   color: var(--text-secondary);
 }
 
+/* O vazio acompanha o punho na leitura ampliada: sem isto a linha sem punho ficava 4px à
+   esquerda das vizinhas. */
+html[data-leitura="ampliada"] .puxador-vazio {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
 /* A SELEÇÃO DAS LINHAS (06/11/2026, pedido do Gabriel): o checkbox para exportar o
    detalhamento de várias contas num zip só, na mesma coluna do punho e antes dele.
 
