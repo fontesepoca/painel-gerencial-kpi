@@ -58,7 +58,7 @@ api-new-kpi/
 │   ├── RentabilidadeModule.cs
 │   ├── RentabilidadeService.cs
 │   ├── CatalogoDeDimensoes.cs        as 37 dimensões, uma lista só
-│   ├── MontadorRentabilidade.cs      pedido → SQL + binds (função pura)
+│   ├── MontadorRentabilidade.cs      pedido → SQL (função pura)
 │   ├── AcessosDaRentabilidade.cs     PCCONTROI + PCLIB, lidos a cada apuração
 │   ├── RodapeDaRentabilidade.cs      totais com as contas da 9815
 │   └── Dtos/RentabilidadeDtos.cs
@@ -377,7 +377,7 @@ nenhuma, "no padrão"), %Despesas, data do estoque (os dois só quando há), ord
 | Montador | **golden test**: o SQL gerado para cada cenário linear com log comparado ao `referencia-oficial/Rnn/monitor.txt`, normalizando espaços; os trechos das divergências nº 3 e nº 4 contra SQL esperado escrito à mão | R01–R16, R18–R50, R55, R58 |
 | Acessos | unitário: cada acesso ausente muda o pedido e as colunas como na tabela 3.4 | levantamento §8 |
 | Rodapé | unitário com as linhas do R01: %MKP 1.109,508, Pz. Médio 25,4182 | R01 |
-| Validação | as combinações da 3.6 recusadas antes do banco | R43 |
+| Validação | as combinações da 3.6 recusadas antes da consulta da apuração | R43 |
 | Números | script por cenário (como os `dc*.mjs` da DRE) chamando a API e comparando com o `.xlsx` da 9815, tolerância de meio centavo | exportações dos cenários |
 | Tela | no navegador: o cabeçalho numa linha em 1366 nas duas leituras, os dois modais (aplicar, cancelar, `Esc`, foco de volta, a lupa dentro do modal), o limpar, grade com 7 mil linhas, cancelar, exportar, dois temas | R22 / R58 |
 

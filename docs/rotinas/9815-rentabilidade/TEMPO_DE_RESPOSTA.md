@@ -181,8 +181,10 @@ explica por que são 9 consultas para 7 cenários (não investigado), e 52 proce
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele
-  (R06 e R22, na rodada de 7); falta compará-los com e sem hint na mesma foto do banco. Nessa rodada, com o limiar em 1, o R09
-  (19,3 → 37,8 s) e o R22 (29,5 → 52,8 s) saíram mais lentos que na rodada fiel, o que combina com "num mês não compensa".
+  (R06 e R22, na rodada de 7); falta compará-los com e sem hint na mesma foto do banco. Nessa rodada, com o limiar em 1, contra a
+  rodada fiel, 5 dos 7 cenários saíram mais rápidos (R01, R06, R08, R10 e R46) e 2 mais lentos (R09, 19,3 → 37,8 s, e R22, 29,5 →
+  52,8 s); a soma foi de 268,3 para 261,7 s. A comparação não isola o hint: as rodadas diferem também no %Desp em paralelo e na hora
+  do banco.
 - **Sem explicação:** o R07 em 8 s com o hint antigo, contra cerca de 30 s do faturamento sozinho com o hint.
 
 ### Decisão

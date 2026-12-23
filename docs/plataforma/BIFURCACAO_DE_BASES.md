@@ -126,7 +126,7 @@ seguinte" da documentação de autenticação); isso fica fora desta spec.
 Cada campo corresponde a um literal que hoje está fixo no código. Não há campo "por
 precaução".
 
-| Campo | Hoje no código | Época | Minas Rural — **o que o fonte indica**, e não o valor de partida (§3 e §9) |
+| Campo | Hoje no código | Época | Minas Rural — **o que o fonte indica**; não era o valor de partida (§3 e §9), mas o `appsettings.json` pode já trazê-lo |
 |---|---|---|---|
 | `SecaoSemCusto` | `1601` em 8 lugares | 1601 | 1401 |
 | `AgrupaIcms` | não existe | não | sim |

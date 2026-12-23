@@ -80,7 +80,9 @@ empresa (levantamento §10.8).
 **Decisão do Gabriel, em 21/12/2026:** no APENAS, a web aplica à devolução o mesmo filtro de cliente
 especial da venda (só os clientes principais de `cliente_especial` com `mostra_dre = N` da filial).
 Esse filtro entra **no lugar** da linha `nvl(esp.mostra_dre,'S') = 'S'` da devolução, e não além dela:
-com as duas, sairia o cliente especial que é o próprio principal.
+o `esp` da devolução casa todo cliente
+cujo principal é especial, então a linha antiga tiraria justamente os clientes que o filtro novo escolhe (com uma só
+filial, a devolução do APENAS sairia vazia).
 O **SIM** e o **NÃO** ficam como na 9815, porque neles a devolução já é coerente.
 
 - **Homologação:** com APENAS, a web **não** bate com a 9815 na devolução: a 9815 mostra a devolução
@@ -135,7 +137,8 @@ ano contra uma apuração LINEAR de 01/01 a 31/12 daquele ano (com as fórmulas 
 ## 7. Pedidos que a 9815 não apura são recusados antes de consultar
 
 É diferença de forma, não de número: nos três casos a rotina monta um SQL que o Oracle rejeita e
-mostra o erro técnico; a web não manda a consulta e diz a razão em português.
+mostra o erro técnico — medido só no R43; nos outros dois é leitura do fonte. A web não manda a
+consulta e diz a razão em português.
 
 | Pedido | Na 9815 | Medida |
 |---|---|---|
