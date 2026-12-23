@@ -1150,6 +1150,13 @@ arbitrária: memória de módulo é por documento, `sessionStorage` é por aba, 
 implica `noopener` — sem vínculo com a aba de origem, nem a cópia do session storage
 acontece. Guarda **só o último** detalhamento, senão uma tarde de trabalho enche a cota.
 
+**E apaga assim que a aba nova lê** (Gabriel e Dev, 23/12/2026). São clientes, notas e
+lançamentos, e o último ficava na máquina depois de imprimir, de fechar a aba e até de sair do
+sistema. A aba nova segue com ele na memória dela: imprimir de novo, filtrar e exportar o Excel
+não mudam. Recarregar (F5) perde o detalhamento, e a página diz o motivo. Se a aba nova não
+chegar a abrir, por um bloqueio de pop-up, ele fica até o próximo ser guardado. Conferido pela
+`dc119`.
+
 Quando o dado não está mais disponível, a página **diz isso e manda voltar ao DRE**. Não
 busca: um link colado viraria minutos de espera que ninguém pediu, e o número voltaria de
 outro instante do banco.
@@ -1280,13 +1287,14 @@ O selo `INFORMATIVO` vira `INFO` em tela estreita, e a linha volta de 62px para 
 
 ## 20. Exportar
 
-Três saídas no popover — **Imprimir**, **Exportar PDF** e **Exportar Excel**. As decisões
+Duas opções no popover — **Imprimir / salvar PDF** e **Exportar Excel** (eram três até
+23/12/2026, com o PDF separado). As decisões
 (PDF é a impressão, as regras da planilha, a biblioteca) estão em
 [PADROES_DE_TELA.md §6](../../plataforma/PADROES_DE_TELA.md).
 
 ### 20.1 O menu está nas três telas
 
-| Tela | Imprimir e PDF | Excel |
+| Tela | Imprimir / salvar PDF | Excel |
 |---|---|---|
 | Tabela do DRE | `window.print()` | a apuração, na ordem da tela |
 | **Modal** de detalhamento | abre a página em nova aba e imprime lá | **daqui mesmo** |
@@ -1294,7 +1302,7 @@ Três saídas no popover — **Imprimir**, **Exportar PDF** e **Exportar Excel**
 
 **No modal, o Excel não passa pela outra aba.** O que impede a impressão de sair do
 `<dialog>` não vale para um arquivo: planilha não tem folha nem paginação. O texto de apoio
-dos itens muda no modal, para dizer que a impressão abre uma aba — aba que aparece sem avisar
+da impressão muda no modal, para dizer que a impressão abre uma aba — aba que aparece sem avisar
 parece defeito.
 
 **A composição dos totalizadores não exporta pelo modal**, pelo mesmo motivo de não ter

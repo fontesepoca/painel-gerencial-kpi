@@ -5,21 +5,21 @@ import { cn } from "@/lib/cn";
 import { IconeImpressora } from "@/components/dre-gerencial/impressao";
 
 /**
- * O menu de saída da tabela: imprimir, PDF e Excel atrás de um botão só.
+ * O menu de saída da tabela: impressão (papel ou PDF) e Excel atrás de um botão só.
  *
  * Mesmo padrão do popover de atalhos de período — `mousedown` fora fecha, `Esc` fecha,
- * `role="menu"` com `aria-expanded` no botão. Três botões soltos na barra ocupariam a
- * largura que a tela não tem, e "exportar" é uma intenção só com três formatos.
+ * `role="menu"` com `aria-expanded` no botão. Botões soltos na barra ocupariam a largura
+ * que a tela não tem, e "exportar" é uma intenção só.
  *
- * **PDF e Imprimir passam pelo MESMO caminho**, e isso é decisão registrada: os dois
- * chamam `window.print()`, com a folha e a fonte que `useEscalaDeImpressao` calibra. Um
+ * **PDF e papel são UM item só** (Gabriel e Dev, 23/12/2026), porque são o mesmo caminho:
+ * `window.print()`, com a folha e a fonte que `useEscalaDeImpressao` calibra. Um
  * gerador de PDF no navegador seria uma segunda implementação dos padrões de impressão —
  * cabeçalho repetido a cada página, folha por número de colunas, as duas armadilhas de
  * `@page` — e divergiria na primeira correção feita em um dos dois.
  *
- * O que muda entre os dois itens é **o que se diz a quem clica**: em PDF, que o destino
- * `Salvar como PDF` precisa ser escolhido no diálogo. Nenhuma API do navegador pré-seleciona
- * esse destino, e prometer o contrário deixaria a pessoa esperando um download que não vem.
+ * Eram dois itens, e o diálogo abria igual nos dois, no último destino usado: quem lembra o
+ * destino é o navegador, e `window.print()` não aceita parâmetro. O texto de apoio diz que a
+ * escolha é feita lá.
  */
 export function MenuExportar({
   onImprimir,
@@ -33,9 +33,9 @@ export function MenuExportar({
   /** O `import()` do xlsx e a escrita do arquivo, em andamento. */
   excelOcupado?: boolean;
   /**
-   * Troca o texto de apoio de Imprimir e de PDF.
+   * Vem antes da orientação do diálogo, no texto de apoio da impressão.
    *
-   * Existe para o modal: lá os dois abrem a página dedicada em nova aba, porque um
+   * Existe para o modal: lá ela abre a página dedicada em nova aba, porque um
    * `<dialog>` vive na *top layer* e conteúdo da top layer não se fragmenta entre páginas.
    * Uma aba que aparece sem avisar parece defeito — o texto avisa.
    */
@@ -87,21 +87,11 @@ export function MenuExportar({
         >
           <ItemDoMenu
             icone={<IconeImpressora classe="size-5" />}
-            rotulo="Imprimir"
-            apoio={avisoDaImpressao ?? "Abre o diálogo de impressão"}
-            onClick={() => {
-              setAberto(false);
-              onImprimir();
-            }}
-          />
-
-          <ItemDoMenu
-            icone={<IconePdf />}
-            rotulo="Exportar PDF"
+            rotulo="Imprimir / salvar PDF"
             apoio={
               avisoDaImpressao
-                ? `${avisoDaImpressao}. Escolha Salvar como PDF`
-                : "No diálogo, escolha o destino Salvar como PDF"
+                ? `${avisoDaImpressao}. Escolha a impressora ou Salvar como PDF`
+                : "No diálogo, escolha a impressora ou Salvar como PDF"
             }
             onClick={() => {
               setAberto(false);
@@ -191,35 +181,6 @@ function IconeExportar() {
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
       <path d="M7 9l5-5 5 5" />
       <path d="M12 4v12" />
-    </svg>
-  );
-}
-
-/**
- * Os dois ícones se distinguem pela **silhueta**, não por detalhe interno.
- *
- * A primeira versão desenhava as letras `PDF` numa folha e uma grade fina em outra folha:
- * a 18px as duas viravam a mesma folha cinza, e nada no menu diferenciava as opções além
- * do texto. Documento com linhas de texto contra grade de células decide em relance.
- */
-
-/** Folha com a dobra e linhas de texto — documento. */
-function IconePdf() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="size-5 shrink-0"
-    >
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-      <path d="M9 13h6" />
-      <path d="M9 17h4" />
     </svg>
   );
 }

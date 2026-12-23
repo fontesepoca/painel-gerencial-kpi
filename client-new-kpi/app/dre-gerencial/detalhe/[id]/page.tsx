@@ -231,8 +231,9 @@ function Procurando() {
 }
 
 /**
- * O detalhamento não está mais na memória — recarregou fora do alcance do
- * `sessionStorage`, ou o endereço foi aberto em outra aba.
+ * O detalhamento não está mais aqui — a aba foi recarregada, ou o endereço foi aberto em outra.
+ * Desde 23/12/2026 ele sai do `localStorage` na primeira leitura (ver `lib/detalheAberto.ts`), e o
+ * F5 passou a cair aqui: por isso a tela diz o motivo.
  *
  * **Não dispara consulta nenhuma.** Buscar de novo aqui transformaria um link colado em
  * dois minutos de espera que ninguém pediu, e o dado voltaria de outro instante do banco,
@@ -246,9 +247,10 @@ function NaoEstaMaisAqui() {
           Este detalhamento não está mais aberto.
         </p>
         <p className="mx-auto mt-3 max-w-md text-[length:var(--fs-apoio)] leading-relaxed text-[var(--text-muted)]">
-          A página mostra o que já tinha sido apurado, e por isso não busca nada sozinha —
-          seria repetir uma consulta de minutos e trazer números de outro instante. Volte ao
-          DRE, apure o período e abra o detalhamento de novo.
+          Para não ficar guardado nesta máquina, ele é apagado do navegador assim que abre, e
+          recarregar a página o perde. Ela não busca nada sozinha: seria repetir uma consulta de
+          minutos e trazer números de outro instante. Abra o detalhamento de novo pela aba do DRE
+          ou, se ela foi fechada, apure o período outra vez.
         </p>
         <div className="mt-6 flex justify-center">
           <Voltar />

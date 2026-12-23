@@ -21,6 +21,11 @@ import type { Detalhamento } from "@/types/dre-gerencial";
  * detalhamentos que ninguém vai reabrir, e a gravação seguinte falha por cota — e falharia
  * justamente na hora de usar.
  *
+ * **E apaga assim que a aba nova lê** (Gabriel e Dev, 23/12/2026). São clientes, notas e
+ * lançamentos, e antes o último detalhamento ficava na máquina depois de imprimir, de fechar a
+ * aba e até de sair do sistema. A aba que leu segue com ele na memória dela: imprimir de novo,
+ * filtrar e exportar o Excel não mudam. O custo é o F5, que cai no aviso da página.
+ *
  * O que **não** existe aqui é buscar de novo quando não acha. Uma página de detalhamento
  * que dispara uma consulta de dois minutos porque alguém abriu o link direto seria uma
  * armadilha; a página diz que o dado não está mais disponível e manda voltar ao DRE.
@@ -98,7 +103,11 @@ export function daBaseDaSessao(
   return baseDaSessao !== undefined && detalhe.dados.base?.id === baseDaSessao;
 }
 
-/** `null` quando o detalhamento não está mais disponível — a página trata esse caso. */
+/**
+ * Lê o detalhamento **e o tira do `localStorage`**: quem leu fica com ele na memória da aba.
+ *
+ * `null` quando não está mais disponível — a página trata esse caso.
+ */
 export function recuperar(id: string): DetalheAberto | null {
   const daMemoria = memoria.get(id);
   if (daMemoria) return daMemoria;
@@ -106,9 +115,11 @@ export function recuperar(id: string): DetalheAberto | null {
   try {
     const bruto = localStorage.getItem(PREFIXO + id);
     if (!bruto) return null;
+    // Antes do `JSON.parse`: um texto corrompido também não tem por que ficar na máquina.
+    localStorage.removeItem(PREFIXO + id);
 
     const recuperado = JSON.parse(bruto) as DetalheAberto;
-    // Guarda em memória: recarregar a aba não paga a desserialização de novo.
+    // Daqui em diante, a única cópia: os próximos desenhos desta aba leem daqui.
     memoria.set(id, recuperado);
     return recuperado;
   } catch {

@@ -157,13 +157,20 @@ importa: num desktop com janela estreita o mouse continua arrastando.
 Um botão **Exportar** no cabeçalho abre um popover com as saídas — `mousedown` fora fecha,
 `Esc` fecha, `role="menu"`.
 
-**PDF é a impressão, e isso é decisão.** *Imprimir* e *Exportar PDF* chamam o mesmo
+**PDF é a impressão, e isso é decisão.** Um item só, **Imprimir / salvar PDF**, que chama
 `window.print()`. Um gerador de PDF no navegador seria uma segunda implementação de tudo da
 seção 3 — cabeçalho repetido, folha por largura medida, as armadilhas de `@page` — e
 divergiria na primeira correção feita em um dos dois lados. Escolhido pelo Gabriel em
 09/09/2026, entre este caminho, `jsPDF` e gerar no back-end. Nenhuma API pré-seleciona o
 destino "PDF", então o item avisa que ele é escolhido no diálogo: prometer o contrário deixa a
 pessoa esperando um download que não vem.
+
+**Eram dois itens até 23/12/2026** (Gabriel e Dev). Os dois abriam o mesmo diálogo, no último
+destino usado: quem lembra o destino é o navegador, e `window.print()` não aceita parâmetro.
+
+**Dado que atravessa para a aba de impressão não fica na máquina.** Quando a impressão sai de
+outra aba e os dados vão pelo `localStorage`, a aba que lê apaga na hora e segue com eles na
+memória dela. O PDF salvo é da pessoa, na pasta que ela escolheu: o site não o vê nem o apaga.
 
 ### O Excel
 
