@@ -34,6 +34,10 @@
   --primary-dim: rgb(59 130 246 / 0.08);
   --primary-glow: rgb(59 130 246 / 0.15);
   --primary-ring: rgb(59 130 246 / 0.25);
+  /* A segunda série de um gráfico de duas: o período comparado da Rentabilidade. Um tom apagado, que
+     recua diante do azul do principal e ainda se distingue do fundo (medido: 3,9 aqui e 3,2 no claro;
+     o mínimo de um elemento gráfico é 3). */
+  --serie-comparada: #64748b;
 
   /* ── Cores semânticas de dado ── */
   --positive: #10b981;
@@ -144,6 +148,7 @@ html[data-tema="claro"] {
      a cor de link do "Restaurar ordem do cadastro". #2563eb mede 5,17, e continua
      servindo de fundo com texto branco por cima. */
   --primary: #2563eb;
+  --serie-comparada: #8292aa;
 
   /* Verde, vermelho e âmbar do escuro no branco: 2,48, 3,50 e 2,15. Estes medem
      5,42, 5,93 e 4,84 — e são a cor dos números do DRE. */
@@ -2544,6 +2549,16 @@ html[data-tema="claro"] .cartao-login {
      janela baixa é a página que rola, em vez de o painel passar do cartão. */
   .area-do-resultado:has(.painel-do-grafico[data-aberto]) {
     min-height: 24.5rem;
+  }
+
+  /* Na comparação de períodos o cabeçalho tem um andar a mais e o gráfico, a legenda (piso de 11,5rem):
+     os pisos sobem com eles, para sobrarem as mesmas linhas à vista. */
+  .grade-virtual:has(thead tr + tr):has(+ .painel-do-grafico[data-aberto]) {
+    min-height: 12.5rem;
+  }
+
+  .area-do-resultado:has(thead tr + tr):has(.painel-do-grafico[data-aberto]) {
+    min-height: 29rem;
   }
 }
 

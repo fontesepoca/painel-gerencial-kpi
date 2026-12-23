@@ -4,6 +4,7 @@ import { memo, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatar } from "@/lib/rentabilidade/formato";
 import { abreviar, barras, escalaDoEixo, type Barra } from "@/lib/rentabilidade/grafico";
+import { nomeCurtoDoPeriodo } from "@/lib/rentabilidade/resumo";
 import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -24,6 +25,9 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
  *
  * Uma série só, então sem legenda (o título a nomeia). **RL negativa** (o "só devolução") desce
  * a partir do zero, na cor negativa: o sinal se lê pela direção, e não só pela cor.
+ *
+ * **Na comparação de períodos** são duas colunas por item, lado a lado e na mesma escala: o período
+ * principal na cor de sempre e o comparado num tom apagado (`--serie-comparada`), com legenda.
  *
  * `memo`: a página se redesenha a cada segundo da apuração, e o estado de aberto/recolhido mora
  * aqui — abrir o gráfico não redesenha a grade.
@@ -55,7 +59,9 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({
       className={cn(
         "painel-do-grafico flex shrink-0 flex-col border-t border-[var(--border)]",
         // No celular a grade já tem a altura mínima dela e a página rola: o painel não encolhe.
-        aberto && lista.length > 0 && "basis-[clamp(12rem,34vh,19rem)] md:min-h-[9.5rem] md:shrink",
+        aberto && lista.length > 0 && "basis-[clamp(12rem,34vh,19rem)] md:shrink",
+        // A legenda da comparação ocupa uma linha: o piso sobe com ela.
+        aberto && lista.length > 0 && (resultado.comparacao ? "md:min-h-[11.5rem]" : "md:min-h-[9.5rem]"),
       )}
     >
       <button
@@ -94,6 +100,9 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({
 
 /** A largura da coluna desenhada e a mínima de cada posição (cabe um rótulo em duas linhas). */
 const LARGURA_DA_BARRA = 28;
+/** Na comparação, a de cada uma das duas, com um vão entre elas. */
+const LARGURA_DA_DUPLA = 20;
+const VAO_DA_DUPLA = 2;
 const LARGURA_MINIMA_EM = 8;
 /** A faixa dos rótulos, igual no eixo e no desenho para os dois terminarem na mesma altura. */
 const FAIXA_DOS_ROTULOS = "h-[3.25em] shrink-0";
@@ -112,7 +121,14 @@ function Colunas({
   useLayoutEffect(() => {
     if (rolagem.current) rolagem.current.scrollLeft = 0;
   }, [resultado]);
-  const { min, max, marcas } = escalaDoEixo(lista.map((b) => b.valor));
+  const { inicio, fim, comparacao } = resultado.filtroAplicado;
+  const nomes = comparacao && lista.some((b) => b.comparado !== undefined)
+    ? {
+        principal: nomeCurtoDoPeriodo(inicio ?? "", fim ?? ""),
+        comparado: nomeCurtoDoPeriodo(comparacao.inicio ?? "", comparacao.fim ?? ""),
+      }
+    : null;
+  const { min, max, marcas } = escalaDoEixo(lista.flatMap((b) => [b.valor, b.comparado ?? 0]));
   /** A posição vertical do valor, em % a partir do topo. */
   const y = (v: number) => ((max - v) / (max - min)) * 100;
   const fatia = 100 / lista.length;
@@ -120,6 +136,12 @@ function Colunas({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col px-4 pb-1 text-[length:var(--fs-rotulo)]">
+      {nomes && (
+        <ul className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-[var(--text-secondary)]">
+          <Legenda cor="var(--primary)" nome={nomes.principal} />
+          <Legenda cor="var(--serie-comparada)" nome={nomes.comparado} />
+        </ul>
+      )}
       {/* A rolagem lateral (muitas colunas) leva o eixo junto, preso à esquerda: os dois têm a
           mesma altura mesmo quando a barra de rolagem come um pedaço dela. */}
       <div ref={rolagem} className="flex min-h-0 flex-1 overflow-x-auto overflow-y-hidden pt-2">
@@ -138,7 +160,11 @@ function Colunas({
           <div className="relative min-h-0 flex-1">
             <svg
               role="img"
-              aria-label="Colunas da receita líquida, da maior para a menor. Os valores estão na grade acima."
+              aria-label={
+                nomes
+                  ? `Colunas da receita líquida em ${nomes.principal} e em ${nomes.comparado}, da maior para a menor em ${nomes.principal}. Os valores estão na grade acima.`
+                  : "Colunas da receita líquida, da maior para a menor. Os valores estão na grade acima."
+              }
               width="100%"
               height="100%"
               className="absolute inset-0 block overflow-visible"
@@ -148,7 +174,11 @@ function Colunas({
               ))}
               {lista.map((b, i) => (
                 <g key={i} className="[&:hover>.barra]:opacity-75">
-                  <title>{`${b.rotulo}: ${formatar(b.valor, coluna)}`}</title>
+                  <title>
+                    {nomes
+                      ? `${b.rotulo}\n${nomes.principal}: ${formatar(b.valor, coluna)}\n${nomes.comparado}: ${formatar(b.comparado ?? 0, coluna)}`
+                      : `${b.rotulo}: ${formatar(b.valor, coluna)}`}
+                  </title>
                   {/* O alvo do ponteiro é a posição inteira, e não só a coluna: uma barra de
                       valor pequeno quase não tem altura. */}
                   <rect x={`${i * fatia}%`} y="0" width={`${fatia}%`} height="100%" fill="transparent" />
@@ -156,12 +186,24 @@ function Colunas({
                     className="barra"
                     x={`${(i + 0.5) * fatia}%`}
                     y={`${y(Math.max(b.valor, 0))}%`}
-                    width={LARGURA_DA_BARRA}
+                    width={nomes ? LARGURA_DA_DUPLA : LARGURA_DA_BARRA}
                     height={`${Math.abs(y(b.valor) - y(0))}%`}
-                    transform={`translate(${-LARGURA_DA_BARRA / 2} 0)`}
+                    transform={`translate(${nomes ? -LARGURA_DA_DUPLA - VAO_DA_DUPLA / 2 : -LARGURA_DA_BARRA / 2} 0)`}
                     rx={2}
                     fill={b.valor < 0 ? "var(--negative)" : "var(--primary)"}
                   />
+                  {b.comparado !== undefined && (
+                    <rect
+                      className="barra"
+                      x={`${(i + 0.5) * fatia}%`}
+                      y={`${y(Math.max(b.comparado, 0))}%`}
+                      width={LARGURA_DA_DUPLA}
+                      height={`${Math.abs(y(b.comparado) - y(0))}%`}
+                      transform={`translate(${VAO_DA_DUPLA / 2} 0)`}
+                      rx={2}
+                      fill="var(--serie-comparada)"
+                    />
+                  )}
                 </g>
               ))}
               {/* A linha do zero por cima das colunas: é dela que todas partem. */}
@@ -184,5 +226,14 @@ function Colunas({
         </div>
       </div>
     </div>
+  );
+}
+
+function Legenda({ cor, nome }: { cor: string; nome: string }) {
+  return (
+    <li className="tabular flex items-center gap-1.5">
+      <span aria-hidden className="size-[0.8em] shrink-0 rounded-[2px]" style={{ background: cor }} />
+      {nome}
+    </li>
   );
 }

@@ -67,6 +67,20 @@ eq(dez.map((b) => b.valor), esperadas, "as 10 maiores RL das 275");
 eq(dez[0], { rotulo: "WAGNER LUIZ PACHECO- DIST.CAPITAL", valor: 3624679.879413 }, "rótulo é a descrição, não o código");
 eq(linhas[0][1], dados[274][iNome], "as linhas do resultado não foram reordenadas");
 
+// ── a comparação de períodos: duas colunas por item ─────────────────────────────────────────
+{
+  const comparada = {
+    ...resultado(["rca"], [texto("CODRCA"), texto("RCA"), RB, RL], [[1, "ANA", 9, 50], [2, "BIA", 9, 70], [3, "CAIO", 9, 0], [4, "DUDA", 9, -5]]),
+    comparacao: { linhas: [[8, 60], [8, 0], [8, 900], [8, 7]], rodape: [32, 967], percentualDespesas: null, estoqueApuradoEm: null },
+  };
+  eq(barras(comparada, 3), [
+    { rotulo: "BIA", valor: 70, comparado: 0 },
+    { rotulo: "ANA", valor: 50, comparado: 60 },
+    { rotulo: "CAIO", valor: 0, comparado: 900 },
+  ], "as maiores do período principal, cada uma com a RL do comparado (a segunda métrica dele)");
+  ok(!("comparado" in dez[0]), "num período só, a barra não tem o segundo valor");
+}
+
 // ── dois ou mais agrupamentos ──────────────────────────────────────────────────────────────
 const dois = resultado(["filial", "rca"], [texto("CODFILIAL"), texto("CODRCA"), texto("RCA"), RL], [["7", 1, "A", 5]]);
 eq(barras(dois, 10), null, "dois agrupamentos → null");

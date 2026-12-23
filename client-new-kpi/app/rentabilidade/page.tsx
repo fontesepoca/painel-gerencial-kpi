@@ -393,7 +393,7 @@ function AreaDoResultado({
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={resultado}
-            contexto={{ opcoes, ordem }}
+            contexto={{ opcoes, ordem, metricas: escolha }}
             apurando={apurando}
           />
         </div>

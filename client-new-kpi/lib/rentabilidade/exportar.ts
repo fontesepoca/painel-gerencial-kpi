@@ -11,7 +11,8 @@ import {
   textoDoFiltro,
 } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
-import { dataBr, periodo } from "@/lib/rentabilidade/resumo";
+import { dataBr, nomeCurtoDoPeriodo, periodo } from "@/lib/rentabilidade/resumo";
+import { tabelaDaGrade, type TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
 import type {
   CelulaRentabilidade,
   ColunaRentabilidade,
@@ -25,6 +26,9 @@ import type {
  * que descreve o pedido que produziu aquele resultado (o `filtroAplicado`, não o que a barra de
  * filtros tem agora). O mecanismo (ExcelJS, largura, congelamento, download) é o `lib/excel.ts`
  * da DRE.
+ *
+ * Na comparação de períodos saem as métricas marcadas, cada uma com as três colunas da grade e **um
+ * andar só de títulos** ("Receita Líq. nov/2026"): título mesclado atrapalha filtro e tabela dinâmica.
  */
 
 /** O que a planilha precisa da tela, além do resultado. */
@@ -33,6 +37,8 @@ export interface ContextoDaExportacao {
   opcoes: Pick<OpcoesRentabilidade, "dimensoes" | "filiais" | "acessos" | "padroes">;
   /** A ordem escolhida na grade; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
+  /** As métricas marcadas na comparação de períodos; `null` = as do padrão. */
+  metricas?: readonly string[] | null;
 }
 
 const DOIS = (n: number) => String(n).padStart(2, "0");
@@ -43,6 +49,9 @@ function formatoNumerico(casas: number): string {
   return `${base};(${base})`;
 }
 
+/** A variação no Excel: uma casa e o sinal, como na tela; o valor vai inteiro. */
+const FORMATO_DA_VARIACAO = "+#,##0.0;-#,##0.0;0.0";
+
 /**
  * A célula de um valor da grade. Número vai cru, como número. Na coluna de agrupamento, o código
  * numérico sai sem separador de milhar, o decimal (%ICMS) no formato geral, e data e nome como o
@@ -50,6 +59,8 @@ function formatoNumerico(casas: number): string {
  */
 function celula(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): Celula {
   if (valor === null) return { v: null };
+  // A variação que não existe ("—" na tela) vai vazia: um traço viraria texto numa coluna de números.
+  if (coluna.tipo === "variacao") return valor === "" ? { v: null } : { v: Number(valor), z: FORMATO_DA_VARIACAO };
   if (coluna.tipo === "texto") {
     if (typeof valor === "number") return Number.isInteger(valor) ? { v: valor, z: "0" } : { v: valor };
     return { v: formatar(valor, coluna) };
@@ -61,10 +72,24 @@ function celula(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): Celula
 /** As linhas do cabeçalho: uma frase por linha, na coluna A (o texto passa por cima das vazias). */
 function cabecalho(
   resultado: ResultadoRentabilidade,
+  tabela: TabelaDaGrade,
   { opcoes, ordem }: ContextoDaExportacao,
   emitidoEm: Date,
 ): string[] {
   const filtro = resultado.filtroAplicado;
+  const comparado = filtro.comparacao?.inicio && filtro.comparacao.fim ? (filtro.comparacao as { inicio: string; fim: string }) : null;
+  /** "33,516" num período só; "33,516 em nov/2026 e 31,200 em out/2026" na comparação. */
+  const dosDois = <T,>(principal: T | null, outro: T | null | undefined, texto: (v: T) => string): string | null => {
+    const lados = [
+      { valor: principal, nome: nomeCurtoDoPeriodo(filtro.inicio ?? "", filtro.fim ?? "") },
+      ...(comparado ? [{ valor: outro ?? null, nome: nomeCurtoDoPeriodo(comparado.inicio, comparado.fim) }] : []),
+    ].flatMap(({ valor, nome }) => (valor === null ? [] : [comparado ? `${texto(valor)} em ${nome}` : texto(valor)]));
+    return lados.length === 0 ? null : lados.join(" e ");
+  };
+  const despesas = dosDois(resultado.percentualDespesas, resultado.comparacao?.percentualDespesas, (v) =>
+    formatar(v, { chave: "", rotulo: "", tipo: "percentual", casas: 3 }),
+  );
+  const estoque = dosDois(resultado.estoqueApuradoEm, resultado.comparacao?.estoqueApuradoEm, dataBr);
 
   // Os valores são os do pedido aplicado. Dos acessos vem só a marca "travado", e só para o
   // filtro que de fato foi (o GA travado não vai quando há RCA). A lista de fornecedores grande demais
@@ -88,8 +113,11 @@ function cabecalho(
   const alteradas = opcoesDiferentes(filtro, pedidoPadrao(opcoes));
   const agrupamentos = cadeiaDeAgrupamento(opcoes.dimensoes, filtro.agrupamentos, filtro.fornecedorExclusivo);
 
-  const efetiva = resolverOrdem(ordem, resultado.colunas);
-  const coluna = efetiva ? resultado.colunas[efetiva.indice] : undefined;
+  const efetiva = resolverOrdem(ordem, tabela.colunas);
+  // Sem a Receita Líq. entre as marcadas, a ordem ainda é a dela, que não está na planilha.
+  const coluna = efetiva
+    ? tabela.colunas[efetiva.indice]
+    : tabela.ordemInicial === null ? undefined : { rotulo: tabela.ordemInicial, tipo: "valor" };
   const sentido =
     coluna?.tipo === "texto"
       ? efetiva!.direcao === "asc" ? "crescente" : "decrescente"
@@ -100,15 +128,14 @@ function cabecalho(
     `Base: ${resultado.base.rotulo}`,
     `Filiais: ${filtro.filiais.join(", ")}`,
     ...(filtro.inicio && filtro.fim ? [`Período: ${periodo(filtro.inicio, filtro.fim)}`] : []),
+    ...(comparado ? [`Comparado com: ${periodo(comparado.inicio, comparado.fim)}`] : []),
     `Tipo de análise: ${rotuloDoTipo(filtro.tipoAnalise)}`,
     `Agrupado por: ${agrupamentos.map((a) => a.rotulo).join(" › ")}`,
     `Filtros: ${filtros.length === 0 ? "nenhum" : filtros.map(textoDoFiltro).join(" · ")}`,
     ...(avisoExclusivo ? [avisoExclusivo] : []),
     `Opções: ${alteradas.length === 0 ? "no padrão" : alteradas.join(" · ")}`,
-    ...(resultado.percentualDespesas === null
-      ? []
-      : [`%Despesas: ${formatar(resultado.percentualDespesas, { chave: "", rotulo: "", tipo: "percentual", casas: 3 })}`]),
-    ...(resultado.estoqueApuradoEm ? [`Estoque de: ${dataBr(resultado.estoqueApuradoEm)}`] : []),
+    ...(despesas ? [`%Despesas: ${despesas}`] : []),
+    ...(estoque ? [`Estoque de: ${estoque}`] : []),
     ...(coluna ? [`Ordem: ${coluna.rotulo}, ${sentido}`] : []),
     `Emitido em ${DOIS(emitidoEm.getDate())}/${DOIS(emitidoEm.getMonth() + 1)}/${emitidoEm.getFullYear()} às ${DOIS(emitidoEm.getHours())}:${DOIS(emitidoEm.getMinutes())}`,
   ];
@@ -122,21 +149,26 @@ const RODAPE: Estilo = { negrito: true, tamanho: 11, borda: { cima: DIVISORIA } 
 const LARGURA_CONGELADA = 90;
 
 /**
- * A planilha do resultado, em memória. `colunasVisiveis` são as chaves das colunas à vista (hoje
- * a tela não esconde nenhuma: são todas); a ordem delas é a do resultado, como na grade.
+ * A planilha do resultado, em memória. `colunasVisiveis` são as chaves das colunas à vista: num
+ * período só, todas (a tela não esconde nenhuma); na comparação, as métricas marcadas, com os
+ * agrupamentos sempre. A ordem delas é a do resultado, como na grade.
  */
 export async function gerarPlanilha(
   resultado: ResultadoRentabilidade,
-  colunasVisiveis: readonly string[],
+  colunasVisiveis: readonly string[] | null,
   emitidoEm: Date,
   contexto: ContextoDaExportacao,
 ): Promise<ArrayBuffer> {
-  const visiveis = new Set(colunasVisiveis);
-  const colunas = resultado.colunas.flatMap((coluna, indice) => (visiveis.has(coluna.chave) ? [{ coluna, indice }] : []));
+  const tabela = tabelaDaGrade(resultado, colunasVisiveis);
+  // Na comparação a tabela já saiu só com as marcadas.
+  const visiveis = tabela.grupos === null && colunasVisiveis ? new Set(colunasVisiveis) : null;
+  const colunas = tabela.colunas.flatMap((coluna, indice) =>
+    visiveis === null || visiveis.has(coluna.chave) ? [{ coluna, indice }] : [],
+  );
 
   // A mesma ordenação da grade, sobre as linhas inteiras (a coluna da ordem pode estar escondida).
-  const ordem = resolverOrdem(contexto.ordem, resultado.colunas);
-  const linhas = ordem ? ordenar(resultado.linhas, ordem.indice, ordem.direcao) : resultado.linhas;
+  const ordem = resolverOrdem(contexto.ordem, tabela.colunas);
+  const linhas = ordem ? ordenar(tabela.linhas, ordem.indice, ordem.direcao) : tabela.linhas;
 
   const titulos: Celula[] = [{ v: "Rank", s: TITULO }, ...colunas.map(({ coluna }) => ({ v: coluna.rotulo, s: TITULO }))];
   const corpo = linhas.map((linha, posicao): Celula[] => [
@@ -145,10 +177,10 @@ export async function gerarPlanilha(
   ]);
   const rodape: Celula[] = [
     { v: "Total", s: RODAPE },
-    ...colunas.map(({ coluna, indice }) => ({ ...celula(resultado.rodape[indice] ?? null, coluna), s: RODAPE })),
+    ...colunas.map(({ coluna, indice }) => ({ ...celula(tabela.rodape[indice] ?? null, coluna), s: RODAPE })),
   ];
   const topo: Celula[][] = [
-    ...cabecalho(resultado, contexto, emitidoEm).map((v, i): Celula[] => [
+    ...cabecalho(resultado, tabela, contexto, emitidoEm).map((v, i): Celula[] => [
       { v, ...(i === 0 ? { s: { negrito: true, tamanho: 14 } } : {}) },
     ]),
     [],
@@ -160,7 +192,7 @@ export async function gerarPlanilha(
     Math.max("Total".length, String(linhas.length).length) + 2,
     // Piso de 10: o ExcelJS toma a largura 9 por "padrão" e não a grava.
     ...colunas.map(({ coluna, indice }) => {
-      const texto = larguraEmCaracteres(resultado.linhas, indice, coluna, resultado.rodape[indice] ?? null);
+      const texto = larguraEmCaracteres(tabela.linhas, indice, coluna, tabela.rodape[indice] ?? null);
       return Math.max(10, coluna.rotulo.length + 3, texto + 3);
     }),
   ];
@@ -183,11 +215,15 @@ export async function gerarPlanilha(
   return (await escreverXlsx([planilha])).arrayBuffer();
 }
 
-/** `rentabilidade_<agrupamento>_<aaaammdd>-<aaaammdd>.xlsx` (os agrupamentos, na ordem das colunas). */
+/**
+ * `rentabilidade_<agrupamento>_<aaaammdd>-<aaaammdd>.xlsx` (os agrupamentos, na ordem das colunas); na
+ * comparação, com `_vs_` e o outro período antes do `.xlsx`.
+ */
 export function nomeDoArquivo(resultado: ResultadoRentabilidade): string {
-  const { agrupamentos, inicio, fim } = resultado.filtroAplicado;
+  const { agrupamentos, inicio, fim, comparacao } = resultado.filtroAplicado;
   const dia = (iso: string | null) => (iso ?? "").slice(0, 10).replaceAll("-", "");
-  return `rentabilidade_${agrupamentos.join("-")}_${dia(inicio)}-${dia(fim)}.xlsx`;
+  const outro = comparacao ? `_vs_${dia(comparacao.inicio)}-${dia(comparacao.fim)}` : "";
+  return `rentabilidade_${agrupamentos.join("-")}_${dia(inicio)}-${dia(fim)}${outro}.xlsx`;
 }
 
 /** Gera o arquivo do que está na tela e o baixa. */
@@ -196,7 +232,8 @@ export async function exportarRentabilidade(
   contexto: ContextoDaExportacao,
   emitidoEm: Date = new Date(),
 ): Promise<void> {
-  const bytes = await gerarPlanilha(resultado, resultado.colunas.map((c) => c.chave), emitidoEm, contexto);
+  const visiveis = resultado.comparacao ? (contexto.metricas ?? null) : null;
+  const bytes = await gerarPlanilha(resultado, visiveis, emitidoEm, contexto);
   baixar(
     new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     nomeDoArquivo(resultado),

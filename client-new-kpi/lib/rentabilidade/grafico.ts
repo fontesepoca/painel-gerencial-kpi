@@ -11,6 +11,8 @@ import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade }
 export interface Barra {
   rotulo: string;
   valor: number;
+  /** A receita líquida do mesmo item no período comparado; só na comparação de períodos. */
+  comparado?: number;
 }
 
 const CHAVE_DA_RL = "RECEITA_LIQUIDA";
@@ -24,6 +26,8 @@ const CHAVE_DA_RL = "RECEITA_LIQUIDA";
  *   só tem até três (Motivo: código, motivo, culpa).
  * - **RL negativa** entra na mesma ordem (o `ORDER BY` da 9815): numa análise "só devolução" a
  *   primeira barra é a da menor devolução. Linha sem RL não vira barra.
+ * - **Na comparação de períodos** as barras são as mesmas, escolhidas pelo período principal, e cada
+ *   uma leva a RL do comparado.
  */
 export function barras(resultado: ResultadoRentabilidade, limite: number): Barra[] | null {
   const { colunas, linhas, filtroAplicado } = resultado;
@@ -32,13 +36,20 @@ export function barras(resultado: ResultadoRentabilidade, limite: number): Barra
   const rl = colunas.findIndex((c) => c.chave === CHAVE_DA_RL);
   if (rl < 0 || limite <= 0) return [];
 
-  const comValor = linhas.filter((l) => {
+  const comValor = linhas.flatMap((l, i): CelulaRentabilidade[][] => {
     const v = l[rl];
-    return v !== null && v !== undefined && Number.isFinite(Number(v));
+    return v !== null && v !== undefined && Number.isFinite(Number(v)) ? [[Number(v), i]] : [];
   });
-  return ordenar(comValor, rl, "desc")
+  // As linhas do comparado só têm métricas: a RL está na posição dela entre elas.
+  const comparadas = resultado.comparacao?.linhas;
+  const lado = colunas.slice(0, rl).filter((c) => c.tipo !== "texto").length;
+  return ordenar(comValor, 0, "desc")
     .slice(0, limite)
-    .map((l) => ({ rotulo: rotuloDa(l, colunas), valor: Number(l[rl]) }));
+    .map(([valor, i]) => ({
+      rotulo: rotuloDa(linhas[i as number] ?? [], colunas),
+      valor: valor as number,
+      ...(comparadas ? { comparado: Number(comparadas[i as number]?.[lado] ?? 0) } : {}),
+    }));
 }
 
 /**

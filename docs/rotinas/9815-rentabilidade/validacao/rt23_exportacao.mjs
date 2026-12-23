@@ -247,4 +247,39 @@ console.log(`  (R58: ${corpo.length} linhas × ${colR58.length} colunas, ${(gran
 const f58 = await abrir(grande);
 eq(f58.rowCount, linhaDe(f58, "Rank") + corpo.length + 1, "todas as linhas e o rodapé");
 
+// ── a comparação de períodos ──────────────────────────────────────────────────────────────
+{
+  const comparado = {
+    ...resultado,
+    filtroAplicado: { ...filtroAplicado, comparacao: { inicio: "2026-10-01", fim: "2026-10-31" } },
+    comparacao: {
+      linhas: [[1000, 40, 0], [0, 0, 4], [2000, 60, null]],
+      rodape: [3000, 100, null],
+      percentualDespesas: 31.2,
+      estoqueApuradoEm: "2026-10-31",
+    },
+  };
+  eq(nomeDoArquivo(comparado), "rentabilidade_rca_20261101-20261130_vs_20261001-20261031.xlsx", "o nome leva os dois períodos");
+
+  const f = await abrir(await gerarPlanilha(comparado, ["RECEITA_LIQUIDA", "Perc_Part"], emitido, contexto));
+  const cab = cabecalhoDe(f);
+  eq(cab.slice(3, 5), ["Período: 01/11 a 30/11/2026", "Comparado com: 01/10 a 31/10/2026"], "os dois períodos no cabeçalho");
+  ok(cab.includes("%Despesas: 33,516 em nov/2026 e 31,200 em out/2026"), "o %Despesas dos dois");
+  ok(cab.includes("Estoque de: 30/11/2026 em nov/2026 e 31/10/2026 em out/2026"), "o estoque dos dois");
+  ok(cab.includes("Ordem: Receita Líq. nov/2026, do maior para o menor"), "a ordem diz o período");
+  const r = linhaDe(f, "Rank");
+  eq(valores(f, r, 9), ["Rank", "CODRCA", "RCA", "Receita Líq. nov/2026", "Receita Líq. out/2026", "Receita Líq. var. %",
+    "% P. RL nov/2026", "% P. RL out/2026", "% P. RL var. p.p."], "um andar só de títulos, com as marcadas");
+  eq(valores(f, r + 1, 9), [1, 12, "=1+1", 3000, 2000, 50, 56.4875, 60, 56.4875 - 60], "a variação crua, com a precisão inteira");
+  eq(valores(f, r + 3, 6), [3, 6796, "ABEL", -200.25, 0, null], "comparado zero: a variação vai vazia, e não como traço");
+  eq(f.getCell(r + 1, 6).numFmt, "+#,##0.0;-#,##0.0;0.0", "a variação com o sinal e uma casa, como na tela");
+  eq(f.getCell(r + 4, 1).value, "Total", "o rodapé na última linha");
+  eq(f.getCell(r + 4, 6).value, ((4300.25 - 3000) / 3000) * 100, "a variação do total, sobre os dois totais");
+  eq(f.actualColumnCount, 9, "nenhuma coluna a mais");
+
+  const semRl = await abrir(await gerarPlanilha(comparado, ["QDE"], emitido, contexto));
+  ok(cabecalhoDe(semRl).includes("Ordem: Receita Líq. nov/2026, do maior para o menor"), "RL desmarcada: a ordem continua a dela, e o cabeçalho diz");
+  eq(valores(semRl, linhaDe(semRl, "Rank") + 1, 6), [1, 12, "=1+1", null, null, null], "sem número nos dois períodos: vazias");
+}
+
 console.log(`✓ rt23 passou — ${n} conferências`);
