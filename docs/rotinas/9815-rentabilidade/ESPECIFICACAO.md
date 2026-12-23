@@ -45,7 +45,7 @@ preferências de coluna (o equivalente da `tab_grid_control`). Até a Comparativ
 |---|---|
 | Período OFF / Tempo Real desligado | DIVERGENCIAS nº 1; na 9815 dá erro (R17) |
 | Filiais de outra base, por dblink | DIVERGENCIAS nº 2 |
-| `tab_log_exec_rotina` | a web roda com usuário Oracle somente-leitura, como a DRE (ESPECIFICACAO da DRE, item 4) |
+| `tab_log_exec_rotina` | a web só lê, como a DRE (ESPECIFICACAO da DRE, item 4). Desde 22/12/2026 o usuário Oracle é o `EPCTI`, que pode escrever: quem garante a leitura é o código ([AUTENTICACAO.md](../../plataforma/AUTENTICACAO.md)) |
 
 ## 3. Arquitetura
 
@@ -173,6 +173,11 @@ número, por duas chaves da seção `Rentabilidade` do appsettings
 
 As medições estão no [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md).
 
+A terceira chave da seção é uma proteção, não um ganho: **`LimiteDeLinhas`** (100.000; `0` desliga;
+negativo impede a subida). Passou do limite, a leitura para, o comando é cancelado e a apuração
+termina em `falha` com o número e o que fazer: agrupar por menos campos, ou reduzir o período ou as
+filiais. Nunca sai resultado cortado.
+
 ## 4. API
 
 Rotas sob `api/rentabilidade`, com `[Authorize(Policy = Politicas.Rentabilidade)]` e
@@ -180,7 +185,7 @@ Rotas sob `api/rentabilidade`, com `[Authorize(Policy = Politicas.Rentabilidade)
 
 | Rota | Devolve |
 |---|---|
-| `GET /opcoes` | filiais da sessão (agrupadas como na janela da 9815), os 15 tipos de venda, o catálogo de dimensões, o que o usuário pode ver e usar, os padrões da tela (FATURAMENTO, NÃO, SIM, `CPF,CNPJ`, `1,3,5,6,8`, 10) |
+| `GET /opcoes` | as filiais do cadastro que estão na sessão (agrupadas como na janela da 9815; as da sessão que o cadastro exclui não vêm, e vão para o log), os 15 tipos de venda, o catálogo de dimensões, o que o usuário pode ver e usar, os padrões da tela (FATURAMENTO, NÃO, SIM, `CPF,CNPJ`, `1,3,5,6,8`, 10) |
 | `GET /busca/{dimensao}?q=` | código e nome para a lupa, já restrito pelos acessos 10, 21 e 22 |
 | `POST /apuracao` | fluxo NDJSON |
 
@@ -196,7 +201,10 @@ Como o lote da DRE (`LoteDeDetalhe`): cada pacote sai com `FlushAsync`, cabeçal
 | `resultado` | no fim | ver 4.2 |
 | `falha` | erro | mensagem para a tela; detalhe técnico só no log |
 
-Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Oracle.
+Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Oracle. O tempo limite
+da consulta (também quando o Oracle o devolve como ORA-01013) é `falha`, com a orientação de reduzir
+o período. A tela confere a base do `inicio` e a do `resultado` contra a da sessão, como a DRE, e
+recusa a que for outra.
 
 ### 4.2 `resultado`
 
@@ -221,7 +229,7 @@ Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Ora
 ### 4.3 Validação (400 com a razão)
 
 Período obrigatório e fim ≥ início · pelo menos um agrupamento · dimensões e filtros só do
-catálogo · códigos só com dígitos · filiais dentro da sessão (`[FiliaisDaSessao]`) · as
+catálogo · códigos só com dígitos, até 18 por código e até 1.000 códigos por filtro · filiais dentro da sessão (`[FiliaisDaSessao]`) · as
 combinações da 3.6 (a do estoque depende do acesso 20 e chega como `falha` no fluxo).
 
 ## 5. Login por tela
@@ -279,14 +287,15 @@ primeira versão (tarefa 20).
     gráfico) — opção escondida e esquecida não muda os números sem nada à vista dizendo por quê.
     A conta compara o significado: nos tipos de cliente e na situação da venda, nenhum marcado e
     todos marcados são o mesmo filtro e não contam; nos tipos de venda, nenhum (os 15) difere do
-    padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no balão: o campo o mostra. Abre o
-    modal "Opções".
+    padrão 1, 3, 5, 6, 8 e conta. O tipo de análise não entra no balão: o campo o mostra. **Com o
+    FCont ligado, cliente especial e tipos de venda não contam**: a consulta da 9815 não os usa nesse
+    modo. Abre o modal "Opções".
   - **Agrupar e filtrar** — um campo-botão que mostra a cadeia das dimensões marcadas **na
     ordem das colunas da grade** (a ordem fixa da 9815, nunca a do clique; o fornecedor
     principal com o Exclusivo sai "Fornec. princ. (exclusivo)"), truncada, com a cadeia inteira
     e os filtros no `title`; à direita, o balão com **quantos filtros a pessoa digitou** (os
     travados não contam: estão no padrão, e o cadeado os mostra; as dimensões marcadas também
-    não, porque a cadeia já as mostra); um **cadeado** quando algum filtro é fixado pelos
+    não, porque a cadeia já as mostra; nem o do fornecedor principal com o Exclusivo ligado); um **cadeado** quando algum filtro é fixado pelos
     acessos (na cor de aviso; na negativa quando é o fornecedor sem liberação), com as razões no
     `title`. Sem dimensão:
     "Escolha as dimensões", esmaecido. Abre o modal "Agrupar e filtrar".
@@ -314,7 +323,10 @@ primeira versão (tarefa 20).
     filtro ao lado vale mesmo desmarcado. As colunas saem na ordem da 9815."; abaixo, as 37
     dimensões em grupos com título (Cliente, Produto, Geografia, Equipe, Documento, Fiscal), em
     colunas que se ajustam à largura, cada uma com caixa de marcar, o filtro ao lado e a lupa
-    onde o catálogo a tem. A razão de cada filtro travado aparece em texto, na linha dele. A
+    onde o catálogo a tem. A razão de cada filtro travado aparece em texto, na linha dele. **Com o
+    Exclusivo ligado, o filtro e a lupa do fornecedor principal ficam travados**, com a razão embaixo:
+    o filtro é a lista de exclusivos das filiais. O que estava digitado não vai no pedido e volta ao
+    campo quando o Exclusivo é desligado. A
     lista da lupa abre fora do corpo que rola (abaixo do botão quando cabe, senão acima; sem
     caber em nenhum lado, do lado maior, com a altura presa e a rolagem própria), e o `Esc` nela
     fecha só a lista. **Quando a rolagem do corpo tira o botão da área visível, a lista fecha**
@@ -334,7 +346,9 @@ primeira versão (tarefa 20).
   já não são os da apuração na tela, "Os filtros mudaram desde esta apuração. Apure de novo
   para atualizar." — comparando o significado, como o balão das opções (nos tipos de cliente e
   na situação da venda, nenhum marcado e todos marcados são o mesmo filtro e não acendem o
-  aviso). Antes da
+  aviso; as colunas no gráfico também não, §6.4). Quando a apuração teve o Exclusivo e **não há
+  fornecedor exclusivo cadastrado** nas filiais, a barra diz que ele não filtrou nada e que saíram
+  todos: é o que a 9815 faz, sem avisar. Antes da
   primeira apuração não há barra: o bloco inicial orienta, e durante ela o aviso da §6.2 ocupa
   o lugar.
 
@@ -342,7 +356,8 @@ primeira versão (tarefa 20).
 
 Aviso no desenho da espera da DRE (cartão centralizado: pontos, relógio, barra indeterminada e
 explicação), com **Cancelar**. A grade anterior fica esmaecida, com o aviso centralizado sobre ela, até a nova chegar; se
-a apuração falhar, ela continua utilizável.
+a apuração falhar, ela continua utilizável. Com a grade em tela cheia, o aviso fica por cima dela, com
+o Cancelar à mão.
 
 ### 6.3 Grade
 
@@ -358,14 +373,15 @@ a apuração falhar, ela continua utilizável.
 ### 6.4 Gráfico
 
 Painel recolhível abaixo da grade: colunas da receita líquida dos N primeiros (opção 10), em
-**SVG próprio**, só com menos de dois agrupamentos (`:16521-16529`).
+**SVG próprio**, só com menos de dois agrupamentos (`:16521-16529`). O N é o "Colunas no gráfico" de
+agora: mudá-lo redesenha o gráfico, sem nova apuração.
 
 ### 6.5 Exportação
 
 ExcelJS (aprovado em 16/10/2026): o resultado exibido, com o Rank e as colunas no formato da tela,
 **as linhas na ordem da tela** (a que o cabeçalho clicado deixou) e o rodapé na última linha. O
 cabeçalho descreve o pedido que produziu aquele resultado: base, filiais, período, tipo de análise,
-agrupamentos, filtros, **Opções** (só as que diferem do padrão, pela regra do balão da §6.1; sem
+agrupamentos, filtros (e o aviso do Exclusivo sem fornecedor cadastrado, §6.1), **Opções** (só as que diferem do padrão, pela regra do balão da §6.1; sem
 nenhuma, "no padrão"), %Despesas, data do estoque (os dois só quando há), ordem e emissão. Nome
 `rentabilidade_<agrupamento>_<periodo>.xlsx`.
 
@@ -389,6 +405,6 @@ apoio são escritas e entregues a ele.
 | Risco | Mitigação |
 |---|---|
 | A base muda entre a exportação da 9815 e a chamada da web (produção viva) | comparar meses fechados (novembro/2026); registrar a hora das duas |
-| Agrupamento por NF ou pedido em período longo gera centenas de milhares de linhas | aviso antes de apurar (6.1); tamanho medido no primeiro teste e, se preciso, limite com mensagem |
+| Agrupamento por NF ou pedido em período longo gera centenas de milhares de linhas | aviso antes de apurar (6.1) e limite de linhas com mensagem (3.7) |
 | Golden test frágil a espaços e quebras | normalização única, testada; o `diff` mostra a primeira linha diferente |
 | Consulta de minutos atrás de proxy | batimento de 15 s (4.1), já provado no lote da DRE |

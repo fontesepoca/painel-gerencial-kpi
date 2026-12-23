@@ -15,7 +15,7 @@ inclusive nos pontos que parecem defeito.
 | [4](#4-mostra-cli-esp-apenas-filtra-também-a-devolução) | Com Mostra cli. esp. = APENAS, a devolução também fica só com os clientes especiais | na filial 7, em novembro, sai da grade a devolução de R$ 961.455,64 dos outros clientes; fica só a dos clientes especiais (não medida) | **decidida** em 21/12/2026 |
 | [5](#5-comparativa-com-as-mesmas-contas-da-linear) | Na COMPARATIVA, Lucro Bruto, %LB e %MKP descontam o ST como na LINEAR, e a % Part Receita Liq. é dentro de cada período | filial 7, novembro: LB 7.414.377,11 na web contra 11.191.131,11 na 9815 (−3.776.754,00, o ST líquido); % Part de cada mês soma 100% na web, contra 52,98% + 47,02% na 9815 | **decidida** em 21/12/2026 |
 | [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
-| [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, decidido na implementação, falta o Gabriel confirmar |
+| [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
 
 ---
 
@@ -40,7 +40,9 @@ Tempo Real fica sempre disponível: CFOP, %ICMS, Tributação e Carregamento.
 delas (levantamento §9).
 
 **Decisão do Gabriel, em 17/12/2026:** "pode seguir sem dblink, igual a DRE". A lista de filiais é a
-mesma da DRE web (`AND F.DBLEPCTI IS NULL`, em `DreGerencialQueries.cs`, desde 31/08/2026).
+mesma da DRE web (`AND F.DBLEPCTI IS NULL`, em `DreGerencialQueries.cs`, desde 31/08/2026), cruzada com as filiais da
+sessão. Filial da sessão que esse cadastro exclui (as de dblink e as 20, 31 e 91) não aparece na
+tela, nem só com o código, e fica no log da API.
 Com isso saem do escopo o caminho com vários dblinks e os dois defeitos que só aparecem nele:
 o cursor de dblink errado no %Desp e no estoque (§10.2) e o `NFS.CONDVENDA` sem alias (§10.5).
 
@@ -82,7 +84,8 @@ especial da venda (só os clientes principais de `cliente_especial` com `mostra_
 Esse filtro entra **no lugar** da linha `nvl(esp.mostra_dre,'S') = 'S'` da devolução, e não além dela:
 o `esp` da devolução casa todo cliente
 cujo principal é especial, então a linha antiga tiraria justamente os clientes que o filtro novo escolhe (com uma só
-filial, a devolução do APENAS sairia vazia).
+filial, a devolução do APENAS sairia vazia; no RESULTADO, que não filtra a filial da nota, só poderiam
+sobrar as notas de outra filial).
 O **SIM** e o **NÃO** ficam como na 9815, porque neles a devolução já é coerente.
 
 - **Homologação:** com APENAS, a web **não** bate com a 9815 na devolução: a 9815 mostra a devolução
@@ -147,8 +150,8 @@ consulta e diz a razão em português.
 | SÓ DEVOLUÇÃO + deduzir NÃO | não sobra ramo nenhum no `FROM` | lido no fonte; não medido |
 
 **Decisão:** os dois primeiros estão na [ESPECIFICACAO §3.6](ESPECIFICACAO.md#36-combinações-que-a-9815-não-apura),
-aprovada em 21/12/2026. O terceiro foi decidido na implementação, pelo mesmo critério, e falta o
-Gabriel confirmar.
+aprovada em 21/12/2026. O terceiro foi decidido na implementação, pelo mesmo critério, e o Gabriel
+confirmou a recusa em 23/12/2026.
 
 ---
 

@@ -24,7 +24,8 @@ Preencha:
 
 - `NEXT_PUBLIC_API_URL`: URL pública da API vista pelo navegador, por exemplo `http://192.168.0.227:5207`.
 - `FRONTEND_ORIGIN`: URL pública do front, por exemplo `http://192.168.0.227:3000`.
-- `ORACLE_EPOCA`: string de conexão do Oracle. Não commitar este valor.
+- `ORACLE_EPOCA`: string de conexão do Oracle. Não commitar este valor. O usuário dela tem de ler as
+  tabelas da Rentabilidade — ver "O usuário Oracle e a Rentabilidade", abaixo.
 - `ORACLE_MINAS_RURAL`: string de conexão do Oracle do Minas Rural. Opcional: vazia, a base não
   aparece no login. Não commitar este valor.
 - `JWT_CHAVE`: a chave que assina os tokens de login. **Obrigatória — sem ela a API não**
@@ -51,6 +52,10 @@ Opcionais, com padrão já definido — só mexa se precisar:
   da consulta principal. `false` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `RENTABILIDADE_MESES_PARA_PARALELIZAR` (padrão `3`): a partir de quantos meses o faturamento
   da Rentabilidade usa o paralelismo do Oracle. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
+- `RENTABILIDADE_LIMITE_DE_LINHAS` (padrão `100000`): quantas linhas uma apuração da Rentabilidade
+  pode ter. Passou disso, ela para e a tela diz o que fazer (agrupar por menos campos, ou reduzir o
+  período ou as filiais); nunca sai resultado cortado. Protege a memória da API e do navegador. `0`
+  desliga; negativo impede a API de subir.
 
 ## Subir
 
@@ -219,6 +224,14 @@ Cada base tem a sua string de conexão. No `.env` da VM, o compose as repassa à
 Uma base nova precisa das três coisas: a entrada em `Bases` no `appsettings.json`, a linha no
 `docker-compose.yml` e a variável no `.env`. O `bf1` falha se o compose não repassar uma
 conexão que o `appsettings.json` declara.
+
+### O usuário Oracle e a Rentabilidade
+
+**Pré-requisito do deploy desta tela, a conferir na VM nas duas bases:** o usuário de cada string de
+conexão tem de ler as tabelas da consulta principal da Rentabilidade. O `EDI`, que basta para a DRE,
+não basta para ela: na Época a apuração deu `ORA-00942`, e desde 22/12/2026 a API local usa o
+`EPCTI` ([AUTENTICACAO.md](./AUTENTICACAO.md)). No Minas Rural isso **não foi conferido**. O sintoma é
+a DRE apurar e a Rentabilidade falhar; o `ORA-00942` fica no log da API.
 
 **`NEXT_PUBLIC_API_URL` deixou de ser usada pelo navegador.** Ele fala só com o Next; quem
 fala com a API é o servidor Next, por `API_URL_INTERNA` (`http://api:8080` em container). Uma
