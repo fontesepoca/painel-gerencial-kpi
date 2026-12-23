@@ -32,7 +32,7 @@ const grade = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx
 function rotulosDoPapel(fonte) {
   // Desde 21/12/2026 os rótulos vão em cada filial (RotulosDasColunas), não mais no cabeçalho.
   const cab = (fonte.match(/function RotulosDasColunas[\s\S]*?\n\}\n/) ?? [""])[0];
-  const linhas = cab.split(/<tr className="rpc-rotulos/).slice(1).map((l) => l.split("</tr>")[0]);
+  const linhas = cab.split(/<tr className=(?:\{cn\()?"rpc-rotulos/).slice(1).map((l) => l.split("</tr>")[0]);
   const rotulos = [];
   let vazias = 0;
   let dinamicas = 0;
@@ -179,6 +179,22 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
   ok(/@media print[\s\S]*\.pagina-gabarito[\s\S]*#fff/.test(css), "no papel, preto no branco");
   ok(/\.gabarito-impresso thead\s*\{[^}]*table-header-group/.test(css), "o cabeçalho da tabela se repete em cada folha");
   ok(/\.gabarito-impresso tr\s*\{[^}]*break-inside: avoid/.test(css), "nenhuma linha partida entre duas folhas");
+  // A cor é da filial (23/12/2026): uma linha para os tons claros e outra para os fortes, e nada das etapas.
+  const daFilial = cores.filter((c) => /^Fundo da filial/.test(c.onde));
+  eq(daFilial.map((c) => c.tons.length), [8, 8], "As cores mostram as 8 cores de filial, claras e fortes");
+  // O "T." das somas (23/12/2026) está explicado na linha TOTAL.
+  ok(/T\.Disp é a soma dos Disp/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "TOTAL")?.explicacao ?? ""), "o gabarito explica o T. das somas");
+  // A cor padrão (23/12/2026): o gabarito diz a cor de cada filial da Época, na ordem das amostras.
+  ok(/7 azul-céu, 12 amarelo, 24 lilás, 25 verde-limão, 27 rosa e 34 turquesa/.test(daFilial[0]?.quando ?? ""), "o gabarito diz a cor de cada filial", daFilial[0]?.quando);
+  {
+    const { corDaFilial } = await import("@/lib/relatorioPreCompra");
+    const papelCss = readFileSync("client-new-kpi/app/globals.css", "utf8").replace(/\r\n/g, "\n");
+    const doCss = (cod, tom) => (papelCss.match(new RegExp(`tr\\.rpc-cor-${corDaFilial(cod)} \\{[^}]*--rpc-${tom}: (#[0-9a-f]{6})`)) ?? [])[1];
+    for (const [i, tom] of [[0, "claro"], [1, "forte"]]) {
+      eq(["7", "12", "24", "25", "27", "34"].map((cod) => doCss(cod, tom)), daFilial[i]?.tons.slice(0, 6), `as 6 primeiras amostras (tom ${tom}) são as das filiais 7, 12, 24, 25, 27 e 34, nesta ordem`);
+    }
+  }
+  ok(!cores.some((c) => /^Fundo: /.test(c.onde)), "as cores por etapa saíram do gabarito");
   // Cor por linha (18/12/2026): a linha 1 escurecida tem a sua explicação, e a alternância por filial saiu.
   ok(cores.some((c) => /^Linha 1/.test(c.onde) && c.tons.includes("rgb(0 0 0 / 0.07)")), "As cores explicam o fundo da linha 1");
   ok(!cores.some((c) => /filia(l|is) altern/i.test(c.onde + c.quando)), "nada de filiais alternadas no gabarito");

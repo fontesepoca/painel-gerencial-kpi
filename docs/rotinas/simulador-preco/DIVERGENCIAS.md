@@ -5,7 +5,7 @@ Toda diferença numérica entre o que o simulador mostra ou grava e o que a roti
 na pré-compra tem de estar aqui, com três coisas: a medida, o motivo e a decisão registrada. O que
 não estiver aqui é defeito, não escolha.
 
-**Última revisão:** 18/12/2026.
+**Última revisão:** 23/12/2026.
 
 ---
 
@@ -31,6 +31,8 @@ não estiver aqui é defeito, não escolha.
 | [20](#20-o-custo-médio-das-3-últimas-entradas--18122026) | Custo médio na grade, opção das 3 últimas entradas | só uma coluna da grade, se o comprador escolher; nenhuma conta | 31960 F7: 75,05 (Winthor) e 81,05 (3 entradas) | decisão do Gabriel, 18/12/2026 |
 | [21](#21-os-meses-de-estoque-no-resumo-do-fornecedor--18122026) | Meses de estoque (R$ e quantidade) no resumo do fornecedor | só o papel: duas colunas a mais no Resumo de Verbas / Estoque | a 9815 calcula os meses em R$ e não imprime; os meses em quantidade não existem nela | Gabriel, 18/12/2026 (R2) |
 | [22](#22-as-contas-da-9815-copiadas-no-resumo-do-fornecedor--18122026) | Contas da 9815 que parecem defeito, no resumo do fornecedor | nenhuma: copiadas de propósito | F7 out/26 em produção: 459.224,19 com CKT nas contas, 457.862,68 sem CKT no RL(Fat) | regra de 27/08/2026; spec de 18/12/2026 |
+| [23](#23-o-st-do-relatório-pré-compra-é-o-da-última-entrada--23122026) | %ST no Relatório Pré-Compra | só o papel: o % passa a ser o da ST entrada da grade, com o valor ao lado (ST ult ent) | fornecedor 234, homologação: 309 de 649 linhas; 66633 F24: "-" antes, 15,21% agora | Gabriel, 23/12/2026 |
+| [24](#24-a-oferta-que-vale-hoje-uma-só-e-até-o-último-dia--23122026) | Preço oferta na grade e no papel | só a coluna nova; nenhuma conta | 38834 F7: ofertas de 81,50 e 91,50, sai 91,50 | Gabriel, 23/12/2026 |
 
 ---
 
@@ -437,3 +439,46 @@ O resumo do fornecedor copia estes, de propósito:
 
 **Efeito nos números:** nenhum: é a 9815. Conferido contra o PDF do comprador 34 (fornecedor 234),
 `referencia/9815-relatorio-pre-compra-234-2026-12-18.pdf`.
+
+## 23. O %ST do Relatório Pré-Compra é o da última entrada — 23/12/2026
+
+**A 9815:** o papel imprime o `PERCST` do cadastro de tributação (`PCTABTRIBENT`) e não mostra o valor do ST.
+
+**O simulador:** o papel ganhou a **ST ult ent**, o valor por unidade da coluna ST entrada da grade, e o **%ST** ao lado
+passou a ser o percentual dessa mesma conta: `(1 + IVA) × alíquota interna − alíquota externa`, com os percentuais da
+última entrada (`PCEST`, [entrada 1](#1-o-iva-e-as-alíquotas-do-st-de-entrada-vêm-do-pcest--10122026)).
+
+**Por que fica assim:** decisão do Gabriel, 23/12/2026. Com o `PERCST`, o papel mostraria um valor de ST com o % vazio ao
+lado: no 48446 da F24, ST de 2,3370 e %ST "-", enquanto a grade diz 15,21%.
+
+**Efeito nos números** (fornecedor 234, seis filiais, homologação, 23/12/2026; 649 linhas):
+
+| O %ST do papel | Linhas |
+|---|---|
+| continua igual | 340 |
+| era "-" e passa a ter o % da última entrada | 234 |
+| tinha o % do cadastro e passa a "-": o produto não tem última compra nessa filial | 67 |
+| tinha um % e passa a outro (48447 F12: 19,83 → 25,38) | 8 |
+
+Nenhuma conta usava o `PERCST` (o ST que entra no preço é o da tabela de preço), e a grade já mostrava o % da última entrada.
+A dica da coluna ST do grupo Preço, o único lugar da tela que ainda dizia o `PERCST`, passou a usar o mesmo %.
+
+---
+
+## 24. A oferta que vale hoje: uma só, e até o último dia — 23/12/2026
+
+**A 9815:** busca o `PRECOFIXO` da `PCPRECOPROM` com `SYSDATE BETWEEN DTINICIOVIGENCIA AND DTFIMVIGENCIA`, na região e na filial.
+O fim é gravado sem hora (00:00), então no último dia a oferta já não aparece. E, com duas ofertas valendo, a junção repete a
+linha do produto.
+
+**O simulador:** segue a consulta que o analista usa. `TRUNC(SYSDATE)` no lugar de `SYSDATE`: o último dia conta. Com mais de uma
+oferta, sai a de **maior** preço, numa linha só.
+
+**Por que fica assim:** decisão do Gabriel, 23/12/2026: "normalmente só temos um preço mesmo". A linha repetida contaria o
+estoque e as vendas do produto duas vezes no TOTAL.
+
+**Efeito nos números** (sp98, 23/12/2026): das 8.385 combinações de produto, região e filial com oferta, 6 têm duas, e em 4 os
+preços diferem (1716 F24, 38834 F7, 59935 e 64173 F27). Nenhuma conta usa o preço oferta.
+
+**O que a regra não olha**, como a 9815: se a oferta é só de um cliente, supervisor ou ramo (`CODCLI`, `CODSUPERVISOR`,
+`CODATIV`). São poucas na tabela inteira, mas uma delas pode aparecer como a oferta do produto.

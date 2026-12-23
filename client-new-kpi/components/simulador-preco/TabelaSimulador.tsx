@@ -573,6 +573,17 @@ export function TabelaSimulador({
             >
               ST entrada
             </th>
+            {/* As unidades por caixa do cadastro (Gabriel, 23/12/2026), só leitura, ao lado da quantidade, que
+                é digitada em unidades: o comprador vê ali quantas fecham uma caixa. É o "Cx" do papel. */}
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title="Unidades por caixa, do cadastro do produto (PCPRODUT.QTUNITCX). A Qtd. negociada e a bonificada são digitadas em unidades, não em caixas."
+            >
+              Qt unid.
+              <br />
+              cx
+            </th>
             {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação. Sem quantidades: sem rateio da bonificação.">
               Qtd.
@@ -641,6 +652,25 @@ export function TabelaSimulador({
               Preço antes
               <br />
               reforma
+            </th>
+            {/* Só leitura (Gabriel, 23/12/2026), ao lado do preço simulado, para comparar. */}
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_PRECO}
+              title="O preço revista da tabela de preço (PCTABPR.PRECOREVISTA), na região da filial. Zero: não cadastrado."
+            >
+              Preço
+              <br />
+              revista
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_PRECO}
+              title="O preço da oferta que vale hoje para o produto, na filial e na região dela (PCPRECOPROM.PRECOFIXO). Com mais de uma oferta, a de maior preço. Zero: sem oferta."
+            >
+              Preço
+              <br />
+              oferta
             </th>
             <CabecalhoReforma />
           </tr>
@@ -1103,6 +1133,10 @@ const Linha = memo(function Linha({
           {formatarPercentualLivre(percentualStEntrada(p))}%
         </span>
       </td>
+      {/* ── As unidades por caixa do cadastro, só leitura (Gabriel, 23/12/2026) ── */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
+        {quantidade(p.qtUnitCx ?? null) || "—"}
+      </td>
       {/* Qtd. negociada, qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel,
           02/12/2026; a verba % e a base desde 03/12/2026). Produto novo: vazio. */}
       {(["qtdComprada", "qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
@@ -1229,8 +1263,8 @@ const Linha = memo(function Linha({
         title={
           ajuste?.st !== undefined
             ? `Alterado no quadro · SQL: ${numero(p.vlSt)}`
-            : p.percSt
-              ? `% ST de entrada: ${formatarPercentualLivre(p.percSt)}% (informativo: na v2 o ST que entra é o da tabela de preço)`
+            : percentualStEntrada(p) !== 0
+              ? `ST de saída, da tabela de preço. O ST de entrada é outro: ${formatarPercentualLivre(percentualStEntrada(p))}% (coluna ST entrada).`
               : undefined
         }
       >
@@ -1260,6 +1294,13 @@ const Linha = memo(function Linha({
             )}
           </>
         )}
+      </td>
+      {/* O preço revista e a oferta de hoje, só leitura (Gabriel, 23/12/2026) */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
+        {numero(p.precoRevista ?? null)}
+      </td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
+        {numero(p.precoOferta ?? null)}
       </td>
 
       {/* ── Reforma (calculadora RTC) ── */}
@@ -1547,12 +1588,14 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (10): custo, custo médio (18/12/2026), NET e ST entrada vazios (10/12/2026), negociada, bonificada; verba %, base,
-          verba (R$/un) e o 🛒 vazios */}
+      {/* Compra (11): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026) e Qt unid. cx (23/12/2026) vazios,
+          negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {/* O custo médio (18/12/2026): por filial, sem soma. */}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {/* A Qt unid. cx (23/12/2026): é do cadastro, igual em todas as filiais; somar não diz nada. */}
       {vazia(false, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}
@@ -1560,11 +1603,11 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
-      {/* Entrada (6), Custo (3), Saída (6), Preço (2) e Reforma (9, com a CBS % e o IBS %): vazios */}
+      {/* Entrada (6), Custo (3), Saída (6), Preço (4, com o revista e a oferta de 23/12/2026) e Reforma (9, com a CBS % e o IBS %): vazios */}
       {vazias(6)}
       {vazias(3)}
       {vazias(6)}
-      {vazias(2, TD_FUNDO_PRECO)}
+      {vazias(4, TD_FUNDO_PRECO)}
       {vazias(9)}
     </tr>
   );

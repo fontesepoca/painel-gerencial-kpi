@@ -2131,7 +2131,9 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    Compra tem 6 (verba % e base) e, no mesmo dia, 7 (o 🛒 da linha): Compra 15–21, Entrada 22–27,
    Custo 28–30, Saída 31–36, Preço 37–38 (as posições de `lib/gruposRecolhiveis.ts`, sp31).
    Desde 17/12/2026 as Vendas têm 7 (G. Mês, Cob. e Cob. ritmo, 11–17; spec 2026-12-17-simulador-
-   giro-e-cobertura): Compra 18–26, Entrada 27–32, Custo 33–35, Saída 36–41, Preço 42–43, Reforma 44–52. */
+   giro-e-cobertura): Compra 18–26, Entrada 27–32, Custo 33–35, Saída 36–41, Preço 42–43, Reforma 44–52.
+   Desde 23/12/2026 (custo médio, G. dia e a Qt unid. cx): Compra 19–29, Entrada 30–35, Custo 36–38,
+   Saída 39–44, Preço 45–46, Reforma 47–55 (a sp97 confere estas faixas com o catálogo). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2143,30 +2145,30 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(15 23 42 / 0.03);
 }
 
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 29):nth-child(-n + 34) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 35):nth-child(-n + 37) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 38) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 38):nth-child(-n + 43) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 39):nth-child(-n + 44) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 29):nth-child(-n + 34) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 35):nth-child(-n + 37) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 38):nth-child(-n + 43) { background-color: rgb(108 152 239 / 0.07); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 29):nth-child(-n + 34) {
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 35) { background-color: rgb(108 239 163 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 38) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 39):nth-child(-n + 44) { background-color: rgb(108 152 239 / 0.07); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 30):nth-child(-n + 35) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 35):nth-child(-n + 37) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 36):nth-child(-n + 38) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 38):nth-child(-n + 43) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 39):nth-child(-n + 44) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 29):nth-child(-n + 34) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 35):nth-child(-n + 37) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 38):nth-child(-n + 43) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 30):nth-child(-n + 35) { background-color: rgb(0 230 96 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 36):nth-child(-n + 38) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 39):nth-child(-n + 44) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
@@ -2981,7 +2983,7 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* ═══════════════════════════════════════════════════════════════
    O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15-simulador-relatorio-pre-compra)
-   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": até 3 produtos por folha A4
+   A impressão da grade no desenho do "9815 - Relatório Pré-Compra": até 2 produtos por folha A4
    deitada, uma linha dupla por filial e o TOTAL. Desenhado num portal no fim do <body>
    (`RelatorioPreCompra`); só vai ao papel com `html.imprimindo-relatorio`, e então vai SÓ ele.
    Nunca aparece na tela. Sempre preto no branco: o papel não tem tema, por isso as cores daqui
@@ -3003,10 +3005,10 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 .relatorio-pre-compra {
   color: #000;
   background: #fff;
-  /* 8pt (Gabriel, 16/12/2026: com 3 produtos por folha, a letra usa o espaço; eram 7pt, o piso do
-     projeto). A largura é o limite: cada coluna cabe o seu maior número a 8pt (`LARGURAS_MM`). Com
-     muitas filiais a folha leva menos produtos (`montarFolhas`); a letra não diminui. */
-  font-size: 8pt;
+  /* 9pt (Gabriel, 23/12/2026, com 2 produtos por folha; eram 8pt). A largura é o limite: cada coluna
+     cabe o seu maior número a 9pt (`LARGURAS_MM`), e o raro diminui (`escalaNoPapel`). Com muitas filiais a folha leva um produto só
+     (`montarFolhas`); a letra não diminui. */
+  font-size: 9pt;
   line-height: 1.15;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -3060,67 +3062,100 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 .relatorio-pre-compra .rpc-produto td {
   text-align: center;
 }
+/* Sem recuo dos lados (23/12/2026): no meio da célula ele não aparece, e a largura dele é letra maior. As
+   caixas de texto (Anotações e o motivo da Reforma) têm o seu, mais forte. */
+.relatorio-pre-compra .rpc-produto th,
+.relatorio-pre-compra .rpc-produto td {
+  padding-left: 0;
+  padding-right: 0;
+}
 
-/* O título da coluna quebra linha em vez de cortar ("Cla · Ult.Pr Compra", "GROSS dep."). */
+/* O título da coluna quebra linha em vez de cortar. */
 .relatorio-pre-compra .rpc-colunas th {
-  /* Os títulos ficam em 7pt: "%CKT" e "Cla" não cabem a 8pt nas colunas estreitas. */
-  font-size: 7pt;
+  /* A faixa dos grupos em 7,5pt: "Preço de venda" (19,5mm) tem de caber nas duas colunas dele. */
+  font-size: 7.5pt;
   white-space: normal;
   vertical-align: bottom;
 }
 
-/* AS ETAPAS (Gabriel, 15/12/2026): o fundo de cada coluna diz a etapa da leitura — hoje (sem cor) →
-   simulado → tributação → negociação → reforma. As cores da grade: verde do grupo Preço, azul do
-   grupo Compra. Tons claros de propósito: na impressora preto e branco viram cinzas leves. O título
-   do grupo leva o tom mais forte da mesma cor. Entre etapas, um fio de 0,4mm (no `<col>`: no
-   `border-collapse` o fio mais grosso vence o das células). */
-col.rpc-e-simulado {
-  background: #e8f6ef;
+/* A COR É DA FILIAL (Gabriel, 23/12/2026; substitui a cor por etapa, de 15/12): a mesma no relatório
+   inteiro e em QUALQUER consulta, para o olho achar a filial 7 em qualquer produto. O número da cor é
+   o resto do código por 8 (`corDaFilial`): não depende da ordem nem das outras filiais. O 1º produto
+   da folha sai no tom claro e o 2º no forte (`.rpc-tom-forte`). O TOTAL e as Anotações não têm cor.
+   Nenhum fundo tem a cor de um número (nada de verde no verde): azul, verde e laranja puros ficam
+   fora; o azul-céu e o verde-limão estão longe do azul e do verde dos números (a sp67 mede). */
+/* 24: lilás */
+.rpc-produto tr.rpc-cor-0 {
+  --rpc-claro: #f6f0ff;
+  --rpc-forte: #eadeff;
 }
-col.rpc-e-tributacao {
-  background: #f1f3f5;
+/* 25: verde-limão */
+.rpc-produto tr.rpc-cor-1 {
+  --rpc-claro: #ecfad5;
+  --rpc-forte: #d7f0a6;
 }
-col.rpc-e-negociacao {
-  background: #e9f0fd;
+/* 34: turquesa */
+.rpc-produto tr.rpc-cor-2 {
+  --rpc-claro: #dafcf9;
+  --rpc-forte: #b2f3ee;
 }
-col.rpc-e-reforma {
-  background: #f1ecfb;
+/* 27: rosa */
+.rpc-produto tr.rpc-cor-3 {
+  --rpc-claro: #feeff4;
+  --rpc-forte: #ffd9e6;
 }
-/* A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação. Tons escuros, que
-   leem bem sobre os fundos claros das etapas. */
+/* 12: amarelo */
+.rpc-produto tr.rpc-cor-4 {
+  --rpc-claro: #fff3d0;
+  --rpc-forte: #fce396;
+}
+/* cinza */
+.rpc-produto tr.rpc-cor-5 {
+  --rpc-claro: #f2f3f7;
+  --rpc-forte: #e2e5ea;
+}
+/* areia */
+.rpc-produto tr.rpc-cor-6 {
+  --rpc-claro: #f8f2eb;
+  --rpc-forte: #ede3d6;
+}
+/* 7: azul-céu */
+.rpc-produto tr.rpc-cor-7 {
+  --rpc-claro: #e7f6fe;
+  --rpc-forte: #c5ebff;
+}
+.rpc-produto tr[class*="rpc-cor-"] {
+  background: var(--rpc-claro);
+}
+.rpc-tom-forte tr[class*="rpc-cor-"] {
+  background: var(--rpc-forte);
+}
+/* A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação. Escureceram em
+   23/12/2026: cada um passa de 5 de contraste sobre o tom mais forte da paleta, com a linha 1 por
+   cima (a sp67 confere, lendo as cores daqui). */
 .relatorio-pre-compra .rpc-falta,
 .relatorio-pre-compra .rpc-sobe,
 .relatorio-pre-compra .rpc-encarece {
-  color: #b42318;
+  color: #a01208;
   font-weight: 700;
 }
 .relatorio-pre-compra .rpc-desce,
 .relatorio-pre-compra .rpc-barateia {
-  color: #18794e;
+  color: #0f5f3c;
   font-weight: 700;
 }
 .relatorio-pre-compra .rpc-parado {
-  color: #a15c07;
+  color: #7a4504;
   font-weight: 700;
 }
 .relatorio-pre-compra .rpc-digitado {
-  color: #1d4ed8;
+  color: #1a44c0;
   font-weight: 700;
 }
+/* AS ETAPAS (hoje → simulado → tributação → negociação → reforma) se separam só por este fio de 0,4mm,
+   no `<col>`: no `border-collapse` o fio mais grosso vence o das células. */
 col.rpc-inicio-etapa {
   border-left: 0.4mm solid #6b7280;
-}
-.rpc-colunas .rpc-grupos th.rpc-e-simulado {
-  background: #c9ecd9;
-}
-.rpc-colunas .rpc-grupos th.rpc-e-tributacao {
-  background: #dde2e7;
-}
-.rpc-colunas .rpc-grupos th.rpc-e-negociacao {
-  background: #ccdbf9;
-}
-.rpc-colunas .rpc-grupos th.rpc-e-reforma {
-  background: #ddd1f4;
 }
 
 .rpc-cabecalho {
@@ -3138,7 +3173,7 @@ col.rpc-inicio-etapa {
 .rpc-cab-titulo,
 .rpc-cab-fornecedor {
   font-weight: 700;
-  font-size: 9pt;
+  font-size: 10pt;
 }
 
 .rpc-caixa {
@@ -3150,8 +3185,9 @@ col.rpc-inicio-etapa {
 }
 
 /* Desde 21/12/2026 o cabeçalho do produto tem só a faixa dos grupos: o fio forte vem logo abaixo dela. */
-.rpc-colunas .rpc-grupos th {
+.relatorio-pre-compra .rpc-colunas .rpc-grupos th {
   border-bottom: 0.3mm solid #000;
+  background: #e6e9ed;
 }
 
 /* O título do produto: o nome e, logo depois, PesoBr, Repos… (Gabriel, 16/12/2026: perto do nome,
@@ -3164,7 +3200,7 @@ col.rpc-inicio-etapa {
 }
 
 .rpc-titulo strong {
-  font-size: 9.5pt;
+  font-size: 10.5pt;
 }
 
 /* O RESPIRO (Gabriel, 16/12/2026): a sobra de altura de cada folha (`--rpc-respiro`, por linha dupla,
@@ -3173,23 +3209,24 @@ col.rpc-inicio-etapa {
 .rpc-produto tbody td {
   padding-top: calc(var(--rpc-respiro, 0mm) / 4);
   padding-bottom: calc(var(--rpc-respiro, 0mm) / 4);
-  /* O APERTO (Gabriel, 21/12/2026): numa folha cheia, a entrelinha encolhe de 1,15 até 1,0 na medida
-     do `--rpc-aperto` (0 a 1, calculado em `montarFolhas`) para o próximo produto caber. A letra não muda. */
-  line-height: calc(1.15 - 0.15 * var(--rpc-aperto, 0));
+  /* O APERTO (Gabriel, 21/12/2026): numa folha cheia, a entrelinha encolhe de 1,15 até 0,95 na medida
+     do `--rpc-aperto` (0 a 1, calculado em `montarFolhas`) para o próximo produto caber. A letra não
+     muda. Ia até 1,0; o 0,95 é de 23/12/2026: a 9pt, é o que põe 2 produtos de 6 filiais na folha. */
+  line-height: calc(1.15 - 0.2 * var(--rpc-aperto, 0));
 }
 
-/* COR POR LINHA (Gabriel, 18/12/2026; substitui as filiais alternadas de 16/12): a linha 1 — no título
+/* A LINHA 1 MAIS ESCURA (Gabriel, 18/12/2026): a linha 1 — no título
    das colunas e nos números de cada filial — leva um fundo mais escuro; a linha 2, nenhum. O olho liga
    "Cob." (título, escuro) ao número da Cob. (escuro), e "Venc" (claro) ao seu. O escuro é
-   SEMITRANSPARENTE: o fundo da etapa (Simulado, Compra, Reforma…) continua aparecendo por baixo.
-   Um fio fino separa a linha 1 da 2; um fio mais forte separa as filiais, que não alternam mais cor. */
+   SEMITRANSPARENTE: a cor da filial, pintada na `<tr>`, continua aparecendo por baixo.
+   Um fio fino separa a linha 1 da 2; um fio mais forte separa as filiais. */
 /* RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): rótulo da linha 1, números da linha 1, rótulo da linha 2,
    números da linha 2. O rótulo é preto, pequeno e em negrito, colado no número logo abaixo; o
    rótulo da linha 1 leva o mesmo fundo escuro dos números da linha 1. Sem respiro: o respiro da
    folha (`--rpc-respiro`) só abre as linhas de número, que são `td`. */
 .rpc-produto tbody tr.rpc-rotulos th {
   color: #000;
-  font-size: 6pt;
+  font-size: 6.75pt;
   /* Em negrito e preto (Gabriel, 21/12/2026): o título da coluna se lê bem, mesmo pequeno. */
   font-weight: 700;
   /* O aperto da folha (ver `.rpc-produto tbody td`) também chega aqui: entrelinha até 1,0, sem a folga de cima. */
@@ -3220,18 +3257,22 @@ col.rpc-inicio-etapa {
 /* A FIL EM DESTAQUE (Gabriel, 18/12/2026): a célula ocupa as 4 linhas da filial (rótulos e números), com o número maior,
    em negrito e no meio. Sem o fundo escuro da linha 1: ela é das duas linhas. O "#2" vai embaixo. */
 .rpc-produto td.rpc-fil {
-  font-size: 10pt;
+  font-size: 11pt;
   font-weight: 700;
   vertical-align: middle;
   text-align: center;
 }
+/* `inherit`: a cor da filial, da `<tr>`, na altura das 4 linhas da célula mesclada. */
+.rpc-produto tbody tr.rpc-r1 td.rpc-motivo {
+  background: inherit;
+}
 .rpc-produto tbody tr.rpc-r1 td.rpc-fil {
-  background: none;
+  background: inherit;
   border-bottom: 0.3mm solid #6b7280;
 }
 .rpc-produto td.rpc-fil small {
   display: block;
-  font-size: 6.5pt;
+  font-size: 7.25pt;
   font-weight: 400;
 }
 
@@ -3249,7 +3290,10 @@ col.rpc-inicio-etapa {
 }
 
 /* AS ANOTAÇÕES (Gabriel, 21/12/2026): as células vazias do TOTAL viram caixas em branco para escrever à
-   mão, com "Anotações:" pequeno no canto de cima. Em branco por cima do fundo das etapas e da linha 1. */
+   mão, com "Anotações:" pequeno no canto de cima. Em branco, sem o fundo escuro da linha 1. */
+.relatorio-pre-compra .rpc-produto td.rpc-anotacoes {
+  padding-left: 0.6mm;
+}
 .rpc-produto .rpc-total td.rpc-anotacoes {
   vertical-align: top;
   text-align: left;
@@ -3258,7 +3302,7 @@ col.rpc-inicio-etapa {
   border-bottom: 0.3mm solid #6b7280;
 }
 .rpc-produto .rpc-total td.rpc-anotacoes small {
-  font-size: 5.5pt;
+  font-size: 6pt;
   font-weight: 400;
   color: #6b7280;
 }
@@ -3269,7 +3313,8 @@ col.rpc-inicio-etapa {
 }
 
 
-.relatorio-pre-compra .rpc-motivo {
+.relatorio-pre-compra .rpc-produto td.rpc-motivo {
+  padding: 0 0.6mm;
   white-space: normal;
   color: #444;
   vertical-align: middle;

@@ -159,6 +159,12 @@ export interface ProdutoSimulado {
   custoMedioTresEntradas: number | null;
   /** Quantas entradas entraram na média (0 a 3). */
   entradasCustoMedio: number;
+  /** Unidades por caixa do cadastro (PCPRODUT.QTUNITCX; 23/12/2026), o "Cx" do papel. Nula no produto novo. */
+  qtUnitCx: number | null;
+  /** O preço revista da tabela de preço (PCTABPR.PRECOREVISTA; 23/12/2026). Zero: não há. Nulo no produto novo. */
+  precoRevista: number | null;
+  /** A oferta que vale hoje (PCPRECOPROM.PRECOFIXO; 23/12/2026), a de maior preço. Zero: não há. Nulo no produto novo. */
+  precoOferta: number | null;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */

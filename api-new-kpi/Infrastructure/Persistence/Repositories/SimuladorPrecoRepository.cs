@@ -119,6 +119,10 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         // toca a tabela. Texto tipado, como os outros.
         parametros.Add("tresEntradas", tresEntradas ? "S" : "N", DbType.String);
 
+        // Os preços revista e oferta (23/12/2026): os mesmos pares filial:região da Consulta. O ODP.NET liga por
+        // posição, então a segunda ocorrência é outro bind.
+        parametros.Add("paresPreco", ParesFilialRegiao.Pares(pares), DbType.String);
+
         // A página é uma faixa de PRODUTOS (DENSE_RANK), não de linhas (várias filiais, 01/12/2026):
         // as filiais de um produto vêm sempre juntas.
         parametros.Add("primeiro", (pagina - 1) * produtosPorPagina + 1);

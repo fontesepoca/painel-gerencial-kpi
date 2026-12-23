@@ -20,7 +20,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 
 | Acesso | Objetos |
 |---|---|
-| **Leitura** | 29 tabelas — todas as listadas abaixo, exceto as da próxima linha |
+| **Leitura** | 30 tabelas — todas as listadas abaixo, exceto as da próxima linha |
 | **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (os parâmetros dos cenários e o menu Exibição) |
 | **Execução** | `EPCTI.DECRYPT` — confere a senha no login |
 | **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026; sem chave por base desde 14/12/2026: grava no banco da string de conexão)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO` (o plano por filial, 16/12/2026) e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
@@ -125,7 +125,8 @@ a diferença vira configuração em `Bases`, nunca `if` no código.
 | `TAB_GER_DM_FAT_PROD` (EPCTI) | as vendas dos meses: o data mart da 9815, líquido (`QDE − QDE_DEV`, `CONDVENDA IN (1,3,5,6,8)`), por `OUTER APPLY` só nas linhas da página; mês atual até ontem (17/12/2026) |
 | `PCDIASUTEIS` | dias úteis da filial no mês (`NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'`), para o ritmo do mês (17/12/2026) |
 | `PCTABTRIBENT` | tributação de entrada: IPI, ST, PIS/COFINS, frete FOB |
-| `PCTABPR` | preço por região: margem, ST da saída. A `MARGEM` é também o mínimo da trava da margem (22/12/2026): `NVL(MARGEM,0)` por `CODPROD` e `NUMREGIAO`, lida de novo ao gravar o pré-pedido. Zero em 11,3% das linhas da grade, quase todas sem estoque (sp93) |
+| `PCTABPR` | preço por região: margem, ST da saída, preço revista (23/12/2026). A `MARGEM` é também o mínimo da trava da margem (22/12/2026): `NVL(MARGEM,0)` por `CODPROD` e `NUMREGIAO`, lida de novo ao gravar o pré-pedido. Zero em 11,3% das linhas da grade, quase todas sem estoque (sp93) |
+| `PCPRECOPROM` | a oferta que vale hoje, por produto, região e filial: o Preço oferta da grade e do papel (23/12/2026). Índice conferido pela [sp98](validacao/sp98_preco_oferta.sql). Na homologação, cópia de 23/10/2026, não há oferta valendo hoje: sai zero. A prova com dado real é a [sp100](validacao/sp100_prova_da_oferta.sql) |
 | `PCTRIBUT` | figura tributária da tabela de preço |
 | `PCTRIBUTACAO` | tributação da Reforma: CBS, cClassTrib, CST |
 | `PCTRIBUTACAO_FILTRO_NCM` | NCM → tributação da Reforma |
@@ -305,6 +306,10 @@ depende da spec e das decisões do Gabriel. A proibição de escrita do
 | Sequence | nenhuma | a 9815 numera por `max+1`; a API faz o mesmo e tenta de novo no `ORA-00001` |
 | `TAB_PRE_PEDIDO_PRAZO` *(sp69, blocos 1 e 4, 16/12/2026)* | `CODPREPEDIDO NUMBER(12)`, `CODFILIAL VARCHAR2(3)`, `CODPLPAG NUMBER(4)`, as três `NOT NULL`; `PK_TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL)`; dona `EPCTI`, sem FK | uma filial com dois planos dá `ORA-00001`; a API recusa antes, na validação. Criada pelo DBA só na homologação até agora |
 
+> **Preço oferta, acesso na produção (23/12/2026): conferido.** O usuário da API lê a `PCPRECOPROM` da Época: a
+> [sp98](validacao/sp98_preco_oferta.sql) rodou lá com ele. **Falta o mesmo no Minas Rural**, antes de ligar o
+> simulador naquela base: sem o grant ou o sinônimo (`ORA-00942`), **a grade inteira para de abrir**, não só a coluna.
+>
 > **Antes de publicar em produção (prazo por filial, 17/12/2026):** criar a `TAB_PRE_PEDIDO_PRAZO` na produção
 > e conferir com a sp69, bloco 4. **A lista e a alteração passam a ler a tabela:** sem ela, dão `ORA-00942`
 > e a consulta de pré-pedidos para inteira, inclusive para os antigos. **API e front vão juntos:** a API

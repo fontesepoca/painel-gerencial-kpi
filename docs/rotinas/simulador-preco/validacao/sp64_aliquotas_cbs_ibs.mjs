@@ -39,7 +39,7 @@ const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, impor
   const tabela = ler("components/simulador-preco/TabelaSimulador.tsx");
   eq(tabela.includes("{vazias(9)}") && !tabela.includes("{vazias(7)}"), true, "a linha de total tem 9 vazias na Reforma");
   const grupos = ler("lib/gruposRecolhiveis.ts");
-  eq(/\{ id: "reforma", primeira: 46, colunas: 9, fica: 52 \}/.test(grupos), true, "a Reforma encolhida fica com o GROSS (52, desde o G. dia de 18/12/2026)");
+  eq(/\{ id: "reforma", primeira: 49, colunas: 9, fica: 55 \}/.test(grupos), true, "a Reforma encolhida fica com o GROSS (55, desde os preços revista e oferta de 23/12/2026)");
 }
 
 // ── 2. O quadro do produto não altera CBS nem IBS ──

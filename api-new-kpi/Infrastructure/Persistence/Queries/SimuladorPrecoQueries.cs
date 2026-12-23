@@ -448,6 +448,19 @@ public static class SimuladorPrecoQueries
     /// Um bind novo, <c>:tresEntradas</c>, entre <c>:codigos</c> e <c>:primeiro</c>. A média sai com
     /// <c>ROUND(…, 6)</c> (as casas do <c>CUSTOULTENTFIN</c>): a divisão dá dízima de até 38 dígitos, e o
     /// <c>decimal</c> do .NET guarda ~28 — sem o ROUND o ODP.NET estoura ao ler a linha (18/12/2026).</para>
+    /// <para><b>As unidades por caixa</b> (Gabriel, 23/12/2026): <c>PP.QTUNITCX</c>, do cadastro do produto,
+    /// pela junção que já trazia o fornecedor. Vazio conta 1, como a 9815 e o Relatório Pré-Compra
+    /// (<c>RelatorioPreCompraQueries.Extras</c>): a grade e o papel mostram o mesmo número. Fora do
+    /// <c>ROW_NUMBER</c>. Nenhum bind novo.</para>
+    /// <para><b>O preço revista e o preço oferta</b> (Gabriel, 23/12/2026): o <c>PCTABPR.PRECOREVISTA</c> e o
+    /// <c>PCPRECOPROM.PRECOFIXO</c>, na região escolhida para a filial da linha; sem valor, zero. Dois
+    /// <c>OUTER APPLY</c> por fora do <c>G</c>: só as linhas da página leem a <c>PCPRECOPROM</c> (26 milhões de
+    /// linhas; índice CODPROD + NUMREGIAO + vigência, sp98). A oferta segue a regra do analista:
+    /// <c>TRUNC(SYSDATE)</c> entre o início e o fim — o último dia conta, e na 9815, com <c>SYSDATE</c>, não —
+    /// e, com mais de uma, o MAIOR preço. São agregações sem <c>GROUP BY</c>: sempre uma linha, e a grade não
+    /// repete o produto. O <c>ROUND(…, 6)</c> é pelo mesmo motivo do custo médio: há preço com dízima. Um
+    /// bind novo, <c>:paresPreco</c> (o mesmo texto do <c>:pares</c>), entre <c>:tresEntradas</c> e
+    /// <c>:primeiro</c>.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
         SELECT G.*,
@@ -459,7 +472,9 @@ public static class SimuladorPrecoQueries
                D.DIASUTEISMES AS DIASUTEISMES,
                D.DIASUTEISGIRO AS DIASUTEISGIRO,
                CM.CUSTOMEDIOTRESENTRADAS AS CUSTOMEDIOTRESENTRADAS,
-               CM.ENTRADASCUSTOMEDIO AS ENTRADASCUSTOMEDIO
+               CM.ENTRADASCUSTOMEDIO AS ENTRADASCUSTOMEDIO,
+               NVL(TP2.PRECOREVISTA,0) AS PRECOREVISTA,
+               NVL(OFE.PRECOOFERTA,0) AS PRECOOFERTA
           FROM (SELECT F.*,
                        DENSE_RANK() OVER (ORDER BY F.CLASSEVENDA NULLS LAST, F.DESCRICAO, F.CODPROD) AS RANKPRODUTO,
                        COUNT(DISTINCT F.CODPROD) OVER () AS TOTALPRODUTOS
@@ -469,6 +484,7 @@ public static class SimuladorPrecoQueries
                                FO.FORNECEDOR AS FORNECEDOR,
                                FO.SIMPLESNACIONAL AS SIMPLESNACIONAL,
                                FO.CODFORNECPRINC AS CODFORNECPRINC,
+                               NVL(PP.QTUNITCX,1) AS QTUNITCX,
                                TO_CHAR(TR2.CCLASSTRIB) AS CCLASSTRIB,
                                TO_CHAR(TR2.CST) AS CST,
                                ES.QTESTGER AS QTESTGER,
@@ -540,6 +556,17 @@ public static class SimuladorPrecoQueries
                                  AND M.DTCANCEL IS NULL
                                ORDER BY M.DTMOV DESC, M.NUMTRANSENT DESC
                                FETCH FIRST 3 ROWS ONLY) U) CM
+         OUTER APPLY (SELECT MAX(TP.NUMREGIAO) AS NUMREGIAO,
+                             ROUND(MAX(TP.PRECOREVISTA), 6) AS PRECOREVISTA
+                        FROM PCTABPR TP
+                       WHERE TP.CODPROD = G.CODPROD
+                         AND INSTR(:paresPreco, ',' || G.CODFILIAL || ':' || TO_CHAR(TP.NUMREGIAO) || ',') > 0) TP2
+         OUTER APPLY (SELECT ROUND(MAX(O.PRECOFIXO), 6) AS PRECOOFERTA
+                        FROM PCPRECOPROM O
+                       WHERE O.CODPROD = G.CODPROD
+                         AND O.NUMREGIAO = TP2.NUMREGIAO
+                         AND O.CODFILIAL = G.CODFILIAL
+                         AND TRUNC(SYSDATE) BETWEEN O.DTINICIOVIGENCIA AND O.DTFIMVIGENCIA) OFE
          WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
          ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
         """;

@@ -9,7 +9,14 @@ import {
 } from "@/lib/resumoDoFornecedor";
 import type { ResumoDoFornecedor as Resumo } from "@/types/simulador-preco";
 import { ColunasDoRelatorio, LinhasDoTotal } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
-import { num, rotulosDosMeses } from "@/components/simulador-preco/relatorio/formatoDoPapel";
+import {
+  escalaNoResumo,
+  LARGURAS_DO_FATURAMENTO_MM,
+  LARGURAS_DO_IMPOSTO_MM,
+  LETRA_DO_RESUMO_PT,
+  num,
+  rotulosDosMeses,
+} from "@/components/simulador-preco/relatorio/formatoDoPapel";
 
 /**
  * Um pedaço do resumo do fornecedor no papel (spec 2026-12-18-simulador-resumo-do-fornecedor): os
@@ -23,6 +30,8 @@ const MESES_POR_EXTENSO = [
 ];
 /** O nome do mês `atras` meses antes da emissão, como a 9815 imprime ("DEZEMBRO"). */
 const mesAtras = (emissao: Date, atras: number): string => MESES_POR_EXTENSO[(emissao.getMonth() - atras + 12) % 12] ?? "";
+
+const INICIO_DO_MES = "rpc-num rpc-resumo-inicio-do-mes";
 
 const inteiro = (v: number | null | undefined) => num(v, 0);
 const dinheiro = (v: number | null | undefined) => num(v, 2);
@@ -45,6 +54,30 @@ function SemMovimento({ colunas }: { colunas: number }) {
         Sem movimento no período
       </td>
     </tr>
+  );
+}
+
+/** As larguras do Faturamento e do Impostos: sem o colgroup, a tabela fixa divide a folha em partes iguais. */
+function Colunas({ larguras }: { larguras: number[] }) {
+  return (
+    <colgroup>
+      {larguras.map((mm, i) => (
+        <col key={i} style={{ width: `${mm}mm` }} />
+      ))}
+    </colgroup>
+  );
+}
+
+/**
+ * Uma célula do Faturamento ou do Impostos: o texto que não cabe na coluna diminui
+ * (`escalaNoResumo`), em vez de sair cortado. Um total sem o último dígito é um número dez vezes menor.
+ */
+function Celula({ mm, negrito = false, classe = "rpc-num", children }: { mm: number | undefined; negrito?: boolean; classe?: string; children: string }) {
+  const escala = escalaNoResumo(children, mm ?? 0, negrito);
+  return (
+    <td className={classe || undefined} style={escala < 1 ? { fontSize: `${(LETRA_DO_RESUMO_PT * escala).toFixed(2)}pt` } : undefined}>
+      {children}
+    </td>
   );
 }
 
@@ -91,6 +124,7 @@ function BlocoFaturamento({ resumo, emissao }: { resumo: Resumo; emissao: Date }
     <div className="rpc-resumo rpc-resumo-faturamento">
       <Titulo texto="RESUMO FATURAMENTO" continuacao={false} />
       <table>
+        <Colunas larguras={LARGURAS_DO_FATURAMENTO_MM} />
         <thead>
           <tr>
             <th rowSpan={2} className="rpc-resumo-fil">FIL</th>
@@ -120,6 +154,7 @@ function BlocoFaturamento({ resumo, emissao }: { resumo: Resumo; emissao: Date }
               {[0, 1, 2, 3].map((i) => (
                 <CelulasDoMesDoFaturamento
                   key={i}
+                  negrito
                   vlVend={soma(i, "vlVend")}
                   cmv={soma(i, "cmv")}
                   percLb={total.meses[i]?.percLbGer ?? null}
@@ -156,15 +191,18 @@ function CelulasDoMesDoFaturamento(v: {
   peso: number;
   rlKg: number | null;
   ckt: number | null;
+  negrito?: boolean;
 }) {
+  // Os 4 meses têm as mesmas larguras: valem as do primeiro.
+  const [, rl, cmv, lb, peso, rlKg, ckt] = LARGURAS_DO_FATURAMENTO_MM;
   return (
     <>
-      <td className="rpc-num rpc-resumo-inicio-do-mes">{inteiro(v.vlVend)}</td>
-      <td className="rpc-num">{inteiro(v.cmv)}</td>
-      <td className="rpc-num">{pct(v.percLb, 3)}</td>
-      <td className="rpc-num">{inteiro(v.peso)}</td>
-      <td className="rpc-num">{pct(v.rlKg)}</td>
-      <td className="rpc-num">{pct(v.ckt, 4)}</td>
+      <Celula mm={rl} negrito={v.negrito} classe={INICIO_DO_MES}>{inteiro(v.vlVend)}</Celula>
+      <Celula mm={cmv} negrito={v.negrito}>{inteiro(v.cmv)}</Celula>
+      <Celula mm={lb} negrito={v.negrito}>{pct(v.percLb, 3)}</Celula>
+      <Celula mm={peso} negrito={v.negrito}>{inteiro(v.peso)}</Celula>
+      <Celula mm={rlKg} negrito={v.negrito}>{pct(v.rlKg)}</Celula>
+      <Celula mm={ckt} negrito={v.negrito}>{pct(v.ckt, 4)}</Celula>
     </>
   );
 }
@@ -281,6 +319,7 @@ function BlocoImpostos({ resumo, pedaco, emissao }: { resumo: Resumo; pedaco: Pe
     <div className="rpc-resumo rpc-resumo-impostos">
       <Titulo texto="RESUMO IMPOSTOS" continuacao={pedaco.continuacao} />
       <table>
+        <Colunas larguras={LARGURAS_DO_IMPOSTO_MM} />
         <thead>
           <tr>
             <th rowSpan={2} className="rpc-resumo-fil">FIL</th>
@@ -303,9 +342,9 @@ function BlocoImpostos({ resumo, pedaco, emissao }: { resumo: Resumo; pedaco: Pe
             l.tipo === "linha" ? (
               <tr key={i}>
                 <td className="rpc-num">{l.dado.codFilial}</td>
-                <td>{l.dado.tipoOp}</td>
-                <td>{l.dado.cstPisCof}</td>
-                <td className="rpc-num">{pct(l.dado.lbIdeal)}</td>
+                <Celula mm={LARGURAS_DO_IMPOSTO_MM[1]} classe="">{l.dado.tipoOp ?? ""}</Celula>
+                <Celula mm={LARGURAS_DO_IMPOSTO_MM[2]} classe="">{l.dado.cstPisCof ?? ""}</Celula>
+                <Celula mm={LARGURAS_DO_IMPOSTO_MM[3]}>{pct(l.dado.lbIdeal)}</Celula>
                 {l.dado.meses.map((m, k) => (
                   <CelulasDoMesDoImposto key={k} vlFat={m.vlFat} cmv={m.vlCustoFin} pLb={m.pLb} st={m.st} pSt={m.pSt} pisCof={m.vlPisCof} pPisCof={m.pPisCof} />
                 ))}
@@ -314,7 +353,7 @@ function BlocoImpostos({ resumo, pedaco, emissao }: { resumo: Resumo; pedaco: Pe
               <tr key={i} className={l.tipo === "total" ? "rpc-resumo-total" : "rpc-resumo-subtotal"}>
                 <td colSpan={4}>{l.tipo === "total" ? "TOTAL FORNECEDOR =>" : ""}</td>
                 {l.somas.map((m, k) => (
-                  <CelulasDoMesDoImposto key={k} vlFat={m.vlFat} cmv={m.vlCustoFin} pLb={null} st={m.st} pSt={null} pisCof={m.vlPisCof} pPisCof={null} />
+                  <CelulasDoMesDoImposto key={k} negrito vlFat={m.vlFat} cmv={m.vlCustoFin} pLb={null} st={m.st} pSt={null} pisCof={m.vlPisCof} pPisCof={null} />
                 ))}
               </tr>
             ),
@@ -347,16 +386,19 @@ function CelulasDoMesDoImposto(v: {
   pSt: number | null;
   pisCof: number;
   pPisCof: number | null;
+  negrito?: boolean;
 }) {
+  // Os 3 meses têm as mesmas larguras: valem as do primeiro.
+  const [fat, cmv, lb, st, pSt, pisCof, pPisCof] = LARGURAS_DO_IMPOSTO_MM.slice(4);
   return (
     <>
-      <td className="rpc-num rpc-resumo-inicio-do-mes">{inteiro(v.vlFat)}</td>
-      <td className="rpc-num">{inteiro(v.cmv)}</td>
-      <td className="rpc-num">{pct(v.pLb)}</td>
-      <td className="rpc-num">{inteiro(v.st)}</td>
-      <td className="rpc-num">{pct(v.pSt)}</td>
-      <td className="rpc-num">{inteiro(v.pisCof)}</td>
-      <td className="rpc-num">{pct(v.pPisCof)}</td>
+      <Celula mm={fat} negrito={v.negrito} classe={INICIO_DO_MES}>{inteiro(v.vlFat)}</Celula>
+      <Celula mm={cmv} negrito={v.negrito}>{inteiro(v.cmv)}</Celula>
+      <Celula mm={lb} negrito={v.negrito}>{pct(v.pLb)}</Celula>
+      <Celula mm={st} negrito={v.negrito}>{inteiro(v.st)}</Celula>
+      <Celula mm={pSt} negrito={v.negrito}>{pct(v.pSt)}</Celula>
+      <Celula mm={pisCof} negrito={v.negrito}>{inteiro(v.pisCof)}</Celula>
+      <Celula mm={pPisCof} negrito={v.negrito}>{pct(v.pPisCof)}</Celula>
     </>
   );
 }

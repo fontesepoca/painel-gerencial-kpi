@@ -34,6 +34,7 @@ import {
   agruparProdutos,
   linhaDoRelatorio,
   montarFolhas,
+  PRODUTOS_POR_FOLHA,
   regiaoNoPapel,
   type Folha,
 } from "@/lib/relatorioPreCompra";
@@ -1164,7 +1165,7 @@ function Simulador() {
                     temConsulta ? (
                       <MenuExportar
                         onImprimir={abrirRelatorio}
-                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 3 por folha"
+                        avisoDaImpressao={`Relatório Pré-Compra: todos os produtos da consulta, até ${PRODUTOS_POR_FOLHA} por folha`}
                       />
                     ) : undefined
                   }

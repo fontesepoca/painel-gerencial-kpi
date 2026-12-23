@@ -35,16 +35,18 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // depois dela andou mais 2.
   // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
   // depois dela andou mais 1.
-  { id: "compra", titulo: "Compra", primeira: 19, ultima: 28 },
-  { id: "entrada", titulo: "Entrada", primeira: 29, ultima: 34 },
-  { id: "custo", titulo: "Custo", primeira: 35, ultima: 37 },
-  { id: "saida", titulo: "Saída", primeira: 38, ultima: 43 },
-  { id: "preco", titulo: "Preço", primeira: 44, ultima: 45 },
+  // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
+  { id: "compra", titulo: "Compra", primeira: 19, ultima: 29 },
+  { id: "entrada", titulo: "Entrada", primeira: 30, ultima: 35 },
+  { id: "custo", titulo: "Custo", primeira: 36, ultima: 38 },
+  { id: "saida", titulo: "Saída", primeira: 39, ultima: 44 },
+  // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
+  { id: "preco", titulo: "Preço", primeira: 45, ultima: 48 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 46, ultima: 54 },
+  { id: "reforma", titulo: "Reforma", primeira: 49, ultima: 57 },
 ];
 
-/** As 53 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 56 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -75,6 +77,8 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     // O NET digitável e o ST de entrada, só leitura (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada).
     ["compra", "custoNet", "NET (sem ST)"],
     ["compra", "stEntrada", "ST entrada"],
+    // As unidades por caixa do cadastro (Gabriel, 23/12/2026), só leitura, ao lado da quantidade.
+    ["compra", "qtUnitCx", "Qt unid. cx"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).
@@ -100,6 +104,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["saida", "cmv", "CMV"],
     ["preco", "st", "ST"],
     ["preco", "precoAntes", "Preço antes reforma"],
+    // Só leitura (Gabriel, 23/12/2026): no fim do grupo, para comparar com o preço simulado ao lado.
+    ["preco", "precoRevista", "Preço revista"],
+    ["preco", "precoOferta", "Preço oferta"],
     ["reforma", "situacaoRfb", "Situação RFB"],
     // A alíquota efetiva antes do valor de cada tributo (Gabriel, 14/12/2026).
     ["reforma", "cbsPct", "CBS %"],

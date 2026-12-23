@@ -126,7 +126,13 @@ public record ProdutoSimuladoDto(
     // "custoMedioTresEntradas" e "entradasCustoMedio".
     decimal? CustoMedioWinthor,
     decimal? CustoMedioTresEntradas,
-    int EntradasCustoMedio);
+    int EntradasCustoMedio,
+    // Unidades por caixa do cadastro (PCPRODUT.QTUNITCX; 23/12/2026). Só exibida. No JSON: "qtUnitCx".
+    decimal QtUnitCx,
+    // O preço revista (PCTABPR.PRECOREVISTA) e a oferta que vale hoje (PCPRECOPROM.PRECOFIXO), 23/12/2026.
+    // Zero quando não há. Só exibidos. No JSON: "precoRevista" e "precoOferta".
+    decimal PrecoRevista,
+    decimal PrecoOferta);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { PRODUTOS_POR_FOLHA } from "@/lib/relatorioPreCompra";
 
 /**
  * O quadro do Relatório Pré-Compra (spec 2026-12-15, "O fluxo"): Exportar ▸ Imprimir abre este
@@ -84,8 +85,8 @@ export function QuadroDoRelatorio({
         )}
         <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
           Cenário da reforma: <span className="font-medium text-[var(--text-primary)]">{cenario}</span>. Saem todos os
-          produtos da consulta, de todas as páginas, com os filtros e o que foi digitado na tela. A4 deitada, até 3
-          produtos por folha.
+          produtos da consulta, de todas as páginas, com os filtros e o que foi digitado na tela. A4 deitada, até{" "}
+          {PRODUTOS_POR_FOLHA} produtos por folha.
         </p>
         {erro && !gerando && (
           <p role="alert" className="rounded-[var(--radius-md)] border border-[var(--negative)] bg-[var(--negative-glow)] px-3 py-2">

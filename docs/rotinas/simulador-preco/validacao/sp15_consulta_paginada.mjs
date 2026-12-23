@@ -156,7 +156,7 @@ for (const m of corpo.matchAll(/parametros\.Add\(\s*\$?"([^"]+)"/g)) {
   }
 }
 
-ok(binds.length === 39, "o texto final tem 39 binds (29 da Consulta, com :incluirForaDeLinha, + 10 da paginação, com :tresEntradas de 18/12/2026)", `veio ${binds.length}`);
+ok(binds.length === 40, "o texto final tem 40 binds (29 da Consulta, com :incluirForaDeLinha, + 11 da paginação, com :tresEntradas de 18/12 e :paresPreco de 23/12/2026)", `veio ${binds.length}`);
 ok(
   JSON.stringify(adds) === JSON.stringify(binds),
   "a ordem dos parametros.Add é a ordem dos :binds no texto",

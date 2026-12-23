@@ -607,5 +607,7 @@ public sealed class SimuladorPrecoService
         p.QtVendMes, p.QtVendMes1, p.QtVendMes2, p.QtVendMes3,
         p.DiasUteisPassados, p.DiasUteisMes, p.DiasUteisGiro,
         p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim(),
-        p.CustoMedioWinthor, p.CustoMedioTresEntradas, p.EntradasCustoMedio);
+        p.CustoMedioWinthor, p.CustoMedioTresEntradas, p.EntradasCustoMedio,
+        p.QtUnitCx,
+        p.PrecoRevista, p.PrecoOferta);
 }

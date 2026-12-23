@@ -170,6 +170,24 @@ public class ProdutoSimulado
     /// <summary>Quantas entradas entraram na média (0 a 3). 0 quando a consulta não pediu as 3 entradas.</summary>
     public int EntradasCustoMedio { get; init; }
 
+    /// <summary>
+    /// Unidades por caixa do cadastro (<c>PCPRODUT.QTUNITCX</c>; 23/12/2026). Vazio no cadastro conta 1, como
+    /// a 9815. Só exibida: nenhuma conta usa.
+    /// </summary>
+    public decimal QtUnitCx { get; init; }
+
+    /// <summary>
+    /// O preço revista da tabela de preço (<c>PCTABPR.PRECOREVISTA</c>; 23/12/2026), na região escolhida para a
+    /// filial. Zero quando não há. Só exibido: nenhuma conta usa.
+    /// </summary>
+    public decimal PrecoRevista { get; init; }
+
+    /// <summary>
+    /// O preço da oferta que vale hoje (<c>PCPRECOPROM.PRECOFIXO</c>; 23/12/2026) na região e na filial. Com mais
+    /// de uma, o maior. Zero quando não há. Só exibido: nenhuma conta usa.
+    /// </summary>
+    public decimal PrecoOferta { get; init; }
+
     /// <summary>'S' se está fora de linha no cadastro (OBS2 = 'FL') ou na filial (PCPRODFILIAL); senão 'N' (02/12/2026).</summary>
     public string? ForaLinha { get; init; }
 

@@ -111,8 +111,8 @@ eq(cm.FONTES_DO_CUSTO_MEDIO.map((f) => f.id), ["WINTHOR", "TRES_ENTRADAS"], "as 
 
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 20)?.id, "custoMedio", "a coluna fica logo à direita do custo de compra (20, depois do G. dia)");
-eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 19, ultima: 28 },
-  "a Compra passa a ter 10 colunas");
+eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 19, ultima: 29 },
+  "a Compra com 11 colunas (10 com o custo médio, 11 com a Qt unid. cx de 23/12/2026)");
 ok(/custoMedioDaLinha\(/.test(tabela) && /tituloDoCustoMedio\(/.test(tabela), "a grade usa as funções da lib");
 ok(/custoMedio\?: FonteDoCustoMedio \| null/.test(tipos), "o pedido leva a fonte (nula = padrão da base)");
 for (const campo of ["custoMedioWinthor", "custoMedioTresEntradas", "entradasCustoMedio"]) {

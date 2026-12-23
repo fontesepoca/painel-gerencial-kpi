@@ -1576,6 +1576,37 @@ reduzida". Igual ou maior, qualquer um usa.
 Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `PermissoesDoWinthor.cs`. Testes: `sp94`
 (tela e API), `sp34` e `sp51` (o item e o envio), `tb4` (login).
 
+## Qt unid. cx na grade (23/12/2026)
+
+O grupo Compra tem a coluna **Qt unid. cx**, só leitura, logo antes da Qtd. negociada (Gabriel, 23/12/2026):
+as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
+
+- **Por que ali:** a Qtd. negociada e a bonificada são digitadas em **unidades**, e a coluna mostra quantas
+  fecham uma caixa. Nenhuma conta usa o número, e a quantidade digitada não é conferida contra ele.
+- **É o "Cx" do Relatório Pré-Compra:** mesma coluna, mesma regra (vazio no cadastro conta 1, como a 9815).
+- **Na linha Total** fica vazia: é do cadastro, igual em todas as filiais. Produto novo: "—".
+- **O SQL:** entra só na `ConsultaPaginada`, pela junção com a `PCPRODUT` que já trazia o fornecedor. A
+  `Consulta` conferida contra a v3 (sp5) não muda, e não há bind novo.
+
+Tudo depois da coluna andou uma posição (`lib/colunasDaGrade.ts`, `lib/gruposRecolhiveis.ts` e as faixas de cor do
+`globals.css`). Teste: `sp97`, que confere as três juntas.
+
+## Preço revista e Preço oferta na grade (23/12/2026)
+
+O grupo Preço termina com duas colunas só leitura (Gabriel, 23/12/2026), depois do Preço antes reforma, para comparar
+com o preço simulado ao lado:
+
+- **Preço revista:** `PCTABPR.PRECOREVISTA`, na região escolhida para a filial da linha.
+- **Preço oferta:** `PCPRECOPROM.PRECOFIXO` da oferta que vale hoje, na mesma região e filial. Com mais de uma, a de
+  **maior** preço: a regra que o analista já usa ([DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24).
+- **Sem valor, zero** (NVL). Produto novo: "—". Na linha Total ficam vazias: preço não se soma.
+- **Nenhuma conta usa os dois.** No papel são a P.Revista e a P.Oferta, com 2 casas, como o PV ao lado.
+- **Encolhido,** o grupo Preço continua no Preço antes reforma.
+- **O SQL:** dois `OUTER APPLY` por fora da página na `ConsultaPaginada`, com um bind novo (`:paresPreco`). A `PCPRECOPROM`
+  tem 26 milhões de linhas; a busca usa o índice por produto, região e vigência (sp98). A `Consulta` (sp5) não muda.
+
+A Reforma andou duas posições. Testes: `sp99` (regra, grade e papel) e `sp15` (ordem dos binds).
+
 ## Em aberto
 
 - [x] **EDI e o plano de pagamento:** grant e sinônimos da `PCPARCELASC` e da `PCPARCELASI` criados

@@ -8,6 +8,8 @@
  *       fornecedor nunca na folha do outro e a contagem de folhas.
  *   C — o desenho: títulos e pé da 9815, "Sem movimento no período", "(continuação)", a aba do gabarito
  *       e o DIVERGENCIAS.
+ *   D — as larguras: nenhum número do Faturamento e do Impostos sai cortado. Até 23/12/2026 as colunas
+ *       eram todas iguais, e o total de 1.494.306 saía "1.494.30" (medido com o fornecedor 234).
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp89_resumo_papel.mjs
@@ -175,6 +177,43 @@ ok(/^## 21\. /m.test(div) && /^## 22\. /m.test(div), "DIVERGENCIAS tem os nº 21
 const indice = div.slice(0, div.indexOf("\n## 1."));
 for (const n of [18, 21, 22]) ok(new RegExp(`\\b${n}\\b`).test(indice), `o índice do DIVERGENCIAS lista o nº ${n}`);
 ok(/## 7\. O resumo do fornecedor/.test(ler("docs/rotinas/simulador-preco/RELATORIO_PRE_COMPRA.md")), "RELATORIO_PRE_COMPRA.md explica o resumo");
+
+// ── D. As larguras ──
+const papel = (await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts")) ?? {};
+const { LARGURAS_DO_FATURAMENTO_MM: LF, LARGURAS_DO_IMPOSTO_MM: LI, LETRA_DO_RESUMO_PT, escalaNoResumo, larguraNoPapel } = papel;
+ok(Array.isArray(LF) && Array.isArray(LI) && typeof escalaNoResumo === "function", "o resumo tem larguras próprias e a escala dele");
+if (Array.isArray(LF) && Array.isArray(LI) && typeof escalaNoResumo === "function") {
+  eq([LF.length, LI.length], [25, 25], "FIL + 4 meses de 6 colunas; FIL, ICMS, PIS/COF, %LB Min + 3 meses de 7");
+  for (const [nome, l] of [["Faturamento", LF], ["Impostos", LI]]) {
+    const soma = Math.round(l.reduce((s, mm) => s + mm, 0) * 10) / 10;
+    ok(soma <= 284.8 && soma > 284, `${nome}: as colunas enchem a folha sem passar dela`, String(soma));
+  }
+  const meses = (l, primeira, quantas) => Array.from({ length: (l.length - primeira) / quantas }, (_, i) => l.slice(primeira + i * quantas, primeira + (i + 1) * quantas));
+  ok(meses(LF, 1, 6).every((m) => m.join() === LF.slice(1, 7).join()), "Faturamento: os 4 meses com as mesmas larguras");
+  ok(meses(LI, 4, 7).every((m) => m.join() === LI.slice(4, 11).join()), "Impostos: os 3 meses com as mesmas larguras");
+
+  // Os que saíam cortados no 234, medidos no navegador (mm a 7pt): agora em tamanho normal.
+  const [rl, cmv, lb, peso] = LF.slice(1);
+  eq([["1.494.306", rl], ["1.106.248", cmv], ["1.201.989", rl], ["-12,345", lb], ["120.083", peso]].map(([t, mm]) => escalaNoResumo(t, mm, true)),
+    [1, 1, 1, 1, 1], "Faturamento: os totais do 234 no tamanho normal");
+  eq([["1.439.130", LI[4]], ["1.049.265", LI[5]], ["123.456", LI[7]], ["123.456", LI[9]]].map(([t, mm]) => escalaNoResumo(t, mm, true)),
+    [1, 1, 1, 1], "Impostos: os totais do 234 no tamanho normal");
+  eq(["TRIB-E18%/S18%", "TRIB-E12%/S18%", "ST-E12%/S12%", "ST-IMPORTADO", "TRIB-ME/PR"].map((t) => escalaNoResumo(t, LI[1], false)),
+    [1, 1, 1, 1, 1], "Impostos: o ICMS comprido inteiro, no tamanho normal");
+
+  // O fornecedor grande: diminui, mas cabe inteiro (o recuo e os fios da célula somam 1,4mm).
+  const mmNoResumo = (t, mm, n) => (larguraNoPapel(t, n) * LETRA_DO_RESUMO_PT * escalaNoResumo(t, mm, n)) / papel.LETRA_DO_PAPEL_PT;
+  for (const [t, mm] of [["99.999.999", rl], ["-99.999.999", cmv], ["9.999.999", peso], ["-1.234,567", lb], ["12.345.678", LI[7]], ["12.345.678", LI[9]]]) {
+    ok(escalaNoResumo(t, mm, true) < 1 && mmNoResumo(t, mm, true) <= mm - 1.4 + 1e-9, `${t} diminui e cabe em ${mm}mm`, String(mmNoResumo(t, mm, true)));
+  }
+
+  // O componente usa as duas: as larguras no colgroup, e toda célula de número pela Celula.
+  ok(/<Colunas larguras=\{LARGURAS_DO_FATURAMENTO_MM\} \/>/.test(componente) && /<Colunas larguras=\{LARGURAS_DO_IMPOSTO_MM\} \/>/.test(componente),
+    "os dois blocos levam o colgroup com as suas larguras");
+  const corpo = (de, ate) => componente.slice(componente.indexOf(de), ate ? componente.indexOf(ate) : undefined);
+  ok(!/<td className="rpc-num/.test(corpo("function CelulasDoMesDoFaturamento", "// ── Resumo de Verbas")), "nenhum número do Faturamento fora da Celula");
+  ok(!/<td className="rpc-num/.test(corpo("function CelulasDoMesDoImposto")), "nenhum número do Impostos fora da Celula");
+}
 
 console.log(`sp89: ${conferencias} conferências, ${falhas} falhas`);
 process.exit(falhas > 0 ? 1 : 0);
