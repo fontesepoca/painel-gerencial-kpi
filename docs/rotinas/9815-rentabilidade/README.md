@@ -25,7 +25,7 @@ defeito, salvo divergência aprovada.
 |---|---|
 | Leitura do fonte | ✅ 16/12/2026 |
 | Reconhecimento da tela (R00) | ✅ 17/12/2026 |
-| Cenários R01–R62 | em andamento — R01 a R16, R18 a R26 e R28 a R58 ✅ · R59 ✅ (Minas Rural, sem monitor: a web bate com a exportação em 23/12/2026) · R60 a R62 ⏳ (Minas Rural: estoque e seção 1401, a exportar) · R27 ➖ (Exclusivo sem cadastro na Época) · R17 ❌ (a rotina dá erro; OFF fora da web — DIVERGENCIAS §1) — 23/12/2026 |
+| Cenários R01–R62 | em andamento — R01 a R16, R18 a R26 e R28 a R58 ✅ · R59 ✅ (Minas Rural, sem monitor: a web bate com a exportação em 23/12/2026) · R60 a R62 ✅ (Minas Rural: estoque e seção 1401, também batem) · R27 ➖ (Exclusivo sem cadastro na Época) · R17 ❌ (a rotina dá erro; OFF fora da web — DIVERGENCIAS §1) — 23/12/2026 |
 | Especificação da fatia 1 (linear) | ✅ [ESPECIFICACAO.md](ESPECIFICACAO.md) — 21/12/2026 |
 | Plano da fatia 1 | ✅ [PLANO_FATIA_1.md](PLANO_FATIA_1.md) executado; os ganhos de tempo foram ligados em 23/12/2026. A consulta enxuta foi retirada em 22/12/2026 |
-| Implementação da fatia 1 | ✅ API e tela. Rodada final na Época em 23/12/2026: 41 cenários batem e 10 divergem, os já conhecidos ([TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) §4). Falta reexportar R28, R29 e R40c, e o Minas Rural (R60 a R62) |
+| Implementação da fatia 1 | ✅ API e tela. Rodada final na Época em 23/12/2026: 41 cenários batem e 10 divergem, os já conhecidos ([TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md) §4). No Minas Rural os quatro cenários batem (R59 a R62). Falta reexportar R28, R29 e R40c |

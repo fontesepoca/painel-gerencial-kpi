@@ -1541,8 +1541,8 @@ as regras do Minas Rural ficam documentadas pelo fonte
 
 **Web contra esta exportação, em 23/12/2026: BATE**, 19 de 19 linhas, todas as colunas e o rodapé, em 13,8 s
 (`KPI_BASE=MinasRural`, `rt14 --so R59`). Prova o faturamento, a devolução, o CMV e o %Desp de lá. **Não prova** as regras do estoque
-(por RCA a grade não o mostra) nem a da seção 1401 (não se sabe se a filial 10 a vendeu no mês): é para isso que servem o R60, o R61 e o
-R62, por filial, departamento e seção.
+(por RCA a grade não o mostra) nem a da seção 1401 (não se sabe se a filial 10 a vendeu no mês): isso ficou provado no
+[R60, no R61 e no R62](#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor), por filial, departamento e seção.
 
 **Para a web:** as quatro regras da tabela do §9 viram campos de `Bases` (seção sem custo,
 departamento e fornecedor fora do estoque). Pela regra do projeto, **uma regra do Minas Rural só se
@@ -1550,3 +1550,46 @@ liga depois de medida contra a 9815 de lá**; sem monitor, a medição é a grad
 exportação (`referencia-oficial/R59/export.xlsx`), não o SQL. E o executável de lá é **outra versão**
 (dezembro/2024): o fonte que temos pode não ser o que roda no Minas Rural.
 
+## R60, R61 e R62 — estoque e seção 1401 no Minas Rural (sem monitor)
+
+**23/12/2026, na 9815 de lá (v.24.12.30.01), usuário 1752.** Novembro/2026, linear, cli. esp. NÃO, deduzir SIM, `CPF,CNPJ`,
+Tempo Real ligado, por **1-Filial, 19-Departamento e 20-Seção**. Quinze filiais: 2, 8, 10, 13, 14, 18, 21, 23, 29, 30, 33, 36, 37,
+38 e 41 (a 11, fechada, fora). Exportações e prints em `referencia-oficial/R60/`, `R61/` e `R62/`.
+
+| | R60 — faturamento | R61 — faturamento com FCont | R62 — venda |
+|---|---|---|---|
+| Hora e tempo | 11:51:31, 42 s | 11:54:20, 28 s | 11:59:18, 28 s |
+| 35 - CFOP (caixa desmarcada) | vazio | `5102,5502...`, preenchido pelo FCont | `5102,5502...`, **sobra do R61** |
+| Linhas | 1.458 | 1.320 | 1.279 |
+| Vl. Estoque | 9.463.048,26 | 6.276.174,33 | 6.274.872,43 |
+| Receita bruta | 3.040.228,29 | 3.282.470,33 | 1.164.713,36 |
+| Devolução | 17.475,90 | 0,00 | 0,00 |
+| Receita líquida | 2.987.061,05 | 3.244.049,96 | 1.136.022,32 |
+| CMV | 2.129.530,58 | 2.232.298,09 | 837.210,30 |
+| %Despesas | 62,684 | 62,684 | 62,684 |
+| **Departamento 14: estoque** | **0,00** (4 linhas, com venda de 305,10) | **1.301,90** (10 linhas) | **0,00** |
+| **Seção 1401** | **ausente** | receita 7,97 · **CMV 4,37** | receita 7,97 · **CMV 0,00** |
+| Departamento 16: estoque | 283.298,06 | 278.537,65 | 278.537,65 |
+
+**O que as exportações provam na 9815 do Minas Rural:**
+- o **departamento 14** fica fora do estoque sem FCont e volta com ele: 6.276.174,33 − 6.274.872,43 = **1.301,90**, o estoque dele;
+- o **departamento 16**, que a Época tira, **fica** no estoque de lá;
+- a **seção 1401** sai do faturamento; na venda ela entra com **CMV zero**; com FCont entra com o **custo contábil**.
+
+**O R62 tem o CFOP preenchido.** Desmarcar o FCont não limpa o campo do 35, e a lista de saída ficou valendo. A venda não filtra CFOP,
+mas a devolução e o estoque filtram: por isso a devolução é zero e o estoque é o do R61 sem o departamento 14. O cenário vale como
+saiu: na web ele é pedido com a mesma lista no filtro de CFOP (`cenarios_minas_rural.json`). A lista inteira não aparece no print; a usada é a
+do fonte (`UBase.pas:22687`).
+
+**Web contra estas exportações, em 23/12/2026: os três BATEM**, todas as linhas, todas as colunas e o rodapé (`KPI_BASE=MinasRural`,
+`rt14 --rotulo final`, tempos em `validacao/tempos/final_minas_rural.tsv`). O R59 foi repetido na mesma rodada e continua batendo.
+
+| Cenário | Linhas | 9815 | Web |
+|---|---|---|---|
+| R59 | 19 | 11 s | 10,4 s |
+| R60 | 1.458 | 42 s | 25,7 s |
+| R61 | 1.320 | 28 s | 9,1 s |
+| R62 | 1.279 | 28 s | 8,4 s |
+
+A lista de CFOP do fonte dá os mesmos números que a de lá, embora o executável seja outro. Com isso as regras por base da
+Rentabilidade (seção 1401, departamento 14 e nenhum fornecedor fora do estoque) estão medidas contra a 9815 do Minas Rural.

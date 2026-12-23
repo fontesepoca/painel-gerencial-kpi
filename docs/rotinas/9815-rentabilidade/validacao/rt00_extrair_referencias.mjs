@@ -63,6 +63,7 @@ function entradas() {
   lista.push({ chave: "R58", pasta: "R58", monitor: "monitor.txt", planilha: "export.xlsx" });
   // Minas Rural: sem monitor (não funciona na 9815 de lá), só a exportação.
   lista.push({ chave: "R59", pasta: "R59", monitor: "monitor.txt", planilha: "export.xlsx" });
+  for (const r of ["R60", "R61", "R62"]) lista.push({ chave: r, pasta: r, monitor: `${r}_monitor.txt`, planilha: `${r}_export.xlsx` });
   return lista;
 }
 

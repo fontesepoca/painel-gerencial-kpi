@@ -135,10 +135,12 @@ precaução".
 | `DepartamentoForaDoEstoque` | **ligada** na Rentabilidade: `codepto <> N` no estoque, sem FCont | 16 | 14 |
 | `FornecedoresForaDoEstoque` | **ligada** na Rentabilidade: `CODFORNEC <> 3478` (pallet) no estoque, só na Época | 3478 | nenhum |
 
-As duas do estoque já estão no `appsettings.json` com os valores da tabela, nas duas bases. Os do
-Minas Rural vêm do fonte e **não foram medidos** contra a 9815 de lá (§9). **Decisão do Gabriel, em
-23/12/2026:** ficam ligados assim mesmo no Minas Rural, e a validação é comparar os valores da web com
-os da **exportação** da 9815 de lá, porque o monitor da rotina não funciona nessa base.
+As duas do estoque já estão no `appsettings.json` com os valores da tabela, nas duas bases. **Decisão do
+Gabriel, em 23/12/2026:** no Minas Rural elas ficam ligadas, e a validação é comparar os valores da web com
+os da **exportação** da 9815 de lá, porque o monitor da rotina não funciona nessa base. **Medido no mesmo
+dia:** a web bate com a 9815 de lá nos cenários R60 a R62 (estoque e seção 1401 da Rentabilidade;
+[medição](../rotinas/9815-rentabilidade/MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor)).
+A DRE do Minas Rural não entrou nessa medição.
 
 A Rentabilidade usa também o `SecaoSemCusto` (1601/1401), no CMV e no filtro do faturamento. O
 inventário com as linhas do fonte está em

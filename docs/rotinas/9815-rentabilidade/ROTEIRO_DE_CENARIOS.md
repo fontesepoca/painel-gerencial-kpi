@@ -243,9 +243,9 @@ mande print dela.
 |---|---|---|
 | ✅ **R58** | **Todas as filiais**, **01/09 a 30/11/2026**, agrupar por **Produto** | **6 min 15 s** (consulta 5 min 8 s), 7.289 produtos, 8 filiais; a filial 1 dá ORA-02019 pelo dblink (R58a) — [medição](MEDICOES.md#r58--oito-filiais-setembro-a-novembro2026-por-produto) |
 | ✅ **R59** | Cenário-base na base **Minas Rural**, com uma filial de lá | rodado na filial 10 (11 s), com exportação (19 RCAs, fórmulas conferidas) e **sem monitor**; as regras por base (1401, depto 14, sem o fornecedor 3478) ficam documentadas pelo fonte, não medidas. A web bate com esta exportação (23/12/2026) — [medição](MEDICOES.md#r59--cenário-base-no-minas-rural-sem-monitor) |
-| ⏳ **R60** | Minas Rural, faturamento **sem FCont**, 15 filiais, 1-Filial + 19-Departamento + 20-Seção, novembro/2026 | a seção 1401 sai do faturamento e o departamento 14 sai do estoque |
-| ⏳ **R61** | O R60 com **FCont** marcado | com FCont a seção 1401 volta ao faturamento, com o custo contábil (não zera), e o departamento 14 volta ao estoque |
-| ⏳ **R62** | O R60 com Tipo análise = **VENDA** (faturado e não faturado) | o CMV zerado da seção 1401 no ramo de venda |
+| ✅ **R60** | Minas Rural, faturamento **sem FCont**, 15 filiais, 1-Filial + 19-Departamento + 20-Seção, novembro/2026 | a seção 1401 sai do faturamento e o departamento 14 sai do estoque. Confirmado, e a web bate — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
+| ✅ **R61** | O R60 com **FCont** marcado | com FCont a seção 1401 volta ao faturamento, com o custo contábil (não zera), e o departamento 14 volta ao estoque. Confirmado, e a web bate — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
+| ✅ **R62** | O R60 com Tipo análise = **VENDA** (faturado e não faturado) | o CMV zerado da seção 1401 no ramo de venda. Confirmado, e a web bate; saiu com o CFOP do FCont preenchido — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
 
 ---
 
