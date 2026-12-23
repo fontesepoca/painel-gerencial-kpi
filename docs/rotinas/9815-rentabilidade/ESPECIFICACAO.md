@@ -1,7 +1,7 @@
 # 9815 — Rentabilidade · Especificação da fatia 1 (linear)
 
-> **Estado:** aprovada em conversa em 21/12/2026; a fatia 1 está implementada e a rodada final de homologação está em
-> andamento. Atualizada em 23/12/2026 com o que foi construído.
+> **Estado:** aprovada em conversa em 21/12/2026; a fatia 1 está implementada e a rodada final na Época
+> foi feita em 23/12/2026 (o que falta está no [README](README.md#estado)). Atualizada na mesma data com o que foi construído.
 > Desenho feito sobre o [LEVANTAMENTO_FONTE.md](LEVANTAMENTO_FONTE.md) e as medições R01–R59
 > ([MEDICOES.md](MEDICOES.md)). Onde esta spec diz "como a 9815", a regra exata, com linha do
 > fonte e cenário que a prova, está no levantamento: aqui não se repete fórmula.

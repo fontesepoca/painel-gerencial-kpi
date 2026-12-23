@@ -28,7 +28,8 @@ COFINS, mas o agregador soma essas colunas (levantamento §10.1). Não existe n�
 **Decisão do Gabriel, em 17/12/2026:** "pode deixar só o Tempo Real na web". A tela web não tem o
 botão On/Off nem o rótulo "Período OFF". Tudo o que só existe no OFF (`tab_ger_fato_*`,
 `tab_est_ger`, a variação OFF do filtro de cliente especial) fica fora do escopo. O que só existe no
-Tempo Real fica sempre disponível: CFOP, %ICMS, Tributação e Carregamento.
+Tempo Real fica sempre disponível: CFOP, %ICMS e Tributação. O Carregamento (`ckRentCarreg`) existe no
+fonte, mas não aparece na tela da 9815, nem com o Tempo Real ligado; por isso não está na web.
 
 ---
 
