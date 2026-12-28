@@ -12,11 +12,10 @@ import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade }
  * modos. Só o cabeçalho sabe dos grupos. Puro, para o `rt26b` provar sem navegador.
  */
 
+/** Na comparação, a `dica` são as datas completas do período. */
 export interface ColunaDaTabela extends ColunaRentabilidade {
   /** O nome embaixo do grupo ("nov/2026", "Var. %"); o `rotulo` é o inteiro ("Lucro Bruto nov/2026"). */
   curto?: string;
-  /** As datas completas, para o `title`. */
-  dica?: string;
   /** A primeira das três colunas do grupo: leva a divisória mais forte. */
   abreGrupo?: boolean;
 }
@@ -26,6 +25,8 @@ export interface GrupoDaTabela {
   chave: string;
   rotulo: string;
   colunas: number;
+  /** O `title`: a conta, numa coluna calculada. */
+  dica?: string;
 }
 
 export interface TabelaDaGrade {
@@ -57,21 +58,30 @@ export function metricasDe(colunas: readonly ColunaRentabilidade[]): ColunaRenta
   return colunas.filter((c) => c.tipo !== "texto");
 }
 
+/** Uma coluna calculada da pessoa (`CALC_123`, de `colunasCalculadas`). */
+const ehCalculada = (chave: string): boolean => chave.startsWith("CALC_");
+
+/** O que se guarda de uma calculada desmarcada: ela nasce marcada, então a escolha tem de dizer que saiu. */
+const desmarcada = (chave: string): string => `-${chave}`;
+
 /**
  * As métricas que a grade mostra: as `marcadas` que existem neste resultado, na ordem da API.
  * `null`, ou nenhuma delas aqui (o acesso mudou, ou eram as do estoque num agrupamento sem
  * estoque), é o padrão; e, se nem o padrão existe, são todas.
+ *
+ * As colunas calculadas entram marcadas, mesmo a criada depois de a escolha ser guardada: só saem com a marca de desmarcada.
  */
 export function metricasVisiveis(
   metricas: readonly ColunaRentabilidade[],
   marcadas: readonly string[] | null,
 ): string[] {
   const existentes = metricas.map((c) => c.chave);
+  const calculadas = existentes.filter((c) => ehCalculada(c) && !marcadas?.includes(desmarcada(c)));
   for (const lista of [marcadas ?? [], METRICAS_INICIAIS]) {
-    const visiveis = existentes.filter((chave) => lista.includes(chave));
-    if (visiveis.length > 0) return visiveis;
+    if (!existentes.some((chave) => lista.includes(chave))) continue;
+    return existentes.filter((chave) => (ehCalculada(chave) ? calculadas.includes(chave) : lista.includes(chave)));
   }
-  return existentes;
+  return existentes.filter((chave) => !ehCalculada(chave) || calculadas.includes(chave));
 }
 
 /**
@@ -90,7 +100,21 @@ export function alternarMetrica(
   const novas = existentes.filter((c) => (c === chave ? marcar : visiveis.includes(c)));
   // Ao menos uma fica: desmarcar a última não faz nada.
   if (novas.length === 0) return [...(marcadas ?? visiveis)];
-  return [...novas, ...(marcadas ?? []).filter((c) => !existentes.includes(c))];
+  return [
+    ...novas,
+    ...existentes.filter((c) => ehCalculada(c) && !novas.includes(c)).map(desmarcada),
+    ...(marcadas ?? []).filter((c) => !existentes.includes(c.replace(/^-/, ""))),
+  ];
+}
+
+/**
+ * A escolha sem nada sobre a calculada `chave`. O código de uma coluna excluída volta a ser usado (`max + 1`): sem isto, a próxima
+ * a recebê-lo nasceria desmarcada.
+ */
+export function esquecerCalculada(marcadas: readonly string[] | null, chave: string): readonly string[] | null {
+  if (!marcadas?.some((c) => c === chave || c === desmarcada(chave))) return marcadas;
+  const resto = marcadas.filter((c) => c !== chave && c !== desmarcada(chave));
+  return resto.length === 0 ? null : resto;
 }
 
 /** Quantas métricas estão diferentes do padrão, para o balão do botão Colunas. */
@@ -200,7 +224,12 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
       return [...textos.map((t) => linha[t.indice] ?? null), ...tripla(linha, comparacao.linhas[i] ?? [])];
     }),
     rodape: [...textos.map((t) => rodape[t.indice] ?? null), ...tripla(rodape, comparacao.rodape)],
-    grupos: mostradas.map(({ coluna }) => ({ chave: coluna.chave, rotulo: coluna.rotulo, colunas: 3 })),
+    grupos: mostradas.map(({ coluna }) => ({
+      chave: coluna.chave,
+      rotulo: coluna.rotulo,
+      colunas: 3,
+      ...(coluna.dica ? { dica: coluna.dica } : {}),
+    })),
     ordemInicial: rl < 0 ? null : `${colunas[rl]!.rotulo} ${nome.principal}`,
   };
 }

@@ -58,9 +58,9 @@ const FORMATO_DA_VARIACAO = "+#,##0.0;-#,##0.0;0.0";
  * texto que a grade mostra.
  */
 function celula(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): Celula {
-  if (valor === null) return { v: null };
+  if (valor === null || valor === "") return { v: null };
   // A variação que não existe ("—" na tela) vai vazia: um traço viraria texto numa coluna de números.
-  if (coluna.tipo === "variacao") return valor === "" ? { v: null } : { v: Number(valor), z: FORMATO_DA_VARIACAO };
+  if (coluna.tipo === "variacao") return { v: Number(valor), z: FORMATO_DA_VARIACAO };
   if (coluna.tipo === "texto") {
     if (typeof valor === "number") return Number.isInteger(valor) ? { v: valor, z: "0" } : { v: valor };
     return { v: formatar(valor, coluna) };

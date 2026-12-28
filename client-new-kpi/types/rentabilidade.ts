@@ -50,14 +50,23 @@ export interface ApuracaoRentabilidade {
   fornecedorExclusivo: boolean;
   /** O segundo período, na comparação; `null` na apuração de um período só. */
   comparacao: ComparacaoDoPedido | null;
+  /** Os campos que as colunas calculadas da pessoa contam (`CODCLI`); ausente = nenhum. */
+  contagens?: string[];
 }
 
-/** `tipo` da coluna: `texto` (agrupamento), `valor`, `percentual`, `quantidade` ou `dias`. */
+/**
+ * `tipo` da coluna: `texto` (agrupamento), `valor`, `percentual`, `quantidade` ou `dias`. Dois são só da tela: `variacao` (a
+ * comparação) e `calculada` (a conta da pessoa).
+ */
 export interface ColunaRentabilidade {
   chave: string;
   rotulo: string;
   tipo: string;
   casas: number;
+  /** Só da tela: o que o `title` diz do título da coluna. */
+  dica?: string;
+  /** Só da tela: por que o total está vazio. */
+  dicaDoTotal?: string;
 }
 
 /** Uma célula: número, texto (agrupamento e datas ISO) ou nulo. */
@@ -146,6 +155,39 @@ export interface OpcoesRentabilidade {
   dimensoes: DimensaoRentabilidade[];
   acessos: AcessosDaTela;
   padroes: PadroesDaTela;
+}
+
+/**
+ * Uma parte da conta de uma coluna calculada (`ItemDaContaDto`). `valor`: a chave da coluna, o campo da contagem, o número com
+ * ponto, o operador (`+ - * / ( ) ,`) ou a função (`NULLIF`, `DECODE`, `TRUNC`).
+ */
+export interface ItemDaConta {
+  tipo: "coluna" | "contagem" | "numero" | "operador" | "funcao";
+  valor: string;
+}
+
+/** Uma coluna calculada da pessoa (`ColunaCalculadaDto`). */
+export interface ColunaCalculada {
+  codigo: number;
+  /** O nome gravado; vazio se não há. O que a tela mostra é `nomeDaColuna`. */
+  nome: string;
+  ativa: boolean;
+  /** Tem contagem dentro de uma conta: a 9815 não a executa. */
+  soNaWeb: boolean;
+  /** `null`: a web não lê a fórmula, e o `textoOriginal` a traz. */
+  itens: ItemDaConta[] | null;
+  textoOriginal: string | null;
+}
+
+/** A resposta do `GET /api/rentabilidade/colunas-calculadas` (`ColunasCalculadasDto`). */
+export interface ColunasCalculadas {
+  /** `false`: a base não guarda colunas calculadas, e a tela não mostra o botão. */
+  disponivel: boolean;
+  calculadas: ColunaCalculada[];
+  /** As colunas da grade que uma conta pode usar. */
+  colunas: { chave: string; rotulo: string; precisaDeCusto: boolean }[];
+  /** Os campos que se pode contar sem repetir. */
+  contagens: { campo: string; rotulo: string }[];
 }
 
 /** Uma linha da busca da lupa. `codigo` é texto: zero à esquerda não se perde. */

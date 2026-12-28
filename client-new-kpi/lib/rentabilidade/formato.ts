@@ -34,7 +34,7 @@ const VARIACAO = new Intl.NumberFormat("pt-BR", {
   signDisplay: "exceptZero",
 });
 
-/** O lugar de uma variação que não existe: o período comparado é zero. */
+/** O lugar do número que não existe: a variação contra zero e a conta que dividiu por zero. */
 export const SEM_VARIACAO = "—";
 
 /** `2026-11-30` ou `2026-11-30T14:05:09` — as datas que a API manda nas colunas de agrupamento. */
@@ -51,14 +51,17 @@ const DATA_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}:\d{2}))?$/;
  *   `dd/mm/aaaa`;
  * - `null` é `""` — no rodapé, as colunas que a 9815 deixa em branco (§3.5);
  * - **variação** (só na comparação de períodos): com sinal, e não entre parênteses — "+14,1" e
- *   "-14,0" dizem subiu e desceu. Nela `null` é "—" (ver `variacao`, em `tabelaDaGrade`).
+ *   "-14,0" dizem subiu e desceu. Nela `null` é "—" (ver `variacao`, em `tabelaDaGrade`);
+ * - **calculada:** como um valor, e `null` também é "—": a conta dividiu por zero.
  */
 export function formatar(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): string {
   if (coluna.tipo === "variacao") {
     if (valor === null) return SEM_VARIACAO;
     return valor === "" ? "" : VARIACAO.format(Number(valor));
   }
-  if (valor === null) return "";
+  if (coluna.tipo === "calculada" && valor === null) return SEM_VARIACAO;
+  // `""` é o total que não existe (o de uma contagem): `Number("")` seria um zero.
+  if (valor === null || valor === "") return "";
 
   if (coluna.tipo === "texto") {
     if (typeof valor === "number") return String(valor).replace(".", ",");
