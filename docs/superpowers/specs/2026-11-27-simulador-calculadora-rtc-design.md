@@ -254,7 +254,8 @@ cenário. O quadro diz isso embaixo do campo.
 
 **Na grade:** um grupo novo de colunas, **"Reforma — <cenário>"**, depois das colunas de hoje:
 "Situação RFB", "CBS (R$)", "IBS (R$)", "Preço novo", "Dif. (R$)" e "Dif. (%)". As demais
-contas aparecem no quadro do produto (abaixo). As colunas de hoje não mudam.
+contas aparecem no quadro do produto (abaixo). As colunas de hoje não mudam. *(Substituído em 28/12/2026 para Entrada, Custo e
+Saída, que passaram a mostrar a conta do quadro: spec 2026-12-28-simulador-impostos-iguais-ao-quadro.)*
 
 | Caso da linha | O que as colunas da reforma mostram |
 |---|---|

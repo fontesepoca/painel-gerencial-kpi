@@ -34,10 +34,10 @@ const ok = (cond, descricao) => eq(!!cond, true, descricao);
 const nada = new Set();
 const ordenado = (s) => [...s].sort((a, b) => a - b);
 
-// ── 1. O catálogo: 61 colunas depois da do produto, posições 2–62 sem buraco ──
-eq(COLUNAS_DA_GRADE.length, 61, "61 colunas depois da do produto (com o custo médio e o G. dia, 18/12/2026, a Qt unid. cx e os preços revista e oferta, 23/12/2026, e o Próx. venc., o palete e as Caixas negociadas, 28/12/2026)");
-eq(COLUNAS_DA_GRADE.map((c) => c.posicao), Array.from({ length: 61 }, (_, i) => i + 2), "posições 2 a 62, em ordem");
-eq(new Set(COLUNAS_DA_GRADE.map((c) => c.id)).size, 61, "ids sem repetição");
+// ── 1. O catálogo: 62 colunas depois da do produto, posições 2–63 sem buraco ──
+eq(COLUNAS_DA_GRADE.length, 62, "62 colunas depois da do produto (com o custo médio e o G. dia, 18/12/2026, a Qt unid. cx e os preços revista e oferta, 23/12/2026, e o Próx. venc., o palete e as Caixas negociadas e o Custo com IBS e verba, 28/12/2026)");
+eq(COLUNAS_DA_GRADE.map((c) => c.posicao), Array.from({ length: 62 }, (_, i) => i + 2), "posições 2 a 63, em ordem");
+eq(new Set(COLUNAS_DA_GRADE.map((c) => c.id)).size, 62, "ids sem repetição");
 // O giro e as duas coberturas no fim das Vendas (spec 2026-12-17-simulador-giro-e-cobertura).
 eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 16 && c.posicao <= 19).map((c) => [c.posicao, c.id, c.rotulo]),
   [[16, "giroMes", "G. Mês"], [17, "giroDia", "G. dia"], [18, "cobertura", "Cobe 3 m fechados"], [19, "coberturaRitmo", "Cobe ritmo"]],
@@ -55,7 +55,7 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "compra").map((c) => [c.id, c.rotu
   "Compra: o custo médio logo depois do custo (18/12/2026); o NET (sem ST) e o ST entrada depois do custo (10/12/2026); a Qt unid. cx (23/12/2026) o palete e as Caixas (28/12/2026) antes da negociada; verba % e base entre a bonificada e a verba (R$/un); o 🛒 por último");
 eq(GRUPOS_DA_GRADE.map((g) => [g.id, g.primeira, g.ultima]), [
   ["identificacao", 2, 6], ["estoque", 7, 11], ["vendas", 12, 19], ["compra", 20, 34], ["entrada", 35, 40],
-  ["custo", 41, 43], ["saida", 44, 49], ["preco", 50, 53], ["reforma", 54, 62],
+  ["custo", 41, 44], ["saida", 45, 50], ["preco", 51, 54], ["reforma", 55, 63],
 ], "os grupos e as posições (as mesmas das faixas do globals.css)");
 for (const c of COLUNAS_DA_GRADE) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === c.grupo);
@@ -73,9 +73,9 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "vendas").map((c) => c.id),
 eq(ordenado(posicoesEscondidas(nada, new Set(["identificacao"]))), [3, 4, 5, 6], "Identificação encolhida: fica a Curva ABC (2)");
 eq(ordenado(posicoesEscondidas(nada, new Set(["estoque"]))), [7, 8, 9, 11], "Estoque encolhido: fica o Estoque disp. (10); o Próx. venc. some junto");
 eq(ordenado(posicoesEscondidas(nada, new Set(["compra"]))), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34], "Compra encolhida: fica o custo de compra (20); o custo médio, o NET, o ST entrada, a Qt unid. cx e o 🛒 somem junto");
-eq(ordenado(posicoesEscondidas(nada, new Set(["reforma"]))), [54, 55, 56, 57, 58, 59, 61, 62], "Reforma encolhida: fica o GROSS depois reforma (60)");
-eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 60)?.id, "gross", "a posição 60 é o GROSS depois reforma");
-ok(cssDasColunas(posicoesEscondidas(nada, new Set(["reforma"]))).includes("td:nth-child(60) { box-shadow"),
+eq(ordenado(posicoesEscondidas(nada, new Set(["reforma"]))), [55, 56, 57, 58, 59, 60, 62, 63], "Reforma encolhida: fica o GROSS depois reforma (61)");
+eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 61)?.id, "gross", "a posição 61 é o GROSS depois reforma");
+ok(cssDasColunas(posicoesEscondidas(nada, new Set(["reforma"]))).includes("td:nth-child(61) { box-shadow"),
   "Reforma encolhida: a divisória do bloco vai para o GROSS");
 ok(cssDasColunas(posicoesEscondidas(nada, new Set(["estoque"]))).includes("td:nth-child(10) { box-shadow"),
   "Estoque encolhido: a divisória do bloco vai para o Estoque disp.");
@@ -89,8 +89,8 @@ eq(colunasAVistaDoGrupo("entrada", new Set([35, 36, 37, 38, 39, 40])), 0, "Entra
 eq(colunasAVistaDoGrupo("reforma", nada), 9, "Reforma inteira: 9");
 eq(colunasAVistaDoGrupo("compra", nada), 15, "Compra inteira: 15 (com custo médio, NET, ST entrada, Qt unid. cx, o palete, as caixas, verba %, base e o 🛒)");
 eq(colunasAVistaDoGrupo("vendas", nada), 8, "Vendas inteira: 8 (os 4 meses, G. Mês, G. dia e as duas Cobe)");
-eq(totalAVista(nada), 62, "tudo à vista: 62 (com a do produto)");
-eq(totalAVista(new Set([5, 35])), 60, "duas escondidas: 60");
+eq(totalAVista(nada), 63, "tudo à vista: 63 (com a do produto)");
+eq(totalAVista(new Set([5, 35])), 61, "duas escondidas: 61");
 
 // ── 4. O CSS gerado ──
 eq(cssDasColunas(nada), "", "nada escondido: sem CSS");

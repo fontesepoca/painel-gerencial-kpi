@@ -3,6 +3,7 @@
 import { cn } from "@/lib/cn";
 import { escalaParaCaber, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { impostosDaLinha, motivoSemConta } from "@/lib/impostosDaLinha";
 import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -68,7 +69,7 @@ export function AvisoDaReforma({ reforma }: { reforma: ReformaDaLinha | null }):
   if (reforma === null) return aviso("Corrija os campos marcados para ver o preço novo.");
   switch (reforma.caso) {
     case "semCadastro":
-      return aviso("Sem tributação RTC no cadastro: falta NCM, CST ou classe tributária no produto.");
+      return aviso(motivoSemConta(reforma));
     case "carregando":
       return aviso(
         <span className="inline-flex items-center gap-2">
@@ -78,7 +79,7 @@ export function AvisoDaReforma({ reforma }: { reforma: ReformaDaLinha | null }):
     case "indisponivel":
       return aviso(MENSAGEM_INDISPONIVEL);
     case "semResposta":
-      return aviso("A calculadora não devolveu esta combinação; preço novo não calculado.");
+      return aviso(motivoSemConta(reforma));
     case "inconsistencia":
       return aviso(
         <span className="inline-flex items-start gap-1.5 text-[var(--warning)]">
@@ -105,17 +106,19 @@ function Corpo({
   natureza: NaturezaDoCenario;
   stEntrada?: StEntradaDaCascata;
 }) {
-  if (reforma === null || reforma.caso !== "calculado") return <AvisoDaReforma reforma={reforma} />;
+  const impostos = impostosDaLinha(reforma);
+  if (reforma === null || reforma.caso !== "calculado" || impostos === null) return <AvisoDaReforma reforma={reforma} />;
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
+  const { entrada, custo, saida } = impostos;
   const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${pctTabela(v)}%`);
   const n = (v: number | null | undefined) => v ?? 0;
   const simNao = (b: boolean) => (b ? "sim" : "não");
 
   // TODOS os passos à vista (Gabriel, 30/11/2026: "cálculos e impostos, todos visíveis"): nada
-  // fica só na dica do mouse. As parcelas que a conta não guarda à parte (IPI e frete em R$, PIS
-  // e COFINS separados, IBS UF e Mun, margem e impostos de saída em R$) são refeitas aqui SÓ
-  // PARA EXIBIR — a conta exata é a do `precoReforma.ts` — e somam os totais logo abaixo delas.
+  // fica só na dica do mouse. As parcelas da Entrada, do Custo e da Saída vêm do `impostosDaLinha`,
+  // o mesmo que a grade lê (28/12/2026): os dois não têm como divergir. Só o IBS separado em UF e
+  // Mun é aberto aqui, para exibir.
   const fator = c.fatorIcmsSt;
   const ativo = c.pisCofinsAtivo ? 1 : 0;
   const comprada = n(campos.qtdComprada);
@@ -123,15 +126,11 @@ function Corpo({
   const fatorBonif = campos.bonifGeraCredito || comprada <= 0 ? 1 : comprada / (comprada + bonificada);
   const simples = reforma.simplesNacional === "S";
   const cst = regraDoCst(a.cst);
-  const fatorCredito = !cst.geraCredito ? 0 : simples ? reforma.creditoSimples : 100;
   const efetiva = (nominal: number, t: { reducao: number } | null) => (t === null ? null : nominal * (1 - t.reducao / 100));
   const efUf = efetiva(c.ibsUf, a.ibsUf);
   const efMun = efetiva(c.ibsMun, a.ibsMun);
   const parteDoIbs = (ef: number | null) =>
     r.creditoIbs === null || ef === null || !r.efetivaIbs ? null : (r.creditoIbs * ef) / r.efetivaIbs;
-  const saida = (pct: number) => (r.precoBase === null ? null : (r.precoBase * pct) / 100);
-  const pisSaida = n(pc.perPis) * ativo;
-  const cofinsSaida = n(pc.perCofins) * ativo;
 
   // Item · Alíquota · R$ · % no preço, SEPARADOS POR CATEGORIA com as cores da grade (Gabriel,
   // 30/11/2026): Entrada verde, Custo vermelho, Saída azul e o fechamento do preço no verde do
@@ -152,8 +151,8 @@ function Corpo({
           : []),
         { rotulo: "Rateio bonificação (M)", dica: "Rateio da bonificação (M)", aliquota: pctTexto(r.rateio * 100), apagado: true, semPeso: true },
         { rotulo: "= Preço médio (N)", valor: r.precoMedio, forte: true },
-        { rotulo: "+ IPI", aliquota: pctTexto(n(pc.percIpi)), valor: r.ipi },
-        { rotulo: "+ Frete FOB", aliquota: pctTexto(n(pc.percFreteFob)), valor: (r.precoMedio * n(pc.percFreteFob)) / 100 },
+        { rotulo: "+ IPI", aliquota: pctTexto(entrada.ipi.pct), valor: entrada.ipi.valor },
+        { rotulo: "+ Frete FOB", aliquota: pctTexto(entrada.frete.pct), valor: entrada.frete.valor },
         {
           rotulo: "Fator crédito bonificação",
           dica: `Fator de crédito da bonificação (gera crédito: ${simNao(!!campos.bonifGeraCredito)})`,
@@ -164,12 +163,12 @@ function Corpo({
         {
           rotulo: "− Crédito ICMS (R)",
           dica: `− Crédito de ICMS (R)${simples ? " · Simples: zero" : ""}`,
-          aliquota: simples ? "0%" : pctTexto(n(linha.percIcmCusto) * fator),
-          valor: r.creditoIcms,
+          aliquota: pctTexto(entrada.icms.pct),
+          valor: entrada.icms.valor,
         },
-        { rotulo: "− Crédito PIS", dica: "− Crédito de PIS", aliquota: pctTexto(Math.abs(n(pc.perPis)) * ativo), valor: n(linha.vlPisEnt) * ativo * fatorBonif },
-        { rotulo: "− Crédito COFINS", dica: "− Crédito de COFINS", aliquota: pctTexto(Math.abs(n(pc.perCofins)) * ativo), valor: n(linha.vlCofinsEnt) * ativo * fatorBonif },
-        { rotulo: "= Custo após créditos antigos (V)", dica: "= Custo após os créditos de ICMS e PIS/COFINS (V, a base RTC de entrada)", valor: r.baseEntrada, forte: true },
+        { rotulo: "− Crédito PIS", dica: "− Crédito de PIS", aliquota: pctTexto(entrada.pis.pct), valor: entrada.pis.valor },
+        { rotulo: "− Crédito COFINS", dica: "− Crédito de COFINS", aliquota: pctTexto(entrada.cofins.pct), valor: entrada.cofins.valor },
+        { rotulo: "= Custo após créditos antigos (V)", dica: "= Custo após os créditos de ICMS e PIS/COFINS (V, a base RTC de entrada)", valor: entrada.total, forte: true },
       ],
     },
     {
@@ -179,11 +178,11 @@ function Corpo({
         {
           rotulo: "Crédito CBS/IBS aproveitado",
           dica: `Crédito de CBS/IBS aproveitado${!cst.geraCredito ? " · CST não gera crédito" : simples ? " · fornecedor do Simples" : ""}`,
-          aliquota: pctTexto(fatorCredito),
+          aliquota: pctTexto(custo.aproveitado),
           apagado: true,
           semPeso: true,
         },
-        { rotulo: "− Crédito CBS (W)", dica: "− Crédito de CBS (W)", aliquota: pctTexto(r.efetivaCbs), valor: r.creditoCbs },
+        { rotulo: "− Crédito CBS (W)", dica: "− Crédito de CBS (W)", aliquota: pctTexto(custo.cbs.pct), valor: custo.cbs.valor },
         { rotulo: "− Crédito IBS est.", dica: "− Crédito de IBS estadual", aliquota: pctTexto(efUf), valor: parteDoIbs(efUf) },
         { rotulo: "− Crédito IBS mun.", dica: "− Crédito de IBS municipal", aliquota: pctTexto(efMun), valor: parteDoIbs(efMun) },
         { rotulo: "= Custo NET (Y)", valor: r.custoNet, forte: true },
@@ -192,9 +191,9 @@ function Corpo({
           rotulo: campos.baseVerba ? `− Verba (AC, ${campos.baseVerba})` : "− Verba (AC, base não escolhida)",
           dica: `− Verba (AC, base ${campos.baseVerba ?? "não escolhida"})`,
           aliquota: campos.verbaFixa ? `${pctTexto(n(campos.verbaPct))} + ${formatarValor4(campos.verbaFixa)}` : pctTexto(n(campos.verbaPct)),
-          valor: r.verba,
+          valor: custo.verba.valor,
         },
-        { rotulo: "= Custo líquido (AD)", valor: r.custoLiquido, forte: true },
+        { rotulo: "= Custo líquido (AD)", valor: custo.total, forte: true },
       ],
     },
     {
@@ -206,16 +205,16 @@ function Corpo({
         { rotulo: "+ Ajuste SEF/MG", dica: "+ Ajuste SEF/MG: o que a margem precisa a mais para seguir exata em % do valor do produto com o ICMS sobre a CBS", valor: r.ajusteMg },
         { rotulo: "= Base de saída (AK)", dica: "= Base de saída (AK): custo líquido ÷ D; a base da CBS e do IBS", aliquota: `D ${pctTexto(Math.round(n(r.denominador) * 1000000) / 10000)}`, valor: r.baseSaida, forte: true },
         { rotulo: "Base do ICMS (com CBS)", dica: cst.tributaSaida ? "Base do ICMS: AK × (1 + CBS) ÷ (1 − ICMS − PIS/COFINS) — a CBS entra na base (lei MG)" : dicaSemCbsNaBase(a.cst), valor: r.baseIcms, apagado: true, semPeso: true },
-        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída sobre a base do ICMS (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: r.icmsSaida },
-        { rotulo: "+ PIS/COFINS saída", dica: `+ PIS e COFINS de saída sobre a base do ICMS${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida + cofinsSaida), valor: r.pisCofinsSaida },
-        { rotulo: "= Valor do produto", dica: "= Valor do produto na nota (vProd): AK + ICMS + PIS/COFINS; a margem é exata em % dele", valor: r.precoBase, forte: true },
+        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída sobre a base do ICMS (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(saida.icms.pct), valor: saida.icms.valor },
+        { rotulo: "+ PIS/COFINS saída", dica: `+ PIS e COFINS de saída sobre a base do ICMS${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(n(saida.pis.pct) + n(saida.cofins.pct)), valor: r.pisCofinsSaida },
+        { rotulo: "= Valor do produto", dica: "= Valor do produto na nota (vProd): AK + ICMS + PIS/COFINS; a margem é exata em % dele", valor: saida.cmv, forte: true },
       ] : [
-        { rotulo: "+ Margem", aliquota: pctTexto(n(pc.margem)), valor: saida(n(pc.margem)) },
-        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(n(pc.percIcmsSaid) * fator), valor: saida(n(pc.percIcmsSaid) * fator) },
-        { rotulo: "+ PIS saída", dica: `+ PIS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(pisSaida), valor: saida(pisSaida) },
-        { rotulo: "+ COFINS saída", dica: `+ COFINS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(cofinsSaida), valor: saida(cofinsSaida) },
+        { rotulo: "+ Margem", aliquota: pctTexto(saida.margem.pct), valor: saida.margem.valor },
+        { rotulo: "+ ICMS saída", dica: `+ ICMS de saída (× fator ${String(fator).replace(".", ",")})`, aliquota: pctTexto(saida.icms.pct), valor: saida.icms.valor },
+        { rotulo: "+ PIS saída", dica: `+ PIS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(saida.pis.pct), valor: saida.pis.valor },
+        { rotulo: "+ COFINS saída", dica: `+ COFINS de saída${ativo ? "" : " · inativo no cenário"}`, aliquota: pctTexto(saida.cofins.pct), valor: saida.cofins.valor },
         { rotulo: "Índice (AI)", dica: "Índice (AI): 1 − margem − impostos", aliquota: pctTexto(Math.round(r.indice * 1000000) / 10000), apagado: true, semPeso: true },
-        { rotulo: "= Preço base (AJ)", dica: "= Preço base (AJ): custo líquido ÷ índice", valor: r.precoBase, forte: true },
+        { rotulo: "= Preço base (AJ)", dica: "= Preço base (AJ): custo líquido ÷ índice", valor: saida.cmv, forte: true },
         { rotulo: "Base de saída (AK)", dica: "Preço base sem ICMS (Preço CBS, IBS não incidem sobre ICMS)", valor: r.baseSaida, apagado: true, semPeso: true },
       ],
     },

@@ -15,10 +15,11 @@ import {
   percentuaisEfetivos,
   precoEfetivo,
   stEfetivo,
-  valoresDaSaida,
   linhaCalculada,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { dicasDosImpostos, impostosDaLinha, impostosDoProdutoNovo, motivoSemConta, type Parcela } from "@/lib/impostosDaLinha";
+import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
 import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/lib/linhaMarcada";
 import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
@@ -106,7 +107,7 @@ const TH_GRUPO =
  * É o `colSpan` da linha de título dos grupos — com 17 ele criava uma coluna fantasma (revisão
  * final, 23/11/2026). Coluna nova no cabeçalho muda este número junto.
  */
-// Entrada 6, Custo 3 (com a Base da CBS, 30/11/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
+// Entrada 6, Custo 4 (CBS, IBS e verba; a Base da CBS saiu em 28/12/2026), Saída 6 e Preço 2 desde 30/11/2026: cada grupo termina no seu Totalizador.
 // Estoque 4 desde 01/12/2026, entre a identificação e a Compra.
 // Compra 4 desde 02/12/2026: custo, qtd. negociada, qtd. bonificada e verba (R$/un).
 // Vendas 4 desde 02/12/2026, entre o Estoque e a Compra; 7 desde 17/12/2026 (data mart, G. Mês e as duas coberturas).
@@ -317,6 +318,8 @@ export function TabelaSimulador({
       reformaPorChave?.[chave] ?? ((produto.codFilial && reformaPorFilial?.[produto.codFilial.trim()]) || reforma),
     [reformaPorChave, reformaPorFilial, reforma],
   );
+  // As dicas da Entrada, do Custo e da Saída dizem o cenário: os três mudam com ele (28/12/2026).
+  const dicas = dicasDosImpostos(rotuloDoCenario);
   return (
     // O invólucro existe só para a TELA DE ESPERA POR CIMA (Gabriel, 24/11/2026): ela fica fora da
     // área que rola e fora do esmaecido. Ele repassa o `flex-1 min-h-0` para a `.tabela-rolagem`
@@ -454,8 +457,8 @@ export function TabelaSimulador({
                 <TituloRecolhivel texto="Preço" cor="var(--positive)" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} />
               </th>
             )}
-            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das colunas de hoje,
-                que não mudam. O título leva o cenário: o número muda com ele. */}
+            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das outras colunas. O
+                título leva o cenário: o número muda com ele. */}
             {aVista("reforma") > 0 && (
               <th colSpan={aVista("reforma")} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
                 {/* Encolhe até o GROSS depois reforma (03/12/2026). Encolhida, o título fica só
@@ -678,27 +681,30 @@ export function TabelaSimulador({
                 />
               )}
             </th>
-            <th className={cn(TH_NUM, "col-bloco")}>IPI</th>
-            <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
-            <th className={cn(TH_NUM, "col-interna")}>PIS</th>
-            <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
-            <th className={cn(TH_NUM, "col-interna")}>Frete FOB</th>
-            {/* Cada grupo termina no seu Totalizador, em R$ (Gabriel, 30/11/2026, opção A): os
-                números são os de antes, só mudaram de lugar e de nome. */}
-            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total da entrada: custo de compra + IPI − ICMS − PIS − COFINS + frete (o CUSTO_ANTES_CBS do SQL).">Totalizador</th>
-            {/* A base da CBS à vista (Gabriel, 30/11/2026: todos os cálculos visíveis) — era só a dica
-                da célula da CBS. */}
-            <th className={cn(TH_NUM, "col-bloco")} title="Base da CBS de hoje: custo de compra − ICMS − IPI (o BASE_CBS do SQL).">Base CBS</th>
-            <th className={cn(TH_NUM, "col-interna")}>CBS</th>
-            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="Total do custo: o total da entrada menos a CBS (o CUSTO_CALC do SQL).">Totalizador</th>
-            <th className={cn(TH_NUM, "col-bloco")}>Margem</th>
-            <th className={cn(TH_NUM, "col-interna")}>ICMS</th>
-            <th className={cn(TH_NUM, "col-interna")}>PIS</th>
-            <th className={cn(TH_NUM, "col-interna")}>COFINS</th>
-            <th className={cn(TH_NUM, "col-interna")}>Índice</th>
-            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title="CMV — total da saída: o custo dividido pelo índice (margem e impostos de saída), sem o ST. É o PR_FUTURO do SQL. Nome dado pelo Gabriel em 30/11/2026.">CMV</th>
+            {/* Entrada, Custo e Saída com a conta do quadro (Gabriel, 28/12/2026: "Igual ao quadro"; spec
+                2026-12-28-simulador-impostos-iguais-ao-quadro). Eram a conta de antes da Reforma. */}
+            <th className={cn(TH_NUM, "col-bloco")} title={dicas.ipi}>IPI</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.icmsEnt}>ICMS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.pisEnt}>PIS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.cofinsEnt}>COFINS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.frete}>Frete FOB</th>
+            {/* Cada grupo termina no seu Totalizador, em R$ (Gabriel, 30/11/2026, opção A). */}
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title={dicas.totalEntrada}>Totalizador</th>
+            {/* A Base CBS saiu em 28/12/2026: é o Totalizador da Entrada, ao lado, e fica na dica da
+                célula. Entraram o IBS e a verba, sem os quais o grupo não fecharia a soma. */}
+            <th className={cn(TH_NUM, "col-bloco")} title={dicas.cbs}>CBS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.ibsCredito}>IBS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.verbaAbatida}>Verba</th>
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title={dicas.totalCusto}>Totalizador</th>
+            <th className={cn(TH_NUM, "col-bloco")} title={dicas.margem}>Margem</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.icmsSaida}>ICMS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.pisSaida}>PIS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.cofinsSaida}>COFINS</th>
+            <th className={cn(TH_NUM, "col-interna")} title={dicas.indice}>Índice</th>
+            {/* CMV: nome dado pelo Gabriel em 30/11/2026. */}
+            <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title={dicas.cmv}>CMV</th>
             <th className={cn(TH_NUM, "col-bloco")} style={TH_FUNDO_PRECO} title="O VLST da tabela de preço da região, em R$. Não depende do custo de compra.">ST</th>
-            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO} title="GROSS antes da Reforma — o preço de hoje com todos os tributos: o PRECOFINAL do SQL (com o ST), já com as edições da linha.">
+            <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO} title={dicas.precoAntes}>
               {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
               Preço antes
               <br />
@@ -919,8 +925,9 @@ const Linha = memo(function Linha({
   const caixa = caixaQueVale(p.qtUnitCx, caixaTrocada);
 
   // A nossa conta, com o preço, os percentuais e o ST que valem na linha. É a entrada do preço
-  // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo"); nas colunas de
-  // hoje, só quando a linha está simulada — sem edição, elas mostram o SQL, como veio (A3).
+  // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo") e, desde 28/12/2026,
+  // da Entrada, do Custo e da Saída. No Preço antes reforma, só quando a linha está simulada — sem
+  // edição, ele mostra o SQL, como veio (A3).
   const conta = useMemo(
     () => (novo ? null : linhaCalculada(p, ajuste)),
     [novo, p, ajuste],
@@ -971,8 +978,12 @@ const Linha = memo(function Linha({
   const indice = vl("indice");
   // D16: índice ≤ 0 (impostos + margem ≥ 100%) não tem preço que faça sentido.
   const semPreco = indice === null || indice <= 0 || prFuturo === null;
-  // Saída em R$ (Gabriel, 01/12/2026): o CMV × alíquota, "por dentro"; só exibição (sp25).
-  const saida = valoresDaSaida(semPreco ? null : prFuturo, pc);
+  // A Entrada, o Custo e a Saída: as MESMAS parcelas do quadro (28/12/2026). Produto novo não vai à
+  // calculadora: fica com a conta de antes da Reforma, como o quadro dele.
+  const impostos = novo ? impostosDoProdutoNovo(p, pc) : impostosDaLinha(reforma);
+  const { entrada, custo, saida } = impostos ?? {};
+  const semNumero = motivoSemConta(reforma);
+  const semCreditoDeIcms = !novo && p.simplesNacional === "S";
   const variacao =
     simulado && !semPreco && p.prFinal !== null && prFinal !== null ? prFinal - p.prFinal : null;
 
@@ -1324,48 +1335,70 @@ const Linha = memo(function Linha({
       </td>
 
       {/* ── Entrada ── */}
-      <ValorEPercentual valor={vl("vlIpi")} percentual={pc.percIpi} trocado={trocado("percIpi")} original={p.percIpi} bloco />
-      <ValorEPercentual
-        valor={vl("vlIcmsEnt")}
-        percentual={vl("percIcmCusto")}
+      <CelulaDaParcela parcela={entrada?.ipi} semNumero={semNumero} trocado={trocado("percIpi")} original={p.percIpi} bloco />
+      <CelulaDaParcela
+        parcela={entrada?.icms}
+        semNumero={semNumero}
         trocado={trocado("percIcmsEnt") || trocado("percBaseRedEnt")}
         original={p.percIcmCusto}
         titulo={
-          pc.percBaseRedEnt
+          semCreditoDeIcms
+            ? "Fornecedor do Simples: sem crédito de ICMS."
+            : pc.percBaseRedEnt
             ? `ICMS ${formatarPercentualLivre(pc.percIcmsEnt ?? 0)}% com base reduzida a ${formatarPercentualLivre(pc.percBaseRedEnt)}%`
             : undefined
         }
       />
-      <ValorEPercentual valor={vl("vlPisEnt")} percentual={pc.perPis} trocado={trocado("perPis")} original={p.perPisEnt} />
-      <ValorEPercentual valor={vl("vlCofinsEnt")} percentual={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsEnt} />
-      <ValorEPercentual valor={vl("vlFreteFobEnt")} percentual={pc.percFreteFob} trocado={trocado("percFreteFob")} original={p.percFreteFobEnt} />
+      <CelulaDaParcela parcela={entrada?.pis} semNumero={semNumero} trocado={trocado("perPis")} original={p.perPisEnt} />
+      <CelulaDaParcela parcela={entrada?.cofins} semNumero={semNumero} trocado={trocado("perCofins")} original={p.perCofinsEnt} />
+      <CelulaDaParcela parcela={entrada?.frete} semNumero={semNumero} trocado={trocado("percFreteFob")} original={p.percFreteFobEnt} />
 
-      {/* Totalizador da Entrada (Gabriel, 30/11/2026, opção A): o CUSTO_ANTES_CBS, que era a 1ª
-          coluna do Custo, fecha a Entrada — custo de compra + IPI − ICMS − PIS − COFINS + frete. */}
-      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>{numero(vl("custoAntesCbs"))}</td>
+      {/* Totalizador da Entrada (Gabriel, 30/11/2026, opção A): preço médio + IPI + frete − créditos. */}
+      <CelulaDoTotal valor={entrada?.total} semNumero={semNumero} />
 
-      {/* ── Custo ── a base da CBS (à vista desde 30/11/2026), a CBS e o Totalizador do Custo (CUSTO_CALC). */}
-      <td className={cn(TD_NUM, "col-bloco text-[var(--text-secondary)]")}>{numero(vl("baseCbs"))}</td>
-      <ValorEPercentual
-        valor={vl("vlCbs")}
-        percentual={pc.percCbs}
-        trocado={trocado("percCbs")}
-        original={p.percCbs}
-        titulo={`Base da CBS: ${numero(vl("baseCbs"))}${novo ? "" : p.codigoTributacao ? ` · tributação ${p.codigoTributacao}` : " · sem tributação para o NCM"}`}
+      {/* ── Custo ── os créditos de CBS e IBS, a verba e o Totalizador, que é o custo líquido (28/12/2026).
+          O % da CBS é o da Receita: trocar a "CBS de hoje" no quadro só mexe no Preço antes reforma. */}
+      <CelulaDaParcela
+        parcela={custo?.cbs}
+        semNumero={semNumero}
+        titulo={novo ? undefined : dicaDoCredito(entrada?.total, custo?.aproveitado)}
+        bloco
       />
-      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>{numero(vl("custoCalc"))}</td>
+      <CelulaDaParcela
+        parcela={custo?.ibs}
+        semNumero={novo ? "Produto novo: sem a conta da Reforma." : semNumero}
+        titulo={dicaDoCredito(entrada?.total, custo?.aproveitado)}
+      />
+      <CelulaDaParcela
+        parcela={custo?.verba}
+        semNumero={novo ? "Produto novo: sem a conta da Reforma." : semNumero}
+        titulo={dicaDaVerba(campos)}
+      />
+      <CelulaDoTotal
+        valor={custo?.total}
+        semNumero={semNumero}
+        titulo={reforma?.caso === "calculado" && reforma.resultado.verbaPassaDoCusto ? AVISO_VERBA_PASSA_DO_CUSTO : undefined}
+      />
 
       {/* ── Saída ── */}
-      <ValorEPercentual valor={saida.margem} percentual={pc.margem} trocado={trocado("margem")} original={p.margem} bloco />
-      <ValorEPercentual valor={saida.icms} percentual={pc.percIcmsSaid} trocado={trocado("percIcmsSaid")} original={p.percIcmsSaid} />
-      <ValorEPercentual valor={saida.pis} percentual={pc.perPis} trocado={trocado("perPis")} original={p.perPisSaid} />
-      <ValorEPercentual valor={saida.cofins} percentual={pc.perCofins} trocado={trocado("perCofins")} original={p.perCofinsSaid} />
-      <td className={cn(TD_NUM, "col-interna")}>{indice === null ? "—" : indice.toFixed(6).replace(".", ",")}</td>
-      {/* Totalizador da Saída (30/11/2026, opção A): o PR_FUTURO — o custo dividido pelo índice,
-          sem o ST —, que era a 1ª coluna do Preço. */}
-      <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")}>
-        {semPreco ? <span className="text-[var(--warning)]">—</span> : numero(prFuturo)}
+      <CelulaDaParcela parcela={saida?.margem} semNumero={semNumero} trocado={trocado("margem")} original={p.margem} bloco />
+      <CelulaDaParcela parcela={saida?.icms} semNumero={semNumero} trocado={trocado("percIcmsSaid")} original={p.percIcmsSaid} />
+      <CelulaDaParcela parcela={saida?.pis} semNumero={semNumero} trocado={trocado("perPis")} original={p.perPisSaid} />
+      <CelulaDaParcela parcela={saida?.cofins} semNumero={semNumero} trocado={trocado("perCofins")} original={p.perCofinsSaid} />
+      <td
+        className={cn(TD_NUM, "col-interna")}
+        title={
+          saida === undefined
+            ? semNumero
+            : saida.indiceEhD
+              ? "O D do quadro: com o ICMS sobre a CBS, é ele que divide o custo, e o resultado é a base de saída, não o CMV."
+              : undefined
+        }
+      >
+        {saida === undefined || saida.indice === null ? SEM_NUMERO : saida.indice.toFixed(6).replace(".", ",")}
       </td>
+      {/* Totalizador da Saída (30/11/2026, opção A): o CMV, sem o ST — o preço base do quadro. */}
+      <CelulaDoTotal valor={saida?.cmv} semNumero={semNumero} />
 
       {/* ── Preço (SQL v2): o ST da tabela de preço e o FINAL em destaque (V1) ── */}
       <td
@@ -1749,9 +1782,9 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
-      {/* Entrada (6), Custo (3), Saída (6), Preço (4, com o revista e a oferta de 23/12/2026) e Reforma (9, com a CBS % e o IBS %): vazios */}
+      {/* Entrada (6), Custo (4: CBS, IBS, verba e total, 28/12/2026), Saída (6), Preço (4, com o revista e a oferta de 23/12/2026) e Reforma (9, com a CBS % e o IBS %): vazios */}
       {vazias(6)}
-      {vazias(3)}
+      {vazias(4)}
       {vazias(6)}
       {vazias(4, TD_FUNDO_PRECO)}
       {vazias(9)}
@@ -1837,38 +1870,72 @@ function quantidade(valor: number | null): string {
 
 const percentual = (v: number | null) => (v === null ? "—" : `${formatarPercentualLivre3(v)}%`);
 
+const SEM_NUMERO = <span className="text-[var(--text-muted)]">—</span>;
+
 /**
- * Valor em reais e, embaixo, o percentual que o gerou. Percentual trocado no quadro fica em azul,
- * com o do SQL no `title` (D25).
+ * Uma parcela da Entrada, do Custo ou da Saída: o valor em reais e, embaixo, o percentual que o gerou.
+ * Percentual trocado no quadro fica em azul, com o do SQL no `title` (D25). Sem valor, "—" com o
+ * motivo no `title`; sem valor nem percentual (a Reforma não calculou), um "—" só.
  */
-function ValorEPercentual({
-  valor,
-  percentual: pct,
+function CelulaDaParcela({
+  parcela,
+  semNumero,
   trocado,
   original,
   titulo,
   bloco,
-  apagado,
 }: {
-  valor: number | null;
-  percentual: number | null;
+  parcela: Parcela | undefined;
+  /** Por que falta o número: a dica de quem está sem valor. */
+  semNumero?: string;
   trocado?: boolean;
   original?: number | null;
   titulo?: string;
   bloco?: boolean;
-  apagado?: boolean;
 }) {
+  const { valor = null, pct = null } = parcela ?? {};
+  const dica = trocado ? `Alterado no quadro · SQL: ${percentual(original ?? null)}` : titulo;
   return (
-    <td
-      className={cn(TD_NUM, bloco ? "col-bloco" : "col-interna", apagado && "opacity-60")}
-      title={trocado ? `Alterado no quadro · SQL: ${percentual(original ?? null)}` : titulo}
-    >
-      <div className="text-[var(--text-primary)]">{numero(valor)}</div>
-      <div className={cn("text-[length:var(--fs-apoio)]", trocado ? "font-medium text-[var(--primary)]" : "text-[var(--text-muted)]")}>
-        {percentual(pct)}
-      </div>
+    <td className={cn(TD_NUM, bloco ? "col-bloco" : "col-interna")} title={valor === null ? (semNumero ?? dica) : dica}>
+      {valor === null ? SEM_NUMERO : <div className="text-[var(--text-primary)]">{numero(valor)}</div>}
+      {(valor !== null || pct !== null) && (
+        <div className={cn("text-[length:var(--fs-apoio)]", trocado ? "font-medium text-[var(--primary)]" : "text-[var(--text-muted)]")}>
+          {percentual(pct)}
+        </div>
+      )}
     </td>
   );
+}
+
+/** O Totalizador de um grupo, em destaque; sem valor, "—" com o motivo no `title`. */
+function CelulaDoTotal({ valor, semNumero, titulo }: { valor: number | null | undefined; semNumero?: string; titulo?: string }) {
+  const vazio = valor === null || valor === undefined;
+  return (
+    <td className={cn(TD_NUM, "col-interna font-semibold text-[var(--text-primary)]")} title={vazio ? semNumero : titulo}>
+      {vazio ? SEM_NUMERO : numero(valor)}
+    </td>
+  );
+}
+
+/** A dica do crédito de CBS e IBS: a base (a coluna que saiu em 28/12/2026) e, se não for inteiro, o aproveitado. */
+function dicaDoCredito(base: number | null | undefined, aproveitado: number | null | undefined): string | undefined {
+  if (base === null || base === undefined) return undefined;
+  const parte =
+    aproveitado === null || aproveitado === undefined || aproveitado === 100
+      ? ""
+      : aproveitado === 0
+        ? " · o CST não gera crédito"
+        : ` · fornecedor do Simples: ${formatarPercentualLivre(aproveitado)}% do crédito`;
+  return `Base do crédito: ${numero(base)}, o Totalizador da Entrada${parte}`;
+}
+
+/** A dica da verba: a parte em %, com a base, e a parte em R$. */
+function dicaDaVerba(campos: CamposDaReforma | undefined): string | undefined {
+  const partes = [
+    campos?.verbaPct ? `${formatarPercentualLivre(campos.verbaPct)}% sobre o ${campos.baseVerba ?? "—"}` : null,
+    campos?.verbaFixa ? `R$ ${formatarValor4(campos.verbaFixa)} por unidade` : null,
+  ].filter((t) => t !== null);
+  return partes.length === 0 ? undefined : `Verba: ${partes.join(" + ")}`;
 }
 
 /** As células da Compra bloqueadas pelos totais. Mora em lib/edicaoDaCompra.ts desde 07/12/2026 (a linha marcada usa). */

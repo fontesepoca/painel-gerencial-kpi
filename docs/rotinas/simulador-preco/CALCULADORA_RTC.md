@@ -654,7 +654,7 @@ Spec `docs/superpowers/specs/2026-12-03-pre-compra-carrinho-e-termo-design.md` e
 `docs/superpowers/plans/2026-12-03-pre-compra-carrinho-e-termo.md`. O simulador passou a emitir a
 pré-compra:
 
-1. **No quadro do produto**, o rodapé tem "Continuar simulando" e "🛒 Adicionar ao carrinho" (azul).
+1. **No quadro do produto**, o rodapé tem "Continuar simulando" ("Cancelar" desde 28/12/2026) e "🛒 Adicionar ao carrinho" (azul).
    **A filial se escolhe na grade** (Gabriel, 03/12/2026): o quadro é de UMA linha, e o botão adiciona
    só a filial dela, com o que está no quadro (confirma as edições, como o Confirmar). Para pôr a F12,
    abra a linha da F12. A filial aparece num **selo amarelo** (`--warning`, o tom do selo
@@ -1095,7 +1095,7 @@ O Gabriel: "Você está arredondando no CBS, 'A receita arredonda em 2 casas', m
 O Gabriel pediu o botão Confirmar no rodapé do quadro do produto. Quem lê a decomposição até o fim
 termina no rodapé, e o Confirmar só existia no cabeçalho.
 
-- **Produto do cadastro:** o rodapé fica [Continuar simulando] [Confirmar] [🛒 Adicionar ao carrinho],
+- **Produto do cadastro:** o rodapé fica [Cancelar] (até 28/12/2026, "Continuar simulando") [Confirmar] [🛒 Adicionar ao carrinho],
   da saída mais leve à mais forte. O Confirmar é **secundário** (contorno azul): o botão cheio continua
   sendo um só, o do carrinho.
 - **Produto novo:** antes não tinha rodapé; agora tem [Cancelar] [Confirmar], com o Confirmar cheio
@@ -1630,6 +1630,46 @@ Código: `lib/caixasNegociadas.ts` (a regra), `CelulasDaCaixa.tsx` (os campos), 
 A coluna é a 28; tudo depois dela andou uma posição. Teste: `sp105`. Difere da 9815:
 [DIVERGENCIAS.md, nº 25](DIVERGENCIAS.md).
 
+## Sair do quadro sem perder a edição (28/12/2026)
+
+O "Continuar simulando" do rodapé fechava o quadro **descartando** o que foi digitado. O quadro mostrava o valor certo, e a
+grade ficava com o antigo. É a causa provável do caso do 65118 F7 (1000 caixas + 10 bonificadas) na testes-ian; pelo Confirmar
+e pelo Adicionar ao carrinho, quadro e grade batem. Aprovado pelo Gabriel em 28/12/2026:
+
+- **O botão se chama "Cancelar"**, como no cabeçalho e no produto novo.
+- **Sair com edição pergunta antes:** "Descartar as edições deste quadro?", com [Voltar] e [Descartar]. Vale para os dois
+  Cancelar, o ✕ e o Esc, no produto do cadastro e no novo. O foco começa no Voltar: um Enter sem querer não descarta.
+- **Edição é a diferença para o que estava ao abrir o quadro**, e não para o SQL. Abrir e fechar sem mexer não pergunta, nem
+  ligar o Modo auditoria. "Desfazer alterações deste produto" é edição: só vale no Confirmar.
+- **O Esc é tratado na tecla** (`onKeyDown`), e não só no `cancel` do `<dialog>`: no segundo Esc seguido o Chrome fecha sem
+  deixar impedir. Ele para no quadro, senão o mesmo Esc também sairia da tela cheia.
+
+Código: `ConfirmarDescarte.tsx` e `tentarFechar` no `QuadroSimulacao.tsx`. **Campo novo no quadro tem de entrar no
+`rascunho`**, e a `sp106` confere.
+
+## Impostos da grade iguais aos do quadro (28/12/2026)
+
+Os grupos **Entrada, Custo e Saída** da grade mostram as parcelas do quadro do produto (Gabriel, 28/12/2026: "Igual ao quadro";
+spec [2026-12-28-simulador-impostos-iguais-ao-quadro-design.md](../../superpowers/specs/2026-12-28-simulador-impostos-iguais-ao-quadro-design.md)).
+**Substitui a regra de 27/11/2026** "as colunas de hoje não mudam" para estes três grupos. Difere do SQL original:
+[DIVERGENCIAS.md, nº 26](DIVERGENCIAS.md).
+
+- **Uma conta só:** `lib/impostosDaLinha.ts` abre o resultado do `calcularReforma` em parcelas, e **a grade e o quadro leem dele**.
+  Não escreva uma parcela destas dentro de componente: foi assim que as duas telas divergiram.
+- **As somas:** preço médio + IPI + frete − ICMS − PIS − COFINS = Totalizador da Entrada; menos CBS, IBS e verba = Totalizador do
+  Custo; mais margem, ICMS, PIS e COFINS = CMV. Com a verba maior que o custo, o Custo fica no piso de R$ 0,01 e não fecha.
+- **Custo tem 4 colunas:** CBS, IBS, Verba e Totalizador. A Base CBS saiu e está na dica das células da CBS e do IBS. Tudo depois do
+  Custo andou uma posição (Saída 45–50, Preço 51–54, Reforma 55–63).
+- **Muda com o cenário:** em 2033 o ICMS zera; no cenário sem PIS/COFINS, eles zeram. A dica de cada título diz o cenário.
+- **Sem a conta da Reforma** (sem NCM, CST ou classe; Receita fora do ar; inconsistência; carregando): "—", com o motivo na dica.
+  Nunca volta à conta antiga. **Com a conta e sem preço**, mostra até onde ela chega, como o quadro.
+- **ICMS sobre a CBS ligado:** a Margem soma o ajuste SEF/MG, e o Índice mostra o D do quadro.
+- **Produto novo:** a conta de antes da Reforma, como o quadro dele, com "—" no IBS e na Verba.
+
+Teste: `sp107`. Conferido na tela em 28/12/2026 contra o Modo auditoria: 65118 (F7 e F25), 48556 e 53160, sem edição e com
+bonificação, verba, crédito da bonificação, NET digitado e impostos trocados, nos cenários 2026, 2027, 2029 e 2033: nenhuma
+diferença.
+
 ## Preço revista e Preço oferta na grade (23/12/2026)
 
 O grupo Preço termina com duas colunas só leitura (Gabriel, 23/12/2026), depois do Preço antes reforma, para comparar
@@ -1725,6 +1765,10 @@ Tudo depois do Estoque andou uma posição (`lib/colunasDaGrade.ts`, `lib/grupos
       v3) sai desses percentuais, e o "Fator ICMS/ST" do cenário multiplica cada um.
 - [x] "Bonificação gera crédito?": padrão NÃO, só ICMS e PIS/COFINS (D16).
 - [ ] Confirmar com o fiscal que a bonificação na nota **não tem CBS/IBS** (base da D16).
+- [ ] **A base do crédito de CBS/IBS da compra (V) leva o ST de entrada e o IPI?** Hoje leva: a conta parte do custo com ST e soma o
+      IPI, como a planilha v3 e a fórmula 4.3 do memorial. A LC 214/2025, art. 12, § 2º, tira da base o IPI e o ICMS (este até
+      2032) e não cita o ST; o memorial lista o ICMS-ST entre os excluídos. Sem o ST, o preço do 65118 F25 subiria 0,09% em 2026
+      e 1,08% em 2027. Perguntar ao fiscal (28/12/2026). Se mudar, muda no `calcularReforma` e vale para a grade e o quadro juntos.
 - [x] Destino: o município da filial (D11).
 - [ ] **Origem do código IBGE da filial.** A `PCFILIAL` só tem `CIDADE` (nome, `VARCHAR2(30)`) e
       `UF`. A `PCCIDADE` não aparece para o usuário consultado. As colunas de IBGE visíveis nas
