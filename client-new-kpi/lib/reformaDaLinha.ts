@@ -1,5 +1,6 @@
 import { icmsSobreCbsVale, parametrosDoCenario, type IdCenario, type MudancasDosCenarios } from "@/lib/cenariosReforma";
 import { calcularReforma, diferencas, type ResultadoReforma } from "@/lib/precoReforma";
+import { netDaLinha } from "@/lib/stEntrada";
 import {
   chaveRtc,
   combinacaoRtcDoProduto,
@@ -116,6 +117,7 @@ export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): Reforma
   const resultado = calcularReforma({
     linha: e.linha,
     percentuais: e.percentuais,
+    nota: { net: netDaLinha(e.linha, e.produto), percIcmsDoSt: e.produto.percAliqExt },
     st: e.st,
     campos: e.campos ?? {},
     simplesNacional: e.produto.simplesNacional,

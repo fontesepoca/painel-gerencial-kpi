@@ -13,7 +13,8 @@ import type { ProdutoSimulado } from "@/types/simulador-preco";
  *
  * As somas (sp107):
  * - Entrada: preço médio + IPI + frete − ICMS − PIS − COFINS = total (V)
- * - Custo: total da Entrada − CBS − IBS − verba = total (AD; no piso de R$ 0,01 quando a verba passa do custo)
+ * - Custo: total da Entrada − CBS − IBS − verba = total (AD; no piso de R$ 0,01 quando a verba passa do custo).
+ *   A CBS e o IBS não saem do total da Entrada, e sim da base da nota do fornecedor (sp108).
  * - Saída: total do Custo + margem + ICMS + PIS + COFINS = CMV (AJ)
  */
 export interface Parcela {
@@ -29,6 +30,8 @@ export interface ImpostosDaLinha {
     ibs: Parcela;
     /** O `pct` é só o da verba em %; a parte fixa está no valor. */
     verba: Parcela;
+    /** A base do crédito de CBS e IBS: a da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS. Nula no produto novo. */
+    base: number | null;
     /** Quanto do crédito de CBS/IBS se aproveita, em %: 0 se o CST não gera crédito; no Simples, o parcial. */
     aproveitado: number | null;
     total: number | null;
@@ -76,6 +79,7 @@ export function impostosDaLinha(reforma: ReformaDaLinha | null): ImpostosDaLinha
       cbs: { valor: r.creditoCbs, pct: r.efetivaCbs },
       ibs: { valor: r.creditoIbs, pct: r.efetivaIbs },
       verba: { valor: r.verba, pct: n(campos.verbaPct) },
+      base: r.baseCredito,
       aproveitado: !regraDoCst(reforma.aliquota.cst).geraCredito ? 0 : simples ? reforma.creditoSimples : 100,
       total: r.custoLiquido,
     },
@@ -118,6 +122,7 @@ export function impostosDoProdutoNovo(
       cbs: { valor: p.vlCbs, pct: pc.percCbs },
       ibs: { valor: null, pct: null },
       verba: { valor: null, pct: null },
+      base: null,
       aproveitado: null,
       total: p.custoCalc,
     },
@@ -165,9 +170,9 @@ export function dicasDosImpostos(rotuloDoCenario: string) {
     pisEnt: `Crédito de PIS da compra, com a bonificação rateada. Zero no cenário sem PIS/COFINS. ${igual} ${no}`,
     cofinsEnt: `Crédito de COFINS da compra, com a bonificação rateada. Zero no cenário sem PIS/COFINS. ${igual} ${no}`,
     frete: `Frete FOB sobre o preço médio, com a bonificação rateada. ${igual} ${no}`,
-    totalEntrada: `Total da entrada: preço médio + IPI + frete − ICMS − PIS − COFINS. Sem bonificação, o preço médio é o custo de compra. É a base do crédito de CBS e IBS. ${no}`,
-    cbs: `Crédito de CBS da compra: total da entrada × a alíquota da Receita, já com a redução do produto. ${igual} ${no}`,
-    ibsCredito: `Crédito de IBS da compra, estadual e municipal: total da entrada × a alíquota já com a redução do produto. ${igual} ${no}`,
+    totalEntrada: `Total da entrada: preço médio + IPI + frete − ICMS − PIS − COFINS. Sem bonificação, o preço médio é o custo de compra, já com o ST de entrada. ${no}`,
+    cbs: `Crédito de CBS da compra: o valor da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS, × a alíquota da Receita, já com a redução do produto. ${igual} ${no}`,
+    ibsCredito: `Crédito de IBS da compra, estadual e municipal: o valor da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS, × a alíquota já com a redução do produto. ${igual} ${no}`,
     verbaAbatida: `Verba por unidade que sai do custo: a verba % sobre a base escolhida mais a verba em R$. ${igual} ${no}`,
     totalCusto: `Total do custo: total da entrada − CBS − IBS − verba. É o custo líquido do quadro. ${no}`,
     margem: `Margem sobre o CMV. Com o ICMS sobre a CBS ligado, soma o ajuste SEF/MG. ${igual} ${no}`,

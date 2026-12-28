@@ -301,7 +301,7 @@ cada edição.
 | Montar os parâmetros do cenário (2026 da calculadora; os estimados, das preferências do comprador) | **Nossa API** | D9, D10 |
 | Rateio da bonificação e preço médio pós-bonificação (colunas M, N da v3) | **Tela** | muda a cada edição |
 | Crédito de ICMS, PIS e COFINS de entrada e base RTC de entrada (R, V) | **Tela** | idem |
-| Crédito de CBS e IBS de entrada, com regime do fornecedor (W, X) | **Tela** | base × alíquota efetiva que a API trouxe |
+| Crédito de CBS e IBS de entrada, com regime do fornecedor (W, X) | **Tela** | base da nota do fornecedor (desde 28/12/2026, não mais a V) × alíquota efetiva que a API trouxe |
 | Custo NET, verba NET/GROSS, custo líquido (Y–AD) | **Tela** | idem |
 | Índice de markup, preço base, base RTC de saída (AI–AK) | **Tela** | idem |
 | CBS e IBS por fora (AL–AO) | **Tela** | base de saída × alíquota efetiva, com o **mesmo arredondamento da Receita** (2 casas) |
@@ -708,8 +708,8 @@ pré-compra:
    NF-e, só das unidades compradas — ST e IPI ("somam ao preço") e ICMS, PIS, COFINS, CBS, IBS
    estadual e municipal ("já estão no preço") — e o **total em impostos**. ICMS, PIS e COFINS são os
    da nota no cenário (o crédito da Reforma sem o fator da bonificação, guardados no item); CBS e IBS
-   saem da alíquota efetiva sobre a base de entrada do simulador (preço × (1 + IPI% + frete%) − ICMS −
-   PIS − COFINS). Item que entrou no carrinho antes disto mostra só ST e IPI, com aviso.
+   saem da alíquota efetiva sobre a base da nota do fornecedor, a mesma do crédito (desde 28/12/2026; ver "Crédito de
+   CBS e IBS igual ao da nota do fornecedor"). Item que entrou no carrinho antes disto mostra só ST e IPI, com aviso.
 4. **"Emitir pedido"** abre `/simulador-preco/termo` numa aba nova: um Termo por folha A4, fiel ao
    modelo do docx, e a impressão abre sozinha (imprimir ou salvar em PDF pelo navegador). As partes
    (razão social, CNPJ, IE, endereço) vêm da API nova `GET /api/simulador-preco/partes` (sp36,
@@ -1670,6 +1670,34 @@ Teste: `sp107`. Conferido na tela em 28/12/2026 contra o Modo auditoria: 65118 (
 bonificação, verba, crédito da bonificação, NET digitado e impostos trocados, nos cenários 2026, 2027, 2029 e 2033: nenhuma
 diferença.
 
+## Crédito de CBS e IBS igual ao da nota do fornecedor (28/12/2026)
+
+O crédito da compra é o **destacado na nota do fornecedor**, sem o ST e sem o IPI (Ian Barbosa, 28/12/2026, pelo Gabriel; LC
+214/2025, art. 12, § 2º, e art. 47). Spec
+[2026-12-28-simulador-base-do-credito-cbs-ibs-design.md](../../superpowers/specs/2026-12-28-simulador-base-do-credito-cbs-ibs-design.md).
+**Substitui a base (V)** da planilha v3 e da fórmula 4.3 do memorial, só para o crédito.
+
+```
+NET da nota     = custo de compra − ST de entrada (ou o NET digitado)
+ICMS da nota    = NET × ICMS de entrada; sem crédito de ICMS, NET × alíquota externa do ST (PERCALIQEXT)
+Base do crédito = (NET − ICMS da nota − PIS e COFINS da nota + frete FOB) × comprada ÷ (comprada + bonificada)
+```
+
+- **O custo não muda de composição.** O ST e o IPI são pagos e continuam no Totalizador da Entrada (V). Só o crédito diminui.
+- **Uma conta só:** `baseCredito` e `notaDoFornecedor`, em `calcularReforma`. A grade, o quadro, o carrinho e o termo leem deles.
+- **O cenário manda:** o ICMS da nota segue o fator ICMS/ST, e o PIS e a COFINS saem quando o cenário não os tem.
+- **"Bonificação gera crédito? SIM"** mexe no ICMS e no PIS/COFINS, e não mais na base da CBS (D16).
+- **Sem ST, sem IPI e sem essa opção**, a base é o próprio Totalizador da Entrada, e nenhum número mudou.
+- **Onde se vê:** na dica das células CBS e IBS da grade, na linha "Base da nota do fornecedor" do quadro (só quando difere do
+  subtotal de cima) e na linha "Base do crédito CBS/IBS" do Modo auditoria.
+- **Item que já estava no carrinho** guarda os números de quando entrou, inclusive a CBS e o IBS do termo. O item novo leva a
+  `baseCreditoUnit`.
+- **Limite:** PIS e COFINS cobrados só na indústria vêm com 0% na nossa consulta e continuam na base. Só pesa em 2026.
+
+Efeito nos números: [DIVERGENCIAS.md, nº 27](DIVERGENCIAS.md). Teste: `sp108`. Conferido na tela em 28/12/2026: quadro × grade no 65118
+(F7 e F25) e no 65120 (F25), nos quatro cenários, com bonificação, verba, NET digitado, IPI, PIS, COFINS e frete; e as outras 152
+linhas da primeira página da Colgate contra uma conta à parte. Nenhuma diferença.
+
 ## Preço revista e Preço oferta na grade (23/12/2026)
 
 O grupo Preço termina com duas colunas só leitura (Gabriel, 23/12/2026), depois do Preço antes reforma, para comparar
@@ -1765,10 +1793,10 @@ Tudo depois do Estoque andou uma posição (`lib/colunasDaGrade.ts`, `lib/grupos
       v3) sai desses percentuais, e o "Fator ICMS/ST" do cenário multiplica cada um.
 - [x] "Bonificação gera crédito?": padrão NÃO, só ICMS e PIS/COFINS (D16).
 - [ ] Confirmar com o fiscal que a bonificação na nota **não tem CBS/IBS** (base da D16).
-- [ ] **A base do crédito de CBS/IBS da compra (V) leva o ST de entrada e o IPI?** Hoje leva: a conta parte do custo com ST e soma o
-      IPI, como a planilha v3 e a fórmula 4.3 do memorial. A LC 214/2025, art. 12, § 2º, tira da base o IPI e o ICMS (este até
-      2032) e não cita o ST; o memorial lista o ICMS-ST entre os excluídos. Sem o ST, o preço do 65118 F25 subiria 0,09% em 2026
-      e 1,08% em 2027. Perguntar ao fiscal (28/12/2026). Se mudar, muda no `calcularReforma` e vale para a grade e o quadro juntos.
+- [x] **A base do crédito de CBS/IBS da compra leva o ST de entrada e o IPI?** Não. Respondido em 28/12/2026 (Ian Barbosa, pelo
+      Gabriel): "o mesmo valor destacado na nota do fornecedor". Feito: "Crédito de CBS e IBS igual ao da nota do fornecedor".
+- [x] **O ST de entrada em 2029 e 2033.** O cenário reduz e depois zera o ICMS e o ST da venda, mas o ST de entrada continua inteiro
+      no custo, e o preço dos produtos com ST sai maior. Decisão do Gabriel, 28/12/2026: "Deixar como está".
 - [x] Destino: o município da filial (D11).
 - [ ] **Origem do código IBGE da filial.** A `PCFILIAL` só tem `CIDADE` (nome, `VARCHAR2(30)`) e
       `UF`. A `PCCIDADE` não aparece para o usuário consultado. As colunas de IBGE visíveis nas

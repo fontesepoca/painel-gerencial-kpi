@@ -168,13 +168,20 @@ function Corpo({
         },
         { rotulo: "− Crédito PIS", dica: "− Crédito de PIS", aliquota: pctTexto(entrada.pis.pct), valor: entrada.pis.valor },
         { rotulo: "− Crédito COFINS", dica: "− Crédito de COFINS", aliquota: pctTexto(entrada.cofins.pct), valor: entrada.cofins.valor },
-        { rotulo: "= Custo após créditos antigos (V)", dica: "= Custo após os créditos de ICMS e PIS/COFINS (V, a base RTC de entrada)", valor: entrada.total, forte: true },
+        { rotulo: "= Custo após créditos antigos (V)", dica: "= Custo após os créditos de ICMS e PIS/COFINS (V), com o ST de entrada e o IPI", valor: entrada.total, forte: true },
       ],
     },
     {
       titulo: "Custo",
       cor: "vermelha",
       itens: [
+        {
+          rotulo: "Base do crédito CBS/IBS",
+          dica: `Base do crédito de CBS/IBS, a da nota do fornecedor: NET ${formatarValor4(r.notaDoFornecedor.net)} − ICMS ${formatarValor4(r.notaDoFornecedor.icms)} − PIS/COFINS ${formatarValor4(r.notaDoFornecedor.pisCofins)} + frete ${formatarValor4(r.notaDoFornecedor.frete)}. Sem o ST e sem o IPI. Não soma na conta.`,
+          valor: custo.base,
+          apagado: true,
+          semPeso: true,
+        },
         {
           rotulo: "Crédito CBS/IBS aproveitado",
           dica: `Crédito de CBS/IBS aproveitado${!cst.geraCredito ? " · CST não gera crédito" : simples ? " · fornecedor do Simples" : ""}`,

@@ -58,12 +58,18 @@ eq(t1.ipi, 500, "IPI");
 eq(t1.icms, 1800, "ICMS");
 eq(t1.pis, 165, "PIS");
 eq(t1.cofins, 760, "COFINS");
-// Base da CBS/IBS por unidade: 10 × (1 + 5%) − 1,8 − 0,165 − 0,76 = 7,775.
+// Sem `baseCreditoUnit` (item que entrou até 28/12/2026), a base é a de quando entrou, com o IPI:
+// 10 × (1 + 5%) − 1,8 − 0,165 − 0,76 = 7,775.
 eq(t1.cbs, 69.975, "CBS: base × 0,9% × compradas");
 eq(t1.ibsUf, 7.775, "IBS UF");
 eq(t1.ibsMun, 0, "IBS Mun.");
 eq(t1.total, 4502.75, "total em impostos");
 eq(t1.semDecomposicao, 0, "nenhum item antigo");
+
+// O item de hoje traz a base da nota (sp108): 10 − 1,8 − 0,165 − 0,76 = 7,275, sem o IPI.
+const t1b = impostosDoTermo([{ ...novo, baseCreditoUnit: 7.275 }]);
+eq([t1b.cbs, t1b.ibsUf, t1b.total], [65.475, 7.275, 4497.75], "com a base da nota: CBS e IBS sobre ela, sem o IPI");
+eq([t1b.st, t1b.ipi, t1b.icms, t1b.pis, t1b.cofins], [t1.st, t1.ipi, t1.icms, t1.pis, t1.cofins], "e os outros impostos não mudam");
 
 // Um item que entrou antes desta conta (sem ICMS/PIS/COFINS guardados): só o ST e o IPI dele contam.
 const antigo = { ...base, qtdComprada: 100, vlSt: 1, vlIpi: 0 };

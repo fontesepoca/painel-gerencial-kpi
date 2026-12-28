@@ -1,5 +1,5 @@
 import { type Decimal, ZERO, arredondar, de, multiplicar, paraNumero, porCento, somar, subtrair } from "@/lib/decimalExato";
-import { CASAS_DO_CALCULO, lerPreco, percentuaisEfetivos } from "@/lib/simuladorPreco";
+import { CASAS_DO_CALCULO, lerPreco, percentuaisEfetivos, type LinhaCalculada } from "@/lib/simuladorPreco";
 import type { AjusteDaLinha, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -66,6 +66,16 @@ export function stEntradaDoNet(net: number, percIpi: number | null, f: FiguraSt)
   const comIpi = somar(n, multiplicar(n, porCento(nvl0(percIpi))));
   const { interno, externo } = fatores(f);
   return paraNumero(arredondar(subtrair(multiplicar(comIpi, interno), multiplicar(n, externo)), CASAS_DO_CALCULO));
+}
+
+/**
+ * O NET (sem ST) de uma linha já calculada: o digitado (que é a `baseIpi` da conta, D19) ou o custo menos o ST de
+ * entrada dele. É de onde parte a base do crédito de CBS e IBS (28/12/2026): a nota do fornecedor não a cobra
+ * sobre o ST. Sai da linha, e não do ajuste, para nenhuma tela poder esquecer de passá-lo.
+ */
+export function netDaLinha(linha: Pick<LinhaCalculada, "vlUltPCompra" | "baseIpi">, f: FiguraSt): number {
+  if (linha.baseIpi !== undefined) return linha.baseIpi;
+  return paraNumero(subtrair(de(linha.vlUltPCompra), de(stEntradaDoCusto(linha.vlUltPCompra, f))));
 }
 
 /** O digitado, quando é um preço válido; senão `null` (a linha volta ao SQL). */

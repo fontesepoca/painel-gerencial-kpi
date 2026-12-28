@@ -58,9 +58,10 @@ function reforma({ preco = 10, st = 1, percentuais = pc, campos = {}, cst = "200
 
 // ── 1. O caso à mão: 100 compradas + 25 bonificadas (fator 0,8), verba 5% NET + 0,10 ──
 //   N = 8 · IPI 0,4 · frete 0,16 · ICMS 1,2 × 0,8 = 0,96 · PIS 0,1452 × 0,8 · COFINS 0,6688 × 0,8
-//   V = 6,9488 · CBS 0,36% = 0,02501568 · IBS 0,04% = 0,00277952 · NET = 6,9210048
-//   verba = 0,34605024 + 0,1 · AD = 6,47495456 · índice = 1 − 0,2 − 0,18 − 0,0925 = 0,5275
-//   CMV = 12,27479537…
+//   V = 6,9488 · base do crédito = V sem o IPI = 6,5488 (28/12/2026, sp108; até então era a V)
+//   CBS 0,36% = 0,02357568 · IBS 0,04% = 0,00261952 · NET = 6,9226048
+//   verba = 0,34613024 + 0,1 · AD = 6,47647456 · índice = 1 − 0,2 − 0,18 − 0,0925 = 0,5275
+//   CMV = 12,27767689…
 const comTudo = { qtdComprada: 100, qtdBonificada: 25, verbaPct: 5, baseVerba: "NET", verbaFixa: 0.1 };
 {
   const r = reforma({ campos: comTudo });
@@ -73,19 +74,19 @@ const comTudo = { qtdComprada: 100, qtdBonificada: 25, verbaPct: 5, baseVerba: "
   perto(i.entrada.frete.valor, 0.16, "Entrada: frete sobre o preço médio");
   perto(i.entrada.total, 6.9488, "Entrada: Totalizador = custo após créditos antigos (V)");
   eq([i.entrada.ipi.pct, i.entrada.icms.pct, i.entrada.pis.pct, i.entrada.cofins.pct, i.entrada.frete.pct], [5, 12, 1.65, 7.6, 2], "Entrada: as alíquotas");
-  perto(i.custo.cbs.valor, 0.02501568, "Custo: crédito de CBS (W)");
+  perto(i.custo.cbs.valor, 0.02357568, "Custo: crédito de CBS (W)");
   perto(i.custo.cbs.pct, 0.36, "Custo: a CBS com a redução da Receita, e não os 0,9% do SQL");
-  perto(i.custo.ibs.valor, 0.00277952, "Custo: crédito de IBS");
+  perto(i.custo.ibs.valor, 0.00261952, "Custo: crédito de IBS");
   perto(i.custo.ibs.pct, 0.04, "Custo: IBS com a redução");
-  perto(i.custo.verba.valor, 0.44605024, "Custo: verba (AC)");
+  perto(i.custo.verba.valor, 0.44613024, "Custo: verba (AC)");
   eq(i.custo.verba.pct, 5, "Custo: o % da verba");
-  perto(i.custo.total, 6.47495456, "Custo: Totalizador = custo líquido (AD)");
-  perto(i.saida.margem.valor, 2.45495907, "Saída: margem sobre o CMV novo");
-  perto(i.saida.icms.valor, 2.20946317, "Saída: ICMS");
-  perto(i.saida.pis.valor, 0.20253412, "Saída: PIS");
-  perto(i.saida.cofins.valor, 0.93288445, "Saída: COFINS");
+  perto(i.custo.total, 6.47647456, "Custo: Totalizador = custo líquido (AD)");
+  perto(i.saida.margem.valor, 2.45553538, "Saída: margem sobre o CMV novo");
+  perto(i.saida.icms.valor, 2.20998184, "Saída: ICMS");
+  perto(i.saida.pis.valor, 0.20258167, "Saída: PIS");
+  perto(i.saida.cofins.valor, 0.93310344, "Saída: COFINS");
   perto(i.saida.indice, 0.5275, "Saída: índice (AI), sem a CBS");
-  perto(i.saida.cmv, 12.27479537, "Saída: CMV = preço base (AJ)");
+  perto(i.saida.cmv, 12.27767689, "Saída: CMV = preço base (AJ)");
   perto(r.prFinal, calcular(10, pc, 1).prFinal, "o Preço antes reforma continua o da conta do SQL");
 }
 

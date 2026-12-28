@@ -1361,13 +1361,13 @@ const Linha = memo(function Linha({
       <CelulaDaParcela
         parcela={custo?.cbs}
         semNumero={semNumero}
-        titulo={novo ? undefined : dicaDoCredito(entrada?.total, custo?.aproveitado)}
+        titulo={novo ? undefined : dicaDoCredito(custo?.base, custo?.aproveitado)}
         bloco
       />
       <CelulaDaParcela
         parcela={custo?.ibs}
         semNumero={novo ? "Produto novo: sem a conta da Reforma." : semNumero}
-        titulo={dicaDoCredito(entrada?.total, custo?.aproveitado)}
+        titulo={dicaDoCredito(custo?.base, custo?.aproveitado)}
       />
       <CelulaDaParcela
         parcela={custo?.verba}
@@ -1926,7 +1926,7 @@ function dicaDoCredito(base: number | null | undefined, aproveitado: number | nu
       : aproveitado === 0
         ? " · o CST não gera crédito"
         : ` · fornecedor do Simples: ${formatarPercentualLivre(aproveitado)}% do crédito`;
-  return `Base do crédito: ${numero(base)}, o Totalizador da Entrada${parte}`;
+  return `Base do crédito: ${numero(base)}, o valor da nota do fornecedor sem ST, IPI, ICMS, PIS e COFINS${parte}`;
 }
 
 /** A dica da verba: a parte em %, com a base, e a parte em R$. */
