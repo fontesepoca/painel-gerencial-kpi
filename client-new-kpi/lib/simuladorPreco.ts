@@ -491,6 +491,8 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     // Nem preço revista e oferta (23/12/2026): são da tabela de preço e das ofertas do produto.
     precoRevista: null,
     precoOferta: null,
+    // Nem próximo vencimento (28/12/2026): produto novo não tem estoque.
+    proxVencimento: null,
     descricao: n.descricao,
     classeVenda: null,
     ncm: null,

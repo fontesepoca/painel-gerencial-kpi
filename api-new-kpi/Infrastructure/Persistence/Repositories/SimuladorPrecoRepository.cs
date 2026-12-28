@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Dapper;
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Domain.Entities;
@@ -148,6 +149,43 @@ public sealed class SimuladorPrecoRepository : ISimuladorPrecoRepository
         return itens.Count == 0
             ? (itens, 0, 0)
             : (itens, (int)itens[0].TotalProdutos, (int)itens[0].TotalLinhas);
+    }
+
+    /// <summary>
+    /// Curto de propósito: a data é um complemento, e a grade espera por ela. Na produção a view respondeu em
+    /// 0,4 s (sp101); se o outro banco travar, a grade abre sem a data depois disto.
+    /// </summary>
+    private const int TempoLimiteDoVencimento = 5;
+
+    public async Task<IReadOnlyList<VencimentoDoProduto>> ObterProximosVencimentosAsync(
+        IReadOnlyList<string> filiais,
+        IReadOnlyList<decimal> produtos,
+        CancellationToken cancellationToken = default)
+    {
+        if (filiais.Count == 0 || produtos.Count == 0)
+        {
+            return [];
+        }
+
+        // A ORDEM DOS Add É A ORDEM DOS :placeholders NO TEXTO (a sp102 confere). Uma página tem até 100
+        // produtos: a lista cabe com folga num bind de texto.
+        var parametros = new DynamicParameters();
+        parametros.Add("filiais", $",{string.Join(",", filiais)},", DbType.String);
+        parametros.Add(
+            "produtos",
+            $",{string.Join(",", produtos.Select(p => p.ToString("0", CultureInfo.InvariantCulture)))},",
+            DbType.String);
+
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var linhas = await conexao.QueryAsync<VencimentoDoProduto>(
+            new CommandDefinition(
+                SimuladorPrecoQueries.ProximosVencimentos,
+                parametros,
+                commandTimeout: TempoLimiteDoVencimento,
+                cancellationToken: cancellationToken));
+
+        return linhas.ToList();
     }
 
     /// <summary>

@@ -1254,6 +1254,7 @@ function Simulador() {
                 noCarrinho={emCompra ? chavesNoCarrinho : undefined}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
                 fonteDoCustoMedio={consulta.data?.custoMedio ?? "WINTHOR"}
+                vencimentoIndisponivel={consulta.data?.vencimentoIndisponivel ?? false}
               />
             )}
             {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)

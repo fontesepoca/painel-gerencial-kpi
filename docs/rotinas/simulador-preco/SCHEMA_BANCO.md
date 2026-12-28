@@ -12,7 +12,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 > de `EDI` (só `SELECT`) para `EPCTI`, para a pré-compra poder gravar. Com o `EPCTI`, a
 > consulta de fornecedor respondeu e a do simulador falhou com uma tabela não encontrada. A
 > conferência de cada objeto, com o usuário novo, é a
-> [sp42](validacao/sp42_acesso_do_usuario_da_api.sql).
+> [sp42](validacao/sp42_acesso_do_usuario_da_api.sql). Em 28/12/2026 o Gabriel confirmou: só o `EPCTI` está em uso.
 
 ---
 
@@ -126,7 +126,8 @@ a diferença vira configuração em `Bases`, nunca `if` no código.
 | `PCDIASUTEIS` | dias úteis da filial no mês (`NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'`), para o ritmo do mês (17/12/2026) |
 | `PCTABTRIBENT` | tributação de entrada: IPI, ST, PIS/COFINS, frete FOB |
 | `PCTABPR` | preço por região: margem, ST da saída, preço revista (23/12/2026). A `MARGEM` é também o mínimo da trava da margem (22/12/2026): `NVL(MARGEM,0)` por `CODPROD` e `NUMREGIAO`, lida de novo ao gravar o pré-pedido. Zero em 11,3% das linhas da grade, quase todas sem estoque (sp93) |
-| `PCPRECOPROM` | a oferta que vale hoje, por produto, região e filial: o Preço oferta da grade e do papel (23/12/2026). Índice conferido pela [sp98](validacao/sp98_preco_oferta.sql). Na homologação, cópia de 23/10/2026, não há oferta valendo hoje: sai zero. A prova com dado real é a [sp100](validacao/sp100_prova_da_oferta.sql) |
+| `PCPRECOPROM` | a oferta que vale hoje, por produto, região e filial: o Preço oferta da grade e do papel (23/12/2026). Índice conferido pela [sp98](validacao/sp98_preco_oferta.sql). Na homologação, cópia de 23/10/2026, não há oferta valendo hoje: sai zero. Conferida com dado real na produção em 28/12/2026 ([sp100](validacao/sp100_prova_da_oferta.sql)) |
+| `VW_DTVALIDADE_HARPIA` (view) | a data de validade do que há em estoque (`DTVAL`, `QTEST > 0`), por filial e produto: o Próx. venc. da grade (28/12/2026), o "Prox Vencimento" da 9815. O `CODPROD` é texto. **Lê outro banco, por database link**: na produção respondeu em 0,4 s ([sp101](validacao/sp101_view_da_validade.sql)); na homologação o link não existe e ela dá ORA-02019. Por isso a API a lê numa consulta à parte (`ProximosVencimentos`, até 5 s): se falhar, a coluna sai "indisponível" e a grade abre. Falta conferir no Minas Rural. As datas não batem com as da `PCESTENDERECO`, de onde sai o Venc do papel |
 | `PCTRIBUT` | figura tributária da tabela de preço |
 | `PCTRIBUTACAO` | tributação da Reforma: CBS, cClassTrib, CST |
 | `PCTRIBUTACAO_FILTRO_NCM` | NCM → tributação da Reforma |

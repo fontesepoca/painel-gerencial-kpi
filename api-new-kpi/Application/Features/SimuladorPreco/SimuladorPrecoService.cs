@@ -12,8 +12,13 @@ namespace Epoca.Kpi.Api.Application.Features.SimuladorPreco;
 public sealed class SimuladorPrecoService
 {
     private readonly ISimuladorPrecoRepository _repositorio;
+    private readonly ILogger<SimuladorPrecoService> _logger;
 
-    public SimuladorPrecoService(ISimuladorPrecoRepository repositorio) => _repositorio = repositorio;
+    public SimuladorPrecoService(ISimuladorPrecoRepository repositorio, ILogger<SimuladorPrecoService> logger)
+    {
+        _repositorio = repositorio;
+        _logger = logger;
+    }
 
     public async Task<Result<ConsultaSimuladorDto>> ConsultarAsync(
         SimuladorPrecoFiltroDto filtro,
@@ -52,17 +57,54 @@ public sealed class SimuladorPrecoService
                 filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas, cancellationToken);
         }
 
+        var vencimentos = await BuscarVencimentosAsync(linhas, cancellationToken);
+
         // Página vazia é resposta, nunca nulo: o front distingue "nenhum produto" de erro.
         return Result<ConsultaSimuladorDto>.Ok(new ConsultaSimuladorDto(
             new PagedResult<ProdutoSimuladoDto>
             {
-                Itens = linhas.Select(ParaDto).ToList(),
+                Itens = linhas
+                    .Select(p => ParaDto(p) with
+                    {
+                        ProxVencimento = vencimentos?.GetValueOrDefault((p.CodFilial?.Trim() ?? "", p.CodProd)),
+                    })
+                    .ToList(),
                 Pagina = filtro.Pagina,
                 TamanhoPagina = TamanhoDaPagina,
                 TotalItens = totalProdutos,
             },
             pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
-            totalLinhas));
+            totalLinhas,
+            VencimentoIndisponivel: vencimentos is null));
+    }
+
+    /// <summary>
+    /// O próximo vencimento das linhas da página, por filial e produto (28/12/2026). <b>Nulo quando a busca
+    /// falha</b>: a view lê outro banco, por database link, e a queda dele não pode derrubar a grade (foi o que o
+    /// ORA-02019 fez na homologação). No log, só o tipo e o código do erro: a mensagem do Oracle pode citar o outro
+    /// banco. O cancelamento pedido pela pessoa sobe como sempre.
+    /// </summary>
+    private async Task<Dictionary<(string CodFilial, decimal CodProd), DateTime?>?> BuscarVencimentosAsync(
+        IReadOnlyList<ProdutoSimulado> linhas,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var lidos = await _repositorio.ObterProximosVencimentosAsync(
+                linhas.Select(p => p.CodFilial?.Trim() ?? "").Distinct().ToList(),
+                linhas.Select(p => p.CodProd).Distinct().ToList(),
+                cancellationToken);
+
+            return lidos.ToDictionary(v => (v.CodFilial.Trim(), v.CodProd), v => v.ProxVencimento);
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            var codigo = e is Oracle.ManagedDataAccess.Client.OracleException oracle ? oracle.Number : 0;
+            _logger.LogWarning(
+                "Próximo vencimento indisponível: {Tipo} código {Codigo}. A grade segue sem a data.",
+                e.GetType().Name, codigo);
+            return null;
+        }
     }
 
     /// <summary>

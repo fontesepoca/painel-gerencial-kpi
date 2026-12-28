@@ -45,6 +45,7 @@ import {
   TEXTO_DO_GMES,
   TEXTO_DO_MES,
 } from "@/lib/coberturaDoEstoque";
+import { DIAS_DO_AVISO, diasParaVencer, dicaDoVencimento, sinalDoVencimento, textoDoVencimento } from "@/lib/proximoVencimento";
 import type { AjusteDaLinha, CamposDaReforma, CampoPercentual, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -159,6 +160,7 @@ export function TabelaSimulador({
   noCarrinho,
   rotuloDoCenario,
   fonteDoCustoMedio = "WINTHOR",
+  vencimentoIndisponivel = false,
   pagina = 1,
   reformaPorChave,
   carregando = false,
@@ -221,6 +223,8 @@ export function TabelaSimulador({
   rotuloDoCenario: string;
   /** A fonte do custo médio que a consulta usou (18/12/2026): o título e a célula saem dela. */
   fonteDoCustoMedio?: FonteDoCustoMedio;
+  /** A busca do próximo vencimento falhou (28/12/2026): a coluna avisa, e o resto da grade segue. */
+  vencimentoIndisponivel?: boolean;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
   className?: string;
@@ -391,7 +395,7 @@ export function TabelaSimulador({
                   texto="Estoque"
                   recolhido={recolhidos.has("estoque")}
                   onAlternar={() => alternar("estoque")}
-                  dicas={["Expandir Estoque: mostrar gerencial, reservado e bloqueado", "Encolher Estoque: ficar só com o disponível"]}
+                  dicas={["Expandir Estoque: mostrar gerencial, reservado, bloqueado e o próximo vencimento", "Encolher Estoque: ficar só com o disponível"]}
                 />
               </th>
             )}
@@ -498,6 +502,14 @@ export function TabelaSimulador({
               title="Estoque disponível: QTESTGER − QTRESERV − QTBLOQUEADA (nulos contam zero)."
             >
               Estoque disp.
+            </th>
+            {/* O "Prox Vencimento" da 9815 (28/12/2026, spec 2026-12-28-simulador-proximo-vencimento). */}
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              title={`A validade mais próxima do que há em estoque na filial, como o Prox Vencimento da 9815. Vermelho: já venceu. Âmbar: vence em até ${DIAS_DO_AVISO} dias. Traço: não há data registrada, o que não quer dizer que não vence.`}
+            >
+              Próx. venc.
+              {vencimentoIndisponivel && <span className="block font-normal normal-case tracking-normal">indisponível</span>}
             </th>
             {/* Vendas (02/12/2026): do mês MAIS ANTIGO ao corrente (Gabriel, 03/12/2026: Set / Out /
                 Nov / Dez). Desde 17/12/2026 do data mart da 9815, líquidas, e o corrente vai até ONTEM;
@@ -666,7 +678,7 @@ export function TabelaSimulador({
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_PRECO}
-              title="O preço da oferta que vale hoje para o produto, na filial e na região dela (PCPRECOPROM.PRECOFIXO). Com mais de uma oferta, a de maior preço. Zero: sem oferta."
+              title="O preço da oferta que vale hoje para o produto, na filial e na região dela (PCPRECOPROM.PRECOFIXO). Com mais de uma oferta, a de maior preço. Zero: sem oferta nessa região."
             >
               Preço
               <br />
@@ -723,6 +735,7 @@ export function TabelaSimulador({
               campos={camposReforma[chave]}
               modo="consulta"
               fonteDoCustoMedio={fonteDoCustoMedio}
+              vencimentoIndisponivel={vencimentoIndisponivel}
               onPreco={onPreco}
               onRedefinir={onRedefinir}
               onAbrir={onAbrir}
@@ -787,6 +800,7 @@ const Linha = memo(function Linha({
   campos,
   modo,
   fonteDoCustoMedio,
+  vencimentoIndisponivel = false,
   onPreco,
   onRedefinir,
   onAbrir,
@@ -810,6 +824,8 @@ const Linha = memo(function Linha({
   modo: "consulta" | "novo";
   /** A fonte do custo médio da consulta (18/12/2026). */
   fonteDoCustoMedio: FonteDoCustoMedio;
+  /** A busca do próximo vencimento falhou: a dica da célula diz isso. */
+  vencimentoIndisponivel?: boolean;
   onPreco: (chave: string, texto: string) => void;
   onRedefinir: (chave: string) => void;
   onAbrir: (chave: string) => void;
@@ -1039,6 +1055,7 @@ const Linha = memo(function Linha({
       >
         {quantidade(p.estoqueDisponivel)}
       </td>
+      <CelulaDoVencimento data={p.proxVencimento ?? null} novo={novo} indisponivel={vencimentoIndisponivel} />
 
       {/* ── Vendas da filial (02/12/2026; data mart, líquidas, desde 17/12/2026). Produto novo: em branco. ── */}
       {/* Do mais antigo ao corrente (03/12/2026), como os títulos. */}
@@ -1449,6 +1466,27 @@ function CheckVerde() {
 }
 
 
+/** A cor do próximo vencimento, nos dois temas: vermelho = já venceu; âmbar = vence logo. */
+const COR_DO_VENCIMENTO = {
+  vencido: "font-semibold text-[var(--negative)]",
+  perto: "font-semibold text-[var(--warning)]",
+} as const;
+
+/** O próximo vencimento da filial (28/12/2026), só leitura. Produto novo não tem estoque: em branco. */
+function CelulaDoVencimento({ data, novo, indisponivel }: { data: string | null; novo: boolean; indisponivel: boolean }) {
+  if (novo) return <td className={cn(TD_NUM, "col-interna")} />;
+  const hoje = new Date();
+  const sinal = sinalDoVencimento(diasParaVencer(data, hoje));
+  return (
+    <td
+      className={cn(TD_NUM, "col-interna", sinal ? COR_DO_VENCIMENTO[sinal] : "text-[var(--text-secondary)]")}
+      title={dicaDoVencimento(data, hoje, indisponivel)}
+    >
+      {textoDoVencimento(data)}
+    </td>
+  );
+}
+
 /** A cor da cobertura, nos dois temas: vermelho = risco de faltar; âmbar = parado. */
 const COR_DA_COBERTURA = {
   falta: "font-semibold text-[var(--negative)]",
@@ -1560,11 +1598,12 @@ function LinhaDeTotal({
       </td>
       {/* Identificação (5): vazia; a primeira sem divisória forte, como na linha do produto. */}
       {Array.from({ length: 5 }, (_, k) => <Fragment key={k}>{vazia(false)}</Fragment>)}
-      {/* Estoque (4) */}
+      {/* Estoque (5): o Próx. venc. (28/12/2026) vazio, data não se soma */}
       {soma(t.qtEstGer, true)}
       {soma(t.qtReserv)}
       {soma(t.qtBloqueada)}
       {soma(t.estoqueDisponivel)}
+      {vazia(false)}
       {/* Vendas (7): os 4 meses do mais antigo ao corrente, o G. Mês e as duas coberturas */}
       {soma(t.qtVendMes3, true)}
       {soma(t.qtVendMes2)}

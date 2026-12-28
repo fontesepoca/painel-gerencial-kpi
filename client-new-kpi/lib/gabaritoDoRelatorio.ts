@@ -107,7 +107,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("PV", 1, "Preço de venda", "O preço de venda da tabela da região da filial."),
   col("MC", 2, "Margem de contribuição", "(1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero."),
   col("P.Revista", 1, "Preço revista", "O preço revista da tabela de preço, na região da filial. O mesmo da grade. Sai \"-\" quando não está cadastrado."),
-  col("P.Oferta", 2, "Preço oferta", "O preço da oferta que vale hoje para o produto, na filial e na região dela. Com mais de uma oferta, a de maior preço. Sai \"-\" quando não há oferta."),
+  col("P.Oferta", 2, "Preço oferta", "O preço da oferta que vale hoje para o produto, na filial e na região dela. Com mais de uma oferta, a de maior preço. Sai \"-\" quando não há oferta nessa região."),
   col("Fut", 1, "Preço futuro simulado", "O preço de venda que o simulador calcula com o que foi digitado na tela."),
   col("Fin", 2, "Preço final simulado", "O preço futuro mais o ST."),
   col("%IPI", 1, "Percentual do IPI", "A alíquota do IPI na entrada."),

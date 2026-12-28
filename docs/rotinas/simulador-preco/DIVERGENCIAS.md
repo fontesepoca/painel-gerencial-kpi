@@ -478,7 +478,13 @@ oferta, sai a de **maior** preço, numa linha só.
 estoque e as vendas do produto duas vezes no TOTAL.
 
 **Efeito nos números** (sp98, 23/12/2026): das 8.385 combinações de produto, região e filial com oferta, 6 têm duas, e em 4 os
-preços diferem (1716 F24, 38834 F7, 59935 e 64173 F27). Nenhuma conta usa o preço oferta.
+preços diferem (1716 F24, 38834 F7, 59935 e 64173 F27). Nenhuma conta usa o preço oferta. A regra foi conferida na produção
+em 28/12/2026 ([sp100](validacao/sp100_prova_da_oferta.sql)): nos quatro, saiu o maior preço.
 
 **O que a regra não olha**, como a 9815: se a oferta é só de um cliente, supervisor ou ramo (`CODCLI`, `CODSUPERVISOR`,
-`CODATIV`). São poucas na tabela inteira, mas uma delas pode aparecer como a oferta do produto.
+`CODATIV`). Entre as 25.149 que valiam em 28/12/2026 nas seis filiais, nenhuma era assim. Se surgir uma, pode aparecer como a
+oferta do produto.
+
+**Zero não quer dizer que a filial não tem oferta**, e nisto o simulador é igual à 9815: só vale a oferta da região do
+comprador. A F12 tinha 12.142 ofertas valendo em 28/12/2026, em oito regiões, nenhuma na 1. Quem tem a região 1 na F12 vê zero
+em todos os produtos dela.

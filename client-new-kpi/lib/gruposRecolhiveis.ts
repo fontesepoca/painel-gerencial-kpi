@@ -23,18 +23,20 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 55). */
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 56). */
   fica: "primeira" | "ultima" | number;
 }> = [
   // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
   // nome"). A Identificação fica com a Curva ABC, a PRIMEIRA; o Estoque, com o disponível.
   { id: "identificacao", primeira: 2, colunas: 5, fica: "primeira" },
-  { id: "estoque", primeira: 7, colunas: 4, fica: "ultima" },
+  // 5 desde 28/12/2026 (o Próx. venc. no fim): encolhido, continua no disponível (10), que não é mais a
+  // última. Tudo depois andou mais 1.
+  { id: "estoque", primeira: 7, colunas: 5, fica: 10 },
   // Vendas com 7 desde 17/12/2026 (spec 2026-12-17-simulador-giro-e-cobertura): os 4 meses, o G. Mês e
-  // as duas coberturas. Encolhido continua só com o mês corrente, agora no meio do grupo (14). Tudo
+  // as duas coberturas. Encolhido continua só com o mês corrente, agora no meio do grupo. Tudo
   // depois andou 3 posições.
-  // 8 desde 18/12/2026 (o G. dia depois do G. Mês); encolhido continua no mês corrente (14).
-  { id: "vendas", primeira: 11, colunas: 8, fica: 14 },
+  // 8 desde 18/12/2026 (o G. dia depois do G. Mês); encolhido continua no mês corrente (15).
+  { id: "vendas", primeira: 12, colunas: 8, fica: 15 },
   // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
   // comprador mais digita; somem as quantidades e a verba.
   // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
@@ -42,19 +44,19 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // 9 desde 10/12/2026: o NET (sem ST) e o ST entrada depois do custo. Tudo depois andou mais 2.
   // 10 desde 18/12/2026: o custo médio, logo depois do custo. Tudo depois andou mais 1.
   // 11 desde 23/12/2026: a Qt unid. cx, antes da Qtd. negociada. Tudo depois andou mais 1.
-  { id: "compra", primeira: 19, colunas: 11, fica: "primeira" },
-  { id: "entrada", primeira: 30, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 36, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 39, colunas: 6, fica: "ultima" },
+  { id: "compra", primeira: 20, colunas: 11, fica: "primeira" },
+  { id: "entrada", primeira: 31, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 37, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 40, colunas: 6, fica: "ultima" },
   // 4 desde 23/12/2026: o Preço revista e o Preço oferta no fim. Quem fica continua sendo o Preço antes
-  // reforma (46), que não é mais a última. A Reforma andou mais 2.
-  { id: "preco", primeira: 45, colunas: 4, fica: 46 },
+  // reforma (47), que não é mais a última. A Reforma andou mais 2.
+  { id: "preco", primeira: 46, colunas: 4, fica: 47 },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
   // foi da 45 para a 47; com o G. Mês e as coberturas nas Vendas (17/12/2026), para a 50; com o custo
   // médio na Compra (18/12/2026), para a 51; com o G. dia nas Vendas (18/12/2026), para a 52; com a
-  // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55.
-  { id: "reforma", primeira: 49, colunas: 9, fica: 55 },
+  // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55; com o Próx. venc. no Estoque (28/12/2026), para a 56.
+  { id: "reforma", primeira: 50, colunas: 9, fica: 56 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

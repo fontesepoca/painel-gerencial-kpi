@@ -128,7 +128,7 @@ pouco menores.
 | **PV** (linha 1) | Preço de venda | Preço de venda 1 da tabela de preço da região da filial (`PCTABPR.PVENDA1`). Da 9815. |
 | **MC** (linha 2) | Margem de contribuição | (1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero. Da 9815. |
 | **P.Revista** (linha 1) | Preço revista | O preço revista da tabela de preço da região da filial (`PCTABPR.PRECOREVISTA`), com 2 casas, como o PV. Sem cadastro, "-". Da grade (Gabriel, 23/12/2026). |
-| **P.Oferta** (linha 2) | Preço oferta | A oferta que vale hoje para o produto na filial e na região dela (`PCPRECOPROM.PRECOFIXO`), com 2 casas. Com mais de uma, a de **maior** preço. Sem oferta, "-". Da grade. A regra está no [DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24. |
+| **P.Oferta** (linha 2) | Preço oferta | A oferta que vale hoje para o produto na filial e na região dela (`PCPRECOPROM.PRECOFIXO`), com 2 casas. Com mais de uma, a de **maior** preço. Sem oferta nessa região, "-". Da grade. A regra está no [DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24. |
 | **Fut** (linha 1) | Preço futuro simulado | O preço de venda que o simulador calcula: custo calculado ÷ índice, com as edições da tela. Da grade. |
 | **Fin** (linha 2) | Preço final simulado | O preço futuro mais o ST. Da grade. |
 | **%IPI** (linha 1) | Percentual do IPI | Alíquota do IPI na entrada. Da grade. |

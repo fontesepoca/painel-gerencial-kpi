@@ -165,6 +165,11 @@ export interface ProdutoSimulado {
   precoRevista: number | null;
   /** A oferta que vale hoje (PCPRECOPROM.PRECOFIXO; 23/12/2026), a de maior preço. Zero: não há. Nulo no produto novo. */
   precoOferta: number | null;
+  /**
+   * A validade mais próxima do que há em estoque na filial (VW_DTVALIDADE_HARPIA; 28/12/2026), como texto ISO.
+   * Nula sem data na view e no produto novo.
+   */
+  proxVencimento: string | null;
 }
 
 /** Os percentuais que o quadro do produto deixa editar (D21). */
@@ -349,6 +354,8 @@ export interface ConsultaSimulador {
   base: { id: string; rotulo: string } | null;
   /** A fonte do custo médio que a consulta usou (18/12/2026): o título da coluna sai dela. */
   custoMedio?: FonteDoCustoMedio | null;
+  /** A busca do próximo vencimento falhou (28/12/2026): a grade veio sem as datas, e a coluna diz por quê. */
+  vencimentoIndisponivel?: boolean;
 }
 
 /**

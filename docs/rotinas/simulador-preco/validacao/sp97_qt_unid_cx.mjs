@@ -49,8 +49,8 @@ ok(/qtUnitCx: null,/.test(lib), "produto novo (fora do cadastro): vazio");
 // ── 3. A coluna: antes da Qtd. negociada, só leitura ──
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const da = (id) => COLUNAS_DA_GRADE.find((c) => c.id === id);
-eq([da("qtUnitCx")?.rotulo, da("qtUnitCx")?.grupo, da("qtUnitCx")?.posicao], ["Qt unid. cx", "compra", 23], "Qt unid. cx, na Compra, posição 23");
-eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [22, 24], "entre o ST entrada e a Qtd. negociada");
+eq([da("qtUnitCx")?.rotulo, da("qtUnitCx")?.grupo, da("qtUnitCx")?.posicao], ["Qt unid. cx", "compra", 24], "Qt unid. cx, na Compra, posição 24");
+eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 25], "entre o ST entrada e a Qtd. negociada");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'));
 const [st, cx, neg] = ["ST entrada\n", "Qt unid.\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(st > 0 && cx > st && neg > cx, "no cabeçalho, na mesma ordem", JSON.stringify([st, cx, neg]));

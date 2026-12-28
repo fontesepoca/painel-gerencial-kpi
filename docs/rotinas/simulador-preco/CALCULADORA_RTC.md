@@ -1599,13 +1599,36 @@ com o preço simulado ao lado:
 - **Preço revista:** `PCTABPR.PRECOREVISTA`, na região escolhida para a filial da linha.
 - **Preço oferta:** `PCPRECOPROM.PRECOFIXO` da oferta que vale hoje, na mesma região e filial. Com mais de uma, a de
   **maior** preço: a regra que o analista já usa ([DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24).
-- **Sem valor, zero** (NVL). Produto novo: "—". Na linha Total ficam vazias: preço não se soma.
+- **Sem valor, zero** (NVL). Na oferta, o zero é daquela região: a filial pode ter oferta em outra.
+  Produto novo: "—". Na linha Total ficam vazias: preço não se soma.
 - **Nenhuma conta usa os dois.** No papel são a P.Revista e a P.Oferta, com 2 casas, como o PV ao lado.
 - **Encolhido,** o grupo Preço continua no Preço antes reforma.
 - **O SQL:** dois `OUTER APPLY` por fora da página na `ConsultaPaginada`, com um bind novo (`:paresPreco`). A `PCPRECOPROM`
   tem 26 milhões de linhas; a busca usa o índice por produto, região e vigência (sp98). A `Consulta` (sp5) não muda.
 
 A Reforma andou duas posições. Testes: `sp99` (regra, grade e papel) e `sp15` (ordem dos binds).
+
+## Próx. venc. na grade (28/12/2026)
+
+O grupo Estoque termina com a data de validade mais próxima do que há em estoque na filial, só leitura (spec
+`2026-12-28-simulador-proximo-vencimento-design.md`, aprovada pelo Gabriel em 28/12/2026):
+
+- **A conta** é a do "Prox Vencimento" da 9815: a menor `DTVAL` da `VW_DTVALIDADE_HARPIA` com `QTEST > 0`, por filial e
+  produto.
+- **Cores:** vermelho se já venceu, âmbar se vence em até 90 dias (`DIAS_DO_AVISO`, em `lib/proximoVencimento.ts`).
+- **Sem data na view, "—"**, e a dica explica que isso não quer dizer "não vence". No fornecedor 234, a F27 não tem
+  data nenhuma (sp101). Linha TOTAL e produto novo: em branco.
+- **Encolhido,** o grupo Estoque continua no Estoque disp.
+- **O papel não mostra a data.** O "Venc" de lá é outra coisa: as unidades já vencidas, da `PCESTENDERECO`. As duas fontes
+  não batem (25281 F7: 06/06/2027 na view, 01/10/2025 no endereço); qual está certa, só o depósito confirma.
+- **O SQL é à parte** (`ProximosVencimentos`), com as filiais e os produtos da página, e espera no máximo 5 s. A view lê outro
+  banco, por database link: se falhar, a grade abre do mesmo jeito, com a palavra "indisponível" no título da coluna. A
+  primeira versão tinha a view dentro da consulta da grade, e o ORA-02019 da homologação, onde o link não existe, derrubou a
+  grade inteira (28/12/2026). **Na homologação a coluna sai sempre "indisponível"**; as datas foram conferidas na produção (sp103,
+  28/12/2026).
+
+Tudo depois do Estoque andou uma posição (`lib/colunasDaGrade.ts`, `lib/gruposRecolhiveis.ts` e as faixas de cor do
+`globals.css`). Teste: `sp102`.
 
 ## Em aberto
 

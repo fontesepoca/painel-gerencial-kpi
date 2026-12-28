@@ -66,9 +66,9 @@ eq(t.coberturaDoProduto([filial("7", 74, 74), filial("7", 74, 74)]).giroDiario, 
 
 // ── 4. A grade ──
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
-eq(COLUNAS_DA_GRADE.find((x) => x.posicao === 16)?.id, "giroDia", "G. dia logo depois do G. Mês (16)");
+eq(COLUNAS_DA_GRADE.find((x) => x.posicao === 17)?.id, "giroDia", "G. dia logo depois do G. Mês (17)");
 eq(COLUNAS_DA_GRADE.find((x) => x.id === "giroDia")?.rotulo, "G. dia", "o rótulo do giro diário é G. dia");
-eq(GRUPOS_DA_GRADE.find((g) => g.id === "vendas"), { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 18 }, "Vendas com 8 colunas");
+eq(GRUPOS_DA_GRADE.find((g) => g.id === "vendas"), { id: "vendas", titulo: "Vendas (un.)", primeira: 12, ultima: 19 }, "Vendas com 8 colunas");
 ok(/giroDiario\(/.test(tabela) && /dicaDoGiroDiario\(/.test(tabela) && /coberturas\.giroDiario/.test(tabela),
   "a grade usa a conta na linha, o hover e o total");
 ok(/>\s*G. dia\s*</.test(tabela), "o título G. dia na grade");

@@ -25,10 +25,11 @@ export type GrupoDaGrade =
 
 export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; primeira: number; ultima: number }> = [
   { id: "identificacao", titulo: "Identificação", primeira: 2, ultima: 6 },
-  { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 10 },
+  // Estoque com 5 desde 28/12/2026 (o Próx. venc. no fim): tudo depois dele andou mais 1.
+  { id: "estoque", titulo: "Estoque", primeira: 7, ultima: 11 },
   // Vendas com 7 desde 17/12/2026 (G. Mês, Cob. e Cob. ritmo): tudo depois dela andou 3 posições.
   // Com 8 desde 18/12/2026 (o G. dia depois do G. Mês): tudo depois dela andou mais 1.
-  { id: "vendas", titulo: "Vendas (un.)", primeira: 11, ultima: 18 },
+  { id: "vendas", titulo: "Vendas (un.)", primeira: 12, ultima: 19 },
   // Compra com 6 desde 03/12/2026 (verba % e base): tudo depois dela andou 2 posições. Com 7 no
   // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
   // Com 9 desde 10/12/2026 (o NET sem ST e o ST entrada depois do custo; spec 2026-12-10): tudo
@@ -36,17 +37,17 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
   // depois dela andou mais 1.
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
-  { id: "compra", titulo: "Compra", primeira: 19, ultima: 29 },
-  { id: "entrada", titulo: "Entrada", primeira: 30, ultima: 35 },
-  { id: "custo", titulo: "Custo", primeira: 36, ultima: 38 },
-  { id: "saida", titulo: "Saída", primeira: 39, ultima: 44 },
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 30 },
+  { id: "entrada", titulo: "Entrada", primeira: 31, ultima: 36 },
+  { id: "custo", titulo: "Custo", primeira: 37, ultima: 39 },
+  { id: "saida", titulo: "Saída", primeira: 40, ultima: 45 },
   // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
-  { id: "preco", titulo: "Preço", primeira: 45, ultima: 48 },
+  { id: "preco", titulo: "Preço", primeira: 46, ultima: 49 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 49, ultima: 57 },
+  { id: "reforma", titulo: "Reforma", primeira: 50, ultima: 58 },
 ];
 
-/** As 56 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 57 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -58,6 +59,8 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["estoque", "qtReserv", "QT reserv."],
     ["estoque", "qtBloq", "QT bloq."],
     ["estoque", "estoqueDisp", "Estoque disp."],
+    // A validade mais próxima do que há em estoque (28/12/2026, spec 2026-12-28-simulador-proximo-vencimento).
+    ["estoque", "proxVencimento", "Próx. venc."],
     // Os meses das vendas mudam com o calendário: o painel troca estes nomes por Set/26 … Dez/26.
     // Do mais antigo ao corrente (Gabriel, 03/12/2026): QTVENDMES3, 2, 1 e QTVENDMES.
     ["vendas", "vendasMes3", "Mês −3"],

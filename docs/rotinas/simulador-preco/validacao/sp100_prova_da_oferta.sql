@@ -17,7 +17,15 @@
 --   so_de_alguns   → quantas delas são só de um cliente, supervisor ou ramo (a regra não separa).
 --   por_regiao     → em que região estão as ofertas de cada filial. A grade só mostra a da região do comprador.
 --
--- RESULTADOS: (a preencher)
+-- RESULTADOS (28/12/2026, rodada pelo Gabriel na PRODUÇÃO): os quatro preços saíram como esperado.
+--   itens: 1716 F24 = 134,82 · 38834 F7 = 91,50 · 59935 F27 = 7,59 · 64173 F27 = 24,79. O revista dos quatro é
+--     vazio no cadastro: na grade sai 0, no papel "-".
+--   base_ate: 24/12/2026. so_de_alguns: 0, nenhuma oferta restrita entre as que valem.
+--   valendo: 25.149 nas seis filiais. A lista por_regiao soma o mesmo número: está completa.
+--     F7  → r1 4.546 · r90 4.543 · r49 934 · r20 43
+--     F12 → r21 2.168 · r72 2.164 · r71 2.161 · r56 2.157 · r70 2.140 · r91 1.327 · r81 24 · r58 1
+--     F24 → r85 143 · F25 → r52 222 · r104 222 · r103 217 · r43 217 · F27 → r44 634 · r48 624 · F34 → r75 662
+--   Na região 1 só há oferta na F7. Quem tem a região 1 nas outras cinco vê zero nelas, como na 9815.
 -- ============================================================================
 WITH G AS (
     SELECT 38834 AS CODPROD, '7' AS CODFILIAL FROM DUAL UNION ALL

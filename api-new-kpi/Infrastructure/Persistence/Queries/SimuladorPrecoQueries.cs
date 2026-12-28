@@ -461,6 +461,8 @@ public static class SimuladorPrecoQueries
     /// repete o produto. O <c>ROUND(…, 6)</c> é pelo mesmo motivo do custo médio: há preço com dízima. Um
     /// bind novo, <c>:paresPreco</c> (o mesmo texto do <c>:pares</c>), entre <c>:tresEntradas</c> e
     /// <c>:primeiro</c>.</para>
+    /// <para><b>O próximo vencimento NÃO entra aqui</b> (28/12/2026): vem de <see cref="ProximosVencimentos"/>, à
+    /// parte, porque a view dele lê outro banco e pode falhar.</para>
     /// </summary>
     public const string ConsultaPaginada = $$"""
         SELECT G.*,
@@ -569,5 +571,30 @@ public static class SimuladorPrecoQueries
                          AND TRUNC(SYSDATE) BETWEEN O.DTINICIOVIGENCIA AND O.DTFIMVIGENCIA) OFE
          WHERE G.RANKPRODUTO BETWEEN :primeiro AND :ultimo
          ORDER BY G.CLASSEVENDA NULLS LAST, G.DESCRICAO, G.CODPROD, TO_NUMBER(G.CODFILIAL), G.CODIGOTRIBUTACAO NULLS LAST, G.OCORRENCIA
+        """;
+
+    /// <summary>
+    /// O próximo vencimento dos produtos da página (spec 2026-12-28-simulador-proximo-vencimento; Gabriel,
+    /// 28/12/2026): a menor <c>DTVAL</c> da <c>VW_DTVALIDADE_HARPIA</c> com <c>QTEST &gt; 0</c>, por filial e
+    /// produto — o "Prox Vencimento" da 9815.
+    ///
+    /// <para><b>À PARTE da <see cref="ConsultaPaginada"/>, de propósito.</b> A view lê outro banco, por database link.
+    /// Na homologação esse link não existe: com a view dentro da consulta da grade, o ORA-02019 derrubou a grade
+    /// inteira (28/12/2026). Aqui, a falha custa só a coluna (o serviço a registra e segue).</para>
+    ///
+    /// <para>O <c>CODPROD</c> da view é texto: vira número, como na 9815, e um código inválido vira nulo em vez de
+    /// derrubar a busca. Ordem dos binds: <c>:filiais</c> (<c>",7,24,"</c>) e <c>:produtos</c>
+    /// (<c>",123,456,"</c>).</para>
+    /// </summary>
+    public const string ProximosVencimentos = """
+        SELECT X.CODFILIAL AS CODFILIAL, X.CODPROD AS CODPROD, MIN(X.DTVAL) AS PROXVENCIMENTO
+          FROM (SELECT H.CODFILIAL,
+                       TO_NUMBER(H.CODPROD DEFAULT NULL ON CONVERSION ERROR) AS CODPROD,
+                       H.DTVAL
+                  FROM VW_DTVALIDADE_HARPIA H
+                 WHERE H.QTEST > 0
+                   AND INSTR(:filiais, ',' || H.CODFILIAL || ',') > 0) X
+         WHERE INSTR(:produtos, ',' || TO_CHAR(X.CODPROD) || ',') > 0
+         GROUP BY X.CODFILIAL, X.CODPROD
         """;
 }
