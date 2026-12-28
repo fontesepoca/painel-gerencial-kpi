@@ -1551,6 +1551,24 @@ liga depois de medida contra a 9815 de lá**; sem monitor, a medição é a grad
 exportação (`referencia-oficial/R59/export.xlsx`), não o SQL. E o executável de lá é **outra versão**
 (dezembro/2024): o fonte que temos pode não ser o que roda no Minas Rural.
 
+## R63 — as colunas calculadas criadas na web, lidas pela 9815
+
+**28/12/2026, das 12:33:22 às 12:34:47 (1 min 24 s; 69,8 s na consulta).** Época (v.25.06.18.01), usuário 4893. O cenário é o do
+R01: filial 7, novembro/2026, faturamento, linear, cli. esp. NÃO, deduzir SIM, tipo cliente `< TODOS >`, Tempo Real ligado, por RCA.
+Antes, na janela da web, foram criadas quatro colunas: Clientes, Mix, Receita Líq. ÷ Peso Br. e Receita Líq. ÷ Clientes. A exportação
+da web é das 12:32. Arquivos em `referencia-oficial/R63/` (`export.xlsx` da 9815, `web.xlsx`, `monitor.txt` e quatro prints).
+
+| | |
+|---|---|
+| O que a 9815 leu | as três primeiras: 2464 (`COUNT(DISTINCT CODCLI)`), 2465 (`COUNT(DISTINCT CODPROD)`) e 2466 (`RECEITA_LIQUIDA / NULLIF(PESOBRUTO, 0)`), com os nomes dados na web |
+| A "só na web" | **não entra** na apuração (as leituras filtram `codrotina = 9815`) **nem aparece na janela** Col Calculada (`print_03_col_calculada.png`) |
+| Apuração | sem erro. As três colunas saem no fim da grade, com o rodapé em branco |
+| Web contra a 9815 | **BATE**: os mesmos 275 RCAs, na mesma ordem, e as 29 colunas iguais (7.975 células, diferença máxima de 4e-11) |
+| Mix | primeira referência da 9815: soma 134.696 nos 275 RCAs. A de Clientes é 14.000, a mesma do R56 |
+| Receita Líq. ÷ Clientes | só na web: igual à divisão das duas colunas nas 275 linhas |
+
+O R63 não exercita a divisão por zero: nenhum RCA tem o Peso Br. zerado.
+
 ## R60, R61 e R62 — estoque e seção 1401 no Minas Rural (sem monitor)
 
 **23/12/2026, na 9815 de lá (v.24.12.30.01), usuário 1752.** Novembro/2026, linear, cli. esp. NÃO, deduzir SIM, `CPF,CNPJ`,

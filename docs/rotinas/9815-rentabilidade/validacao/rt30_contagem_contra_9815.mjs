@@ -9,7 +9,7 @@
  * ESTE SCRIPT FALA COM A API REAL, e a API fala com o Oracle da base escolhida. Quem o roda é o Gabriel. Ele não depende da chave
  * `ColunasCalculadas`: a contagem vai no pedido da apuração.
  *
- * O cenário é o do R56: filial 7, novembro/2026, por RCA. Sem `--tempo` é uma apuração só, com menos de dois minutos.
+ * O cenário é o do R63: filial 7, novembro/2026, por RCA. Sem `--tempo` é uma apuração só, com menos de dois minutos.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -21,13 +21,13 @@ XLSX.set_fs(fs);
 const NOVEMBRO = { ...PEDIDO_BASE, inicio: "2026-11-01", fim: "2026-11-30" };
 const CONTAGENS = ["CODCLI", "CODPROD"];
 
-/** Código do RCA → clientes, da exportação: a primeira das duas colunas "NOVOCAMPO". */
-function clientesDaExportacao() {
-  const livro = XLSX.readFile(path.resolve(import.meta.dirname, "../referencia-oficial/R56/export.xlsx"));
+/** Código do RCA → clientes e mix, da exportação da 9815 com as duas contagens. */
+function contagensDaExportacao() {
+  const livro = XLSX.readFile(path.resolve(import.meta.dirname, "../referencia-oficial/R63/export.xlsx"));
   const [cabecalho, ...linhas] = XLSX.utils.sheet_to_json(livro.Sheets[livro.SheetNames[0]], { header: 1, raw: true, defval: null });
-  const rca = cabecalho.indexOf("CODRCA"), clientes = cabecalho.indexOf("NOVOCAMPO");
-  if (rca < 0 || clientes < 0) throw new Error("a exportação do R56 mudou de colunas");
-  return new Map(linhas.filter((l) => l[rca] !== null).map((l) => [String(l[rca]), Number(l[clientes])]));
+  const [rca, clientes, mix] = ["CODRCA", "Clientes", "Mix"].map((nome) => cabecalho.indexOf(nome));
+  if (rca < 0 || clientes < 0 || mix < 0) throw new Error("a exportação do R63 mudou de colunas");
+  return new Map(linhas.filter((l) => l[rca] !== null).map((l) => [String(l[rca]), { clientes: Number(l[clientes]), mix: Number(l[mix]) }]));
 }
 
 /** A conta do R56, Receita Líq. − CMV Liq., feita pelo mesmo código da tela. */
@@ -54,9 +54,10 @@ function conferir(resultado, esperados) {
   for (const l of resultado.linhas) {
     const codigo = String(l[rca]);
     vistos.add(codigo);
-    if (!esperados.has(codigo)) difs.push(`RCA ${codigo}: não está na 9815`);
-    else if (Number(l[clientes]) !== esperados.get(codigo)) difs.push(`RCA ${codigo}: ${l[clientes]} clientes na web, ${esperados.get(codigo)} na 9815`);
-    if (!(Number(l[mix]) >= 1)) difs.push(`RCA ${codigo}: mix ${l[mix]}`);
+    const na9815 = esperados.get(codigo);
+    if (!na9815) { difs.push(`RCA ${codigo}: não está na 9815`); continue; }
+    if (Number(l[clientes]) !== na9815.clientes) difs.push(`RCA ${codigo}: ${l[clientes]} clientes na web, ${na9815.clientes} na 9815`);
+    if (Number(l[mix]) !== na9815.mix) difs.push(`RCA ${codigo}: mix ${l[mix]} na web, ${na9815.mix} na 9815`);
   }
   for (const codigo of esperados.keys()) if (!vistos.has(codigo)) difs.push(`RCA ${codigo}: falta na web`);
   if (resultado.rodape[clientes] !== null || resultado.rodape[mix] !== null) difs.push("a contagem veio com total");
@@ -69,21 +70,22 @@ function conferir(resultado, esperados) {
 }
 
 function relatar(difs, linhas) {
-  if (difs.length === 0) console.log(`✓ ${linhas} RCAs: clientes iguais aos da 9815, e Receita Líq. − CMV Liq. igual ao Lucro Bruto`);
+  if (difs.length === 0) console.log(`✓ ${linhas} RCAs: clientes e mix iguais aos da 9815, e Receita Líq. − CMV Liq. igual ao Lucro Bruto`);
   difs.slice(0, 15).forEach((d) => console.log(`✗ ${d}`));
   if (difs.length > 15) console.log(`  … e mais ${difs.length - 15}`);
 }
 
 if (process.argv.includes("--ensaio")) {
   // Um resultado feito da própria exportação passa; com um cliente a mais, um RCA a menos ou o lucro mexido, não.
-  const esperados = clientesDaExportacao();
+  const esperados = contagensDaExportacao();
   const colunas = ["CODRCA", "RECEITA_LIQUIDA", "CMV_LIQ", "LB", "CONT_CODCLI", "CONT_CODPROD"].map((chave, i) => ({
     chave, rotulo: chave, tipo: i === 0 ? "texto" : i > 3 ? "quantidade" : "valor", casas: i > 0 && i < 4 ? 2 : 0, explicacao: null,
   }));
-  const feito = () => ({ colunas, linhas: [...esperados].map(([c, n]) => [Number(c), 30, 10, 20, n, 1]), rodape: [null, 30, 10, 20, null, null], comparacao: null });
+  const feito = () => ({ colunas, linhas: [...esperados].map(([c, n]) => [Number(c), 30, 10, 20, n.clientes, n.mix]), rodape: [null, 30, 10, 20, null, null], comparacao: null });
   const casos = [
     ["igual", (r) => r, 0],
     ["um cliente a mais", (r) => { r.linhas[0][4]++; return r; }, 1],
+    ["um produto a mais no mix", (r) => { r.linhas[0][5]++; return r; }, 1],
     ["um RCA a menos", (r) => { r.linhas.pop(); return r; }, 1],
     ["o lucro mexido em um centavo", (r) => { r.linhas[3][3] += 0.01; return r; }, 1],
     ["a contagem com total", (r) => { r.rodape[4] = 1; return r; }, 1],
@@ -100,7 +102,7 @@ try {
   if (!process.argv.includes("--tempo")) {
     const { resultado, segundos } = await apurar({ ...NOVEMBRO, contagens: CONTAGENS });
     console.log(`rt30 — novembro/2026, filial 7, por RCA, com Clientes e Mix: ${s1(segundos)} s\n`);
-    const difs = conferir(resultado, clientesDaExportacao());
+    const difs = conferir(resultado, contagensDaExportacao());
     relatar(difs, resultado.linhas.length);
     process.exit(difs.length ? 1 : 0);
   }

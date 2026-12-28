@@ -201,8 +201,9 @@ produto que só tem estoque.
 **Decisão do Gabriel, em 28/12/2026**, com a
 [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md).
 
-**Homologação:** o [rt30](validacao/rt30_contagem_contra_9815.mjs) confere os clientes por RCA contra o
-R56. O Mix ainda não tem exportação da 9815 para comparar.
+**Homologação:** em 28/12/2026, no [R63](MEDICOES.md#r63--as-colunas-calculadas-criadas-na-web-lidas-pela-9815),
+as colunas criadas na web apuraram na 9815, e Clientes, Mix e Receita Líq. ÷ Peso Br. saíram iguais nas duas telas, nos
+275 RCAs. A coluna "só na web" não aparece lá, nem na grade nem na janela. A divisão por zero não foi exercitada na 9815.
 
 ---
 

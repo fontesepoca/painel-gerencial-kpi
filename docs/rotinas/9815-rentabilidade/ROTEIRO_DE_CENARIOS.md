@@ -246,6 +246,7 @@ mande print dela.
 | ✅ **R60** | Minas Rural, faturamento **sem FCont**, 15 filiais, 1-Filial + 19-Departamento + 20-Seção, novembro/2026 | a seção 1401 sai do faturamento e o departamento 14 sai do estoque. Confirmado, e a web bate — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
 | ✅ **R61** | O R60 com **FCont** marcado | com FCont a seção 1401 volta ao faturamento, com o custo contábil (não zera), e o departamento 14 volta ao estoque. Confirmado, e a web bate — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
 | ✅ **R62** | O R60 com Tipo análise = **VENDA** (faturado e não faturado) | o CMV zerado da seção 1401 no ramo de venda. Confirmado, e a web bate; saiu com o CFOP do FCont preenchido — [medição](MEDICOES.md#r60-r61-e-r62--estoque-e-seção-1401-no-minas-rural-sem-monitor) |
+| ✅ **R63** | Época, o R01 com quatro **colunas calculadas criadas na web**: Clientes, Mix, Receita Líq. ÷ Peso Br. e Receita Líq. ÷ Clientes | se a 9815 lê o que a web grava. Confirmado: apura as três primeiras com os mesmos números e ignora a "só na web" |
 
 ---
 

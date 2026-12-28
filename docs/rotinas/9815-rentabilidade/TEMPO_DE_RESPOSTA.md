@@ -184,6 +184,23 @@ menos)**; 35 saíram mais rápidos e 17 mais lentos. É o efeito do %Desp em par
 R01 (88,2 → 68,2 s) e a maior perda, o R55 (22,2 → 49,2 s), que não foi investigada. **O hint não rodou nela**: só o R58 tem três meses,
 e ele é recusado por falta de acesso à filial 24.
 
+### As contagens das colunas calculadas (28/12/2026)
+
+O [rt30](validacao/rt30_contagem_contra_9815.mjs) com `--tempo`: novembro/2026, filial 7, por RCA, com e sem Clientes e Mix, em
+ordem espelhada.
+
+| Passada | Contagens | Tempo (s) |
+|---|---|---:|
+| aquecimento | sem | 87,2 |
+| 1 | sem | 65,9 |
+| 2 | com | 65,6 |
+| 3 | com | 76,2 |
+| 4 | sem | 46,5 |
+
+Em média, 56,2 s sem e 70,9 s com: 26,1% a mais. **A medida não conclui:** as duas passadas sem contagem, que são a mesma consulta,
+diferem 41,7% entre si, mais do que os 26,1%. As passadas 1 e 2 saíram iguais; a diferença inteira vem das passadas 3 e 4. O que dá
+para afirmar é que nenhuma passada com contagem saiu mais lenta que o aquecimento, que é sem.
+
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele

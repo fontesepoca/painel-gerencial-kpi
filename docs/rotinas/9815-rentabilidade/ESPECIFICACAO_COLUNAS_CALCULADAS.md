@@ -2,7 +2,8 @@
 
 > **Estado:** aprovada pelo Gabriel em 28/12/2026 e implementada pelo
 > [PLANO_COLUNAS_CALCULADAS.md](PLANO_COLUNAS_CALCULADAS.md), que diz o que ele decidiu onde esta
-> especificação não fixou. Falta a conferência com o banco e com a 9815 (§8: `rt30`, `rt31` e a própria 9815).
+> especificação não fixou. Conferida em 28/12/2026 com o banco (§8: `rt30` e `rt31`) e na própria 9815
+> ([R63](MEDICOES.md#r63--as-colunas-calculadas-criadas-na-web-lidas-pela-9815)). O tempo das contagens ainda não é conclusivo.
 > Completa a [ESPECIFICACAO.md](ESPECIFICACAO.md) (a apuração linear) e a
 > [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md): o que não está dito aqui segue o que
 > está lá. O "Col Calculada" da 9815 foi medido no R00d e no R56 ([MEDICOES.md](MEDICOES.md)).
@@ -281,6 +282,8 @@ e de novo ao abrir a janela, para enxergar o que a pessoa mudou na 9815.
 - com uma fórmula "só na web" gravada, a 9815 apura sem erro e sem a coluna. Conferir também se a
   janela dela a lista: o `.dfm` com a consulta da janela não está no fonte que temos;
 - uma exportação com Clientes e Mix, porque o Mix ainda não tem referência.
+
+As três foram feitas no R63, em 28/12/2026: tudo como esperado, e a janela não lista a "só na web".
 
 ## 9. Divergências a registrar
 

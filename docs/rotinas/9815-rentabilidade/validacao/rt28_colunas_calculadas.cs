@@ -132,6 +132,16 @@ Console.WriteLine("\nD — o SQL da apuração");
     var comContagem = Montar(r01 with { Contagens = ["codcli"] });
     var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(comContagem.Sql));
     Afirmar(igual, "R56: o SQL da 9815 com a contagem de clientes", relato);
+
+    // O R63 tem as colunas que a WEB gravou: a 9815 leu as duas contagens e a conta, e a "só na web" não entrou.
+    var r63 = File.ReadAllText($"{Cenarios.Pasta}/referencia-oficial/R63/monitor.txt").ReplaceLineEndings("\n");
+    var deR63 = r63.IndexOf(" select \n        '' as Rank,", StringComparison.Ordinal);
+    var na9815 = r63[deR63..r63.IndexOf("\n\nElapsed time", deR63, StringComparison.Ordinal)];
+    Afirmar(na9815.Contains(" , (RECEITA_LIQUIDA / NULLIF(PESOBRUTO, 0)) as FORM_2466\n") && na9815.Split("FORM_").Length == 8, "R63: a 9815 usa a conta que a web gravou, e só as três colunas dela");
+    var (igualR63, relatoR63) = Golden.Comparar(
+        na9815.Replace(" , (RECEITA_LIQUIDA / NULLIF(PESOBRUTO, 0)) as FORM_2466\n", "").Replace("FORM_2464", "CONT_CODCLI").Replace("FORM_2465", "CONT_CODPROD"),
+        epoca.Aplicar(Montar(r01 with { Contagens = ["CODCLI", "CODPROD"] }).Sql));
+    Afirmar(igualR63, "R63: o SQL da 9815 com Clientes e Mix", relatoR63);
     Afirmar(comContagem.Colunas[^1] is { Chave: "CONT_CODCLI", Rotulo: "Clientes", Tipo: TipoDeColuna.Quantidade, Casas: 0 }, "a contagem é a última coluna");
 
     // Que ele é o de antes, letra por letra, quem prova são os golden tests rt05 a rt08.
