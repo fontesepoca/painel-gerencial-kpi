@@ -19,6 +19,25 @@ import {
   nomeDaColuna,
 } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import { calcular, interpretar, textoDaConta } from "../../../../client-new-kpi/lib/rentabilidade/conta.ts";
+import {
+  RASCUNHO_VAZIO,
+  apagar,
+  buscar,
+  comColuna,
+  comMudanca,
+  confirmar,
+  digitar,
+  exemplo,
+  inserir,
+  itensDoRascunho,
+  mover,
+  nomeAoSalvar,
+  nomeSugerido,
+  numeroDigitado,
+  rascunhoDe,
+  remover,
+  semColuna,
+} from "../../../../client-new-kpi/lib/rentabilidade/editorDaConta.ts";
 import { gerarPlanilha } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
 import { formatar } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
@@ -243,6 +262,73 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq([um.celula(3, 6).value, um.celula(3, 7).value, um.celula(3, 8).value], [null, null, 362464.988], "o rodapé");
   const dois = await abrir(comColunasCalculadas(comparado, lista), ["LB"]);
   eq(dois.titulos.slice(5), ["Clientes nov/2026", "Clientes out/2026", "Clientes var. %", "Venda/cliente nov/2026", "Venda/cliente out/2026", "Venda/cliente var. %"], "na comparação, as três de cada uma");
+}
+
+// ── Montar a conta na janela ─────────────────────────────────────────────────
+{
+  const col = (valor) => ({ tipo: "coluna", valor });
+  const conta = (r) => textoDaConta(r.itens, catalogo) + (r.campo ? ` [${r.campo}]` : "");
+  /** Digita letra por letra, como o campo recebe. */
+  const teclar = (r, texto) => [...texto].reduce((a, letra) => digitar(a, a.campo + letra), r);
+
+  let r = inserir(RASCUNHO_VAZIO, col("QDE"));
+  r = teclar(r, "*1,2");
+  eq(conta(r), "QDE Fat. × [1,2]", "operador entra na hora; o número espera no campo");
+  eq(textoDaConta(itensDoRascunho(r), catalogo), "QDE Fat. × 1,2", "mas a conta já o mostra");
+  eq(conta(confirmar(r, [])), "QDE Fat. × 1,2", "Enter confirma o número");
+  eq(conta(teclar(r, "+")), "QDE Fat. × 1,2 +", "o operador também");
+  eq(conta(inserir(teclar(r, "/"), col("LB"))), "QDE Fat. × 1,2 ÷ Lucro Bruto", "e o clique numa coluna");
+  eq(conta(teclar(RASCUNHO_VAZIO, "(2+3)*4/")), "(2 + 3) × 4 ÷", "uma conta inteira pelo teclado");
+  eq(conta(digitar(RASCUNHO_VAZIO, " 10 − 2 ÷ 5")), "10 − 2 ÷ [5]", "ou colada");
+  eq(conta(teclar(RASCUNHO_VAZIO, "abat./d")), " [abat./d]", "depois da primeira letra, o sinal é da busca");
+  eq(conta(confirmar(teclar(RASCUNHO_VAZIO, "cli"), buscar("cli", catalogo, true).contagens.map((o) => o.item))), "Clientes", "Enter na busca escolhe a primeira");
+  eq(conta(confirmar(teclar(RASCUNHO_VAZIO, "xyz"), [])), " [xyz]", "sem achados, o texto fica");
+  eq(conta(inserir(teclar(RASCUNHO_VAZIO, "luc"), col("LB"))), "Lucro Bruto", "o clique limpa a busca");
+  eq(confirmar(RASCUNHO_VAZIO, [col("LB")]), RASCUNHO_VAZIO, "Enter com o campo vazio não faz nada");
+
+  r = rascunhoDe(itens("RECEITA_LIQUIDA / QDE + LB"));
+  eq(conta(apagar(r)), "Receita Líq. ÷ QDE Fat. +", "Backspace tira a última");
+  const semQde = remover(r, 2);
+  eq(conta(inserir(semQde, { tipo: "contagem", valor: "CODCLI" })), "Receita Líq. ÷ Clientes + Lucro Bruto", "a parte nova entra no lugar da que saiu");
+  eq(conta(inserir(mover(semQde, 99), { tipo: "operador", valor: "-" })), "Receita Líq. ÷ +Lucro Bruto −", "e o cursor volta ao fim");
+  ok(apagar(RASCUNHO_VAZIO) === RASCUNHO_VAZIO && mover(r, -3).posicao === 0, "nos limites, nada quebra");
+
+  eq(["1.500", "1.500,75", "1.2", "1,20", ",5", "12,", "007", "0,00", "1.234.567"].map(numeroDigitado), ["1500", "1500.75", "1.2", "1.20", "0.5", "12", "7", "0.00", "1234567"], "números em pt-BR");
+  eq(["", "abc", "1,2,3", "1.2.3", ".", ",", "1234567890123456"].map(numeroDigitado), Array(7).fill(null), "o que não é número");
+  eq(conta(teclar(RASCUNHO_VAZIO, "1,2,3+")), " [1,2,3+]", "número malfeito fica no campo, sem entrar na conta");
+
+  const nomes = (campo, veCusto = true) => { const b = buscar(campo, catalogo, veCusto); return [...b.colunas, ...b.contagens].map((o) => o.rotulo); };
+  eq(nomes("liq"), ["Receita Líq.", "ST Liq.", "CMV Liq."], "busca sem acento");
+  eq(nomes("DEVOLUÇ"), ["Devolução"], "com acento e maiúscula");
+  eq(nomes("br"), ["Receita Bruta", "Lucro Bruto", "Peso Br."], "no meio do nome");
+  eq(nomes("p"), ["Peso Br.", "Pedidos"], "colunas antes das contagens");
+  eq(nomes("lucro", false), [], "o que o acesso não mostra não é oferecido");
+  eq(nomes("12,5").length, 14, "com um número no campo, a lista inteira");
+
+  eq(nomeSugerido(itens("RECEITA_LIQUIDA - LB"), catalogo), "Receita Líq. - Lucro Bruto", "o hífen no lugar do −, que o banco não tem");
+  const longo = nomeSugerido(itens("RECEITA_BRUTA - ( ABAT_DESC + DEVOLUCAO )"), catalogo);
+  ok(longo.length <= 30 && longo.endsWith("…"), `até 30 letras: "${longo}"`);
+
+  const nova = itens("LB / QDE");
+  const aoSalvar = (nome, conta) => nomeAoSalvar({ ...calculada(5, nome, conta) }, nova, catalogo);
+  eq(nomeAoSalvar(null, nova, catalogo), "Lucro Bruto ÷ QDE Fat.", "coluna nova: a conta");
+  eq(aoSalvar("Meu lucro", "LB"), "Meu lucro", "o nome que alguém deu fica");
+  eq(aoSalvar("Lucro Bruto", "LB"), "Lucro Bruto ÷ QDE Fat.", "o que era a conta acompanha a nova");
+  eq(aoSalvar("NOVOCAMPO", "LB"), "Lucro Bruto ÷ QDE Fat.", "e o da 9815 também");
+
+  const partes = (conta, i = 0) => exemplo(resultado, i, itens(conta), catalogo);
+  eq(partes("RECEITA_LIQUIDA / #CODCLI"), { linha: "ANA", partes: ["3.624.679,88", "", "91"], total: "39.831,65" }, "os números de uma linha de verdade");
+  eq(partes("RECEITA_LIQUIDA / #CODCLI", 1), { linha: "BIA", partes: ["(30,00)", "", "0"], total: "—" }, "na outra linha, a divisão por zero");
+  eq(partes("RECEITA_LIQUIDA / #CODPROD"), { linha: "ANA", partes: ["3.624.679,88", "", null], total: null }, "contagem não apurada");
+  eq(partes("RECEITA_LIQUIDA /").total, null, "conta incompleta");
+  eq(partes("#CODCLI").total, "91", "contagem sozinha sem casas");
+  eq(exemplo({ ...resultado, linhas: [] }, 0, itens("LB"), catalogo), null, "sem linhas");
+
+  const lista = dados(calculada(5, "a", "LB"), calculada(9, "b", "QDE"));
+  eq(comMudanca(lista, 5, { ativa: false }).calculadas.map((c) => c.ativa), [false, true], "ligar e desligar na hora");
+  eq(comColuna(lista, calculada(7, "c", "LB")).calculadas.map((c) => c.codigo), [5, 7, 9], "a nova na ordem do código");
+  eq(semColuna(lista, 5).calculadas.map((c) => c.codigo), [9], "excluir");
+  ok(lista.calculadas[0].ativa, "a lista de antes não muda: é a que volta se a gravação falhar");
 }
 
 console.log(`rt29: ${n} verificações ok`);
