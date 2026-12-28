@@ -28,12 +28,12 @@ const NUMERO = /^(?:\d[\d.]*,?\d*|,\d*)/;
 
 /**
  * O número digitado, com ponto, ou `null`. Vírgula é o decimal; ponto seguido de três algarismos é o milhar ("1.500" é mil e
- * quinhentos), e qualquer outro ponto é o decimal ("1.2", como se escrevia na 9815). Até 15 algarismos, o que a conta guarda exato.
+ * quinhentos), e qualquer outro ponto é o decimal ("1.2" e "0.975", como se escrevia na 9815). Até 15 algarismos, o que a conta guarda exato.
  */
 export function numeroDigitado(texto: string): string | null {
   const limpo = texto.trim();
   let numero: string;
-  if (/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(limpo)) numero = limpo.replaceAll(".", "").replace(",", ".");
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(limpo)) numero = limpo.replaceAll(".", "").replace(",", ".");
   else if (/^(\d+([.,]\d*)?|[.,]\d+)$/.test(limpo)) numero = limpo.replace(",", ".");
   else return null;
   if (numero.replace(".", "").length > 15) return null;
@@ -93,6 +93,13 @@ export const mover = (r: Rascunho, posicao: number): Rascunho => ({
 
 /** A conta como ficará: com o número que ainda está no campo. */
 export const itensDoRascunho = (r: Rascunho): readonly ItemDaConta[] => (numeroDigitado(r.campo) === null ? r.itens : semCampo(r).itens);
+
+/** O que está no campo e a conta não leva: salvar assim o perderia sem avisar. `null` quando não sobra nada. */
+export function sobraDoCampo(r: Rascunho): string | null {
+  const texto = r.campo.trim();
+  if (texto === "" || numeroDigitado(texto) !== null) return null;
+  return /^[\d.,]+$/.test(texto) ? `O número "${texto}" está malfeito.` : `Escolha "${texto}" na lista ou apague o que está no campo.`;
+}
 
 const semAcento = (texto: string): string =>
   texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();

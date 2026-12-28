@@ -142,6 +142,23 @@ export function interpretar(
   }
 }
 
+/** Quantos algarismos de um número do navegador são de confiança. */
+const ALGARISMOS = 15;
+
+/**
+ * Tira a sobra do ponto flutuante: 100,10 − 33,40 − 66,70 dá 0,00000000000001 aqui e zero no Oracle, que calcula em decimal. Vale até o
+ * último algarismo confiável da maior parcela (`escala`).
+ */
+function semSobra(v: number, escala: number): number {
+  if (v === 0 || !Number.isFinite(v)) return v + 0;
+  const casas = ALGARISMOS - 1 - Math.floor(Math.log10(escala));
+  return casas < 0 ? v : Number(v.toFixed(Math.min(casas, 100))) + 0;
+}
+
+const soma = (a: number, b: number): number => semSobra(a + b, Math.max(Math.abs(a), Math.abs(b)));
+
+const iguais = (a: number | null, b: number | null): boolean => a === b || (a !== null && b !== null && soma(a, -b) === 0);
+
 /**
  * O resultado da conta, com as regras do Oracle: um valor vazio esvazia a conta, e só o `DECODE` compara vazio com vazio. **Divisão
  * por zero dá vazio** (`null`), e não erro.
@@ -159,8 +176,8 @@ export function calcular(arvore: Arvore, valorDe: (item: ItemDaConta) => number 
         const e = conta(a.esquerda);
         const d = conta(a.direita);
         if (e === null || d === null) return null;
-        if (a.operador === "+") return e + d;
-        if (a.operador === "-") return e - d;
+        if (a.operador === "+") return soma(e, d);
+        if (a.operador === "-") return soma(e, -d);
         if (a.operador === "*") return e * d;
         return d === 0 ? null : e / d;
       }
@@ -168,12 +185,12 @@ export function calcular(arvore: Arvore, valorDe: (item: ItemDaConta) => number 
         const args = a.argumentos;
         if (a.nome === "TRUNC") {
           const v = conta(args[0]!);
-          return v === null ? null : Math.trunc(v);
+          return v === null ? null : Math.trunc(semSobra(v, Math.abs(v)));
         }
         const primeiro = conta(args[0]!);
-        if (a.nome === "NULLIF") return primeiro !== null && primeiro === conta(args[1]!) ? null : primeiro;
+        if (a.nome === "NULLIF") return iguais(primeiro, conta(args[1]!)) ? null : primeiro;
         // DECODE(x, caso1, valor1, caso2, valor2, …, senão): só calcula o caso que vale.
-        for (let k = 1; k + 1 < args.length; k += 2) if (conta(args[k]!) === primeiro) return conta(args[k + 1]!);
+        for (let k = 1; k + 1 < args.length; k += 2) if (iguais(conta(args[k]!), primeiro)) return conta(args[k + 1]!);
         return args.length % 2 === 0 ? conta(args[args.length - 1]!) : null;
       }
     }

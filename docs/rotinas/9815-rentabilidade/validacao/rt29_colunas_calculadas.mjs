@@ -37,7 +37,9 @@ import {
   rascunhoDe,
   remover,
   semColuna,
+  sobraDoCampo,
 } from "../../../../client-new-kpi/lib/rentabilidade/editorDaConta.ts";
+import { gravacoesDasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/gravacoesDasCalculadas.ts";
 import { gerarPlanilha } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
 import { formatar } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
@@ -296,6 +298,11 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq(["1.500", "1.500,75", "1.2", "1,20", ",5", "12,", "007", "0,00", "1.234.567"].map(numeroDigitado), ["1500", "1500.75", "1.2", "1.20", "0.5", "12", "7", "0.00", "1234567"], "números em pt-BR");
   eq(["", "abc", "1,2,3", "1.2.3", ".", ",", "1234567890123456"].map(numeroDigitado), Array(7).fill(null), "o que não é número");
   eq(conta(teclar(RASCUNHO_VAZIO, "1,2,3+")), " [1,2,3+]", "número malfeito fica no campo, sem entrar na conta");
+  eq(["0.975", "0.500", "0.125", "00.500", "0.123.456"].map(numeroDigitado), ["0.975", "0.500", "0.125", "0.500", null], "zero e ponto: é o decimal, como se escrevia na 9815");
+  eq(conta(confirmar(teclar(rascunhoDe(itens("RECEITA_LIQUIDA")), "*0.975"), [])), "Receita Líq. × 0,975", "e assim vai à conta");
+  eq(["", " ", "12", "12,"].map((campo) => sobraDoCampo({ ...RASCUNHO_VAZIO, campo })), Array(4).fill(null), "nada sobra no campo vazio, nem num número");
+  eq(sobraDoCampo({ ...RASCUNHO_VAZIO, campo: "1,2,3" }), 'O número "1,2,3" está malfeito.', "número malfeito impede salvar");
+  eq(sobraDoCampo({ ...RASCUNHO_VAZIO, campo: " cli " }), 'Escolha "cli" na lista ou apague o que está no campo.', "busca pela metade também");
 
   const nomes = (campo, veCusto = true) => { const b = buscar(campo, catalogo, veCusto); return [...b.colunas, ...b.contagens].map((o) => o.rotulo); };
   eq(nomes("liq"), ["Receita Líq.", "ST Liq.", "CMV Liq."], "busca sem acento");
@@ -329,6 +336,84 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq(comColuna(lista, calculada(7, "c", "LB")).calculadas.map((c) => c.codigo), [5, 7, 9], "a nova na ordem do código");
   eq(semColuna(lista, 5).calculadas.map((c) => c.codigo), [9], "excluir");
   ok(lista.calculadas[0].ativa, "a lista de antes não muda: é a que volta se a gravação falhar");
+}
+
+// ── Centavos em ponto flutuante: o que o Oracle calcula em decimal ───────────
+{
+  const valor = (conta, linha) => calcular(interpretar(itens(conta), catalogo).arvore, (i) => linha[i.valor] ?? null);
+  const divisor = "LB / ( RECEITA_BRUTA - ABAT_DESC - DEVOLUCAO )";
+  eq(valor(divisor, { LB: 10, RECEITA_BRUTA: 100.1, ABAT_DESC: 33.4, DEVOLUCAO: 66.7 }), null, "tudo devolvido: o divisor é zero, e não 0,00000000000001");
+  eq(valor(divisor, { LB: 10, RECEITA_BRUTA: 1000000.1, ABAT_DESC: 999999.1, DEVOLUCAO: 1 }), null, "também quando a sobra vem de um número grande");
+  let sobras = 0;
+  for (let k = 1; k <= 20000; k++) {
+    const [abat, devolucao] = [(k * 7919) % 1000003, (k * 104729) % 9999991];
+    if (valor(divisor, { LB: 10, RECEITA_BRUTA: (abat + devolucao) / 100, ABAT_DESC: abat / 100, DEVOLUCAO: devolucao / 100 }) !== null) sobras++;
+  }
+  eq(sobras, 0, "em 20 mil linhas todas devolvidas, nenhuma conta gigante");
+  eq(valor(divisor, { LB: 1, RECEITA_BRUTA: 9999999999.99, ABAT_DESC: 9999999999.98, DEVOLUCAO: 0 }), 100, "um centavo de verdade continua um centavo");
+  eq(valor("TRUNC ( QDE * 1.15 )", { QDE: 100 }), 115, "TRUNC não perde a unidade");
+  eq(valor("TRUNC ( QDE * 1.15 )", { QDE: 99.99 }), 114, "nem ganha uma");
+  eq(valor("NULLIF ( QDE * 1.1 , 121 )", { QDE: 110 }), null, "NULLIF acha o igual");
+  eq(valor("DECODE ( QDE * 1.1 , 121 , 1 , 2 )", { QDE: 110 }), 1, "DECODE também");
+  ok(Object.is(valor("LB - LB", { LB: 0.1 }), 0), "zero sem sinal");
+}
+
+// ── As gravações, com o React Query do projeto e a API de mentira ────────────
+{
+  const exigir = createRequire(path.join(raiz, "client-new-kpi/package.json"));
+  const { QueryClient, QueryObserver, MutationObserver } = exigir("@tanstack/react-query");
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const montar = async () => {
+    let banco = [calculada(5, "a", "LB"), calculada(9, "b", "QDE")];
+    let leituras = 0;
+    globalThis.fetch = async (url, { method = "GET", body } = {}) => {
+      const responder = (status, corpo) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+      await espera(15);
+      if (method === "GET") {
+        leituras++;
+        return responder(200, { sucesso: true, dados: dados(...banco) });
+      }
+      const codigo = Number(String(url).split("/").at(-1));
+      const mudanca = body ? JSON.parse(body) : {};
+      if (mudanca.nome === "🙂") return responder(400, { sucesso: false, mensagem: "recusado" });
+      if (method === "DELETE") banco = banco.filter((c) => c.codigo !== codigo);
+      else banco = banco.map((c) => (c.codigo === codigo ? { ...c, ...mudanca } : c));
+      return responder(200, { sucesso: true, dados: method === "DELETE" ? codigo : banco.find((c) => c.codigo === codigo) });
+    };
+    const cliente = new QueryClient();
+    const queryKey = ["calculadas", "teste"];
+    const { apiClient } = await import("../../../../client-new-kpi/services/apiClient.ts");
+    const leitura = new QueryObserver(cliente, { queryKey, queryFn: () => apiClient.get("/api/rentabilidade/colunas-calculadas"), staleTime: 60000 });
+    const parar = leitura.subscribe(() => {});
+    await espera(40);
+    const { mudar, excluir } = gravacoesDasCalculadas(cliente, queryKey);
+    const tela = () => cliente.getQueryData(queryKey).calculadas.map((c) => [c.codigo, c.nome, c.ativa]);
+    return {
+      tela,
+      banco: () => banco.map((c) => [c.codigo, c.nome, c.ativa]),
+      leituras: () => leituras,
+      mudar: (codigo, mudanca) => new MutationObserver(cliente, mudar).mutate({ codigo, mudanca }),
+      excluir: (codigo) => new MutationObserver(cliente, excluir).mutate(codigo),
+      fim: () => (parar(), cliente.clear()),
+    };
+  };
+
+  const m = await montar();
+  const recusada = m.mudar(5, { nome: "🙂" }).catch((e) => e.message);
+  const seguinte = m.mudar(9, { ativa: false });
+  await espera(5);
+  eq(m.tela(), [[5, "🙂", true], [9, "b", false]], "as duas valem na tela na hora");
+  eq(await recusada, "recusado", "a primeira é recusada");
+  await seguinte;
+  await espera(60);
+  eq(m.banco(), [[5, "a", true], [9, "b", false]], "no banco, só a segunda");
+  eq(m.tela(), m.banco(), "a tela termina igual ao banco, mesmo com a recusa no meio da fila");
+  const antes = m.leituras();
+  await Promise.all([m.mudar(5, { ativa: false }), m.mudar(5, { ativa: true }), m.excluir(9)]);
+  await espera(60);
+  eq([m.tela(), m.banco()], [[[5, "a", true]], [[5, "a", true]]], "três seguidas, na ordem dos cliques");
+  eq(m.leituras() - antes, 1, "e uma leitura só, no fim da fila");
+  m.fim();
 }
 
 console.log(`rt29: ${n} verificações ok`);

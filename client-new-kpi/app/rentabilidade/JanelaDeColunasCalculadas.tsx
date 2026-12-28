@@ -19,6 +19,7 @@ import {
   nomeAoSalvar,
   rascunhoDe,
   remover,
+  sobraDoCampo,
   type Opcao,
   type Rascunho,
 } from "@/lib/rentabilidade/editorDaConta";
@@ -88,7 +89,8 @@ export function JanelaDeColunasCalculadas({
   const itens = itensDoRascunho(rascunho);
   const nome = nomeAoSalvar(emEdicao, itens, dados);
   const lida = interpretar(itens, dados);
-  const impedimento = "erro" in lida ? lida.erro || "Monte a conta da coluna." : null;
+  const sobra = sobraDoCampo(rascunho);
+  const impedimento = "erro" in lida ? lida.erro || "Monte a conta da coluna." : sobra;
 
   const mudar = (r: Rascunho) => {
     setErro(null);
@@ -205,7 +207,7 @@ export function JanelaDeColunasCalculadas({
           veCusto={veCusto}
           rascunho={rascunho}
           itens={itens}
-          mensagem={"erro" in lida ? lida.erro : null}
+          mensagem={"erro" in lida ? lida.erro : sobra}
           nome={nome}
           refCampo={refCampo}
           onMudar={mudar}
@@ -484,7 +486,11 @@ function Montagem({
       texto={textoDoItem(item, dados)}
       item={item}
       valor={valores === null ? "" : (valores[i] ?? null)}
-      onTirar={() => onMudar(remover(rascunho, i))}
+      onTirar={(e) => {
+        // Pelo teclado, a parte sai com o foco dela: ele vai para o campo, que fica no lugar.
+        if (e.currentTarget === document.activeElement) refCampo.current?.focus();
+        onMudar(remover(rascunho, i));
+      }}
     />
   ));
 
@@ -580,7 +586,7 @@ function Parte({
   item: ItemDaConta;
   /** `null`: a contagem não foi apurada. */
   valor: string | null;
-  onTirar: () => void;
+  onTirar: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const daGrade = item.tipo === "coluna" || item.tipo === "contagem";
   return (

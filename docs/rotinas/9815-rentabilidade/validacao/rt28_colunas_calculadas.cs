@@ -235,6 +235,31 @@ Console.WriteLine("\nF — o que se grava");
     tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3001, CodRotina = 9815, Formula = "QDE / COUNT(DISTINCT CODCLI)", NomeCampo = "à mão", Ativo = "N" }));
     Afirmar((await s.AlterarAsync(4893, 3001, new(Ativa: true))).Sucesso && tabela.De(3001).CodRotina == -9815, "ligar uma que derrubaria a 9815 a tira de lá");
 
+    // Ligar põe a conta no SQL da 9815: a antiga vai no formato que ela executa. Renomear e desligar não tocam no texto.
+    tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3002, CodRotina = 9815, Formula = "( RECEITA_LIQUIDA - LB ) / QDE", NomeCampo = "antiga", Ativo = "N" }));
+    await s.AlterarAsync(4893, 3002, new(Nome: "renomeada"));
+    Afirmar(tabela.De(3002).Formula == "( RECEITA_LIQUIDA - LB ) / QDE", "renomear uma antiga não mexe no texto");
+    Afirmar((await s.AlterarAsync(4893, 3002, new(Ativa: true))).Sucesso && tabela.De(3002) is { Ativo: "S", Formula: "(RECEITA_LIQUIDA - LB) / NULLIF(QDE, 0)" }, "ligar uma antiga protege a divisão", $"({tabela.De(3002).Formula})");
+    tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3003, CodRotina = 9815, Formula = "COUNT(DISTINCT CODPROD)", NomeCampo = "sem o espaço", Ativo = "N" }));
+    Afirmar((await s.AlterarAsync(4893, 3003, new(Ativa: true))).Sucesso && tabela.De(3003).Formula == " COUNT(DISTINCT CODPROD) ", "e põe o espaço da contagem");
+    tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3004, CodRotina = 9815, Formula = "LB" + string.Concat(Enumerable.Repeat("/QDE", 60)), NomeCampo = "comprida", Ativo = "N" }));
+    Afirmar((await s.AlterarAsync(4893, 3004, new(Ativa: true))).Falha && tabela.De(3004).Ativo == "N", "a que não cabe no formato seguro não é ligada");
+
+    // Duas contagens iguais ligadas: a 9815 põe o campo duas vezes no SELECT de dentro, e a apuração da pessoa cai (ORA-00918).
+    var (u, iguais) = Montar();
+    const string Repetida = "Já há uma coluna ligada que conta Clientes, e a 9815 não aceita duas iguais.";
+    await u.CriarAsync(4893, new("Clientes", Itens(Cont("CODCLI"))));
+    Afirmar((await u.CriarAsync(4893, new("Positivação", Itens(Cont("CODCLI"))))).Erro == Repetida && iguais.Linhas.Count == 2, "criar a mesma contagem: recusada");
+    Afirmar((await u.CriarAsync(4893, new("Mix", Itens(Cont("CODPROD"))))).Sucesso, "outra contagem entra");
+    Afirmar((await u.CriarAsync(4893, new("por cliente", Itens(Col("QDE"), Op("/"), Cont("CODCLI"))))).Sucesso, "e uma conta que usa a mesma: a 9815 não a vê");
+    Afirmar((await u.CriarAsync(144, new("Clientes", Itens(Cont("CODCLI"))))).Sucesso, "a de outra pessoa não conta");
+    Afirmar((await u.AlterarAsync(4893, 2468, new(Itens: Itens(Cont("CODCLI"))))).Erro == Repetida && iguais.De(2468).Formula == " COUNT(DISTINCT CODPROD) ", "editar outra para a mesma contagem: recusada");
+    Afirmar((await u.AlterarAsync(4893, 2467, new(Nome: "Positivação"))).Sucesso && (await u.AlterarAsync(4893, 2467, new(Ativa: true))).Sucesso, "ela mesma não conta");
+    await u.AlterarAsync(4893, 2467, new(Ativa: false));
+    Afirmar((await u.AlterarAsync(4893, 2468, new(Itens: Itens(Cont("CODCLI"))))).Sucesso, "com a primeira desligada, pode");
+    Afirmar((await u.AlterarAsync(4893, 2467, new(Ativa: true))).Erro == Repetida && iguais.De(2467).Ativo == "N", "e aí ligar a primeira: recusada");
+    Afirmar((await u.AlterarAsync(4893, 2467, new(Itens: Itens(Cont("CODCLI"))))).Sucesso, "editar a desligada não atrapalha ninguém");
+
     foreach (var (matricula, codigo) in new[] { (4893, 2466), (144, 2467), (4893, 9999) })
         Afirmar((await s.AlterarAsync(matricula, codigo, new(Nome: "roubada"))).TipoErro == Epoca.Kpi.Api.Application.Common.ResultErrorType.NaoEncontrado
             && (await s.ExcluirAsync(matricula, codigo)).TipoErro == Epoca.Kpi.Api.Application.Common.ResultErrorType.NaoEncontrado, $"a matrícula {matricula} não alcança a fórmula {codigo}");

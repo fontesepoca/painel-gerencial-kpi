@@ -112,6 +112,14 @@ Dois formatos são obrigatórios, porque a 9815 os lê por posição:
 | A contagem é gravada com **um espaço antes**: ` COUNT(DISTINCT CODCLI) ` | a 9815 reconhece a contagem por `TRIM(SUBSTR(formula,1,6)) = 'COUNT'` e tira o campo a partir da posição 17. Sem o espaço, ela a trata como conta e a apuração dá erro |
 | Toda divisão é gravada como `X / NULLIF(Y, 0)` | um zero numa linha derruba a apuração inteira da 9815 (ORA-01476) |
 
+**Ligar uma coluna antiga regrava o texto dela nesses formatos**, porque ligar também o põe no SQL da
+9815. Renomear e desligar não tocam no texto.
+
+**Não há duas contagens iguais ligadas.** A 9815 põe o campo no SELECT de dentro uma vez por contagem
+ligada; com duas de Clientes, a apuração da pessoa lá cai (ORA-00918). Criar, editar ou ligar a segunda
+é recusado: "Já há uma coluna ligada que conta Clientes, e a 9815 não aceita duas iguais." Uma conta que
+usa Clientes não entra nessa regra, porque a 9815 não a lê.
+
 ### 4.5 Escrever sem atrapalhar a 9815
 
 - **Código novo:** `max + 1`, como a 9815, sem travar a tabela. A chave primária
@@ -158,6 +166,9 @@ A sugestão do R56, de contar só quem comprou, fica sem efeito.
 As contas são feitas no navegador, sobre os números inteiros que a API mandou, sem arredondar antes.
 Por isso criar ou editar uma conta muda a grade na hora, sem apurar de novo. **Só uma contagem que
 ainda não foi apurada pede nova apuração**, e a tela diz qual é.
+
+O navegador calcula em binário, e o Oracle em decimal. Para dar zero onde o Oracle dá zero, cada soma e
+cada subtração para no 15º algarismo da maior parcela, o último em que o navegador é exato.
 
 Uma função só monta as colunas calculadas a partir do resultado, antes da grade, da ordenação, do
 comparativo e do Excel, que não mudam.
@@ -228,7 +239,7 @@ da conta a remove. As colunas que o acesso não mostra não são oferecidas. As 
 fórmula aparecem como partes da conta; a janela não oferece novas.
 
 **Erros dizem o que falta:** `Falta um operador entre "Receita Líq." e "Clientes"`, `Falta fechar o
-parêntese`. Nada é salvo com erro.
+parêntese`. Nada é salvo com erro, nem com uma busca pela metade ou um número malfeito no campo.
 
 **O nome já vem sugerido**, com a própria conta em até 30 caracteres, e se troca direto na lista. O
 nome sugerido usa `÷`, `×` e o hífen comum: o banco é `WE8MSWIN1252`, que não tem o `−`. Um nome com
