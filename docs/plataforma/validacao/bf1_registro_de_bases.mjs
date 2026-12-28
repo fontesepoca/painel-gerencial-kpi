@@ -111,7 +111,12 @@ const CONEXAO = "User Id=u;Password=p;Data Source=//127.0.0.1:1/x";
 // 5. Toda base do appsettings chega ao CONTAINER. O compose lista as variáveis da API uma a
 //    uma: uma conexão que ele não repasse faz a base sumir do login em produção, sem erro.
 {
-  const config = JSON.parse(fs.readFileSync("api-new-kpi/appsettings.json", "utf8"));
+  // O appsettings.json tem comentários `//`, que o .NET aceita e o JSON.parse não. O texto entre aspas fica
+  // como está, porque um endereço (`http://…`) também tem as duas barras.
+  const semComentarios = fs
+    .readFileSync("api-new-kpi/appsettings.json", "utf8")
+    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\r\n]*/g, (_, texto) => texto ?? "");
+  const config = JSON.parse(semComentarios);
   const compose = fs.readFileSync("docker-compose.yml", "utf8");
   for (const chave of Object.keys(config.ConnectionStrings ?? {})) {
     ok(compose.includes(`ConnectionStrings__${chave}:`), `docker-compose.yml repassa ConnectionStrings__${chave}`);

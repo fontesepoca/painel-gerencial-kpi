@@ -19,6 +19,9 @@
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
 
+  "// Configuração da API": "Os appsettings têm comentários //, que o .NET aceita; sem isto o editor os marca como erro.",
+  "files.associations": { "appsettings*.json": "jsonc" },
+
   "// Editor": "Formata ao salvar; organiza usings/imports.",
   "editor.formatOnSave": true,
   "editor.tabSize": 2,
