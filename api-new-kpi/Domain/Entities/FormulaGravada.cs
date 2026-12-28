@@ -23,3 +23,6 @@ public sealed record FormulaGravada
     /// <summary><c>S</c> = ativa; qualquer outra coisa, inclusive nulo, é desativada, como na 9815.</summary>
     public string? Ativo { get; init; }
 }
+
+/// <summary>O que muda numa fórmula; <c>null</c> deixa a coluna da tabela como está.</summary>
+public sealed record MudancaDaFormula(string? NomeCampo, string? Formula, int? CodRotina, string? Ativo);

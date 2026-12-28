@@ -1,3 +1,4 @@
+using System.Text;
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
@@ -7,11 +8,26 @@ using Epoca.Kpi.Api.Domain.Interfaces;
 namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 
 /// <summary>
-/// As colunas calculadas de quem está logado (ESPECIFICACAO_COLUNAS_CALCULADAS): lê da <c>TAB_GER_FORMULA</c>, a mesma tabela da 9815,
-/// para quem já tem coluna lá continuar com ela aqui.
+/// As colunas calculadas de quem está logado (ESPECIFICACAO_COLUNAS_CALCULADAS): lê e grava na <c>TAB_GER_FORMULA</c>, a mesma tabela
+/// da 9815, para quem já tem coluna lá continuar com ela aqui.
+///
+/// <para><b>O que se grava é sempre o texto da <see cref="ContaDaColuna"/></b>, nunca um que a tela mandou: a 9815 o cola no SQL dela.</para>
 /// </summary>
 public sealed class ColunasCalculadasService
 {
+    /// <summary>O tamanho do <c>NOME_CAMPO</c>. O banco é de um byte por letra: 30 letras, com ou sem acento.</summary>
+    public const int TamanhoMaximoDoNome = 30;
+
+    /// <summary>Quantas vezes pegar outro código quando o do <c>max + 1</c> já foi usado no meio do caminho.</summary>
+    private const int TentativasDeCodigo = 5;
+
+    private const string SemColunas = "Esta base não guarda colunas calculadas.";
+    private const string NaoExiste = "Esta coluna não existe mais. Ela pode ter sido excluída na 9815.";
+
+    /// <summary>O <c>WE8MSWIN1252</c> do banco: o que não cabe nele viraria <c>¿</c> ao gravar.</summary>
+    private static readonly Encoding LetrasDoBanco = CodePagesEncodingProvider.Instance.GetEncoding(
+        1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
+
     private readonly IColunasCalculadasRepository _repositorio;
     private readonly IBaseAtual _baseAtual;
 
@@ -32,6 +48,102 @@ public sealed class ColunasCalculadasService
             [.. gravadas.Select(ComoDto)],
             [.. CatalogoDaConta.Colunas.Select(c => new ColunaDaContaDto(c.Chave, c.Rotulo, c.Acesso == 15))],
             [.. CatalogoDaConta.Contagens.Select(c => new ContagemDaContaDto(c.Campo, c.Rotulo))]);
+    }
+
+    /// <summary>Cria a coluna, já ativa. O código da rotina sai da conta: com contagem dentro, a 9815 não pode enxergá-la.</summary>
+    public async Task<Result<ColunaCalculadaDto>> CriarAsync(
+        int matricula, NovaColunaCalculadaDto nova, CancellationToken cancellationToken = default)
+    {
+        if (!_baseAtual.Base.ColunasCalculadas) return Result<ColunaCalculadaDto>.Invalido(SemColunas);
+        var nome = NomeValido(nova.Nome);
+        if (nome.Falha) return Result<ColunaCalculadaDto>.Invalido(nome.Erro!);
+        var conta = Conta(nova.Itens);
+        if (conta.Falha) return Result<ColunaCalculadaDto>.Invalido(conta.Erro!);
+
+        for (var i = 0; i < TentativasDeCodigo; i++)
+        {
+            var linha = new FormulaGravada
+            {
+                CodFormula = await _repositorio.ProximoCodigoAsync(cancellationToken),
+                CodRotina = RotinaDa(conta.Valor!),
+                Formula = conta.Valor!.Texto,
+                NomeCampo = nome.Valor,
+                Ativo = "S",
+            };
+            if (await _repositorio.InserirAsync(matricula, linha, cancellationToken))
+                return Result<ColunaCalculadaDto>.Ok(ComoDto(linha));
+        }
+        return Result<ColunaCalculadaDto>.Conflito("Muitas colunas estão sendo criadas agora. Tente de novo.");
+    }
+
+    /// <summary>Muda o nome, a conta ou se está ativa: só o que vier.</summary>
+    public async Task<Result<ColunaCalculadaDto>> AlterarAsync(
+        int matricula, int codigo, MudancaDaColunaCalculadaDto mudanca, CancellationToken cancellationToken = default)
+    {
+        if (!_baseAtual.Base.ColunasCalculadas) return Result<ColunaCalculadaDto>.Invalido(SemColunas);
+        if (mudanca is { Nome: null, Itens: null, Ativa: null }) return Result<ColunaCalculadaDto>.Invalido("Nada a mudar na coluna.");
+
+        string? nome = null;
+        if (mudanca.Nome is not null)
+        {
+            var conferido = NomeValido(mudanca.Nome);
+            if (conferido.Falha) return Result<ColunaCalculadaDto>.Invalido(conferido.Erro!);
+            nome = conferido.Valor;
+        }
+        ContaDaColuna? nova = null;
+        if (mudanca.Itens is not null)
+        {
+            var conferida = Conta(mudanca.Itens);
+            if (conferida.Falha) return Result<ColunaCalculadaDto>.Invalido(conferida.Erro!);
+            nova = conferida.Valor;
+        }
+
+        var gravada = await ObterAsync(matricula, codigo, cancellationToken);
+        if (gravada is null) return Result<ColunaCalculadaDto>.NaoEncontrado(NaoExiste);
+        // Ligar uma conta que a web não lê poria na apuração da 9815 um texto que ninguém conferiu.
+        if ((nova ?? ContaDaColuna.DoTexto(gravada.Formula)) is not { } conta)
+            return Result<ColunaCalculadaDto>.Invalido("A web não lê esta conta: só dá para excluí-la.");
+
+        var mudou = await _repositorio.AlterarAsync(matricula, codigo,
+            new MudancaDaFormula(nome, nova?.Texto, RotinaDa(conta), mudanca.Ativa is { } ativa ? (ativa ? "S" : "N") : null), cancellationToken);
+        return mudou && await ObterAsync(matricula, codigo, cancellationToken) is { } atual
+            ? Result<ColunaCalculadaDto>.Ok(ComoDto(atual))
+            : Result<ColunaCalculadaDto>.NaoEncontrado(NaoExiste);
+    }
+
+    /// <summary>Exclui de verdade, das duas telas. O valor é o código excluído.</summary>
+    public async Task<Result<int>> ExcluirAsync(int matricula, int codigo, CancellationToken cancellationToken = default)
+    {
+        if (!_baseAtual.Base.ColunasCalculadas) return Result<int>.Invalido(SemColunas);
+        return await _repositorio.ExcluirAsync(matricula, codigo, cancellationToken)
+            ? Result<int>.Ok(codigo)
+            : Result<int>.NaoEncontrado(NaoExiste);
+    }
+
+    private async Task<FormulaGravada?> ObterAsync(int matricula, int codigo, CancellationToken cancellationToken) =>
+        (await _repositorio.ListarAsync(matricula, cancellationToken)).FirstOrDefault(f => f.CodFormula == codigo);
+
+    private static int RotinaDa(ContaDaColuna conta) => conta.SoNaWeb ? FormulaGravada.RotinaSoDaWeb : FormulaGravada.RotinaDa9815;
+
+    private static Result<ContaDaColuna> Conta(IReadOnlyList<ItemDaContaDto?>? itens) =>
+        ContaDaColuna.DosItens(itens?.Select(i => i?.ParaItem()!).ToList());
+
+    private static Result<string> NomeValido(string? texto)
+    {
+        var nome = texto?.Trim() ?? "";
+        if (nome.Length == 0) return Result<string>.Invalido("Dê um nome à coluna.");
+        if (nome.Length > TamanhoMaximoDoNome) return Result<string>.Invalido($"O nome vai até {TamanhoMaximoDoNome} letras.");
+        if (nome.Any(char.IsControl)) return Result<string>.Invalido("O nome tem uma quebra de linha ou tabulação.");
+        try
+        {
+            LetrasDoBanco.GetByteCount(nome);
+            return Result<string>.Ok(nome);
+        }
+        catch (EncoderFallbackException e)
+        {
+            var letra = e.CharUnknownHigh != 0 ? new string([e.CharUnknownHigh, e.CharUnknownLow]) : e.CharUnknown.ToString();
+            return Result<string>.Invalido($"O banco não guarda o caractere \"{letra}\". Troque-o no nome.");
+        }
     }
 
     private static ColunaCalculadaDto ComoDto(FormulaGravada gravada)

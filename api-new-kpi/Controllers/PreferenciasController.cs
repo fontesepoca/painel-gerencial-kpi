@@ -37,8 +37,7 @@ public sealed class PreferenciasController : ControllerBase
     /// <summary>
     /// Junta o trecho do corpo ao guardado — só as chaves enviadas mudam.
     ///
-    /// <para><c>POST</c>, e não <c>PATCH</c>: o BFF do Next só repassa <c>GET</c> e
-    /// <c>POST</c>.</para>
+    /// <para><c>POST</c>, e não <c>PATCH</c>: o BFF do Next não repassa <c>PATCH</c>.</para>
     /// </summary>
     [HttpPost("{tela}")]
     [RequestSizeLimit(64 * 1024)]

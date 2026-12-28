@@ -53,4 +53,4 @@ async function repassar(requisicao: Request, { params }: Contexto) {
   return resposta;
 }
 
-export { repassar as GET, repassar as POST };
+export { repassar as DELETE, repassar as GET, repassar as POST, repassar as PUT };

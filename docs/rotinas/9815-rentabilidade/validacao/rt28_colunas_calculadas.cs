@@ -9,6 +9,7 @@ using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 using Epoca.Kpi.Api.Domain.Entities;
 using Epoca.Kpi.Api.Domain.Interfaces;
+using Epoca.Kpi.Api.Infrastructure.Persistence.Queries;
 
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
@@ -183,6 +184,76 @@ Console.WriteLine("\nE — as colunas de quem está logado");
     Afirmar(!new BaseConfigurada("x", "X", "", new RegrasDaBase()).ColunasCalculadas && !new OpcaoDeBase().ColunasCalculadas, "a chave nasce desligada");
 }
 
+// ── F. Criar, mudar e excluir ─────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("\nF — o que se grava");
+{
+    static List<ItemDaContaDto?> Itens(params ItemDaConta[] itens) => [.. itens.Select(ItemDaContaDto.De)];
+    (ColunasCalculadasService Servico, TabelaFalsa Tabela) Montar(bool ligada = true)
+    {
+        var tabela = new TabelaFalsa();
+        tabela.Linhas.Add((144, new FormulaGravada { CodFormula = 2466, CodRotina = 9815, Formula = "LB", NomeCampo = "de outro", Ativo = "S" }));
+        return (new ColunasCalculadasService(tabela, new BaseFalsa(ligada)), tabela);
+    }
+    var (s, tabela) = Montar();
+
+    var clientes = await s.CriarAsync(4893, new(" Clientes ", Itens(Cont("CODCLI"))));
+    Afirmar(clientes.Valor is { Codigo: 2467, Nome: "Clientes", Ativa: true, SoNaWeb: false }, "o código é o próximo da tabela inteira");
+    Afirmar(tabela.Linhas[^1] is (4893, { CodRotina: 9815, Formula: " COUNT(DISTINCT CODCLI) ", NomeCampo: "Clientes", Ativo: "S" }), "gravada como a 9815 grava");
+    var porCliente = await s.CriarAsync(4893, new("Venda ÷ cliente, média", Itens(Col("RECEITA_LIQUIDA"), Op("/"), Cont("CODCLI"))));
+    Afirmar(porCliente.Valor is { Codigo: 2468, SoNaWeb: true } && tabela.Linhas[^1].Linha is { CodRotina: -9815, Formula: "RECEITA_LIQUIDA / NULLIF(COUNT(DISTINCT CODCLI), 0)" }, "com contagem dentro vai no -9815");
+
+    tabela.CodigosTomados = 3;
+    var disputada = await s.CriarAsync(4893, new("x", Itens(Col("QDE"))));
+    Afirmar(disputada.Valor?.Codigo == 2472, "código tomado no meio do caminho: pega o próximo", $"({disputada.Valor?.Codigo})");
+    tabela.CodigosTomados = 5;
+    Afirmar((await s.CriarAsync(4893, new("x", Itens(Col("QDE"))))).TipoErro == Epoca.Kpi.Api.Application.Common.ResultErrorType.Conflito, "cinco vezes seguidas: desiste e avisa");
+
+    foreach (var (nome, erro) in new (string?, string)[]
+    {
+        (null, "Dê um nome à coluna."), ("  ", "Dê um nome à coluna."), (new string('ã', 31), "O nome vai até 30 letras."), ("a\nb", "O nome tem uma quebra de linha ou tabulação."),
+        ("Venda − custo", "O banco não guarda o caractere \"−\". Troque-o no nome."), ("Top 😀", "O banco não guarda o caractere \"😀\". Troque-o no nome."),
+    })
+        Afirmar((await s.CriarAsync(4893, new(nome, Itens(Col("QDE"))))).Erro == erro, $"nome \"{nome?.ReplaceLineEndings("\\n")}\": {erro}");
+    Afirmar((await s.CriarAsync(4893, new(new string('ã', 30), Itens(Col("QDE"))))).Sucesso, "30 letras com acento cabem");
+    var antes = tabela.Linhas.Count;
+    Afirmar((await s.CriarAsync(4893, new("x", [new("coluna", "LB) FROM DUAL --")]))).Falha && (await s.CriarAsync(4893, new("x", [new("sql", "1")]))).Falha
+        && (await s.CriarAsync(4893, new("x", [new("0", "LB")]))).Falha && (await s.CriarAsync(4893, new("x", [null]))).Falha && (await s.CriarAsync(4893, new("x", null))).Falha, "parte que não é da lista");
+    Afirmar(tabela.Linhas.Count == antes, "nada recusado chega à tabela");
+
+    // Mudar: só o que veio, e só na linha da pessoa.
+    var renomeada = await s.AlterarAsync(4893, 2467, new(Nome: "Positivação"));
+    Afirmar(renomeada.Valor is { Nome: "Positivação", Ativa: true } && tabela.De(2467) is { Formula: " COUNT(DISTINCT CODCLI) ", CodRotina: 9815 }, "renomear não mexe na fórmula");
+    Afirmar((await s.AlterarAsync(4893, 2467, new(Ativa: false))).Valor is { Ativa: false, Nome: "Positivação" } && tabela.De(2467).Ativo == "N", "desligar");
+    await s.AlterarAsync(4893, 2467, new(Itens: Itens(Col("QDE"), Op("/"), Cont("CODCLI"))));
+    Afirmar(tabela.De(2467) is { CodRotina: -9815, Ativo: "N", NomeCampo: "Positivação" }, "passou a usar contagem numa conta: sai da 9815");
+    await s.AlterarAsync(4893, 2467, new(Itens: Itens(Col("QDE"))));
+    Afirmar(tabela.De(2467) is { CodRotina: 9815, Formula: "QDE" }, "deixou de usar: volta");
+    Afirmar((await s.AlterarAsync(4893, 2467, new())).Erro == "Nada a mudar na coluna.", "corpo vazio");
+
+    tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3000, CodRotina = 9815, Formula = "SUM(QT*PUNIT)", NomeCampo = "velha", Ativo = "N" }));
+    Afirmar((await s.AlterarAsync(4893, 3000, new(Ativa: true))).Erro == "A web não lê esta conta: só dá para excluí-la." && tabela.De(3000).Ativo == "N", "a que a web não lê não pode ser ligada");
+    tabela.Linhas.Add((4893, new FormulaGravada { CodFormula = 3001, CodRotina = 9815, Formula = "QDE / COUNT(DISTINCT CODCLI)", NomeCampo = "à mão", Ativo = "N" }));
+    Afirmar((await s.AlterarAsync(4893, 3001, new(Ativa: true))).Sucesso && tabela.De(3001).CodRotina == -9815, "ligar uma que derrubaria a 9815 a tira de lá");
+
+    foreach (var (matricula, codigo) in new[] { (4893, 2466), (144, 2467), (4893, 9999) })
+        Afirmar((await s.AlterarAsync(matricula, codigo, new(Nome: "roubada"))).TipoErro == Epoca.Kpi.Api.Application.Common.ResultErrorType.NaoEncontrado
+            && (await s.ExcluirAsync(matricula, codigo)).TipoErro == Epoca.Kpi.Api.Application.Common.ResultErrorType.NaoEncontrado, $"a matrícula {matricula} não alcança a fórmula {codigo}");
+    Afirmar(tabela.De(2466).NomeCampo == "de outro" && tabela.De(2467).NomeCampo == "Positivação", "e elas continuam como estavam");
+    Afirmar((await s.ExcluirAsync(4893, 2467)).Valor == 2467 && tabela.Linhas.All(l => l.Linha.CodFormula != 2467), "excluir tira da tabela");
+
+    var (desligada, intocada) = Montar(ligada: false);
+    Afirmar((await desligada.CriarAsync(4893, new("x", Itens(Col("QDE"))))).Falha && (await desligada.AlterarAsync(144, 2466, new(Ativa: false))).Falha
+        && (await desligada.ExcluirAsync(144, 2466)).Falha && intocada.De(2466).Ativo == "S" && intocada.Leituras == 0, "base sem colunas calculadas: não grava nem lê");
+
+    // Os binds são posicionais: a ordem no SQL é a dos Add do repositório.
+    static string[] Binds(string sql) => [.. System.Text.RegularExpressions.Regex.Matches(sql, @":(\w+)").Select(m => m.Groups[1].Value)];
+    Afirmar(Binds(ColunasCalculadasQueries.Inserir).SequenceEqual(["codigo", "matricula", "rotina", "formula", "nome", "ativo"]), "binds do INSERT");
+    Afirmar(Binds(ColunasCalculadasQueries.Alterar).SequenceEqual(["nome", "formula", "rotina", "ativo", "codigo", "matricula"]), "binds do UPDATE");
+    Afirmar(Binds(ColunasCalculadasQueries.Excluir).SequenceEqual(["codigo", "matricula"]), "binds do DELETE");
+    foreach (var sql in new[] { ColunasCalculadasQueries.Listar, ColunasCalculadasQueries.Alterar, ColunasCalculadasQueries.Excluir })
+        Afirmar(sql.Contains("CODROTINA IN (9815, -9815)") && sql.Contains(":matricula"), "só as da pessoa e só as duas rotinas");
+}
+
 Console.WriteLine(falhas == 0 ? "\nrt28: tudo ok" : $"\nrt28: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;
 
@@ -196,10 +267,40 @@ sealed class TabelaFalsa : IColunasCalculadasRepository
 {
     public List<(int Matricula, FormulaGravada Linha)> Linhas { get; } = [];
     public int Leituras { get; private set; }
+    /// <summary>Quantos dos próximos códigos outra pessoa grava antes.</summary>
+    public int CodigosTomados { get; set; }
+
+    public FormulaGravada De(int codigo) => Linhas.Single(l => l.Linha.CodFormula == codigo).Linha;
 
     public Task<IReadOnlyList<FormulaGravada>> ListarAsync(int matricula, CancellationToken cancellationToken)
     {
         Leituras++;
         return Task.FromResult<IReadOnlyList<FormulaGravada>>([.. Linhas.Where(l => l.Matricula == matricula).Select(l => l.Linha).OrderBy(l => l.CodFormula)]);
     }
+
+    public Task<int> ProximoCodigoAsync(CancellationToken cancellationToken) => Task.FromResult(Linhas.Max(l => l.Linha.CodFormula) + 1);
+
+    public Task<bool> InserirAsync(int matricula, FormulaGravada formula, CancellationToken cancellationToken)
+    {
+        if (CodigosTomados > 0)
+        {
+            CodigosTomados--;
+            Linhas.Add((1, formula with { NomeCampo = "de outra pessoa" }));
+            return Task.FromResult(false);
+        }
+        Linhas.Add((matricula, formula));
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> AlterarAsync(int matricula, int codigo, MudancaDaFormula m, CancellationToken cancellationToken)
+    {
+        var i = Linhas.FindIndex(l => l.Matricula == matricula && l.Linha.CodFormula == codigo);
+        if (i < 0) return Task.FromResult(false);
+        var l = Linhas[i].Linha;
+        Linhas[i] = (matricula, l with { NomeCampo = m.NomeCampo ?? l.NomeCampo, Formula = m.Formula ?? l.Formula, CodRotina = m.CodRotina ?? l.CodRotina, Ativo = m.Ativo ?? l.Ativo });
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> ExcluirAsync(int matricula, int codigo, CancellationToken cancellationToken) =>
+        Task.FromResult(Linhas.RemoveAll(l => l.Matricula == matricula && l.Linha.CodFormula == codigo) > 0);
 }
