@@ -13,6 +13,8 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 /// ("197, 198"); no %ICMS, itens separados por <c>;</c> e decimal com vírgula ou ponto ("12,5; 7").</param>
 /// <param name="FornecedorExclusivo">subopção do fornecedor principal; só vale com <c>fornecprinc</c> agrupado.</param>
 /// <param name="Comparacao">o segundo período do comparativo (ESPECIFICACAO_COMPARATIVO §4.2); <c>null</c> = a apuração normal.</param>
+/// <param name="Contagens">os campos que as colunas calculadas da pessoa contam (<c>CODCLI</c>, <c>CODPROD</c>…); cada um vira uma coluna
+/// <c>CONT_…</c> do resultado. <c>null</c> ou vazio = nenhum.</param>
 public sealed record ApuracaoRentabilidadeDto(
     IReadOnlyList<string> Filiais, DateOnly? Inicio, DateOnly? Fim,
     string TipoAnalise,                    // faturamento | venda | so-devolucao | resultado
@@ -25,7 +27,8 @@ public sealed record ApuracaoRentabilidadeDto(
     IReadOnlyDictionary<string, string> Filtros,
     int LimiteGrafico,
     bool FornecedorExclusivo = false,
-    PeriodoDto? Comparacao = null) : IPedidoComFiliais;
+    PeriodoDto? Comparacao = null,
+    IReadOnlyList<string>? Contagens = null) : IPedidoComFiliais;
 
 /// <summary>Um intervalo de datas como chega da tela, ainda sem validar.</summary>
 public sealed record PeriodoDto(DateOnly? Inicio, DateOnly? Fim);

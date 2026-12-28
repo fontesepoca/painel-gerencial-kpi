@@ -615,6 +615,23 @@ public static class BlocosDaRentabilidade
             : throw new InvalidOperationException($"O trecho esperado aparece {achados} vez(es) no bloco, e deveria aparecer uma: {de}");
     }
 
+    // ── Contagens das colunas calculadas (R56) ───────
+
+    /// <summary>
+    /// As contagens no agregador, depois das somas e antes do estoque (UBase.pas:16175-16190): <c>, ( COUNT(DISTINCT CODCLI) ) as
+    /// CONT_CODCLI</c>. É o SQL do R56, com <c>CONT_&lt;campo&gt;</c> no lugar do <c>FORM_&lt;código&gt;</c> da 9815. <c>null</c> sem contagem.
+    /// </summary>
+    public static string? ContagensDoAgregador(IReadOnlyList<Contagem> contagens) => Contagens(contagens,
+        c => $" , ( COUNT(DISTINCT {c.Campo}) ) as {CatalogoDaConta.PrefixoDaContagem}{c.Campo}");
+
+    /// <summary>O repasse das contagens no SELECT médio e no externo, no fim da lista de cada um (UBase.pas:16046-16056 e 15885-15895).
+    /// <c>null</c> sem contagem.</summary>
+    public static string? RepasseDasContagens(IReadOnlyList<Contagem> contagens) => Contagens(contagens,
+        c => $" , {CatalogoDaConta.PrefixoDaContagem}{c.Campo}");
+
+    private static string? Contagens(IReadOnlyList<Contagem> contagens, Func<Contagem, string> linha) =>
+        contagens.Count == 0 ? null : string.Join("\n", contagens.Select(linha));
+
     // ── Estoque (R22) ────────────────────────────────
 
     /// <summary>As colunas do estoque no SELECT externo, depois do QDE_BNF e antes do resto das métricas (UBase.pas:15869-15870). <c>R22/consulta.sql</c> 5.</summary>

@@ -85,16 +85,19 @@ public static class MontadorRentabilidade
                 : acessos.VeDespesas
                     ? Blocos.LbMenosDespesas(opcoes.PercentualNoSql is { } desp ? Percentual(desp) : "0")
                     : Blocos.LbMenosDespesasSemPercentual,
+            Blocos.RepasseDasContagens(pedido.Contagens),
 
             Blocos.SelectMedio,
             Blocos.AgrupamentoDoSelectMedio(string.Join(", ", agrupar.Select(c => "A." + c))),
             Blocos.MetricasDoSelectMedio,
             temEstoque ? Blocos.EstoqueDoSelectMedio : null,
             Blocos.MetricasFinaisDoSelectMedio,
+            Blocos.RepasseDasContagens(pedido.Contagens),
 
             Blocos.Agregador,
             Blocos.AgrupamentoDoAgregador(colunas),
             Blocos.SomasDoAgregador,
+            Blocos.ContagensDoAgregador(pedido.Contagens),
             temEstoque ? Blocos.EstoqueDoAgregador : null,
             Blocos.AberturaDosRamos,
             string.Join("\n" + Blocos.UniaoDosRamos + "\n", Ramos(pedido, literais, acessos, opcoes.Hint)),
@@ -111,7 +114,9 @@ public static class MontadorRentabilidade
         // Os blocos trazem a quebra de linha do arquivo-fonte (CRLF no Windows, LF no Docker); o SQL
         // sai igual nos dois.
         var sql = string.Join("\n", partes.Where(p => p is not null)).ReplaceLineEndings("\n");
-        return new ConsultaMontada(sql, ColunasDaGrade(acessos, temEstoque, pedido.Tipo), temEstoque,
+        IReadOnlyList<Coluna> metricas =
+            [.. ColunasDaGrade(acessos, temEstoque, pedido.Tipo), .. pedido.Contagens.Select(CatalogoDaConta.ColunaDa)];
+        return new ConsultaMontada(sql, metricas, temEstoque,
             temEstoque ? DataDoEstoque(pedido.Fim, hoje) : null);
     }
 

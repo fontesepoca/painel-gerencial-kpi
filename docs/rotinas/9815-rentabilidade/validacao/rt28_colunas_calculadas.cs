@@ -1,7 +1,12 @@
 #:project ../../../../api-new-kpi/api-new-kpi.csproj
+#:project _apoio/ApoioDaValidacao.csproj
 #:property PublishAot=false
-// rt28 — as colunas calculadas na API (ESPECIFICACAO_COLUNAS_CALCULADAS §4 e §5). Sem banco. Rode da RAIZ com --no-cache e -p:BaseOutputPath="$TEMP/rt28/".
+// rt28 — as colunas calculadas na API (ESPECIFICACAO_COLUNAS_CALCULADAS §4 e §5). Sem banco: o SQL é comparado com o do monitor do R56 e
+// o repositório é falso. Rode da RAIZ com --no-cache e -p:BaseOutputPath="$TEMP/rt28/".
+using ApoioDaValidacao;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade;
+using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
+using Epoca.Kpi.Api.Domain.Entities;
 
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
@@ -105,6 +110,52 @@ Console.WriteLine("\nC — o que é recusado");
     var divisoes = Enumerable.Range(0, 5).SelectMany(_ => new[] { Op("/"), Num("1") });
     ItemDaConta[] funda = [.. Enumerable.Repeat(Op("("), 90), Num("1"), .. divisoes, .. Enumerable.Repeat(Op(")"), 90)];
     Afirmar(Erro(funda)?.Contains("partes demais") == true, "o que a web não leria de volta não é gravado");
+}
+
+// ── D. O SQL com contagem ─────────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("\nD — o SQL da apuração");
+{
+    var epoca = new RegrasDaBase { SecaoSemCusto = 1601, DepartamentoForaDoEstoque = 16, FornecedoresForaDoEstoque = [3478] };
+    var hoje = new DateOnly(2026, 12, 21);
+    var r01 = Cenarios.Carregar()["R01"];
+    ConsultaMontada Montar(ApuracaoRentabilidadeDto dto, AcessosDaRentabilidade? a = null, OpcoesDaMontagem? o = null) =>
+        MontadorRentabilidade.Montar(PedidoRentabilidade.De(dto).Valor!, a ?? AcessosDaRentabilidade.Total, hoje, o ?? new OpcoesDaMontagem(33.516m, false, ""));
+
+    // O R56 é o R01 com a contagem de clientes (FORM_2466) e uma conta (FORM_2469), que na web é feita na tela.
+    var monitor = File.ReadAllText($"{Cenarios.Pasta}/referencia-oficial/R56/monitor.txt").ReplaceLineEndings("\n");
+    var inicio = monitor.IndexOf(" select \n        '' as Rank,", StringComparison.Ordinal);
+    var esperado = monitor[inicio..monitor.IndexOf("\n\nElapsed time", inicio, StringComparison.Ordinal)]
+        .Replace(" , ( RECEITA_LIQUIDA - CMV_LIQ) as FORM_2469\n", "").Replace("FORM_2466", "CONT_CODCLI");
+    var comContagem = Montar(r01 with { Contagens = ["codcli"] });
+    var (igual, relato) = Golden.Comparar(esperado, epoca.Aplicar(comContagem.Sql));
+    Afirmar(igual, "R56: o SQL da 9815 com a contagem de clientes", relato);
+    Afirmar(comContagem.Colunas[^1] is { Chave: "CONT_CODCLI", Rotulo: "Clientes", Tipo: TipoDeColuna.Quantidade, Casas: 0 }, "a contagem é a última coluna");
+
+    // Que ele é o de antes, letra por letra, quem prova são os golden tests rt05 a rt08.
+    Afirmar(!Montar(r01).Sql.Contains("CONT_") && Montar(r01 with { Contagens = [] }).Sql == Montar(r01).Sql, "sem contagem, o SQL não muda");
+
+    var duas = Montar(r01 with { Contagens = ["CODPROD", "CODCLI", "CODPROD"] });
+    Afirmar(duas.Colunas.TakeLast(2).Select(c => c.Chave).SequenceEqual(["CONT_CODCLI", "CONT_CODPROD"]), "repetida entra uma vez, na ordem do catálogo");
+    Afirmar(duas.Sql.Split("COUNT(DISTINCT CODPROD)").Length == 2, "e é contada uma vez no SQL");
+
+    // Com o LB_DE calculado na API, a lista do SELECT externo termina sem vírgula: a contagem tem de vir logo depois.
+    var semLbDe = Montar(r01 with { Contagens = ["CODCLI"] }, null, new OpcoesDaMontagem(null, true, "")).Sql;
+    Afirmar(System.Text.RegularExpressions.Regex.IsMatch(semLbDe, @"QDECX\s+, CONT_CODCLI\s+FROM"), "com o %Desp em paralelo, sem vírgula dupla nem faltando");
+
+    var comEstoque = Montar(r01 with { Agrupamentos = ["produto"], Contagens = ["CODPROD"] });
+    Afirmar(comEstoque.TemEstoque && comEstoque.Colunas[^1].Chave == "CONT_CODPROD"
+        && System.Text.RegularExpressions.Regex.IsMatch(comEstoque.Sql, @"as CONT_CODPROD\s+, sum\(nvl\(VLCUSTOREP,0\)\) as vlestoque"), "com estoque, a contagem vem antes dele");
+    foreach (var c in CatalogoDaConta.Contagens)
+        Afirmar(Montar(r01 with { Agrupamentos = ["produto"], Contagens = [c.Campo] }).Sql.Contains($"( COUNT(DISTINCT {c.Campo}) ) as CONT_{c.Campo}"), $"conta {c.Campo}");
+
+    var recusa = PedidoRentabilidade.De(r01 with { Contagens = ["CPF"] });
+    Afirmar(recusa.Falha && recusa.Erro == "Contagem desconhecida: \"CPF\".", "campo fora da lista é recusado");
+    Afirmar(PedidoRentabilidade.De(r01 with { Contagens = [null!] }).Falha, "campo nulo também");
+
+    // O rodapé: distintos não se somam.
+    Coluna[] colunas = [new("CODRCA", "RCA", TipoDeColuna.Texto, 0, null), CatalogoDeColunas.Metricas[0], CatalogoDaConta.ColunaDa(CatalogoDaConta.Contagens[0])];
+    var rodape = RodapeDaRentabilidade.Calcular(colunas, [["1", 10m, 91m], ["2", 5m, 32m]]);
+    Afirmar(rodape is [null, 15m, null], "a contagem não tem total", string.Join(" | ", rodape.Select(v => v ?? "null")));
 }
 
 Console.WriteLine(falhas == 0 ? "\nrt28: tudo ok" : $"\nrt28: {falhas} falha(s)");

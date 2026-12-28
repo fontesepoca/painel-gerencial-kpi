@@ -392,5 +392,6 @@ public sealed class RentabilidadeService
             f => string.Join(CatalogoDeDimensoes.Por(f.Key)?.Filtro == TipoDeFiltro.Decimal ? ";" : ",", f.Value)),
         p.LimiteGrafico,
         fornecedorExclusivo,
-        p.Comparacao is { } c ? new PeriodoDto(c.Inicio, c.Fim) : null);
+        p.Comparacao is { } c ? new PeriodoDto(c.Inicio, c.Fim) : null,
+        p.Contagens.Count == 0 ? null : [.. p.Contagens.Select(x => x.Campo)]);
 }

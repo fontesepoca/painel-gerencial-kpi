@@ -163,6 +163,14 @@ Console.WriteLine("D — o resultado do comparativo, pelo serviço");
     Afirmar(r.FiltroAplicado.Comparacao == outubro, "o filtroAplicado traz o segundo período");
     Afirmar(repo.Chamadas.Count(x => x == "pccontroi") == 1, "os acessos são lidos uma vez só");
 
+    // As contagens das colunas calculadas: nos dois períodos, zero na linha que só o outro tem, e sem total.
+    var (sk, rk, _) = Montar();
+    var k = Resultado(await Apurar(sk, Pedido(outubro) with { Contagens = ["CODCLI"] }));
+    Afirmar(rk.Sqls.Count(q => q.Contains("COUNT(DISTINCT CODCLI)")) == 2 && k.Colunas[^1].Chave == "CONT_CODCLI", "a contagem vai nas duas apurações");
+    Afirmar(k.Linhas.Select(l => l[^1]).SequenceEqual([10m, 20m, 0m]) && k.Comparacao!.Linhas.Select(l => l[^1]).SequenceEqual([100m, 0m, 200m]),
+        "cada período com a sua, e zero onde não houve movimento", string.Join(" ", k.Linhas.Concat(k.Comparacao.Linhas).Select(l => l[^1])));
+    Afirmar(k.Rodape[^1] is null && k.Comparacao.Rodape[^1] is null, "sem total em nenhum dos dois");
+
     var (sx, rx, _) = Montar();
     await Apurar(sx, Pedido(outubro, "fornecprinc") with { FornecedorExclusivo = true });
     var comExclusivo = rx.Sqls.Where(q => q.Contains("RECEITA_LIQUIDA")).ToList();

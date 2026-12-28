@@ -28,6 +28,9 @@ public sealed record PedidoRentabilidade(
     bool FornecedorExclusivo = false,
     Periodo? Comparacao = null)
 {
+    /// <summary>Os campos a contar sem repetir, na ordem do catálogo; vazio = nenhum, e o SQL é o da 9815 sem coluna calculada.</summary>
+    public IReadOnlyList<Contagem> Contagens { get; init; } = [];
+
     /// <summary>
     /// Quantos códigos cabem num <c>IN</c> do Oracle (acima, ORA-01795). É o limite de um filtro digitado; as listas que vêm do banco
     /// — PCLIB e Exclusivo — não passam pelo <see cref="De"/>, e o montador as divide em blocos deste tamanho.
@@ -128,6 +131,10 @@ public sealed record PedidoRentabilidade(
             if (itens.Count > 0) filtros[chave] = itens;
         }
 
+        foreach (var campo in dto.Contagens ?? [])
+            if (CatalogoDaConta.ContagemPor(campo) is null) return Recusa($"Contagem desconhecida: \"{campo}\".");
+        var contagens = CatalogoDaConta.Contagens.Where(c => (dto.Contagens ?? []).Contains(c.Campo, StringComparer.OrdinalIgnoreCase)).ToList();
+
         if (dto.FornecedorExclusivo && !agrupamentos.Any(d => d.Chave == "fornecprinc"))
             return Recusa("A opção Exclusivo só vale com o agrupamento Fornec. princ. marcado.");
 
@@ -146,7 +153,7 @@ public sealed record PedidoRentabilidade(
             filiais, inicio, fim, tipo, faturado && !naoFaturado, naoFaturado && !faturado, especial,
             dto.FCont, dto.DeduzirDevolucao, dto.Ckt,
             tiposCliente.Count == 1 ? tiposCliente[0] : null,
-            tiposVenda, agrupamentos, filtros, dto.LimiteGrafico, dto.FornecedorExclusivo, comparacao));
+            tiposVenda, agrupamentos, filtros, dto.LimiteGrafico, dto.FornecedorExclusivo, comparacao) { Contagens = contagens });
     }
 
     /// <summary>

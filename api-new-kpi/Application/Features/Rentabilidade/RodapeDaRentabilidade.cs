@@ -52,6 +52,8 @@ public static class RodapeDaRentabilidade
                 "PUNIT_MED" or "PUNIT_MED_CX" or "LB_DE" => null,
                 // %P. RL e %P. Est. são somas das linhas (100 ± arredondamento: no R22, 100,0003 na %P. RL e 100,0001 na %P. Est.).
                 _ when c.Tipo == TipoDeColuna.Texto => null,
+                // Somar os clientes de cada linha contaria duas vezes quem compra de duas.
+                _ when c.Chave.StartsWith(CatalogoDaConta.PrefixoDaContagem, StringComparison.Ordinal) => null,
                 _ => Soma(c.Chave),
             };
         }
