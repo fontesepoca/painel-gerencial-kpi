@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { aparenciaDoValor } from "@/lib/rentabilidade/aparenciaDoValor";
 import { textoDoItem } from "@/lib/rentabilidade/conta";
 import { apagar, buscar, confirmar, digitar, exemplo, inserir, mover, remover, type Opcao, type Rascunho } from "@/lib/rentabilidade/editorDaConta";
 import { FOCO, Pergunta } from "@/app/rentabilidade/pecasDaJanela";
@@ -36,6 +37,7 @@ export function EditorDeFormula({
   rascunho,
   itens,
   mensagem,
+  linhaDeExemplo,
   refCampo,
   onMudar,
 }: {
@@ -49,6 +51,7 @@ export function EditorDeFormula({
   itens: readonly ItemDaConta[];
   /** O que falta para a conta fechar; `null` quando fecha. */
   mensagem: string | null;
+  linhaDeExemplo: React.ReactNode;
   refCampo: React.RefObject<HTMLInputElement | null>;
   onMudar: (rascunho: Rascunho) => void;
 }) {
@@ -119,7 +122,10 @@ export function EditorDeFormula({
 
   return (
     <section aria-labelledby={`${id}-titulo`} className="flex flex-col gap-3">
-      <Pergunta id={`${id}-titulo`}>Escreva a fórmula da coluna</Pergunta>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <Pergunta id={`${id}-titulo`}>Escreva a fórmula da coluna</Pergunta>
+        <div className="min-w-0 flex-1 basis-[30em]">{linhaDeExemplo}</div>
+      </div>
 
       {/* A conta e o campo, no mesmo lugar: o que se digita entra onde o campo está. Clicar no vazio leva ao campo. */}
       <div
@@ -128,38 +134,38 @@ export function EditorDeFormula({
           e.preventDefault();
           refCampo.current?.focus();
         }}
-        className="flex min-h-[4.5em] cursor-text flex-wrap items-center gap-x-1.5 gap-y-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 py-2 text-[length:var(--fs-base)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary-ring)]"
+        className="flex min-h-[4.2em] cursor-text flex-wrap items-center gap-x-1.5 gap-y-2 rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 py-2 text-[length:var(--fs-base)] focus-within:border-[var(--primary)] focus-within:ring-2 focus-within:ring-[var(--primary-ring)]"
       >
         {[...partes.slice(0, rascunho.posicao), campo, ...partes.slice(rascunho.posicao)]}
       </div>
 
-      <div id={`${id}-resultado`} role="status" className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="min-w-0 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-          {itens.length === 0 ? "O resultado aparece aqui, com os números da linha." : mensagem}
-        </span>
-        {mensagem === null &&
-          daLinha &&
-          (daLinha.total === null ? (
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <div role="group" aria-label="Operadores" className="flex flex-wrap gap-1.5">
+          {OPERADORES.map((o) => (
+            <button
+              key={o.valor}
+              type="button"
+              aria-label={o.nome}
+              title={o.nome}
+              onMouseDown={semTirarOFoco}
+              onClick={() => onMudar(inserir(rascunho, { tipo: "operador", valor: o.valor }))}
+              className={cn(BOTAO, "min-w-[2.5em] text-center text-[length:var(--fs-base)]", !"()".includes(o.valor) && "tecla-de-operacao font-semibold")}
+            >
+              {textoDoItem({ tipo: "operador", valor: o.valor }, dados)}
+            </button>
+          ))}
+        </div>
+        <div id={`${id}-resultado`} role="status" className="flex min-h-[calc(var(--fs-base)*2)] min-w-0 items-center">
+          {itens.length === 0 || mensagem !== null ? (
+            <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
+              {itens.length === 0 ? "O resultado aparece aqui, com os números da linha." : mensagem}
+            </span>
+          ) : daLinha?.total === null ? (
             <span className="text-[length:var(--fs-apoio)] text-[var(--warning)]">Apure de novo para ver o número</span>
           ) : (
-            <span className="tabular text-[length:var(--fs-titulo)] leading-none text-[var(--text-primary)]">{daLinha.total}</span>
-          ))}
-      </div>
-
-      <div role="group" aria-label="Operadores" className="flex flex-wrap gap-1.5">
-        {OPERADORES.map((o) => (
-          <button
-            key={o.valor}
-            type="button"
-            aria-label={o.nome}
-            title={o.nome}
-            onMouseDown={semTirarOFoco}
-            onClick={() => onMudar(inserir(rascunho, { tipo: "operador", valor: o.valor }))}
-            className={cn(BOTAO, "min-w-[2.5em] text-center text-[length:var(--fs-base)]")}
-          >
-            {textoDoItem({ tipo: "operador", valor: o.valor }, dados)}
-          </button>
-        ))}
+            <span className="tabular text-[length:calc(var(--fs-base)*1.35)] font-bold text-[var(--text-primary)]">{daLinha?.total}</span>
+          )}
+        </div>
       </div>
 
       {nenhum && (
@@ -167,13 +173,15 @@ export function EditorDeFormula({
           Nenhuma coluna com “{rascunho.campo.trim()}” no nome.
         </p>
       )}
-      <Oferta titulo="Colunas" opcoes={achados.colunas} onEscolher={(item) => onMudar(inserir(rascunho, item))} />
-      <Oferta
-        titulo="Contagens"
-        dica="Quantos diferentes há na linha: o cliente que comprou dez vezes conta uma."
-        opcoes={achados.contagens}
-        onEscolher={(item) => onMudar(inserir(rascunho, item))}
-      />
+      <div className="grid gap-x-8 gap-y-3 lg:grid-cols-[2fr_3fr]">
+        <Oferta titulo="Colunas" opcoes={achados.colunas} onEscolher={(item) => onMudar(inserir(rascunho, item))} />
+        <Oferta
+          titulo="Contagens"
+          dica="Quantos diferentes há na linha: o cliente que comprou dez vezes conta uma."
+          opcoes={achados.contagens}
+          onEscolher={(item) => onMudar(inserir(rascunho, item))}
+        />
+      </div>
     </section>
   );
 }
@@ -198,14 +206,19 @@ function Parte({
       onMouseDown={semTirarOFoco}
       onClick={onTirar}
       title={`Tirar ${texto} da conta`}
+      data-tom={aparenciaDoValor(item).tom}
       aria-label={`${texto}${daGrade && valor ? `, ${valor}` : ""}. Tirar da conta`}
       className={cn(
         "flex cursor-pointer flex-col items-center rounded-[var(--radius-sm)] border hover:border-[var(--negative)] hover:line-through",
-        daGrade ? "border-[var(--border-strong)] bg-[var(--surface-1)] px-2.5 py-1" : "border-transparent px-1 py-1",
+        daGrade ? "parte-de-valor px-2.5 py-1" : "border-transparent px-1 py-1",
         FOCO,
       )}
     >
-      <span className={cn("text-[length:var(--fs-base)] text-[var(--text-primary)]", item.tipo === "numero" && "tabular")}>{texto}</span>
+      {item.tipo === "operador" && !"()".includes(item.valor) ? (
+        <span className="sinal-da-conta tabular text-[length:var(--fs-base)]">{texto}</span>
+      ) : (
+        <span className={cn("text-[length:var(--fs-base)] text-[var(--text-primary)]", item.tipo === "numero" && "tabular")}>{texto}</span>
+      )}
       {daGrade && (
         <span className={cn("text-[length:var(--fs-apoio)]", valor === null ? "text-[var(--warning)]" : "tabular text-[var(--text-secondary)]")}>
           {valor ?? "apure para ver"}
@@ -235,7 +248,7 @@ function Oferta({
       </h4>
       <div className="flex flex-wrap gap-1.5">
         {opcoes.map((o) => (
-          <button key={o.item.valor} type="button" onMouseDown={semTirarOFoco} onClick={() => onEscolher(o.item)} className={BOTAO}>
+          <button key={o.item.valor} type="button" onMouseDown={semTirarOFoco} onClick={() => onEscolher(o.item)} data-tom={aparenciaDoValor(o.item).tom} className={cn(BOTAO, "parte-de-valor botao-de-valor")}>
             {o.rotulo}
           </button>
         ))}

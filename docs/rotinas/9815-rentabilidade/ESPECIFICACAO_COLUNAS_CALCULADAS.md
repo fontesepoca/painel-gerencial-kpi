@@ -212,28 +212,54 @@ mais velhas, e aprovou o desenho abaixo num protótipo. Quem a usa não precisa 
 | Tela | O que tem |
 |---|---|
 | **Suas colunas** | uma linha por coluna: a caixa que a mostra ou tira da grade, o nome, a conta, a situação por extenso ("Aparece na grade", "Desligada", "Só na web: a 9815 não mostra esta coluna"), **Mudar** e **Excluir**. No rodapé, **Criar uma coluna** |
-| **A conta armada** | a conta como no papel, e embaixo dela a pergunta da vez |
+| **A conta armada** | à esquerda, a conta como no papel; à direita, a pergunta da vez |
 
 ```
-┌ Colunas calculadas ─────────────────────────────────────── × ┐
-│ Exemplo com uma linha da sua grade: 6890 · …  [Ver com outra]│
-│ ┌──────────────────────────────────────────────────────────┐ │
-│ │     Receita bruta                           5.341.475,53 │ │
-│ │  −  Devolução                                 104.038,95 │ │
-│ │  =  Até aqui                                5.237.436,58 │ │
-│ │  ÷  Quantos clientes                                  14 │ │
-│ │ ──────────────────────────────────────────────────────── │ │
-│ │  =  Resultado                                 374.102,61 │ │
-│ │ ════════════════════════════════════════════════════════ │ │
-│ └──────────────────────────────────────────────────────────┘ │
-│ Está pronta?                               [Voltar um passo] │
-│ Nome da coluna na grade: [ Receita Bruta - …               ] │
-│ Ou continue a conta com esse resultado                       │
-│ [+ Somar] [− Subtrair] [× Multiplicar] [÷ Dividir]           │
-├──────────────────────────────────────────────────────────────┤
-│                      Desistir desta coluna   Criar a coluna  │
-└──────────────────────────────────────────────────────────────┘
+┌ Colunas calculadas ──────────────────────────────────────────────────────── × ┐
+│ ┌──────────────────────────────┐  Dividir por qual valor?                     │
+│ │ Exemplo com uma linha da sua │  [Receita líquida 3.624…][Receita bruta 5.3…]│
+│ │ grade: 6890 · …              │  [Lucro bruto     1.446…][ST …       112.36…]│
+│ │ [Ver com outra linha]        │  [Devolução       104.0…][Peso bruto  50.53…]│
+│ │ ──────────────────────────── │  [Quantos clientes    14][Quantos produtos 12]│
+│ │    Receita bruta 5.341.475,53│  Ou digite um número [ 100 ] [Usar este]     │
+│ │  − Devolução       104.038,95│                                              │
+│ │  = Até aqui      5.237.436,58│                                              │
+│ │  ÷ Falta escolher           ?│  [Ver todos os 45 valores]                   │
+│ └──────────────────────────────┘                    Prefiro escrever a fórmula│
+├───────────────────────────────────────────────────────────────────────────────┤
+│ [Voltar um passo]                                                   [Desistir]│
+└───────────────────────────────────────────────────────────────────────────────┘
 ```
+
+**Montar a conta não pede rolagem no computador**, pedido do Gabriel em 28/12/2026. Por isso a conta e a
+pergunta ficam lado a lado, e a janela usa quase toda a altura da tela. Medido na leitura ampliada, em
+1536 × 734 (a tela dele) e em 1920 × 950: zero em todos os passos e na fórmula de tamanho comum. Rola:
+
+- a lista de todos os valores, só ela: a busca e a última linha ficam à vista;
+- a conta comprida, dentro da folha, que mostra sempre o fim dela;
+- a fórmula que passa de uma linha;
+- o notebook com pouca altura (em 1093 × 520, até uns 80 px para escolher um valor) e o celular, onde a folha volta
+  para cima da pergunta.
+
+**A cor e o ícone dizem o que cada valor é**, pedido do Gabriel em 28/12/2026 ("mais vida"). As cores são as
+da paleta, nos dois temas, e nunca falam sozinhas: o nome está sempre ao lado.
+
+| Cor | O que é | Exemplos |
+|---|---|---|
+| verde | dinheiro que entra | receita, lucro, markup |
+| vermelho | dinheiro que sai | desconto, devolução, ST, custo, bonificação |
+| azul | medida | peso, quantidade, caixas, prazo |
+| violeta | contagem | clientes, mix, pedidos |
+| âmbar | só as operações | as teclas de somar, subtrair, multiplicar e dividir |
+
+As operações são teclas de calculadora, com relevo, e afundam ao apertar. O sinal de cada linha da conta é a
+mesma tecla. A coluna pronta leva o ícone do primeiro valor dela. O que cada valor recebe está em
+`lib/rentabilidade/aparenciaDoValor.ts`; os desenhos, em `app/rentabilidade/IconesDaConta.tsx`, feitos aqui,
+sem biblioteca. Uma coluna nova no catálogo da API sem ícone faz o `rt29` falhar.
+
+**Cada coisa tem um lugar só.** Voltar fica no rodapé, à esquerda; desistir e concluir, à direita. Na
+última linha da pergunta, a lista completa fica à esquerda e a fórmula escrita à direita, com um espaço
+entre elas.
 
 **As perguntas se alternam:** "A conta começa por qual valor?" → "O que fazer com esse valor?" →
 "Dividir por qual valor?" → "Está pronta?". Não existe clique que deixe dois valores sem operação, e por
@@ -248,7 +274,9 @@ número.
 **Os valores vêm com o nome por extenso** ("Quantidade faturada", e não "QDE Fat."), cada um com o
 número dele na linha de exemplo. Primeiro os oito mais usados, entre eles os clientes e o mix, que são 95%
 das colunas ativas: cada um já é uma coluna, com o nome certo, sem mais nada a escolher. **Ver todos os
-valores** abre a lista inteira, com busca pelo nome por extenso ou pelo da grade. Um número também se digita. O que o acesso da
+valores** abre a lista inteira, em dois grupos, um por vez: os valores da grade e as contagens. A busca
+procura nos dois, pelo nome por extenso ou pelo da grade, que aparece em cinza quando não se deduz do
+outro ("Quantidade faturada", na grade "QDE Fat."). Um número também se digita. O que o acesso da
 pessoa não mostra não é oferecido, e outro valor entra no lugar entre os oito.
 
 **Os números são de uma linha real da grade**, a primeira; "Ver com outra linha" passa à seguinte. É como
@@ -278,7 +306,7 @@ botão, e a conta montada continua lá. Ela também sobrevive a fechar e abrir a
   abaixo do tamanho base da leitura escolhida;
 - nenhum botão aparece apagado: o que ainda não serve não está na tela;
 - **o segundo clique de um duplo clique não vale** logo depois que a tela muda. Sem isso, quem dá duplo
-  clique em "Criar uma coluna" acerta o "Voltar" que surge no mesmo lugar;
+  clique em tudo escolheria, sem ver, o que surge no mesmo lugar;
 - a cada pergunta o foco vai a ela, o que serve ao teclado e ao leitor de tela.
 
 Os dois temas, a leitura ampliada, o teclado e o celular seguem

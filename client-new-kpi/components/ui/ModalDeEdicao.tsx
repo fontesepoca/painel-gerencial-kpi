@@ -24,6 +24,7 @@ import { cn } from "@/lib/cn";
 export function ModalDeEdicao({
   aberto,
   titulo,
+  icone,
   largura,
   barra,
   focoInicial,
@@ -36,8 +37,10 @@ export function ModalDeEdicao({
 }: {
   aberto: boolean;
   titulo: string;
-  /** A largura do modal, em `rem` (ele nunca passa de 95% da janela). */
-  largura: `${number}rem`;
+  /** Um desenho antes do título, só para a vista. */
+  icone?: React.ReactNode;
+  /** A largura do modal, em CSS (ele nunca passa de 95% da janela). Em função de `--fs-base`, ela acompanha a leitura ampliada. */
+  largura: string;
   /** O que fica fixo entre o cabeçalho e o corpo (a busca, por exemplo). */
   barra?: React.ReactNode;
   focoInicial?: React.RefObject<HTMLElement | null>;
@@ -46,7 +49,7 @@ export function ModalDeEdicao({
   onAplicar?: () => void;
   /** No lugar do Cancelar e do Aplicar. */
   rodape?: React.ReactNode;
-  /** Para o conteúdo que muda de tamanho enquanto se digita. */
+  /** Para o conteúdo que muda de tamanho a cada passo: a altura não pula, e usa quase a janela toda. */
   alturaFixa?: boolean;
   children: React.ReactNode;
 }) {
@@ -80,9 +83,12 @@ export function ModalDeEdicao({
       {aberto && (
         <>
           <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-            <h2 id={idTitulo} className="text-[length:var(--fs-titulo)] font-semibold text-[var(--text-primary)]">
-              {titulo}
-            </h2>
+            <div className="flex min-w-0 items-center gap-3">
+              {icone}
+              <h2 id={idTitulo} className="text-[length:var(--fs-titulo)] font-semibold text-[var(--text-primary)]">
+                {titulo}
+              </h2>
+            </div>
             <button
               type="button"
               onClick={onCancelar}

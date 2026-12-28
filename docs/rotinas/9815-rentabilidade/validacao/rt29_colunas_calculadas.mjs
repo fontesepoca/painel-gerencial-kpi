@@ -20,6 +20,7 @@ import {
   nomeDaColuna,
 } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import { calcular, interpretar, textoDaConta } from "../../../../client-new-kpi/lib/rentabilidade/conta.ts";
+import { aparenciaDaColuna, aparenciaDoValor } from "../../../../client-new-kpi/lib/rentabilidade/aparenciaDoValor.ts";
 import {
   FITA_VAZIA,
   contaFecha,
@@ -442,6 +443,26 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq(achar("quantidade"), ["QDE", "QDE_DEV"], "acha pelo nome por extenso");
   eq(achar("qde"), ["QDE", "QDECX", "QDE_DEV"], "e pelo da grade");
   eq(achar("LIQUIDA"), ["RECEITA_LIQUIDA"], "com ou sem acento");
+
+  // O nome da grade só aparece ao lado quando diz algo que o nome por extenso não diz.
+  const naGrade = (pares) => valoresParaEscolher({ colunas: pares.map(([chave, rotulo]) => ({ chave, rotulo, precisaDeCusto: false })), contagens: [] }, true, "").colunas.map((o) => o.naGrade);
+  eq(naGrade([["RECEITA_LIQUIDA", "Receita Líq."], ["ABAT_DESC", "Abat./Desc."], ["Perc_Desc", "% Desc."], ["pesobruto", "Peso Br."], ["CMV", "CMV"], ["DEVOLUCAO", "Devolução"]]), Array(6).fill(null), "a abreviação do próprio nome não se repete");
+  eq(naGrade([["QDE", "QDE Fat."], ["PERC_LB", "% LB"], ["CMV_DEV", "CMV Dev."], ["PzMedio", "Pz. Médio"]]), ["QDE Fat.", "% LB", "CMV Dev.", "Pz. Médio"], "o que não se deduz aparece");
+  eq(v.contagens.map((o) => o.naGrade), [null, null, null], "nem a contagem: Clientes já está em Quantos clientes");
+  eq(valoresParaEscolher({ colunas: [{ chave: "Perc_Desc", rotulo: "% Desc.", precisaDeCusto: false }], contagens: [] }, true, "% desc").colunas.length, 1, "e a busca continua achando por ele");
+
+  // O ícone e a cor de cada valor. A cor diz o que ele é: dinheiro que entra, dinheiro que sai, medida ou contagem.
+  const porTom = (tom) => [...chaves, ...campos].filter((i) => aparenciaDoValor(i).tom === tom).map((i) => i.valor);
+  eq(porTom("entra"), ["RECEITA_BRUTA", "RECEITA_LIQUIDA", "LB", "PERC_LB", "MKP"], "o que entra");
+  eq(porTom("sai"), ["ABAT_DESC", "Perc_Desc", "DEVOLUCAO", "Perc_Dev", "VLST_LIQ", "CMV", "CMV_DEV", "CMV_LIQ", "liv_deb"], "o que sai: desconto, devolução, imposto, custo e bonificação");
+  eq(porTom("medida"), ["PzMedio", "QDE", "QDECX", "QDE_DEV", "QDE_BNF", "pesobruto"], "o que se mede: prazo, quantidade e peso");
+  eq(porTom("contagem"), campos.map((i) => i.valor), "as contagens, todas da mesma cor");
+  eq([...chaves, ...campos].filter((i) => aparenciaDoValor(i).icone === "numero"), [], "todos os 45 têm um ícone que diz algo");
+  eq(new Set(v.principais.map((o) => aparenciaDoValor(o.item).icone)).size, 8, "os oito de início não repetem ícone");
+  eq(aparenciaDoValor({ tipo: "coluna", valor: "NOVA" }), { tom: "neutro", icone: "numero" }, "coluna que ainda não tem ícone aqui fica neutra");
+  eq(aparenciaDoValor({ tipo: "numero", valor: "100" }), { tom: "neutro", icone: "numero" }, "e o número também");
+  eq(aparenciaDaColuna(itens("( 100 * LB ) / #CODCLI")), aparenciaDoValor(item("LB")), "a coluna pronta leva o ícone do primeiro valor dela");
+  eq([aparenciaDaColuna(itens("2 * 3")), aparenciaDaColuna(null)], Array(2).fill({ tom: "neutro", icone: "numero" }), "sem valor nenhum, ou quando a web não a lê, o neutro");
 
   // Clientes e Mix são 95% das colunas ativas da Época: criar uma delas é um clique na primeira pergunta, com ou sem o acesso ao custo.
   for (const [campo, nome] of [["CODCLI", "Clientes"], ["CODPROD", "Mix"]]) {

@@ -49,6 +49,21 @@
   --info: #0ea5e9;
   --sobre-warning: #1a1200;
 
+  /* ── As colunas calculadas da Rentabilidade ──
+     A cor diz o que o valor é, sempre com o ícone e o nome ao lado. O que entra e o que sai são o
+     verde e o vermelho dos números. O azul e o violeta foram escolhidos medindo: distantes entre si
+     (ΔE2000) também para quem não distingue cores. O âmbar é só das operações, como as teclas
+     coloridas de uma calculadora: letra escura, 11,1 de contraste aqui e 8,6 no claro. */
+  --tom-entra: var(--positive);
+  --tom-sai: var(--negative);
+  --tom-medida: #7dd3fc;
+  --tom-contagem: #c084fc;
+  --tom-neutro: var(--text-secondary);
+  --sobre-tom: #070c14;
+  --tecla: #fbbf24;
+  --tecla-borda: #b45309;
+  --sobre-tecla: #1a1200;
+
   /* ── Texto ──
      `--text-muted` era #475569, que dá contraste 2,47 sobre a superfície 1 —
      abaixo do mínimo 4,5 do WCAG AA, e abaixo até dos 3,0 de texto grande. Não é
@@ -149,6 +164,13 @@ html[data-tema="claro"] {
      servindo de fundo com texto branco por cima. */
   --primary: #2563eb;
   --serie-comparada: #8292aa;
+
+  /* O desenho branco sobre a pastilha: no mínimo 4,1 (o de um elemento gráfico é 3). A tecla clara some
+     no branco (2,15), e quem a delimita é a borda, com 5,0. */
+  --tom-medida: #0284c7;
+  --tom-contagem: #7e22ce;
+  --sobre-tom: #ffffff;
+  --tecla: #f59e0b;
 
   /* Verde, vermelho e âmbar do escuro no branco: 2,48, 3,50 e 2,15. Estes medem
      5,42, 5,93 e 4,84 — e são a cor dos números do DRE. */
@@ -2304,9 +2326,47 @@ html[data-tema="claro"] .cartao-login {
   background: rgb(0 0 0 / 0.6);
 }
 
-/* Janela cuja lista encolhe com a busca: sem altura fixa, ela pularia a cada letra. */
+/* Janela cujo conteúdo muda a cada passo: sem altura fixa, ela pularia. Quase a janela
+   toda e com cabeçalho e rodapé justos, para o corpo não precisar rolar; no monitor alto,
+   um teto, para não sobrar um vazio no meio. */
 .dialogo-de-edicao.altura-fixa {
-  height: 85vh;
+  height: min(94vh, 44rem);
+  max-height: 94vh;
+}
+
+.dialogo-de-edicao.altura-fixa > header,
+.dialogo-de-edicao.altura-fixa > footer {
+  padding-block: 0.625rem;
+}
+
+/* Notebook com a tela ampliada pelo Windows: sobra pouca altura, e ela vai para o corpo. */
+@media (min-width: 768px) and (max-height: 680px) {
+  .dialogo-de-edicao.altura-fixa {
+    height: 98vh;
+    max-height: 98vh;
+  }
+
+  .dialogo-de-edicao.altura-fixa > header,
+  .dialogo-de-edicao.altura-fixa > footer {
+    padding-block: 0.375rem;
+  }
+}
+
+@media (max-width: 1439px) {
+  .dialogo-de-edicao.altura-fixa {
+    width: min(var(--largura-do-modal), 98vw);
+    max-width: 98vw;
+  }
+}
+
+@media (max-width: 767px) {
+  .dialogo-de-edicao.altura-fixa {
+    height: 94svh;
+  }
+
+  .dialogo-de-edicao.altura-fixa > * {
+    padding-inline: 0.75rem;
+  }
 }
 
 /* O campo dentro da conta, nas colunas calculadas da Rentabilidade. No fim da conta
@@ -2325,6 +2385,98 @@ html[data-tema="claro"] .cartao-login {
   min-width: 2.5em;
   width: 5em;
   field-sizing: content;
+}
+
+/* As cores dos valores e as teclas das operações, na mesma janela (tokens `--tom-*` e `--tecla`). */
+[data-tom="entra"] { --tom: var(--tom-entra); }
+[data-tom="sai"] { --tom: var(--tom-sai); }
+[data-tom="medida"] { --tom: var(--tom-medida); }
+[data-tom="contagem"] { --tom: var(--tom-contagem); }
+[data-tom="neutro"] { --tom: var(--tom-neutro); }
+
+.pastilha {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: var(--radius-sm);
+  background: var(--tom);
+  color: var(--sobre-tom);
+}
+
+/* Na janela estreita, a pastilha grande jogaria o nome do valor para uma segunda linha. */
+@media (min-width: 1280px) {
+  .pastilha {
+    width: 1.9em;
+    height: 1.9em;
+    border-radius: var(--radius-md);
+  }
+}
+
+/* O botão de um valor acende na cor dele. */
+.botao-de-valor:hover {
+  border-color: var(--tom);
+  background: color-mix(in srgb, var(--tom) 14%, var(--surface-2));
+}
+
+/* A parte da fórmula escrita, onde não há largura para a pastilha. */
+.parte-de-valor {
+  border-color: color-mix(in srgb, var(--tom) 55%, transparent);
+  background: color-mix(in srgb, var(--tom) 14%, var(--surface-1));
+}
+
+/* A tecla tem altura e afunda ao apertar, como a de uma calculadora de mesa. */
+.tecla-de-operacao {
+  border-color: var(--tecla-borda);
+  background: var(--tecla);
+  color: var(--sobre-tecla);
+  box-shadow: 0 3px 0 var(--tecla-borda);
+  transition: transform var(--dur-instant), box-shadow var(--dur-instant), filter var(--dur-fast);
+}
+
+.tecla-de-operacao:hover {
+  border-color: var(--tecla-borda);
+  filter: brightness(1.08);
+}
+
+.tecla-de-operacao:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--tecla-borda);
+}
+
+/* A mesma tecla, já apertada, na coluna dos sinais da conta. */
+.sinal-da-conta {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: var(--radius-sm);
+  background: var(--tecla);
+  color: var(--sobre-tecla);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A linha nova entra por cima, como a fita saindo da máquina. */
+@keyframes linha-da-conta-entra {
+  from { opacity: 0; transform: translateY(-0.5em); }
+  to { opacity: 1; transform: none; }
+}
+
+.linha-da-conta {
+  animation: linha-da-conta-entra var(--dur-normal) var(--ease-smooth);
+}
+
+.linha-do-resultado {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linha-da-conta { animation: none; }
+  .tecla-de-operacao { transition: none; }
+  .tecla-de-operacao:active { transform: none; }
 }
 
 /* A busca de dimensões, no alto do "Agrupar e filtrar". */

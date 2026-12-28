@@ -3,9 +3,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { EdicaoDasCalculadas } from "@/hooks/useColunasCalculadas";
+import { aparenciaDaColuna, aparenciaDoValor } from "@/lib/rentabilidade/aparenciaDoValor";
 import { chaveDaCalculada, colunaSemAcesso, contaPorExtenso, nomeDaColuna } from "@/lib/rentabilidade/colunasCalculadas";
 import { interpretar } from "@/lib/rentabilidade/conta";
-import { FITA_VAZIA, contaFecha, itensDosPassos, mudancaDaColuna, passosDosItens, type Fita } from "@/lib/rentabilidade/contaArmada";
+import { FITA_VAZIA, contaFecha, itensDosPassos, mudancaDaColuna, passosDosItens, voltarUmPasso, type Fita } from "@/lib/rentabilidade/contaArmada";
 import {
   RASCUNHO_VAZIO,
   exemplo,
@@ -18,7 +19,8 @@ import {
 import { ModalDeEdicao } from "@/components/ui/ModalDeEdicao";
 import { ContaArmada } from "@/app/rentabilidade/ContaArmada";
 import { EditorDeFormula } from "@/app/rentabilidade/EditorDeFormula";
-import { Botao, CampoDoNome, FOCO, LinhaDeExemplo, Pergunta, SoNaWeb } from "@/app/rentabilidade/pecasDaJanela";
+import { Icone, Pastilha } from "@/app/rentabilidade/IconesDaConta";
+import { Botao, CampoDoNome, FOCO, LinhaDeExemplo, Pergunta, SoNaWeb, UltimaLinha } from "@/app/rentabilidade/pecasDaJanela";
 import type { ColunaCalculada, ColunasCalculadas, ItemDaConta, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -31,14 +33,12 @@ import type { ColunaCalculada, ColunasCalculadas, ItemDaConta, ResultadoRentabil
 type Tela = "lista" | "conta" | "formula";
 
 /**
- * Por quanto tempo, em ms, uma tela nova não aceita o mouse. Quem dá duplo clique em tudo acertaria, com o segundo, o botão que surgiu no
- * mesmo lugar: "Criar uma coluna" dava lugar ao "Voltar", e parecia não funcionar.
+ * Por quanto tempo, em ms, uma tela nova não aceita o mouse. Quem dá duplo clique em tudo escolheria, com o segundo, o que surgiu no
+ * mesmo lugar: um valor ou uma operação que não pediu.
  */
 const DUPLO_CLIQUE = 500;
 
 const mensagemDe = (e: unknown): string => (e instanceof Error ? e.message : "Não foi possível gravar.");
-
-const LINK = `cursor-pointer self-start rounded-[var(--radius-sm)] py-3 text-[length:var(--fs-base)] text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)] ${FOCO}`;
 
 export function JanelaDeColunasCalculadas({
   aberta,
@@ -182,39 +182,58 @@ export function JanelaDeColunasCalculadas({
       <ModalDeEdicao
         aberto={aberta}
         titulo="Colunas calculadas"
-        largura="54rem"
+        icone={
+          <span aria-hidden className="sinal-da-conta text-[length:calc(var(--fs-titulo)*0.9)]">
+            <Icone nome="calculadora" className="size-[1.1em]" />
+          </span>
+        }
+        largura="calc(var(--fs-base) * 80)"
         alturaFixa
         devolverFocoA={devolverFocoA}
         onCancelar={fechar}
         rodape={
           <>
-            <p role="alert" className="mr-auto min-w-0 self-center text-[length:var(--fs-base)] text-[var(--negative)] empty:hidden">
+            {/* Voltar fica sempre à esquerda; o que conclui ou desiste, à direita. */}
+            {tela !== "lista" &&
+              (itens.length === 0 ? (
+                <Botao icone="voltar" onClick={() => recomecar("lista")}>
+                  Voltar
+                </Botao>
+              ) : (
+                tela === "conta" && (
+                  <Botao icone="voltar" onClick={() => montando(setFita)(voltarUmPasso(fita))}>
+                    Voltar um passo
+                  </Botao>
+                )
+              ))}
+            <p role="alert" className="min-w-0 self-center text-[length:var(--fs-base)] text-[var(--negative)] empty:hidden">
               {erro}
             </p>
+            <span className="mr-auto" />
             {tela === "lista" ? (
               <>
                 <Botao onClick={fechar}>Fechar</Botao>
-                <Botao tom="principal" onClick={() => recomecar("conta")}>
+                <Botao tom="principal" icone="mais" onClick={() => recomecar("conta")}>
                   Criar uma coluna
                 </Botao>
               </>
             ) : (
-              <>
-                <Botao onClick={() => !salvando && recomecar("lista")}>
-                  {emEdicao ? "Desistir da mudança" : itens.length === 0 ? "Voltar" : "Desistir desta coluna"}
-                </Botao>
-                {fecha && (
-                  <Botao tom="principal" onClick={() => void salvar()} aria-busy={salvando}>
-                    {salvando ? "Gravando…" : emEdicao ? "Salvar a mudança" : "Criar a coluna"}
-                  </Botao>
-                )}
-              </>
+              itens.length > 0 && (
+                <>
+                  <Botao onClick={() => !salvando && recomecar("lista")}>Desistir</Botao>
+                  {fecha && (
+                    <Botao tom="principal" icone="certo" onClick={() => void salvar()} aria-busy={salvando}>
+                      {salvando ? "Gravando…" : emEdicao ? "Salvar a mudança" : "Criar a coluna"}
+                    </Botao>
+                  )}
+                </>
+              )
             )}
           </>
         }
       >
         {/* `relative`: os avisos só para o leitor de tela são `absolute`, e sem ele esticariam a janela por fora da área que rola. */}
-        <div ref={refConteudo} className="relative flex scroll-mt-4 flex-col gap-5">
+        <div ref={refConteudo} className={cn("relative flex min-h-full scroll-mt-4 flex-col gap-4", tela === "conta" && "lg:h-full")}>
           {tela === "lista" && (
             <Lista
               dados={dados}
@@ -233,39 +252,30 @@ export function JanelaDeColunasCalculadas({
           )}
 
           {tela === "conta" && (
-            <>
-              {linhaDeExemplo}
-              <ContaArmada
-                fita={fita}
-                existente={emEdicao !== null}
-                dados={dados}
-                resultado={resultado}
-                indice={indice}
-                veCusto={veCusto}
-                nome={nome}
-                sugerido={sugerido}
-                refPergunta={refPergunta}
-                onMudar={montando(setFita)}
-                onNome={montando(setNome)}
-                onSalvar={() => void salvar()}
-              />
-              <button
-                type="button"
-                className={LINK}
-                onClick={() => {
-                  if (salvando) return;
-                  setRascunho(rascunhoDe([...itens, ...(fita.operador ? [{ tipo: "operador" as const, valor: fita.operador }] : [])]));
-                  irPara("formula");
-                }}
-              >
-                Prefiro escrever a fórmula
-              </button>
-            </>
+            <ContaArmada
+              fita={fita}
+              existente={emEdicao !== null}
+              dados={dados}
+              resultado={resultado}
+              indice={indice}
+              veCusto={veCusto}
+              nome={nome}
+              sugerido={sugerido}
+              linhaDeExemplo={linhaDeExemplo}
+              refPergunta={refPergunta}
+              onMudar={montando(setFita)}
+              onNome={montando(setNome)}
+              onSalvar={() => void salvar()}
+              onFormula={() => {
+                if (salvando) return;
+                setRascunho(rascunhoDe([...itens, ...(fita.operador ? [{ tipo: "operador" as const, valor: fita.operador }] : [])]));
+                irPara("formula");
+              }}
+            />
           )}
 
           {tela === "formula" && (
             <>
-              {linhaDeExemplo}
               <EditorDeFormula
                 dados={dados}
                 resultado={resultado}
@@ -274,28 +284,30 @@ export function JanelaDeColunasCalculadas({
                 rascunho={rascunho}
                 itens={itens}
                 mensagem={falta}
+                linhaDeExemplo={linhaDeExemplo}
                 refCampo={refCampo}
                 onMudar={montando(setRascunho)}
               />
-              {fecha && (
-                <section className="flex flex-col gap-3 border-t border-[var(--border)] pt-5">
-                  <CampoDoNome id={idNome} nome={nome} sugerido={sugerido} onMudar={montando(setNome)} onConfirmar={() => void salvar()} />
-                  <SoNaWeb itens={itens} />
-                </section>
-              )}
-              {(itens.length === 0 || passosDosItens(itens, dados)) && (
-                <button
-                  type="button"
-                  className={LINK}
-                  onClick={() => {
-                    if (salvando) return;
-                    setFita({ passos: passosDosItens(itens, dados) ?? [], operador: null });
-                    irPara("conta");
-                  }}
-                >
-                  Voltar para a conta passo a passo
-                </button>
-              )}
+              <UltimaLinha
+                icone="calculadora"
+                outraForma={itens.length === 0 || passosDosItens(itens, dados) ? "Voltar para a conta passo a passo" : null}
+                onOutraForma={() => {
+                  if (salvando) return;
+                  setFita({ passos: passosDosItens(itens, dados) ?? [], operador: null });
+                  irPara("conta");
+                }}
+              >
+                {fecha && (
+                  <>
+                    <div className="min-w-[min(100%,20em)] basis-[28em] text-[length:var(--fs-base)]">
+                      <CampoDoNome id={idNome} nome={nome} sugerido={sugerido} onMudar={montando(setNome)} onConfirmar={() => void salvar()} />
+                    </div>
+                    <div className="min-w-[12em] flex-1 text-[length:var(--fs-base)] empty:hidden">
+                      <SoNaWeb itens={itens} />
+                    </div>
+                  </>
+                )}
+              </UltimaLinha>
             </>
           )}
         </div>
@@ -331,14 +343,28 @@ function Lista({
       </Pergunta>
       <p
         role="status"
-        className="rounded-[var(--radius-md)] border border-[var(--positive)] px-4 py-3 text-[length:var(--fs-base)] text-[var(--text-primary)] empty:sr-only"
+        className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--positive)] bg-[var(--positive-glow)] px-4 py-3 text-[length:var(--fs-base)] text-[var(--text-primary)] empty:sr-only"
       >
-        {feito}
+        {feito && (
+          <>
+            <Icone nome="certo" className="text-[var(--positive)]" />
+            {feito}
+          </>
+        )}
       </p>
       {dados.calculadas.length === 0 ? (
-        <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-          Você ainda não tem nenhuma. A coluna que você criar aparece no fim da grade, em toda apuração sua.
-        </p>
+        <div className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-dashed border-[var(--border-strong)] px-5 py-5 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+          <p>Você ainda não tem nenhuma. A coluna que você criar aparece no fim da grade, em toda apuração sua. Por exemplo:</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[var(--text-primary)]">
+            <Pastilha aparencia={aparenciaDoValor({ tipo: "coluna", valor: "RECEITA_LIQUIDA" })} />
+            Receita líquida
+            <span className="sinal-da-conta tabular">÷</span>
+            <Pastilha aparencia={aparenciaDoValor({ tipo: "contagem", valor: "CODCLI" })} />
+            Quantos clientes
+            <span className="tabular">=</span>
+            <span className="font-semibold">quanto cada cliente compra</span>
+          </p>
+        </div>
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)]">
           {dados.calculadas.map((c) => (
@@ -394,11 +420,14 @@ function LinhaDaColuna({
     }
   };
 
+  const pastilha = <Pastilha aparencia={aparenciaDaColuna(c.itens)} />;
   const texto = (
     <span className="min-w-0">
-      <span className="block font-medium break-words text-[var(--text-primary)]">{nome}</span>
-      {/* A conta que já é o nome não se repete. */}
-      {conta !== nome && <span className="block break-words">{conta}</span>}
+      <span className="flex flex-wrap gap-x-3">
+        <span className="min-w-0 font-medium break-words text-[var(--text-primary)]">{nome}</span>
+        {/* A conta que já é o nome não se repete. */}
+        {conta !== nome && <span className="min-w-0 break-words">{conta}</span>}
+      </span>
       {c.itens === null ? (
         <span className="block">A web não lê esta conta. Ela continua na 9815; aqui, só dá para excluí-la.</span>
       ) : semAcesso !== null ? (
@@ -416,26 +445,30 @@ function LinhaDaColuna({
     <li className="flex flex-col gap-2 px-4 py-2 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {c.itens === null ? (
-          <div className="min-w-[14em] flex-1 py-2 pl-10">{texto}</div>
+          <div className="flex min-w-[14em] flex-1 items-center gap-4 pl-10">
+            {pastilha}
+            {texto}
+          </div>
         ) : (
-          <label className="flex min-h-12 min-w-[14em] flex-1 cursor-pointer items-center gap-4 py-2">
+          <label className="flex min-h-12 min-w-[14em] flex-1 cursor-pointer items-center gap-4">
             <input
               type="checkbox"
               checked={c.ativa}
               onChange={(e) => void gravar(() => edicao.mudar(c.codigo, { ativa: e.target.checked }))}
               aria-label={`Mostrar “${nome}” na grade`}
-              className={cn("size-6 shrink-0 cursor-pointer accent-[var(--primary)]", FOCO)}
+              className={cn("size-6! shrink-0 cursor-pointer accent-[var(--primary)]", FOCO)}
             />
+            {pastilha}
             {texto}
           </label>
         )}
         <div className="flex shrink-0 gap-2">
           {c.itens !== null && semAcesso === null && (
-            <Botao onClick={() => onMudar(c, c.itens!)} aria-label={`Mudar “${nome}”`}>
+            <Botao icone="lapis" onClick={() => onMudar(c, c.itens!)} aria-label={`Mudar “${nome}”`}>
               Mudar
             </Botao>
           )}
-          <Botao ref={refExcluir} onClick={() => setConfirmando(true)} aria-expanded={confirmando} aria-label={`Excluir “${nome}”`}>
+          <Botao ref={refExcluir} icone="lixeira" onClick={() => setConfirmando(true)} aria-expanded={confirmando} aria-label={`Excluir “${nome}”`}>
             Excluir
           </Botao>
         </div>

@@ -159,9 +159,17 @@ export const nomePorExtenso = (item: ItemDaConta, catalogo: CatalogoDaConta): st
 export interface Valor {
   item: ItemDaConta;
   nome: string;
-  /** Como ele se chama na grade, quando o nome lá é outro. */
+  /** Como ele se chama na grade, quando isso não se deduz do nome. */
   naGrade: string | null;
 }
+
+const palavras = (texto: string): string[] => semAcento(texto.replace("%", "percentual")).match(/[a-z0-9]+/g) ?? [];
+
+/** "Receita Líq." é só "Receita líquida" encurtado; "QDE Fat." não se lê em "Quantidade faturada". */
+const abrevia = (rotulo: string, nome: string): boolean => {
+  const doNome = palavras(nome);
+  return palavras(rotulo).every((p) => doNome.some((n) => n.startsWith(p)));
+};
 
 /** Os que mais se usam, na ordem em que aparecem; os oito primeiros que a pessoa pode ver. */
 const MAIS_USADOS = ["RECEITA_LIQUIDA", "RECEITA_BRUTA", "LB", "VLST_LIQ", "DEVOLUCAO", "pesobruto", "CODCLI", "CODPROD", "QDE", "ABAT_DESC"];
@@ -176,15 +184,15 @@ export function valoresParaEscolher(
   veCusto: boolean,
   termo: string,
 ): { principais: Valor[]; colunas: Valor[]; contagens: Valor[] } {
-  const valor = (item: ItemDaConta, rotulo: string): Valor => {
+  const valor = (item: ItemDaConta, rotulo: string): Valor & { rotulo: string } => {
     const nome = nomePorExtenso(item, dados);
-    return { item, nome, naGrade: semAcento(nome) === semAcento(rotulo) ? null : rotulo };
+    return { item, nome, naGrade: abrevia(rotulo, nome) ? null : rotulo, rotulo };
   };
   const colunas = dados.colunas.filter((c) => veCusto || !c.precisaDeCusto).map((c) => valor({ tipo: "coluna", valor: c.chave }, c.rotulo));
   const contagens = dados.contagens.map((c) => valor({ tipo: "contagem", valor: c.campo }, c.rotulo));
   const todos = [...colunas, ...contagens];
   const procurado = semAcento(termo);
-  const filtrar = (lista: Valor[]) => lista.filter((v) => semAcento(`${v.nome} ${v.naGrade ?? ""}`).includes(procurado));
+  const filtrar = (lista: typeof todos) => lista.filter((v) => semAcento(`${v.nome} ${v.rotulo}`).includes(procurado));
   return {
     principais: MAIS_USADOS.flatMap((chave) => todos.filter((v) => v.item.valor === chave)).slice(0, QUANTOS_DE_INICIO),
     colunas: filtrar(colunas),

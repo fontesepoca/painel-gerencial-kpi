@@ -9,7 +9,7 @@ import type { IconeDeModulo, IconeDeTela } from "@/lib/navegacao";
  * Sem `"use client"` de propósito — a tela inicial é componente de servidor e usa os mesmos.
  */
 
-function Traco({ className, children }: { className?: string; children: ReactNode }) {
+export function Traco({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <svg
       aria-hidden

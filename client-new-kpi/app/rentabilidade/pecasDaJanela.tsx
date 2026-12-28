@@ -1,3 +1,4 @@
+import { Icone, type NomeDoIcone } from "@/app/rentabilidade/IconesDaConta";
 import { cn } from "@/lib/cn";
 import { MAXIMO_DO_NOME } from "@/lib/rentabilidade/editorDaConta";
 import type { ItemDaConta } from "@/types/rentabilidade";
@@ -15,24 +16,78 @@ const TONS = {
   perigo: "border-[var(--negative)] font-medium text-[var(--negative)] hover:bg-[var(--negative-glow)]",
 };
 
-export function Botao({ tom = "comum", className, ...props }: React.ComponentProps<"button"> & { tom?: keyof typeof TONS }) {
+export function Botao({
+  tom = "comum",
+  icone,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"button"> & { tom?: keyof typeof TONS; icone?: NomeDoIcone }) {
   return (
     <button
       type="button"
       {...props}
-      className={cn("min-h-12 cursor-pointer rounded-[var(--radius-md)] border px-4 py-2 text-[length:var(--fs-base)]", TONS[tom], FOCO, className)}
-    />
+      className={cn(
+        "min-h-12 cursor-pointer rounded-[var(--radius-md)] border px-2.5 py-1.5 text-[length:var(--fs-base)] xl:px-4",
+        // Quem não pede ícone arruma o próprio conteúdo.
+        icone && "inline-flex items-center justify-center gap-2",
+        TONS[tom],
+        FOCO,
+        className,
+      )}
+    >
+      {icone && <Icone nome={icone} />}
+      {children}
+    </button>
   );
 }
 
-/** A pergunta da vez. Recebe o foco quando muda, para o leitor de tela dizê-la e o teclado seguir dali. */
+/**
+ * A pergunta da vez. Recebe o foco quando muda, para o leitor de tela dizê-la e o teclado seguir dali. Sem a moldura do foco (o `!` vence
+ * a do `globals.css`): em volta de um título, ela parece um campo de texto.
+ */
 export function Pergunta({ className, ...props }: React.ComponentProps<"h3">) {
   return (
     <h3
       tabIndex={-1}
       {...props}
-      className={cn("text-[length:calc(var(--fs-base)*1.2)] font-semibold text-[var(--text-primary)] outline-none", className)}
+      className={cn("text-[length:calc(var(--fs-base)*1.2)] font-semibold text-[var(--text-primary)] outline-none!", className)}
     />
+  );
+}
+
+/**
+ * A última linha da tela, encostada no fim da janela: à esquerda, a ação da vez; à direita, a outra forma de montar a conta. As duas
+ * ficam no mesmo lugar em todos os passos.
+ */
+export function UltimaLinha({
+  outraForma,
+  icone,
+  onOutraForma,
+  children,
+}: {
+  outraForma: string | null;
+  icone: NomeDoIcone;
+  onOutraForma: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="mt-auto flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+      {children}
+      {outraForma !== null && (
+        <button
+          type="button"
+          onClick={onOutraForma}
+          className={cn(
+            "ml-auto inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] text-[length:var(--fs-base)] text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]",
+            FOCO,
+          )}
+        >
+          <Icone nome={icone} />
+          {outraForma}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -41,10 +96,14 @@ export function LinhaDeExemplo({ linha, varias, onOutra }: { linha: string | und
   if (linha === undefined) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-      <p className="min-w-[14em] flex-1">
+      <p title={linha} className="line-clamp-3 min-w-[14em] flex-1">
         Exemplo com uma linha da sua grade: <span className="font-medium text-[var(--text-primary)]">{linha}</span>
       </p>
-      {varias && <Botao onClick={onOutra}>Ver com outra linha</Botao>}
+      {varias && (
+        <Botao icone="trocar" onClick={onOutra}>
+          Ver com outra linha
+        </Botao>
+      )}
     </div>
   );
 }
@@ -76,9 +135,14 @@ export function CampoDoNome({
 }) {
   return (
     <div className="flex flex-col gap-1.5 text-[length:var(--fs-base)]">
-      <label htmlFor={id} className="font-medium text-[var(--text-primary)]">
-        Nome da coluna na grade
-      </label>
+      <div className="flex flex-wrap gap-x-3">
+        <label htmlFor={id} className="font-medium text-[var(--text-primary)]">
+          Nome da coluna na grade
+        </label>
+        <span id={`${id}-dica`} className="text-[var(--text-secondary)]">
+          Pode trocar, com até {MAXIMO_DO_NOME} letras.
+        </span>
+      </div>
       <input
         id={id}
         type="text"
@@ -98,9 +162,6 @@ export function CampoDoNome({
           FOCO,
         )}
       />
-      <p id={`${id}-dica`} className="text-[var(--text-secondary)]">
-        Pode deixar este ou escrever outro, com até {MAXIMO_DO_NOME} letras.
-      </p>
     </div>
   );
 }
