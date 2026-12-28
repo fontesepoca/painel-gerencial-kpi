@@ -5051,7 +5051,7 @@ Esperado: `tsc` e `eslint` sem saída; os oito testes passam.
 | O que fazer | O que tem de aparecer |
 |---|---|
 | Colunas calculadas | as quatro da pessoa; a que a web não lê, com o texto original e só a lixeira |
-| Digitar `receita`, Enter, `/`, `cli`, Enter | "Receita Líq. ÷ Clientes", com o valor de cada parte na linha 1 e o resultado ao lado |
+| Digitar `receita l`, Enter, `/`, `cli`, Enter | "Receita Líq. ÷ Clientes", com o valor de cada parte na linha 1 e o resultado ao lado |
 | As setas da linha | os números da linha 2, 3… |
 | Adicionar coluna | ela entra na lista e na grade na hora, "só na web", sem nova apuração |
 | Ligar Mix, que a apuração não contou | "Apure de novo para ver …" na barra; na janela, o número só depois de apurar |

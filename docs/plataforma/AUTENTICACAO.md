@@ -29,6 +29,12 @@ Levantado nas dc29 a dc31, com o Gabriel executando as consultas. Nunca conectam
 estar no código — consultas só de leitura, valores do usuário por bind ou validados antes de
 virar literal — e na revisão de cada mudança.
 
+**A API grava em duas tabelas, e nenhuma é do Winthor:** a `TAB_WEB_PREFERENCIA_TELA` e, desde
+28/12/2026, a `TAB_GER_FORMULA` (as colunas calculadas da Rentabilidade, que a 9815 também usa). Nas
+duas a matrícula vem do token, nunca do pedido: ninguém lê nem muda a linha de outra pessoa. As
+rotas `api/rentabilidade/colunas-calculadas` exigem a mesma política da tela,
+`rotina-9815-rentabilidade`.
+
 **A regra que este levantamento cobrou três vezes:** `ALL_OBJECTS` vazio aqui **nunca é
 resposta, é pergunta**. Foi falta de privilégio nas três, e cada uma custou um ciclo de ida e
 volta. Antes de concluir que um objeto não existe, confirme com quem enxerga o schema.

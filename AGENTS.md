@@ -9,6 +9,9 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
   trabalhe com o resultado que ele colar de volta.
 - **Alterar tabela legada do Winthor** (`PC*`). Nada de `INSERT`, `UPDATE`, `DELETE`, DDL ou
   migration. Migration só em tabela nova com prefixo próprio.
+- **Gravar em tabela que não seja uma destas duas:** `TAB_WEB_PREFERENCIA_TELA`, que é nossa, e
+  `TAB_GER_FORMULA`, da 9815 (as colunas calculadas da Rentabilidade; decisão do Gabriel em
+  28/12/2026). Uma terceira pede decisão dele.
 - **Commitar credencial.** `appsettings.json` vai com valores vazios; segredo mora em
   `appsettings.{Ambiente}.json` (ignorado) ou variável de ambiente.
 - **Logar** senha, token, string de conexão ou dado sensível — inclusive dentro de mensagem

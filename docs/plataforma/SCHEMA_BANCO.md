@@ -29,6 +29,12 @@ não é o dicionário completo das tabelas.
 > próprio; nenhuma tabela do Winthor nem da 9815 ganhou escrita. Ver
 > [PREFERENCIAS.md](PREFERENCIAS.md).
 >
+> **Segunda exceção, desde 28/12/2026: `TAB_GER_FORMULA`** (`SELECT, INSERT, UPDATE, DELETE`), as colunas
+> calculadas da Rentabilidade. É a primeira tabela em que a aplicação grava e que **não é nossa**: é do
+> `EPCTI`, e a 9815 a usa ao mesmo tempo. Decisão do Gabriel, para quem já tem coluna na 9815 continuar
+> com ela na web. O texto gravado é sempre gerado pela API, nunca o que a tela mandou, porque a 9815 o
+> cola no SQL dela.
+>
 > **Desde 22/12/2026 o usuário da API não é mais somente-leitura**: é o `EPCTI`, que pode gravar. O que
 > garante que a API só lê o Winthor é o código, não o banco. Ver [AUTENTICACAO.md](AUTENTICACAO.md).
 
@@ -171,7 +177,8 @@ grupo `8501` sem linha correspondente.
 
 ### `TAB_GER_FORMULA` — as colunas calculadas da Rentabilidade, por usuário
 
-Do `EPCTI`, criada para o "Col Calculada" da 9815. Chave: `PK_TAB_GER_FORMULA`, em `CODFORMULA`.
+Do `EPCTI`, criada para o "Col Calculada" da 9815. Chave: `PK_TAB_GER_FORMULA`, em `CODFORMULA`. A web
+grava nela, sempre por `CODFORMULA` e `MATRICULA`.
 
 | Coluna | Conteúdo |
 |---|---|

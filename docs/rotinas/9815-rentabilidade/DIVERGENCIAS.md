@@ -17,7 +17,7 @@ inclusive nos pontos que parecem defeito.
 | [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
 | [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
 | [8](#8-comparativa-com-datas-livres-variação-e-total) | A COMPARATIVA compara dois períodos de datas livres, com variação, total e gráfico, e cada período tem o seu %Despesas | nas métricas, nenhum além do nº 5; no %Despesas, a 9815 mostrou o de novembro (33,516) para outubro e novembro juntos | **decidida** em 23/12/2026 |
-| [9](#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero) | As colunas calculadas ("Col Calculada") têm total no rodapé e mostram "—" na divisão por zero; a conta com custo não aparece sem o acesso 15 | nenhum nas contagens e nas contas que a 9815 consegue apurar | **decidida** em 28/12/2026 |
+| [9](#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero) | As colunas calculadas ("Col Calculada") aceitam contagem dentro da conta, têm total no rodapé e mostram "—" na divisão por zero; a conta com custo não aparece sem o acesso 15 | nenhum nas contagens e nas contas que a 9815 consegue apurar | **decidida** em 28/12/2026 |
 
 ---
 
@@ -191,10 +191,12 @@ produto que só tem estoque.
 
 | O que muda | Na 9815 | Na web | Tipo |
 |---|---|---|---|
+| Contagem dentro de uma conta (Receita Líq. ÷ Clientes) | não consegue apurar | apura. A fórmula é gravada com `CODROTINA = -9815`, que a 9815 não lê, e a janela a marca "só na web" | acréscimo |
 | Divisão por zero numa linha | derruba a apuração inteira (`ORA-01476`) | "—" na linha; célula vazia no Excel | número |
 | Total das contas no rodapé | vazio | a conta refeita com os totais das colunas. A contagem, e a conta que a usa, continuam sem total: distintos não se somam | acréscimo |
 | Conta com CMV ou Lucro Bruto, para quem não tem o acesso 15 | aparece, e revela o custo | não aparece; a janela diz qual coluna falta | restrição |
 | Coluna que ficou com o nome "NOVOCAMPO" | mostra "NOVOCAMPO" | mostra a própria conta; o nome gravado não muda | forma |
+| Excluir | só grava no próximo Adicionar | grava na hora, com confirmação na linha | forma |
 
 **Decisão do Gabriel, em 28/12/2026**, com a
 [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md).
