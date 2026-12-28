@@ -39,18 +39,19 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
   // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
   // Com 15 no mesmo dia (as Caixas negociadas, antes da Qtd. negociada): tudo depois delas andou mais 1.
-  { id: "compra", titulo: "Compra", primeira: 20, ultima: 34 },
-  { id: "entrada", titulo: "Entrada", primeira: 35, ultima: 40 },
+  // Com 17 no mesmo dia (as Camadas e os Paletes negociados, depois das Caixas): tudo depois delas andou mais 2.
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 36 },
+  { id: "entrada", titulo: "Entrada", primeira: 37, ultima: 42 },
   // Custo com 4 desde 28/12/2026 (saiu a Base CBS, entraram o IBS e a verba): tudo depois dele andou mais 1.
-  { id: "custo", titulo: "Custo", primeira: 41, ultima: 44 },
-  { id: "saida", titulo: "Saída", primeira: 45, ultima: 50 },
+  { id: "custo", titulo: "Custo", primeira: 43, ultima: 46 },
+  { id: "saida", titulo: "Saída", primeira: 47, ultima: 52 },
   // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
-  { id: "preco", titulo: "Preço", primeira: 51, ultima: 54 },
+  { id: "preco", titulo: "Preço", primeira: 53, ultima: 56 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 55, ultima: 63 },
+  { id: "reforma", titulo: "Reforma", primeira: 57, ultima: 65 },
 ];
 
-/** As 62 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 64 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -91,6 +92,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "alturaPal", "Altura"],
     // A mesma quantidade em caixas (Gabriel, 28/12/2026): digitar um lado preenche o outro.
     ["compra", "caixasNegociadas", "Caixas negociadas"],
+    // E em camadas e paletes (Gabriel, 28/12/2026, pela planilha de pedidos da P&G).
+    ["compra", "camadasNegociadas", "Camadas negociadas"],
+    ["compra", "paletesNegociados", "Paletes negociados"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).

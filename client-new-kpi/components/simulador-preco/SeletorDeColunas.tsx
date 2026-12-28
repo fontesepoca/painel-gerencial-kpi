@@ -5,6 +5,9 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE, alternarColunas } from "@/lib/colunasDaGrade";
 
+/** A largura do painel: 90rem, ou a da tela. */
+const LARGURA = "min(90rem, 100vw - 1rem)";
+
 /**
  * O botão do canto da grade que escolhe as colunas à vista (spec 2026-12-03-simulador-escolher-
  * colunas; Gabriel, 03/12/2026: o botão antes da planilha da 9815). Abre um painel com TODAS as
@@ -101,69 +104,75 @@ export function SeletorDeColunas({
       </button>
       {aberto &&
         createPortal(
-          <div
-            ref={painel}
-            role="dialog"
-            aria-label="Colunas da grade"
-            style={{ top: posicao.top, left: posicao.left }}
-            className="fixed z-50 max-h-[calc(100vh-2rem)] w-[min(72rem,calc(100vw-1rem))] overflow-auto rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-3 text-[length:var(--fs-base)] normal-case tracking-normal shadow-[var(--shadow-float)]"
-          >
-            {/* "Todas" na MESMA linha vertical das caixas dos grupos (px-1.5 em tudo). */}
-            <div className="flex items-center justify-between gap-3 px-1.5 pb-2">
-              <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--text-primary)]">
-                <input
-                  type="checkbox"
-                  checked={escondidas === 0}
-                  onChange={mostrarTodas}
-                  disabled={escondidas === 0}
-                  className="size-4 shrink-0 accent-[var(--primary)]"
-                />
-                Todas
-              </label>
-              <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
-                {escondidas === 0 ? "Todas as colunas à vista" : `${escondidas} escondida${escondidas === 1 ? "" : "s"}`}
-              </span>
-            </div>
-            {/* Os grupos na ordem da grade, em fileiras: os títulos de uma fileira ficam lado a lado,
-                na mesma altura (03/12/2026: "organizar por títulos"). */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--border)] pt-3 sm:grid-cols-3 lg:grid-cols-5">
-              {/* O Produto: partes da célula fixa. O Código não sai; o título marca Nome e Filial. */}
-              <Grupo
-                titulo="Produto"
-                cor={COR_NEUTRA}
-                marcado={!nomeOculto && !filialOculta ? true : nomeOculto && filialOculta ? false : "misto"}
-                onMudar={(v) => {
-                  onNomeOculto(!v);
-                  onFilialOculta(!v);
-                }}
-              >
-                <Caixa rotulo="Código" marcada desabilitada dica="Identifica a linha: não sai da grade" onMudar={() => {}} />
-                <Caixa rotulo="Nome" marcada={!nomeOculto} onMudar={(v) => onNomeOculto(!v)} />
-                <Caixa rotulo="Filial" marcada={!filialOculta} onMudar={(v) => onFilialOculta(!v)} />
-              </Grupo>
-              {GRUPOS_DA_GRADE.map((g) => {
-                const colunas = COLUNAS_DA_GRADE.filter((c) => c.grupo === g.id);
-                const ids = colunas.map((c) => c.id);
-                const marcadas = ids.filter((id) => !ocultas.has(id)).length;
-                return (
-                  <Grupo
-                    key={g.id}
-                    titulo={g.titulo}
-                    cor={COR_DO_GRUPO[g.id]}
-                    marcado={marcadas === ids.length ? true : marcadas === 0 ? false : "misto"}
-                    onMudar={(v) => onOcultas(alternarColunas(ocultas, ids, v))}
-                  >
-                    {colunas.map((c) => (
-                      <Caixa
-                        key={c.id}
-                        rotulo={rotulo(c.id, c.rotulo)}
-                        marcada={!ocultas.has(c.id)}
-                        onMudar={(v) => onOcultas(alternarColunas(ocultas, [c.id], v))}
-                      />
-                    ))}
-                  </Grupo>
-                );
-              })}
+          // Sob o botão, mas inteiro na tela (28/12/2026): o espaço de cima encolhe se o painel não couber embaixo dele.
+          <div className="pointer-events-none fixed inset-y-2 z-50 flex flex-col" style={{ left: `min(${posicao.left}px, calc(100vw - ${LARGURA} - 0.5rem))` }}>
+            <div className="min-h-0 shrink" style={{ height: posicao.top - 8 }} />
+            <div
+              ref={painel}
+              role="dialog"
+              aria-label="Colunas da grade"
+              style={{ width: LARGURA }}
+              className="pointer-events-auto max-h-full shrink-0 overflow-auto rounded-[var(--radius-lg)] border border-[var(--border-strong)] bg-[var(--surface-2)] p-3 text-[length:var(--fs-base)] normal-case tracking-normal shadow-[var(--shadow-float)]"
+            >
+              {/* "Todas" na MESMA linha vertical das caixas dos grupos (px-1.5 em tudo). */}
+              <div className="flex items-center justify-between gap-3 px-1.5 pb-2">
+                <label className="flex cursor-pointer items-center gap-2 font-semibold text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={escondidas === 0}
+                    onChange={mostrarTodas}
+                    disabled={escondidas === 0}
+                    className="size-4 shrink-0 accent-[var(--primary)]"
+                  />
+                  Todas
+                </label>
+                <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+                  {escondidas === 0 ? "Todas as colunas à vista" : `${escondidas} escondida${escondidas === 1 ? "" : "s"}`}
+                </span>
+              </div>
+              {/* Os grupos na ordem da grade, em fileiras: os títulos de uma fileira ficam lado a lado,
+                  na mesma altura (03/12/2026: "organizar por títulos"). Na tela larga, a Compra ocupa duas colunas: com
+                  17 itens numa só (28/12/2026), o painel pedia rolagem. */}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-[var(--border)] pt-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+                {/* O Produto: partes da célula fixa. O Código não sai; o título marca Nome e Filial. */}
+                <Grupo
+                  titulo="Produto"
+                  cor={COR_NEUTRA}
+                  marcado={!nomeOculto && !filialOculta ? true : nomeOculto && filialOculta ? false : "misto"}
+                  onMudar={(v) => {
+                    onNomeOculto(!v);
+                    onFilialOculta(!v);
+                  }}
+                >
+                  <Caixa rotulo="Código" marcada desabilitada dica="Identifica a linha: não sai da grade" onMudar={() => {}} />
+                  <Caixa rotulo="Nome" marcada={!nomeOculto} onMudar={(v) => onNomeOculto(!v)} />
+                  <Caixa rotulo="Filial" marcada={!filialOculta} onMudar={(v) => onFilialOculta(!v)} />
+                </Grupo>
+                {GRUPOS_DA_GRADE.map((g) => {
+                  const colunas = COLUNAS_DA_GRADE.filter((c) => c.grupo === g.id);
+                  const ids = colunas.map((c) => c.id);
+                  const marcadas = ids.filter((id) => !ocultas.has(id)).length;
+                  return (
+                    <Grupo
+                      key={g.id}
+                      titulo={g.titulo}
+                      cor={COR_DO_GRUPO[g.id]}
+                      emDuas={g.id === "compra"}
+                      marcado={marcadas === ids.length ? true : marcadas === 0 ? false : "misto"}
+                      onMudar={(v) => onOcultas(alternarColunas(ocultas, ids, v))}
+                    >
+                      {colunas.map((c) => (
+                        <Caixa
+                          key={c.id}
+                          rotulo={rotulo(c.id, c.rotulo)}
+                          marcada={!ocultas.has(c.id)}
+                          onMudar={(v) => onOcultas(alternarColunas(ocultas, [c.id], v))}
+                        />
+                      ))}
+                    </Grupo>
+                  );
+                })}
+              </div>
             </div>
           </div>,
           document.body,
@@ -199,6 +208,7 @@ function Grupo({
   titulo,
   cor,
   marcado,
+  emDuas = false,
   onMudar,
   children,
 }: {
@@ -206,6 +216,8 @@ function Grupo({
   /** O fundo claro da faixa e a barra de cor cheia à esquerda (03/12/2026). */
   cor: { fundo: string; barra: string };
   marcado: boolean | "misto";
+  /** Os itens em duas colunas na tela larga, lidos de cima para baixo. */
+  emDuas?: boolean;
   onMudar: (marcar: boolean) => void;
   children: React.ReactNode;
 }) {
@@ -215,7 +227,7 @@ function Grupo({
     if (ref.current) ref.current.indeterminate = marcado === "misto";
   }, [marcado]);
   return (
-    <div role="group" aria-labelledby={id} className="min-w-0">
+    <div role="group" aria-labelledby={id} className={cn("min-w-0", emDuas && "xl:col-span-2")}>
       <label
         // O título MAIOR que os itens (Gabriel, 03/12/2026: "diferenciar ainda mais o título"): a
         // fonte da tabela em negrito, sem maiúsculas — antes era a de rótulo (11px), menor que os
@@ -235,7 +247,7 @@ function Grupo({
           {titulo}
         </span>
       </label>
-      <div className="mt-1 flex flex-col">{children}</div>
+      <div className={cn("mt-1 flex flex-col", emDuas && "xl:block xl:columns-2 xl:gap-x-4")}>{children}</div>
     </div>
   );
 }

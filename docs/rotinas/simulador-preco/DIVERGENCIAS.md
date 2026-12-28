@@ -498,7 +498,9 @@ que troque a caixa pela tela.
 
 **O simulador:** a Qtd. negociada só aceita múltiplo da caixa, na grade e no quadro do produto, e a nova coluna Caixas
 negociadas faz a conversão. A Qt unid. cx pode ser trocada só na tela: as unidades ficam, e as caixas são recalculadas, como a
-9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar.
+9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar. A quantidade também
+pode ser digitada em camadas (× lastro) ou em paletes (× `QTTOTPAL`), pelo cadastro da filial. O uso do `QTTOTPAL` como caixas por palete
+está **em revisão**.
 
 **Por que fica assim:** decisão do Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24". A troca na
 tela atende o vendedor que informa uma caixa nova antes de o cadastro mudar.

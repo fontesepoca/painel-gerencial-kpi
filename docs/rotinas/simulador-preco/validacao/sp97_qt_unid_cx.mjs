@@ -50,13 +50,13 @@ ok(/qtUnitCx: null,/.test(lib), "produto novo (fora do cadastro): vazio");
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const da = (id) => COLUNAS_DA_GRADE.find((c) => c.id === id);
 eq([da("qtUnitCx")?.rotulo, da("qtUnitCx")?.grupo, da("qtUnitCx")?.posicao], ["Qt unid. cx", "compra", 24], "Qt unid. cx, na Compra, posição 24");
-eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 29], "depois do ST entrada; entre ela e a Qtd. negociada, o palete (sp104) e as Caixas negociadas (sp105)");
+eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 31], "depois do ST entrada; entre ela e a Qtd. negociada, o palete (sp104), as Caixas (sp105), as Camadas e os Paletes negociados (sp109)");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'));
 const [st, cx, neg] = ["ST entrada\n", "Qt unid.\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(st > 0 && cx > st && neg > cx, "no cabeçalho, na mesma ordem", JSON.stringify([st, cx, neg]));
 ok(/title="Unidades por caixa[^"]*QTUNITCX[^"]*só nesta tela/.test(cabecalho), "a dica diz de onde vem e que a troca é só da tela");
 const celula = tabela.indexOf("<CelulaDaCaixa");
-ok(celula > tabela.indexOf("formatarValor4(compra.stEntrada)") && celula < tabela.indexOf('campo="qtdComprada"'),
+ok(celula > tabela.indexOf("formatarValor4(compra.stEntrada)") && celula < tabela.indexOf("<CelulaDaQuantidade"),
   "a célula entre o ST entrada e a Qtd. negociada");
 ok(!/data-campo="qtUnitCx"/.test(tabela), "fora do Tab e das setas");
 

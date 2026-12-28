@@ -1603,7 +1603,8 @@ filial** (`PCPRODFILIAL`): **Cx por palete** (`QTTOTPAL`), **Lastro** (`LASTROPA
 - **Cx por palete = lastro × altura.** Medido na homologação em 28/12/2026 (fornecedores 234 e 1): bate em 1.740 de 1.742
   linhas. A grade mostra o que está no cadastro, sem refazer a conta.
 - **Mudam por filial:** no fornecedor 234, em 116 dos 147 produtos. Por isso a linha Total fica vazia.
-- **Sem cadastro, "—"**, igual ao produto novo. Nenhuma conta usa os três.
+- **Sem cadastro, "—"**, igual ao produto novo. Só a conversão em camadas e paletes usa os três (ver
+  [Camadas e paletes negociados](#camadas-e-paletes-negociados-28122026)).
 - **O SQL:** pela junção com a `PCPRODFILIAL` que já trazia o fora de linha. A `Consulta` (sp5) não muda, e não há bind novo.
 - **Conferido na homologação em 28/12/2026:** as 1.896 linhas dos fornecedores 234 e 1 iguais às do relatório, e a página
   continua em cerca de 1 s.
@@ -1629,6 +1630,42 @@ A compra é negociada em caixa fechada: com caixa de 24, a quantidade é 24 ou 4
 Código: `lib/caixasNegociadas.ts` (a regra), `CelulasDaCaixa.tsx` (os campos), `motivoParaNaoEntrar` (a trava do carrinho).
 A coluna é a 28; tudo depois dela andou uma posição. Teste: `sp105`. Difere da 9815:
 [DIVERGENCIAS.md, nº 25](DIVERGENCIAS.md).
+
+## Camadas e paletes negociados (28/12/2026)
+
+Depois das Caixas negociadas, duas colunas: **Camadas negociadas** e **Paletes negociados** (Gabriel, 28/12/2026; spec
+`docs/superpowers/specs/2026-12-28-simulador-camadas-e-paletes-design.md`, P1 a P14). É o modelo da planilha de pedidos da P&G,
+"digite em um campo": caixas, camadas ou paletes. A unidade é a quarta forma.
+
+> **EM REVISÃO: o QTTOTPAL.** Ele é, "normalmente", a quantidade de caixas por palete (Gabriel, 28/12/2026). A conta dos paletes já o
+> usa, mas falta confirmar se vale para todos os produtos. Na tela, "em revisão" aparece embaixo de Cx por palete e de Paletes
+> negociados, e fica em âmbar a linha em que ele difere de lastro × altura: 1 na P&G e 2 em 1.742 nos fornecedores 234 e 1
+> (homologação, 28/12/2026).
+>
+> | Produto | Lastro | Altura | Lastro × altura | QTTOTPAL |
+> |---|---|---|---|---|
+> | 60432 F7 | 58 | 5 | 290 | 464 (58 × 8) |
+> | 29831 F25 | 28 | 8 | 224 | 112 (28 × 4) |
+> | 65662 F25 | 15 | 3 | 45 | 33 (11 × 3) |
+>
+> Nas três, o QTTOTPAL ainda parece contar caixas, e o lastro ou a altura é que pode estar desatualizado. É hipótese, a confirmar.
+
+- **As palavras:** altura é a quantidade de camadas; lastro é a quantidade de caixas em cada camada. O cabeçalho mostra as duas.
+
+- **Digitar em qualquer campo preenche os outros.** O que se guarda continua sendo só a quantidade em unidades:
+  - camadas × Lastro × Qt unid. cx;
+  - paletes × Cx por palete × Qt unid. cx. Sem o Cx por palete no cadastro, vale lastro × altura.
+- **Igual à planilha:** 5 paletes do 54815 são 6.240 unidades, 260 caixas e 20 camadas.
+- **Aceita fração que dê caixa inteira:** 1,5 palete de 52 são 78 caixas. Se não dá, campo vermelho, e nada é gravado.
+- **Camada ou palete incompleto é permitido**, como na planilha. O campo mostra o quebrado: 10 caixas são 0,77 camada.
+- **O tamanho da camada e do palete é o da filial**, só leitura. Sem ele, "—" e o motivo na dica. A linha Total fica vazia.
+- **A planilha da P&G usa o palete da Época para as duas empresas.** Medido em 28/12/2026 na homologação: na F7, 617 de 622 linhas têm
+  a mesma embalagem da planilha; na F34, só 209 de 626. Na F34, a mesma quantidade de paletes pode dar outro total de unidades.
+- **Não mudam:** quadro do produto (F2), carrinho, termo, pré-pedido, papel, API e banco.
+
+As colunas são a 29 e a 30, e tudo depois delas andou duas posições: Entrada 37–42, Custo 43–46, Saída 47–52, Preço 53–56, Reforma
+57–65. Teste: `sp109`. No painel de escolher colunas, a Compra passou a ocupar duas colunas na tela larga, e o painel fica sempre
+inteiro na tela: antes ele abria sob o botão, e o fim podia sair da janela.
 
 ## Sair do quadro sem perder a edição (28/12/2026)
 
