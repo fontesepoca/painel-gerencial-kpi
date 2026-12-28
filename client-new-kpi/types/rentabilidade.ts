@@ -172,7 +172,7 @@ export interface ColunaCalculada {
   /** O nome gravado; vazio se não há. O que a tela mostra é `nomeDaColuna`. */
   nome: string;
   ativa: boolean;
-  /** Tem contagem dentro de uma conta: a 9815 não a executa. */
+  /** Tem contagem dentro de uma conta, ou usa a CBS ou o IBS: a 9815 não a executa. */
   soNaWeb: boolean;
   /** `null`: a web não lê a fórmula, e o `textoOriginal` a traz. */
   itens: ItemDaConta[] | null;

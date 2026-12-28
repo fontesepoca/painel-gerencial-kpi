@@ -279,7 +279,7 @@ public sealed class RentabilidadeService
             percentual = await _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, cancellationToken);
 
         // 7 e 8. O SQL, com o "hoje" (decide entre pcest e pchistest) e as regras da base da sessão.
-        var consulta = MontadorRentabilidade.Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentual, emParalelo, Hint(pedido)));
+        var consulta = MontadorRentabilidade.Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentual, emParalelo, Hint(pedido), regras.DescontaCbsIbs));
         var sql = regras.Aplicar(consulta.Sql);
 
         // 9. A apuração: as colunas de agrupamento (texto) e as métricas que a sessão vê, lidas por nome.

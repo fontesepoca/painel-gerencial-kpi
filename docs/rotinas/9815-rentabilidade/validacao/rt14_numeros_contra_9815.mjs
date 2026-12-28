@@ -51,7 +51,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import {
-  colunasChave, compararResultado, lerDimensoes, lerTsv, referenciaDe, temposDoMonitor, textoDaDivergencia,
+  colunasChave, compararResultado, descontoQueA9815NaoFaz, lerDimensoes, lerTsv, referenciaDe, temposDoMonitor, textoDaDivergencia,
 } from "./_rt14_comparar.mjs";
 
 const RAIZ = path.resolve(import.meta.dirname, "../../../..");
@@ -309,6 +309,10 @@ for (const chave of selecionados) {
     resumo.push({ chave, status, falha: true });
     continue;
   }
+
+  // Vale para a rodada inteira: para no primeiro cenário, antes de medir ou gravar qualquer coisa.
+  const desconto = descontoQueA9815NaoFaz(r.resultado.colunas);
+  if (desconto) { console.error(`\n\n${desconto}`); process.exit(2); }
 
   const tsv = lerTsv(fs.readFileSync(ref.exportacao, "utf8"));
   const c = compararResultado(tsv, r.resultado, colunasChave(corpo.agrupamentos, dimensoes));

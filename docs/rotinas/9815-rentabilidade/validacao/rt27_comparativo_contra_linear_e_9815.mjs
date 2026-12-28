@@ -16,6 +16,7 @@
  */
 import path from "node:path";
 import { PEDIDO_BASE, apurar, entrar, s1 } from "./_apurar.mjs";
+import { descontoQueA9815NaoFaz } from "./_rt14_comparar.mjs";
 import { contraABanda, contraALinear, lados, lerBanda } from "./_rt27_comparar.mjs";
 
 const REF = path.resolve(import.meta.dirname, "../referencia-oficial");
@@ -50,6 +51,9 @@ for (const nome of pedidos) {
     const { resultado, segundos } = await apurar({ ...pedido, comparacao: caso.comparado });
     if (!resultado.comparacao) throw new Error("a API não devolveu a comparação: ela já tem o código do comparativo?");
     console.log(`  comparativo em ${s1(segundos)} s, ${resultado.linhas.length} linhas`);
+    // As lineares descontam igual; só a exportação da 9815 não se compara.
+    const desconto = descontoQueA9815NaoFaz(resultado.colunas);
+    if (desconto && Object.keys(caso.bandas).length) { falhas++; console.log(`  ✗ sem comparar com a 9815. ${desconto.replaceAll("\n", "\n    ")}`); }
     const lado = lados(resultado);
     for (const qual of ["principal", "comparado"]) {
       if (caso.linear) {
@@ -57,7 +61,7 @@ for (const nome of pedidos) {
         relatar(`${qual} contra a linear dele (${s1(linear.segundos)} s)`, contraALinear(lado[qual], linear.resultado));
       }
       const banda = caso.bandas[qual];
-      if (banda) relatar(`${qual} contra a 9815 (${banda[0]}, ${banda[1]})`, contraABanda(lado[qual], resultado.colunas, lerBanda(`${REF}/${banda[0]}/${banda[0]}_export.xlsx`, banda[1])));
+      if (banda && !desconto) relatar(`${qual} contra a 9815 (${banda[0]}, ${banda[1]})`, contraABanda(lado[qual], resultado.colunas, lerBanda(`${REF}/${banda[0]}/${banda[0]}_export.xlsx`, banda[1])));
     }
   } catch (e) {
     falhas++;

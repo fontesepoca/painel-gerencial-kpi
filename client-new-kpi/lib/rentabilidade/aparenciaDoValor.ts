@@ -52,6 +52,8 @@ const COLUNAS: Record<string, [Tom, IconeDoValor]> = {
   DEVOLUCAO: ["sai", "retorno"],
   Perc_Dev: ["sai", "porcento"],
   VLST_LIQ: ["sai", "imposto"],
+  VLCBS_LIQ: ["sai", "imposto"],
+  VLIBS_LIQ: ["sai", "imposto"],
   CMV: ["sai", "carrinho"],
   CMV_DEV: ["sai", "carrinho"],
   CMV_LIQ: ["sai", "carrinho"],

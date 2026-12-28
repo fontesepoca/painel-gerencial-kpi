@@ -11,13 +11,14 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// ou o último dia do mês da data final (<c>pchistest</c>); <c>null</c> sem o bloco de estoque.</param>
 public sealed record ConsultaMontada(string Sql, IReadOnlyList<Coluna> Colunas, bool TemEstoque, DateOnly? EstoqueApuradoEm = null);
 
-/// <summary>O que muda na montagem sem mudar número (<see cref="OpcoesDaRentabilidade"/>).</summary>
+/// <summary>O que muda na montagem: o que é só tempo (<see cref="OpcoesDaRentabilidade"/>) e a regra da base que muda número.</summary>
 /// <param name="PercentualNoSql">o %Desp que entra no LB_DE como literal; <c>null</c> sem o acesso 17 ou com
 /// <paramref name="LbDeNaApi"/>.</param>
 /// <param name="LbDeNaApi">o LB_DE sai do SQL (só com o acesso 17) e o chamador o calcula com o <see cref="LbMenosDespesas"/>; a
 /// coluna continua nas <see cref="ConsultaMontada.Colunas"/>.</param>
 /// <param name="Hint">o texto do hint do SELECT de faturamento, ou vazio.</param>
-public sealed record OpcoesDaMontagem(decimal? PercentualNoSql, bool LbDeNaApi, string Hint);
+/// <param name="DescontaCbsIbs">a regra da base que desconta a CBS e o IBS (<see cref="CbsEIbs"/>). Desligada, o SQL é o da 9815.</param>
+public sealed record OpcoesDaMontagem(decimal? PercentualNoSql, bool LbDeNaApi, string Hint, bool DescontaCbsIbs = false);
 
 /// <summary>
 /// Pedido → o SQL FIEL da apuração: o mesmo texto que a 9815 manda ao Oracle (UBase.pas:15855-16503
@@ -114,8 +115,9 @@ public static class MontadorRentabilidade
         // Os blocos trazem a quebra de linha do arquivo-fonte (CRLF no Windows, LF no Docker); o SQL
         // sai igual nos dois.
         var sql = string.Join("\n", partes.Where(p => p is not null)).ReplaceLineEndings("\n");
-        IReadOnlyList<Coluna> metricas =
-            [.. ColunasDaGrade(acessos, temEstoque, pedido.Tipo), .. pedido.Contagens.Select(CatalogoDaConta.ColunaDa)];
+        IEnumerable<Coluna> grade = ColunasDaGrade(acessos, temEstoque, pedido.Tipo);
+        if (opcoes.DescontaCbsIbs) (sql, grade) = (CbsEIbs.Descontar(sql, porVenda: pedido.Tipo == TipoAnalise.Venda), CbsEIbs.DepoisDoSt(grade));
+        IReadOnlyList<Coluna> metricas = [.. grade, .. pedido.Contagens.Select(CatalogoDaConta.ColunaDa)];
         return new ConsultaMontada(sql, metricas, temEstoque,
             temEstoque ? DataDoEstoque(pedido.Fim, hoje) : null);
     }

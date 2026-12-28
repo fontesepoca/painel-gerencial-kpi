@@ -26,7 +26,7 @@ rodapé.
 | Filiais | as da sessão, só do banco local (DIVERGENCIAS nº 2) |
 | Agrupamentos | os 37, com as subopções 7.1 CNPJ, 7.2 Categoria do cliente, CPF do RCA e Exclusivo do fornecedor principal |
 | Filtros por dimensão | os que a 9815 tem (levantamento §4), valendo **mesmo sem o agrupamento marcado** |
-| Grade | as 27 colunas, rodapé com as contas da 9815, %Despesas no cabeçalho, estoque quando cabe |
+| Grade | as 27 colunas (29 na base que desconta a CBS e o IBS, [DIVERGENCIAS nº 10](DIVERGENCIAS.md#10-cbs-e-ibs-descontados-da-receita-líquida)), rodapé com as contas da 9815, %Despesas no cabeçalho, estoque quando cabe |
 | Gráfico | colunas da receita líquida dos N primeiros, só com menos de dois agrupamentos (como a 9815) |
 | Exportação | `.xlsx` da grade, com cabeçalho de filtros e rodapé |
 | Acessos | 10, 15, 17, 20, 21, 22, 48 do `PCCONTROI` e PCLIB 3 e 7, aplicados na API |
@@ -349,7 +349,8 @@ primeira versão (tarefa 20).
   na situação da venda, nenhum marcado e todos marcados são o mesmo filtro e não acendem o
   aviso; as colunas no gráfico também não, §6.4). Quando a apuração teve o Exclusivo e **não há
   fornecedor exclusivo cadastrado** nas filiais, a barra diz que ele não filtrou nada e que saíram
-  todos: é o que a 9815 faz, sem avisar. Antes da
+  todos: é o que a 9815 faz, sem avisar. Na análise por Venda, com a CBS e o IBS zerados, ela diz que os pedidos
+  ainda não os têm ([DIVERGENCIAS nº 10](DIVERGENCIAS.md#10-cbs-e-ibs-descontados-da-receita-líquida)). Antes da
   primeira apuração não há barra: o bloco inicial orienta, e durante ela o aviso da §6.2 ocupa
   o lugar.
 
@@ -381,7 +382,7 @@ agora: mudá-lo redesenha o gráfico, sem nova apuração.
 
 ExcelJS (aprovado em 16/10/2026): o resultado exibido, com o Rank e as colunas no formato da tela,
 **as linhas na ordem da tela** (a que o cabeçalho clicado deixou) e o rodapé na última linha. O
-cabeçalho descreve o pedido que produziu aquele resultado: base, filiais, período, tipo de análise,
+cabeçalho descreve o pedido que produziu aquele resultado: base, filiais, período, tipo de análise (e o aviso da Venda sem CBS e IBS, §6.1),
 agrupamentos, filtros (e o aviso do Exclusivo sem fornecedor cadastrado, §6.1), **Opções** (só as que diferem do padrão, pela regra do balão da §6.1; sem
 nenhuma, "no padrão"), %Despesas, data do estoque (os dois só quando há), ordem e emissão. Nome
 `rentabilidade_<agrupamento>_<periodo>.xlsx`.

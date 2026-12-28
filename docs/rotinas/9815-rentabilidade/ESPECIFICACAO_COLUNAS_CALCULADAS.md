@@ -76,6 +76,7 @@ compartilhar uma coluna com outra pessoa.
 |---|---|---|
 | uma contagem sozinha, ou uma conta só com colunas da grade | `9815` | nas duas telas |
 | uma conta com contagem dentro | `-9815` | só na web |
+| qualquer conta com a CBS ou o IBS | `-9815` | só na web |
 
 **Por que separar:** toda leitura de fórmulas da apuração da 9815 filtra `codrotina = 9815` e
 `ativo = 'S'`, e cola o texto na consulta. Uma conta com `COUNT` dentro entraria no SELECT de fora,
@@ -93,6 +94,9 @@ A API transforma o texto numa lista de itens (coluna, contagem, número, operado
 - **as 25 contagens** da 9815: `COUNT(DISTINCT <campo>)`;
 - **20 colunas:** as 19 da janela da 9815 e o `VLST_LIQ`, que ela não oferece na lista mas que há
   gente usando;
+- **a CBS e o IBS** (`VLCBS_LIQ` e `VLIBS_LIQ`), oferecidos só na base que os desconta
+  ([DIVERGENCIAS nº 10](DIVERGENCIAS.md#10-cbs-e-ibs-descontados-da-receita-líquida)). A 9815 não tem as duas colunas:
+  toda conta com elas vai para o `-9815`;
 - números, `+ - * / ( )`, e as funções que já aparecem na tabela: `NULLIF`, `DECODE` e `TRUNC`.
 
 Espaços e caixa não importam. `X / NULLIF(Y, 0)` aparece como `X ÷ Y`, porque na web toda divisão por
@@ -247,7 +251,7 @@ da paleta, nos dois temas, e nunca falam sozinhas: o nome está sempre ao lado.
 | Cor | O que é | Exemplos |
 |---|---|---|
 | verde | dinheiro que entra | receita, lucro, markup |
-| vermelho | dinheiro que sai | desconto, devolução, ST, custo, bonificação |
+| vermelho | dinheiro que sai | desconto, devolução, ST, CBS, IBS, custo, bonificação |
 | azul | medida | peso, quantidade, caixas, prazo |
 | violeta | contagem | clientes, mix, pedidos |
 | âmbar | só as operações | as teclas de somar, subtrair, multiplicar e dividir |

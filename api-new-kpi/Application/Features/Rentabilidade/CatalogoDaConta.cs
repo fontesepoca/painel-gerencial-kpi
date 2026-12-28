@@ -58,8 +58,9 @@ public static class CatalogoDaConta
     public static Contagem? ContagemPor(string? campo) =>
         Contagens.FirstOrDefault(c => string.Equals(c.Campo, campo, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Uma das <see cref="Colunas"/> ou, só na web, a CBS e o IBS. Reconhecidas em qualquer base, mas oferecidas só na que os desconta.</summary>
     public static Coluna? ColunaPor(string? nome) =>
-        Colunas.FirstOrDefault(c => string.Equals(c.Chave, nome, StringComparison.OrdinalIgnoreCase));
+        Colunas.Concat(CbsEIbs.Colunas).FirstOrDefault(c => string.Equals(c.Chave, nome, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A coluna do resultado que traz a contagem. A tela a usa nas contas e não a mostra.</summary>
     public static Coluna ColunaDa(Contagem contagem) =>

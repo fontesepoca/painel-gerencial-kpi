@@ -21,6 +21,7 @@ import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabil
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
   avisoDoExclusivo,
+  avisoDosPedidosSemImposto,
   destinoDoFoco,
   faseDasOpcoes,
   impedimento,
@@ -314,7 +315,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  * O resultado, no desenho da seção da tabela da DRE: **uma barra em cima** e o corpo embaixo.
  *
  * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado, o do
- *   Exclusivo que não achou fornecedor e o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
+ *   Exclusivo que não achou fornecedor, o da Venda sem CBS e IBS nos pedidos e o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
  *   %Despesas, estoque, linhas e duração), as **Colunas** (só na comparação de períodos), as **Colunas calculadas**, a
  *   **Tela cheia** (como a da DRE; `Esc` volta) e o Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
@@ -405,12 +406,16 @@ function AreaDoResultado({
       )}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-b border-[var(--border)] px-4 py-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 self-center">
+        {/* Com aviso, o texto tem largura para uma ou duas linhas: numa janela estreita quem desce são os botões. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-2 self-center has-[>:not(:empty)]:basis-[24em]">
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {filtrosMudaram && "Os filtros mudaram desde esta apuração. Apure de novo para atualizar."}
           </p>
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {!apurando && avisoDoExclusivo(resultado.filtroAplicado)}
+          </p>
+          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
+            {!apurando && avisoDosPedidosSemImposto(resultado)}
           </p>
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {semCalculadas
@@ -421,7 +426,7 @@ function AreaDoResultado({
         </div>
 
         {/* O que a apuração devolveu, ao lado da Tela cheia e do Exportar. */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">
           {devolvido.length > 0 && <FatosDaBarra titulo="O que a apuração devolveu" fatos={devolvido} discreto />}
           {resultado.comparacao && (
             <MenuDeColunas metricas={metricasDe(completo.colunas)} escolha={escolha} onMudar={aoMudarColunas} />

@@ -3,6 +3,7 @@ import type {
   AcessosDaTela,
   ApuracaoRentabilidade,
   DimensaoRentabilidade,
+  ResultadoRentabilidade,
 } from "@/types/rentabilidade";
 
 /**
@@ -439,6 +440,22 @@ export function opcoesDiferentes(pedido: ApuracaoRentabilidade, padrao: Apuracao
 export function avisoDoExclusivo(filtro: ApuracaoRentabilidade): string | null {
   if (!filtro.fornecedorExclusivo || (filtro.filtros.fornecprinc ?? "").trim() !== "") return null;
   return "Nenhum fornecedor exclusivo está cadastrado nestas filiais: o Exclusivo não filtrou nada, e saíram todos os fornecedores principais.";
+}
+
+/**
+ * O aviso da análise por Venda, na barra do resultado e na planilha: os pedidos do Winthor não trazem a CBS nem o IBS, e a Receita
+ * Líquida sai sem o desconto deles (DIVERGENCIAS nº 10). `null` se não é o caso, e some sozinho quando os pedidos passarem a tê-los.
+ * Na comparação, basta um dos períodos estar sem.
+ */
+export function avisoDosPedidosSemImposto({ colunas, linhas, rodape, filtroAplicado, comparacao }: ResultadoRentabilidade): string | null {
+  const impostos = ["VLCBS_LIQ", "VLIBS_LIQ"].map((chave) => colunas.findIndex((c) => c.chave === chave));
+  if (filtroAplicado.tipoAnalise !== "venda" || linhas.length === 0 || impostos.includes(-1)) return null;
+  // O total do outro período não tem as colunas de texto.
+  const textos = colunas.filter((c) => c.tipo === "texto").length;
+  const semImposto =
+    impostos.every((i) => Number(rodape[i] ?? 0) === 0) ||
+    (comparacao !== null && impostos.every((i) => Number(comparacao.rodape[i - textos] ?? 0) === 0));
+  return semImposto ? "Os pedidos ainda não têm CBS nem IBS: só as notas os descontam." : null;
 }
 
 /**

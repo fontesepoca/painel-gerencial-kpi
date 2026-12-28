@@ -18,6 +18,7 @@ inclusive nos pontos que parecem defeito.
 | [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
 | [8](#8-comparativa-com-datas-livres-variação-e-total) | A COMPARATIVA compara dois períodos de datas livres, com variação, total e gráfico, e cada período tem o seu %Despesas | nas métricas, nenhum além do nº 5; no %Despesas, a 9815 mostrou o de novembro (33,516) para outubro e novembro juntos | **decidida** em 23/12/2026 |
 | [9](#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero) | As colunas calculadas ("Col Calculada") aceitam contagem dentro da conta, têm total no rodapé e mostram "—" na divisão por zero; a conta com custo não aparece sem o acesso 15 | nenhum nas contagens e nas contas que a 9815 consegue apurar | **decidida** em 28/12/2026 |
+| [10](#10-cbs-e-ibs-descontados-da-receita-líquida) | A CBS e o IBS saem da Receita Líquida e do Lucro Bruto, como o ST, e ganham as colunas "CBS Líq." e "IBS Líq." Só na Época | filial 7, novembro/2026: −290.719,01 na Receita Líquida (−0,9%) e no Lucro Bruto (−3,9%) | **decidida** e medida em 28/12/2026 |
 
 ---
 
@@ -204,6 +205,73 @@ produto que só tem estoque.
 **Homologação:** em 28/12/2026, no [R63](MEDICOES.md#r63--as-colunas-calculadas-criadas-na-web-lidas-pela-9815),
 as colunas criadas na web apuraram na 9815, e Clientes, Mix e Receita Líq. ÷ Peso Br. saíram iguais nas duas telas, nos
 275 RCAs. A coluna "só na web" não aparece lá, nem na grade nem na janela. A divisão por zero não foi exercitada na 9815.
+
+---
+
+## 10. CBS e IBS descontados da Receita Líquida
+
+A 9815 desconta o ST da Receita Líquida e não conhece a CBS nem o IBS, os impostos da reforma tributária. A
+web desconta os dois do mesmo jeito, e mostra cada um numa coluna ao lado do ST:
+
+| | Conta na web |
+|---|---|
+| **CBS Líq.** e **IBS Líq.** | o imposto das vendas menos o das devoluções |
+| **Receita Líq.** | Receita Bruta − Abat./Desc. − Devolução − ST Liq. **− CBS Líq. − IBS Líq.** |
+| **Lucro Bruto** | Receita Líq. − CMV Liq. |
+
+**Mudam junto**, porque são conta sobre essas duas: % P. RL, % LB, % MKP, %LB-%DE, Preço unit., Preço caixa, a
+ordem das linhas (pela Receita Líq.) e as colunas calculadas que usam Receita Líq., Lucro Bruto ou os percentuais.
+**Não mudam** a Receita Bruta, o desconto, a devolução, o ST, o CMV, as quantidades, o estoque, o %Despesas e a DRE.
+
+**De onde vem.** `PCMOV.VLCBS` e `PCMOV.VLIBS`, nas notas; `PCPEDI.VLCBS` e `PCPEDI.VLIBS`, nos pedidos. Os
+valores são **por unidade**, como o ST: vão vezes a quantidade. Na devolução a `VLIBS` vem zerada, e o IBS sai de
+`VIBSUF` + `VIBSMUN`, as partes do estado e do município, que nas vendas somam a própria `VLIBS`. O desconto vale para qualquer período; nota sem CBS nem
+IBS desconta zero.
+
+**Na análise por Venda não há desconto, hoje.** Dos 288.453 itens de pedido de novembro na filial 7, nenhum tem CBS nem IBS
+na `PCPEDI`: as duas colunas saem 0,00. A CBS e o IBS das devoluções ficam de fora dessa análise, porque devolvê-los
+somaria à receita um imposto que não saiu dela. A tela e a planilha avisam: "Os pedidos ainda não têm CBS nem IBS: só as
+notas os descontam." (pedido do Gabriel em 28/12/2026). Por Faturamento, SÓ DEVOLUÇÃO e RESULTADO, que leem as notas, o
+desconto acontece.
+
+**Medido em 28/12/2026**, no cenário do [R01](MEDICOES.md) (filial 7, novembro/2026, por RCA), pelo
+[rt33](validacao/rt33_cbs_e_ibs_contra_9815.mjs):
+
+| | 9815 | Web | Diferença |
+|---|---|---|---|
+| CBS Líq. | não tem | 261.647,11 | |
+| IBS Líq. | não tem | 29.071,90 | |
+| Receita Líq. | 31.396.556,40 | 31.105.837,39 | −290.719,01 |
+| Lucro Bruto | 7.414.377,11 | 7.123.658,10 | −290.719,01 |
+
+Devolvidos a CBS e o IBS de cada linha, a Receita Líq. e o Lucro Bruto são os da 9815 nos **275 RCAs** e no total, e as
+colunas que não dependem delas não mudaram. A soma direta dos itens da `PCMOV` (vendas, bonificações e devoluções) dá os
+mesmos valores, a menos de 1 real.
+
+**Colunas calculadas.** A conta que usa CBS ou IBS fica "só na web" (`CODROTINA = -9815`): a 9815 não tem as colunas,
+e ligada lá a derrubaria. A que usa Receita Líq. continua nas duas telas, com **números diferentes** em cada uma. Quem
+soma o ST de volta (`RECEITA_LIQUIDA + VLST_LIQ`, até 70 pessoas) passa a ver a receita sem a CBS e o IBS.
+
+**A chave.** `Bases:<Id>:Regras:DescontaCbsIbs`: ligada na Época e desligada no Minas Rural. Lá a `PCMOV` e a
+`PCPEDI` têm as colunas, e as notas trazem os dois, por unidade (consulta de 28/12/2026: a mediana da CBS vai de 0,36% a
+0,80% do preço, conforme a filial). Os pedidos de lá também não os têm (nenhum dos 35.764 itens de novembro), e o aviso da Venda vale igual. Falta
+medir com o `rt33` (R59) e o Gabriel decidir ligar. Desligada, o SQL é o da 9815, letra por letra
+([rt32](validacao/rt32_cbs_e_ibs.cs) e os golden tests). **Para comparar com a 9815** (`rt14` e `rt27`), a API tem de
+subir com ela desligada; os scripts avisam.
+
+**Decisão do Gabriel, em 28/12/2026:** "igual o ST, [deduzido] na receita líquida", "Quero que desconte em 2026 também" e
+"Pode manter o desconto também no Lucro Bruto". Sem ele no Lucro Bruto, Receita Líq. − CMV Liq. não daria o Lucro Bruto da
+tela, e o % LB subiria por causa do imposto (23,8% contra 23,6% na 9815; com ele, 22,9%).
+
+**Ao comparar 2027 com 2026:** a CBS substitui o PIS e a COFINS, que a 9815 não desconta da Receita Líq. nem do Lucro Bruto,
+só do % MKP. Com a alíquota cheia, parte da queda do Lucro Bruto será só do imposto.
+
+**Em aberto:**
+
+1. **Quando os pedidos passarem a ter CBS e IBS.** O aviso some sozinho e a web desconta os dois. Nesse dia, conferir se
+   são por unidade e voltar a contar os das devoluções na análise por Venda (`CbsEIbs.Descontar`, `porVenda`).
+2. **O preço de 2027.** Em 2026 a CBS e o IBS são de teste (0,9% e 0,1%). Nas primeiras notas de janeiro, conferir se o
+   `PUNIT` já vem sem a CBS: se vier, descontá-la seria tirar duas vezes.
 
 ---
 

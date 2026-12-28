@@ -3,6 +3,7 @@ import { formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { ordenar, resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
   avisoDoExclusivo,
+  avisoDosPedidosSemImposto,
   cadeiaDeAgrupamento,
   codigosDaTravaGrande,
   etiquetasDeFiltro,
@@ -109,6 +110,7 @@ function cabecalho(
     { ...opcoes.acessos, filtrosTravados: travados },
   );
   const avisoExclusivo = avisoDoExclusivo(filtro);
+  const semImposto = avisoDosPedidosSemImposto(resultado);
   // A mesma regra do balão do campo Opções, sobre o pedido aplicado.
   const alteradas = opcoesDiferentes(filtro, pedidoPadrao(opcoes));
   const agrupamentos = cadeiaDeAgrupamento(opcoes.dimensoes, filtro.agrupamentos, filtro.fornecedorExclusivo);
@@ -130,6 +132,7 @@ function cabecalho(
     ...(filtro.inicio && filtro.fim ? [`Período: ${periodo(filtro.inicio, filtro.fim)}`] : []),
     ...(comparado ? [`Comparado com: ${periodo(comparado.inicio, comparado.fim)}`] : []),
     `Tipo de análise: ${rotuloDoTipo(filtro.tipoAnalise)}`,
+    ...(semImposto ? [semImposto] : []),
     `Agrupado por: ${agrupamentos.map((a) => a.rotulo).join(" › ")}`,
     `Filtros: ${filtros.length === 0 ? "nenhum" : filtros.map(textoDoFiltro).join(" · ")}`,
     ...(avisoExclusivo ? [avisoExclusivo] : []),

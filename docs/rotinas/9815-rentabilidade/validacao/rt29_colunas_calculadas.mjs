@@ -28,6 +28,7 @@ import {
   escolherValor,
   itensDosPassos,
   mesmaConta,
+  motivoDeSoNaWeb,
   mudancaDaColuna,
   nomePorExtenso,
   pedeSubtotal,
@@ -426,10 +427,15 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   const chaves = [...fonte.split("new[]")[1].split("}")[0].matchAll(/"(\w+)"/g)].map((m) => ({ tipo: "coluna", valor: m[1] }));
   const campos = [...fonte.matchAll(/new\("(\w+)", "([^"]+)"\),/g)].map((m) => ({ tipo: "contagem", valor: m[1] }));
   eq([chaves.length, campos.length], [20, 25], "o catálogo da API");
+  // A CBS e o IBS, que só a base com a regra oferece e a 9815 não tem (DIVERGENCIAS nº 10).
+  const fonteCbs = fs.readFileSync(path.join(raiz, "api-new-kpi/Application/Features/Rentabilidade/CbsEIbs.cs"), "utf8");
+  const impostos = [...fonteCbs.matchAll(/new\("(\w+)", "([^"]+)", TipoDeColuna/g)].map((m) => m[1]);
+  eq(impostos, ["VLCBS_LIQ", "VLIBS_LIQ"], "as duas colunas da API");
+  chaves.splice(chaves.findIndex((i) => i.valor === "VLST_LIQ") + 1, 0, ...impostos.map(item));
   const semNome = [...chaves, ...campos].filter((i) => nomePorExtenso(i, { colunas: [], contagens: [] }) === i.valor);
   eq(semNome, [], "todos têm nome por extenso");
   const nomesTodos = [...chaves, ...campos].map((i) => nomePorExtenso(i, catalogo));
-  eq(new Set(nomesTodos).size, 45, "e nenhum se repete");
+  eq(new Set(nomesTodos).size, 47, "e nenhum se repete");
   eq([nomePorExtenso(item("pesobruto"), catalogo), nomePorExtenso(item("#CODPROD"), catalogo), nomePorExtenso(item("1.5"), catalogo)], ["Peso bruto", "Quantos produtos diferentes (mix)", "1,5"], "por exemplo");
   eq(nomePorExtenso({ tipo: "coluna", valor: "NOVA" }, { colunas: [{ chave: "NOVA", rotulo: "Col. nova", precisaDeCusto: false }], contagens: [] }), "Col. nova", "coluna que ainda não tem nome aqui mostra o da grade");
 
@@ -454,15 +460,20 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   // O ícone e a cor de cada valor. A cor diz o que ele é: dinheiro que entra, dinheiro que sai, medida ou contagem.
   const porTom = (tom) => [...chaves, ...campos].filter((i) => aparenciaDoValor(i).tom === tom).map((i) => i.valor);
   eq(porTom("entra"), ["RECEITA_BRUTA", "RECEITA_LIQUIDA", "LB", "PERC_LB", "MKP"], "o que entra");
-  eq(porTom("sai"), ["ABAT_DESC", "Perc_Desc", "DEVOLUCAO", "Perc_Dev", "VLST_LIQ", "CMV", "CMV_DEV", "CMV_LIQ", "liv_deb"], "o que sai: desconto, devolução, imposto, custo e bonificação");
+  eq(porTom("sai"), ["ABAT_DESC", "Perc_Desc", "DEVOLUCAO", "Perc_Dev", "VLST_LIQ", "VLCBS_LIQ", "VLIBS_LIQ", "CMV", "CMV_DEV", "CMV_LIQ", "liv_deb"], "o que sai: desconto, devolução, imposto, custo e bonificação");
   eq(porTom("medida"), ["PzMedio", "QDE", "QDECX", "QDE_DEV", "QDE_BNF", "pesobruto"], "o que se mede: prazo, quantidade e peso");
   eq(porTom("contagem"), campos.map((i) => i.valor), "as contagens, todas da mesma cor");
-  eq([...chaves, ...campos].filter((i) => aparenciaDoValor(i).icone === "numero"), [], "todos os 45 têm um ícone que diz algo");
+  eq([...chaves, ...campos].filter((i) => aparenciaDoValor(i).icone === "numero"), [], "todos os 47 têm um ícone que diz algo");
   eq(new Set(v.principais.map((o) => aparenciaDoValor(o.item).icone)).size, 8, "os oito de início não repetem ícone");
   eq(aparenciaDoValor({ tipo: "coluna", valor: "NOVA" }), { tom: "neutro", icone: "numero" }, "coluna que ainda não tem ícone aqui fica neutra");
   eq(aparenciaDoValor({ tipo: "numero", valor: "100" }), { tom: "neutro", icone: "numero" }, "e o número também");
   eq(aparenciaDaColuna(itens("( 100 * LB ) / #CODCLI")), aparenciaDoValor(item("LB")), "a coluna pronta leva o ícone do primeiro valor dela");
   eq([aparenciaDaColuna(itens("2 * 3")), aparenciaDaColuna(null)], Array(2).fill({ tom: "neutro", icone: "numero" }), "sem valor nenhum, ou quando a web não a lê, o neutro");
+
+  // O aviso de que a 9815 não mostra a coluna diz a razão certa. É a mesma regra do `ContaDaColuna.SoNaWeb` da API (rt28 e rt32).
+  eq([motivoDeSoNaWeb(itens("LB / #CODCLI")), motivoDeSoNaWeb(itens("VLCBS_LIQ + VLIBS_LIQ")), motivoDeSoNaWeb(itens("VLIBS_LIQ"))],
+    ["a 9815 não faz conta com contagem", "a 9815 não tem a CBS nem o IBS", "a 9815 não tem a CBS nem o IBS"], "por que só na web");
+  eq([motivoDeSoNaWeb(itens("#CODCLI")), motivoDeSoNaWeb(itens("RECEITA_LIQUIDA + VLST_LIQ")), motivoDeSoNaWeb([])], [null, null, null], "as outras ficam nas duas telas");
 
   // Clientes e Mix são 95% das colunas ativas da Época: criar uma delas é um clique na primeira pergunta, com ou sem o acesso ao custo.
   for (const [campo, nome] of [["CODCLI", "Clientes"], ["CODPROD", "Mix"]]) {

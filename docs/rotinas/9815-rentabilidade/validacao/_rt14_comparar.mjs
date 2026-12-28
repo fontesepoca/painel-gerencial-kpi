@@ -109,6 +109,20 @@ export function lerTsv(texto) {
   return { cabecalho: primeira ?? [], linhas: resto };
 }
 
+// ───────────────────────── o que não se compara ─────────────────────────
+
+/**
+ * Por que os números deste resultado não podem ser comparados com os da 9815, ou `null`: a base desconta a CBS e o IBS da Receita
+ * Líquida (DIVERGENCIAS nº 10), e a grade traz as colunas dos dois.
+ */
+export function descontoQueA9815NaoFaz(colunas) {
+  if (!colunas.some((c) => c.chave === "VLCBS_LIQ")) return null;
+  return `Esta API desconta a CBS e o IBS da Receita Líquida, o que a 9815 não faz (DIVERGENCIAS nº 10): os números não se comparam.
+Suba a API com a regra desligada, só nesse terminal, e rode de novo:
+  $env:Bases__Epoca__Regras__DescontaCbsIbs = "false"
+  dotnet run --urls http://localhost:5207`;
+}
+
 // ───────────────────────── os catálogos da API (lidos do C#) ─────────────────────────
 
 /** As constantes `public const string ChaveX = "valor";` de um arquivo C#. */

@@ -43,7 +43,7 @@ public sealed class ContaDaColuna
         // partir da posição 17. É o texto que ela mesma grava (R56).
         Texto = raiz is NoContagem ? $" {raiz.Escrever()} " : raiz.Escrever();
         Contagens = [.. itens.Where(i => i.Tipo == TipoDeItem.Contagem).Select(i => i.Valor).Distinct()];
-        SoNaWeb = Contagens.Count > 0 && raiz is not NoContagem;
+        SoNaWeb = (Contagens.Count > 0 && raiz is not NoContagem) || itens.Any(i => i.Tipo == TipoDeItem.Coluna && CbsEIbs.Colunas.Any(c => c.Chave == i.Valor));
     }
 
     /// <summary>A conta em partes, como a tela a mostra: a divisão protegida (<c>X / NULLIF(Y, 0)</c>) sai como <c>X / Y</c>.</summary>
@@ -55,7 +55,7 @@ public sealed class ContaDaColuna
     /// <summary>Os campos contados, sem repetição.</summary>
     public IReadOnlyList<string> Contagens { get; }
 
-    /// <summary>Tem contagem dentro de uma conta: a 9815 não consegue executá-la.</summary>
+    /// <summary>Tem contagem dentro de uma conta, ou usa a CBS ou o IBS, que a 9815 não tem: ela não consegue executá-la.</summary>
     public bool SoNaWeb { get; }
 
     /// <summary>Lê a <c>FORMULA</c> gravada, ou <c>null</c> se ela tem algo fora da lista.</summary>

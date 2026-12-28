@@ -1,5 +1,6 @@
 import { Icone, type NomeDoIcone } from "@/app/rentabilidade/IconesDaConta";
 import { cn } from "@/lib/cn";
+import { motivoDeSoNaWeb } from "@/lib/rentabilidade/contaArmada";
 import { MAXIMO_DO_NOME } from "@/lib/rentabilidade/editorDaConta";
 import type { ItemDaConta } from "@/types/rentabilidade";
 
@@ -108,14 +109,11 @@ export function LinhaDeExemplo({ linha, varias, onOutra }: { linha: string | und
   );
 }
 
-/** O aviso da coluna que a 9815 não executa: contagem dentro de uma conta. */
+/** O aviso da coluna que a 9815 não executa, com a razão. */
 export function SoNaWeb({ itens }: { itens: readonly ItemDaConta[] }) {
-  if (itens.length < 2 || !itens.some((i) => i.tipo === "contagem")) return null;
-  return (
-    <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
-      Esta coluna aparece só na web: a 9815 não faz conta com contagem.
-    </p>
-  );
+  const motivo = motivoDeSoNaWeb(itens);
+  if (motivo === null) return null;
+  return <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">Esta coluna aparece só na web: {motivo}.</p>;
 }
 
 /** O nome que vai no título da grade. Vazio, vale o sugerido. */

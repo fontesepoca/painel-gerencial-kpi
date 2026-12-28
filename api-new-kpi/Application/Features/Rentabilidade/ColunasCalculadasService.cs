@@ -43,14 +43,15 @@ public sealed class ColunasCalculadasService
         if (!_baseAtual.Base.ColunasCalculadas) return new ColunasCalculadasDto(false, [], [], []);
 
         var gravadas = await _repositorio.ListarAsync(matricula, cancellationToken);
+        var colunas = _baseAtual.Base.Regras.DescontaCbsIbs ? CbsEIbs.DepoisDoSt(CatalogoDaConta.Colunas) : CatalogoDaConta.Colunas;
         return new ColunasCalculadasDto(
             true,
             [.. gravadas.Select(ComoDto)],
-            [.. CatalogoDaConta.Colunas.Select(c => new ColunaDaContaDto(c.Chave, c.Rotulo, c.Acesso == 15))],
+            [.. colunas.Select(c => new ColunaDaContaDto(c.Chave, c.Rotulo, c.Acesso == 15))],
             [.. CatalogoDaConta.Contagens.Select(c => new ContagemDaContaDto(c.Campo, c.Rotulo))]);
     }
 
-    /// <summary>Cria a coluna, já ativa. O código da rotina sai da conta: com contagem dentro, a 9815 não pode enxergá-la.</summary>
+    /// <summary>Cria a coluna, já ativa. O código da rotina sai da conta: a que a 9815 não executa, ela não pode enxergar.</summary>
     public async Task<Result<ColunaCalculadaDto>> CriarAsync(
         int matricula, NovaColunaCalculadaDto nova, CancellationToken cancellationToken = default)
     {

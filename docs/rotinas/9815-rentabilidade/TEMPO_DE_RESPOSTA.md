@@ -201,6 +201,10 @@ Em média, 56,2 s sem e 70,9 s com: 26,1% a mais. **A medida não conclui:** as 
 diferem 41,7% entre si, mais do que os 26,1%. As passadas 1 e 2 saíram iguais; a diferença inteira vem das passadas 3 e 4. O que dá
 para afirmar é que nenhuma passada com contagem saiu mais lenta que o aquecimento, que é sem.
 
+**Repetida no mesmo dia**, também não conclui: 59,8 s sem e 69,6 s com, 16,6% a mais, com até 82,3% entre duas passadas iguais. Nas
+duas medidas a diferença ficou entre 10 e 15 s, para o mesmo lado, e abaixo da variação do banco. Só paga esse tempo quem tem uma
+contagem ligada, e a 9815 faz a mesma contagem para a mesma pessoa.
+
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele

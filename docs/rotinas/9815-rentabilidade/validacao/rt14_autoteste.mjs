@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  colunasChave, colunasDeAgrupamento, compararResultado, lerCatalogoDeColunas, lerDimensoes, lerTsv,
+  colunasChave, colunasDeAgrupamento, compararResultado, descontoQueA9815NaoFaz, lerCatalogoDeColunas, lerDimensoes, lerTsv,
   normalizarChave, normalizarRotulo, parseNumero, referenciaDe, serialParaIso, temposDoMonitor, textoDaDivergencia,
 } from "./_rt14_comparar.mjs";
 
@@ -304,6 +304,10 @@ const col = (res, rotulo) => res.colunas.findIndex((c) => c.rotulo === rotulo);
   const rr = compararResultado(tsv38, repetida, colunasChave(r38.agrupamentos, dimensoes));
   confere(rr.avisos.some((a) => a.startsWith("chave repetida na web")) && rr.sobra.length === 1, "chave repetida: avisa e conta a sobra");
 }
+
+// ── 3b. a base que desconta a CBS e o IBS não se compara com a 9815 (DIVERGENCIAS nº 10) ──
+confere(descontoQueA9815NaoFaz([...catalogo, { chave: "VLCBS_LIQ" }])?.includes("DescontaCbsIbs"), "com a CBS na grade: avisa, e diz a chave a desligar");
+igual(descontoQueA9815NaoFaz(catalogo), null, "sem ela, compara");
 
 // ── 4. o monitor ──
 {

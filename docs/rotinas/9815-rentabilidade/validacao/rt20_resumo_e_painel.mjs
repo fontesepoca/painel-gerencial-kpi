@@ -40,6 +40,7 @@ import {
   opcoesAlteradas,
   opcoesDiferentes,
   avisoDoExclusivo,
+  avisoDosPedidosSemImposto,
   faseDasOpcoes,
   filtrarDimensoes,
   mesmoPedido,
@@ -636,6 +637,24 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   eq(avisoDoExclusivo({ ...r01, filtros: {} }), null, "sem o Exclusivo: sem aviso");
   const aviso = avisoDoExclusivo({ ...digitado, filtros: { rca: "5" } });
   ok(/nenhum fornecedor exclusivo/i.test(aviso) && /todos/.test(aviso), "Exclusivo sem código no resultado: diz que não há cadastro e que saíram todos");
+
+  // O aviso da análise por Venda: os pedidos não têm a CBS nem o IBS (DIVERGENCIAS nº 10).
+  const dePedidos = (cbs, ibs, mudancas = {}) => ({
+    colunas: ["CODRCA", "RECEITA_LIQUIDA", "VLCBS_LIQ", "VLIBS_LIQ"].map((chave, i) => ({ chave, rotulo: chave, tipo: i === 0 ? "texto" : "valor", casas: 2 })),
+    linhas: [[1, 100, cbs, ibs]], rodape: [null, 100, cbs, ibs], filtroAplicado: { ...r01, tipoAnalise: "venda" }, comparacao: null, ...mudancas,
+  });
+  const semImposto = "Os pedidos ainda não têm CBS nem IBS: só as notas os descontam.";
+  eq(avisoDosPedidosSemImposto(dePedidos(0, 0)), semImposto, "por Venda, com os dois zerados: avisa");
+  eq(avisoDosPedidosSemImposto(dePedidos(null, null)), semImposto, "… e vazio é zero");
+  eq(avisoDosPedidosSemImposto(dePedidos(9, 1)), null, "os pedidos passaram a ter: o aviso some sozinho");
+  eq(avisoDosPedidosSemImposto(dePedidos(9, 0)), null, "basta um dos dois");
+  eq(avisoDosPedidosSemImposto(dePedidos(0, 0, { filtroAplicado: { ...r01, tipoAnalise: "faturamento" } })), null, "por Faturamento: sem aviso");
+  eq(avisoDosPedidosSemImposto(dePedidos(0, 0, { linhas: [] })), null, "nenhuma linha: sem aviso");
+  const daBaseSemARegra = dePedidos(0, 0);
+  eq(avisoDosPedidosSemImposto({ ...daBaseSemARegra, colunas: daBaseSemARegra.colunas.slice(0, 2) }), null, "a base que não desconta: sem aviso");
+  // Na comparação o total do outro período só traz as métricas, sem as colunas de texto.
+  eq(avisoDosPedidosSemImposto(dePedidos(9, 1, { comparacao: { rodape: [100, 0, 0] } })), semImposto, "um dos dois períodos sem o imposto: avisa");
+  eq(avisoDosPedidosSemImposto(dePedidos(9, 1, { comparacao: { rodape: [100, 8, 1] } })), null, "os dois com ele: sem aviso");
 
   const um = resumoDoAgrupamento(dims, { ...r01, agrupamentos: ["rca"], filtros: { rca: " 197, 198 ", produto: "  " } }, semTrava);
   eq([um.filtrosAlterados, um.travas], [1, []], "um filtro digitado (o só com espaço não conta): balão 1, sem cadeado");

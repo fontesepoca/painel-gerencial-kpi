@@ -192,6 +192,11 @@ eq(
     "Exclusivo com fornecedores: a planilha lista os que a API usou");
   ok(!achou.some((l) => /exclusivo est/i.test(l)), "… sem aviso");
 
+  const porVenda = { ...resultado, colunas: [...colunas, col("VLCBS_LIQ", "CBS Líq.", "valor", 2), col("VLIBS_LIQ", "IBS Líq.", "valor", 2)],
+    linhas: resultado.linhas.map((l) => [...l, 0, 0]), rodape: [...resultado.rodape, 0, 0], filtroAplicado: { ...filtroAplicado, tipoAnalise: "venda" } };
+  const semImposto = cabecalhoDe(await abrir(await gerarPlanilha(porVenda, [...todas, "VLCBS_LIQ", "VLIBS_LIQ"], emitido, contexto)));
+  eq(semImposto[semImposto.indexOf("Os pedidos ainda não têm CBS nem IBS: só as notas os descontam.") - 1], "Tipo de análise: Venda", "por Venda sem o imposto nos pedidos: a planilha avisa, abaixo do tipo de análise");
+
   const vazio = await cabecalhoCom({ ...exclusivo, filtros: {} });
   const aviso = vazio.find((l) => /nenhum fornecedor exclusivo/i.test(l));
   ok(aviso !== undefined && /todos/.test(aviso), "Exclusivo sem cadastro: a planilha avisa que saíram todos");

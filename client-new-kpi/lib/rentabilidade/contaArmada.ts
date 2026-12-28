@@ -94,6 +94,15 @@ export function mudancaDaColuna(coluna: ColunaCalculada, itens: readonly ItemDaC
   return { ...(mudouConta && { itens: [...itens] }), ...(mudouNome && { nome }) };
 }
 
+/** As colunas da grade que a 9815 não tem (DIVERGENCIAS nº 10). */
+const SO_DA_WEB: readonly string[] = ["VLCBS_LIQ", "VLIBS_LIQ"];
+
+/** Por que a 9815 não mostra uma coluna com esta conta, ou `null` se ela mostra. É a regra do `ContaDaColuna.SoNaWeb` da API. */
+export function motivoDeSoNaWeb(itens: readonly ItemDaConta[]): string | null {
+  if (itens.some((i) => i.tipo === "coluna" && SO_DA_WEB.includes(i.valor))) return "a 9815 não tem a CBS nem o IBS";
+  return itens.length > 1 && itens.some((i) => i.tipo === "contagem") ? "a 9815 não faz conta com contagem" : null;
+}
+
 // ── Os valores, com o nome por extenso ───────────────────────────────────────
 
 /** O que os nomes curtos da grade querem dizer. Uma coluna que falte aqui aparece com o nome da grade. */
@@ -106,6 +115,8 @@ const NOMES: Record<ItemDaConta["tipo"], Record<string, string>> = {
     Perc_Dev: "Percentual de devolução",
     RECEITA_LIQUIDA: "Receita líquida",
     VLST_LIQ: "ST (substituição tributária)",
+    VLCBS_LIQ: "CBS (contribuição sobre bens e serviços)",
+    VLIBS_LIQ: "IBS (imposto sobre bens e serviços)",
     CMV: "Custo da mercadoria (CMV)",
     CMV_DEV: "Custo da mercadoria devolvida",
     CMV_LIQ: "Custo da mercadoria, menos a devolvida",

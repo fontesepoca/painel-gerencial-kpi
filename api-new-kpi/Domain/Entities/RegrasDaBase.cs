@@ -102,6 +102,13 @@ public sealed class RegrasDaBase
     /// <summary>Se as contas de ICMS (grupo 303) viram uma conta só. Ver BASE_MINAS_RURAL.md.</summary>
     public bool AgrupaIcms { get; set; }
 
+    /// <summary>
+    /// A Rentabilidade desconta a CBS e o IBS da Receita Líquida e do Lucro Bruto, como faz com o ST, e mostra as colunas "CBS Líq." e
+    /// "IBS Líq.". A 9815 não faz isso: foi pedido pelo Gabriel em 28/12/2026. Época: sim. Minas Rural: não, até ser medido
+    /// lá com o rt33. Ver <c>docs/rotinas/9815-rentabilidade/DIVERGENCIAS.md</c>, nº 10.
+    /// </summary>
+    public bool DescontaCbsIbs { get; set; }
+
     /// <summary>Filiais que o filtro da tela NÃO oferece. Vazia = todas.</summary>
     public List<string> FiliaisForaDoFiltro { get; set; } = [];
 
