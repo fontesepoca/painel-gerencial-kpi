@@ -54,7 +54,7 @@ public sealed partial class RegistroDeBases
             }
 
             lista.Add(new BaseConfigurada(
-                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco));
+                id, opcao.Rotulo.Trim(), conexao, opcao.Regras, opcao.PreferenciasNoBanco, opcao.ColunasCalculadas));
         }
 
         Disponiveis = lista;

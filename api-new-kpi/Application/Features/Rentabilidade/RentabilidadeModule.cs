@@ -24,5 +24,7 @@ public sealed class RentabilidadeModule : IModuleInstaller
 
         services.AddScoped<IRentabilidadeRepository, RentabilidadeRepository>();
         services.AddScoped<RentabilidadeService>();
+        services.AddScoped<IColunasCalculadasRepository, ColunasCalculadasRepository>();
+        services.AddScoped<ColunasCalculadasService>();
     }
 }

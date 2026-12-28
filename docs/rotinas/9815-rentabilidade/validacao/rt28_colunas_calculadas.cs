@@ -4,9 +4,11 @@
 // rt28 — as colunas calculadas na API (ESPECIFICACAO_COLUNAS_CALCULADAS §4 e §5). Sem banco: o SQL é comparado com o do monitor do R56 e
 // o repositório é falso. Rode da RAIZ com --no-cache e -p:BaseOutputPath="$TEMP/rt28/".
 using ApoioDaValidacao;
+using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
 using Epoca.Kpi.Api.Domain.Entities;
+using Epoca.Kpi.Api.Domain.Interfaces;
 
 var falhas = 0;
 void Afirmar(bool ok, string oque, string d = "") { Console.WriteLine($"  {(ok ? "ok   " : "FALHA")} {oque} {d}"); if (!ok) falhas++; }
@@ -158,5 +160,46 @@ Console.WriteLine("\nD — o SQL da apuração");
     Afirmar(rodape is [null, 15m, null], "a contagem não tem total", string.Join(" | ", rodape.Select(v => v ?? "null")));
 }
 
+// ── E. As colunas da pessoa ───────────────────────────────────────────────────────────────────────────────
+Console.WriteLine("\nE — as colunas de quem está logado");
+{
+    var repo = new TabelaFalsa();
+    repo.Linhas.AddRange([
+        (4893, new FormulaGravada { CodFormula = 2466, CodRotina = 9815, Formula = " COUNT(DISTINCT CODCLI) ", NomeCampo = "Clientes ", Ativo = "S" }),
+        (4893, new FormulaGravada { CodFormula = 2470, CodRotina = -9815, Formula = "RECEITA_LIQUIDA / NULLIF(COUNT(DISTINCT CODCLI), 0)", NomeCampo = "Venda/cliente", Ativo = "S" }),
+        (4893, new FormulaGravada { CodFormula = 2471, CodRotina = 9815, Formula = "(Venda_Liq+VLST_LIQ)", NomeCampo = null, Ativo = null }),
+        (144, new FormulaGravada { CodFormula = 2472, CodRotina = 9815, Formula = "LB", NomeCampo = "de outro", Ativo = "S" }),
+    ]);
+    var r = await new ColunasCalculadasService(repo, new BaseFalsa(true)).ListarAsync(4893);
+    Afirmar(r.Disponivel && r.Calculadas.Select(c => c.Codigo).SequenceEqual([2466, 2470, 2471]), "só as dela, na ordem do código");
+    Afirmar(r.Calculadas[0] is { Nome: "Clientes", Ativa: true, SoNaWeb: false, TextoOriginal: null, Itens: [{ Tipo: "contagem", Valor: "CODCLI" }] }, "a contagem da 9815");
+    Afirmar(r.Calculadas[1] is { SoNaWeb: true, Itens: [{ Tipo: "coluna" }, { Tipo: "operador", Valor: "/" }, { Tipo: "contagem" }] }, "a que só a web entende");
+    Afirmar(r.Calculadas[2] is { Nome: "", Ativa: false, Itens: null, TextoOriginal: "(Venda_Liq+VLST_LIQ)" }, "a que a web não lê vem com o texto; ATIVO nulo é desativada");
+    Afirmar(r.Colunas.Count == 20 && r.Contagens.Count == 25, "o que uma conta pode usar");
+    Afirmar(r.Colunas.Where(c => c.PrecisaDeCusto).Select(c => c.Chave).SequenceEqual(["CMV", "CMV_DEV", "CMV_LIQ", "LB", "PERC_LB", "MKP"]), "as seis que pedem o acesso 15");
+
+    var desligada = await new ColunasCalculadasService(repo, new BaseFalsa(false)).ListarAsync(4893);
+    Afirmar(desligada is { Disponivel: false, Calculadas.Count: 0 } && repo.Leituras == 1, "base sem a tabela: nada, e sem consultar");
+    Afirmar(!new BaseConfigurada("x", "X", "", new RegrasDaBase()).ColunasCalculadas && !new OpcaoDeBase().ColunasCalculadas, "a chave nasce desligada");
+}
+
 Console.WriteLine(falhas == 0 ? "\nrt28: tudo ok" : $"\nrt28: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;
+
+sealed class BaseFalsa(bool ligada) : IBaseAtual
+{
+    public BaseConfigurada Base { get; } = new("teste", "Base de teste", "", new RegrasDaBase(), colunasCalculadas: ligada);
+}
+
+/// <summary>A TAB_GER_FORMULA em memória, com a matrícula de cada linha.</summary>
+sealed class TabelaFalsa : IColunasCalculadasRepository
+{
+    public List<(int Matricula, FormulaGravada Linha)> Linhas { get; } = [];
+    public int Leituras { get; private set; }
+
+    public Task<IReadOnlyList<FormulaGravada>> ListarAsync(int matricula, CancellationToken cancellationToken)
+    {
+        Leituras++;
+        return Task.FromResult<IReadOnlyList<FormulaGravada>>([.. Linhas.Where(l => l.Matricula == matricula).Select(l => l.Linha).OrderBy(l => l.CodFormula)]);
+    }
+}

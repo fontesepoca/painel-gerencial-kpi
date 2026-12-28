@@ -10,13 +10,15 @@ public sealed class BaseConfigurada
         string rotulo,
         string connectionString,
         RegrasDaBase regras,
-        bool preferenciasNoBanco = false)
+        bool preferenciasNoBanco = false,
+        bool colunasCalculadas = false)
     {
         Id = id;
         Rotulo = rotulo;
         ConnectionString = connectionString;
         Regras = regras;
         PreferenciasNoBanco = preferenciasNoBanco;
+        ColunasCalculadas = colunasCalculadas;
     }
 
     /// <summary>O identificador estável (<c>Epoca</c>, <c>MinasRural</c>) — vai no token.</summary>
@@ -37,6 +39,12 @@ public sealed class BaseConfigurada
     /// docs/plataforma/PREFERENCIAS.md.
     /// </summary>
     public bool PreferenciasNoBanco { get; }
+
+    /// <summary>
+    /// Se as colunas calculadas da Rentabilidade valem nesta base (a <c>TAB_GER_FORMULA</c> da 9815). Desligada, a API não consulta
+    /// a tabela e a tela não mostra o botão.
+    /// </summary>
+    public bool ColunasCalculadas { get; }
 
     /// <summary>
     /// Só o id. O <c>ToString</c> padrão de um objeto sem este método é o nome do tipo, mas o

@@ -14,4 +14,10 @@ public sealed class OpcaoDeBase
     /// existe. Ausente vale <c>false</c>. Ver docs/plataforma/PREFERENCIAS.md.
     /// </summary>
     public bool PreferenciasNoBanco { get; set; }
+
+    /// <summary>
+    /// Liga as colunas calculadas da Rentabilidade, que leem e gravam na <c>TAB_GER_FORMULA</c> da 9815. Só onde a tabela existe e
+    /// o usuário da API pode gravar nela. Ausente vale <c>false</c>.
+    /// </summary>
+    public bool ColunasCalculadas { get; set; }
 }
