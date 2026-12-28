@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState } from "r
 import { cn } from "@/lib/cn";
 import { formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { ConfirmarDescarte } from "@/components/simulador-preco/ConfirmarDescarte";
 import {
   CAMPOS_PERCENTUAIS,
   calcular,
@@ -51,7 +52,8 @@ import type {
  *
  * <b>É um rascunho até o Confirmar.</b> Produto do cadastro: Confirmar leva as alterações à
  * linha da tabela (D24). Produto novo: Confirmar o leva à seção "Produtos novos simulados"
- * (D26). Cancelar, Esc ou o X descartam o que foi digitado aqui.
+ * (D26). Cancelar, Esc ou o X descartam o que foi digitado aqui, e perguntam antes se houver edição
+ * (Gabriel, 28/12/2026).
  *
  * <b>`<dialog>` com `showModal`</b>: o navegador cuida do foco preso dentro do quadro, do Esc e
  * do fundo inerte. É também o que PADROES_DE_TELA §3 chama de "modal não imprime" — aceitável:
@@ -213,6 +215,18 @@ export function QuadroSimulacao(props: Props) {
     setSt(stDoSql);
     setPercentuais(percentuaisDoSql);
     setReformaTexto(reformaPadraoTexto);
+  };
+
+  // Sair sem confirmar com edição no quadro pergunta antes (Gabriel, 28/12/2026): a grade ficava com o valor antigo
+  // sem ninguém avisar. A edição é a diferença para o que estava ao ABRIR, e não para o SQL (isso é o `temAlteracao`).
+  // Campo novo no quadro entra aqui: a sp106 confere.
+  const rascunho = JSON.stringify([descricao, filialDoNovo, preco, st, percentuais, reformaTexto, totaisTexto]);
+  const [aoAbrir] = useState(rascunho);
+  const temEdicaoNaoConfirmada = rascunho !== aoAbrir;
+  const [perguntando, setPerguntando] = useState(false);
+  const tentarFechar = () => {
+    if (temEdicaoNaoConfirmada) setPerguntando(true);
+    else props.onFechar();
   };
 
   useEffect(() => {
@@ -657,13 +671,22 @@ export function QuadroSimulacao(props: Props) {
   ) as Record<CampoNumericoDaReforma, React.ReactNode>;
 
   return (
+    <>
     <dialog
       ref={dialogo}
       aria-labelledby={idTitulo}
-      onCancel={(e) => {
-        // Esc: o próprio <dialog> fecharia, mas quem decide o que está aberto é a página.
+      // O Esc é tratado na TECLA: no segundo seguido, o Chrome fecha o <dialog> sem deixar impedir, e a pergunta
+      // apareceria sem o quadro atrás. Ele para aqui, senão o mesmo Esc também sairia da tela cheia.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
         e.preventDefault();
-        props.onFechar();
+        e.stopPropagation();
+        tentarFechar();
+      }}
+      onCancel={(e) => {
+        // O "voltar" do celular: o próprio <dialog> fecharia, mas quem decide o que está aberto é a página.
+        e.preventDefault();
+        tentarFechar();
       }}
       // Sem barra de rolagem sempre que a tela comporta (Gabriel, 27/11/2026): no produto do
       // cadastro o quadro fica mais largo e a memória do preço novo vai para uma 3ª coluna, ao
@@ -793,7 +816,7 @@ export function QuadroSimulacao(props: Props) {
           )}
           <button
             type="button"
-            onClick={props.onFechar}
+            onClick={tentarFechar}
             className={cn(FOCO, "h-8 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3 text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]")}
           >
             Cancelar
@@ -813,7 +836,7 @@ export function QuadroSimulacao(props: Props) {
           </button>
           <button
             type="button"
-            onClick={props.onFechar}
+            onClick={tentarFechar}
             aria-label="Fechar sem confirmar"
             className={cn(FOCO, "grid size-8 shrink-0 place-items-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]")}
           >
@@ -1094,11 +1117,14 @@ export function QuadroSimulacao(props: Props) {
         <RodapeDoQuadro
           podeConfirmar={podeConfirmar}
           motivo={carrinho ? motivoDaAberta : podeConfirmar ? null : motivoDosCampos}
-          onFechar={props.onFechar}
+          onFechar={tentarFechar}
           carrinho={carrinho ? { podeAdicionar, onAdicionar: adicionar } : null}
         />
       </form>
     </dialog>
+    {/* Fora do <dialog> do quadro: dentro, o Esc da pergunta chegaria também a ele. */}
+    {perguntando && <ConfirmarDescarte onVoltar={() => setPerguntando(false)} onDescartar={props.onFechar} />}
+    </>
   );
 }
 
@@ -1108,8 +1134,8 @@ const formatoQtd = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 /**
  * O rodapé do quadro: as saídas, da mais leve à mais forte, da esquerda para a direita.
  *
- * - <b>Continuar simulando</b> (produto do cadastro) ou <b>Cancelar</b> (produto novo): fecha sem
- *   guardar nada.
+ * - <b>Cancelar</b>: fecha sem levar nada à grade, e pergunta antes se houver edição. Até 28/12/2026 se chamava
+ *   "Continuar simulando" no produto do cadastro, e parecia guardar o que descartava (Gabriel).
  * - <b>Confirmar</b> (Gabriel, 07/12/2026): leva as edições à linha da grade e fecha. É o mesmo
  *   `type="submit"` do cabeçalho. Com o carrinho ao lado, é secundário (contorno azul): o botão cheio
  *   é um só por tela, o do carrinho. Sem carrinho (produto novo), ele é o botão cheio.
@@ -1139,10 +1165,10 @@ function RodapeDoQuadro({
       <button
         type="button"
         onClick={onFechar}
-        title={carrinho ? "Fecha o quadro sem adicionar e sem confirmar as edições deste quadro" : "Fecha o quadro sem guardar o que foi digitado"}
+        title="Fecha o quadro sem levar as edições à grade"
         className={cn(FOCO, "h-11 shrink-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-5 text-[length:var(--fs-base)] font-medium whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]")}
       >
-        {carrinho ? "Continuar simulando" : "Cancelar"}
+        Cancelar
       </button>
       <button
         type="submit"
