@@ -7,6 +7,7 @@
  * Nunca chama a API nem o Oracle.
  */
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,20 @@ import {
   nomeDaColuna,
 } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import { calcular, interpretar, textoDaConta } from "../../../../client-new-kpi/lib/rentabilidade/conta.ts";
+import {
+  FITA_VAZIA,
+  contaFecha,
+  escolherOperador,
+  escolherValor,
+  itensDosPassos,
+  mesmaConta,
+  mudancaDaColuna,
+  nomePorExtenso,
+  pedeSubtotal,
+  passosDosItens,
+  valoresParaEscolher,
+  voltarUmPasso,
+} from "../../../../client-new-kpi/lib/rentabilidade/contaArmada.ts";
 import {
   RASCUNHO_VAZIO,
   apagar,
@@ -336,6 +351,104 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq(comColuna(lista, calculada(7, "c", "LB")).calculadas.map((c) => c.codigo), [5, 7, 9], "a nova na ordem do código");
   eq(semColuna(lista, 5).calculadas.map((c) => c.codigo), [9], "excluir");
   ok(lista.calculadas[0].ativa, "a lista de antes não muda: é a que volta se a gravação falhar");
+}
+
+// ── A conta armada: um valor, uma operação, outro valor, como numa calculadora de mesa ──
+{
+  const item = (texto) => itens(texto)[0];
+  /** "RECEITA_LIQUIDA / #CODCLI" pelos cliques, da esquerda para a direita. */
+  const clicar = (texto) => texto.split(" ").reduce((f, p) => (/^[-+*/]$/.test(p) ? escolherOperador(f, p) : escolherValor(f, item(p))), FITA_VAZIA);
+  const gravada = (texto) => textoDaConta(itensDosPassos(clicar(texto).passos), catalogo);
+
+  eq(gravada("RECEITA_LIQUIDA / #CODCLI"), "Receita Líq. ÷ Clientes", "a conta mais pedida");
+  eq(gravada("RECEITA_BRUTA - DEVOLUCAO / #CODCLI"), "(Receita Bruta − Devolução) ÷ Clientes", "divide o resultado até ali, e não só a devolução");
+  eq(gravada("RECEITA_BRUTA - ABAT_DESC - DEVOLUCAO"), "Receita Bruta − Abat./Desc. − Devolução", "sem parêntese que não muda nada");
+  eq(gravada("QDE * 2 + LB"), "QDE Fat. × 2 + Lucro Bruto", "nem aqui");
+  eq(gravada("LB / QDE * 100"), "Lucro Bruto ÷ QDE Fat. × 100", "nem numa sequência de × e ÷");
+  eq(gravada("LB + QDE * 2 - QDE_DEV / 3"), "((Lucro Bruto + QDE Fat.) × 2 − QDE Dev.) ÷ 3", "um parêntese por mudança de força");
+
+  const subtotal = (texto, operador) => pedeSubtotal(clicar(texto).passos, operador);
+  eq([subtotal("RECEITA_BRUTA - DEVOLUCAO", "/"), subtotal("LB + QDE", "*")], [true, true], "o resultado até ali aparece onde a ordem faz diferença");
+  eq([subtotal("LB", "/"), subtotal("LB / QDE", "*"), subtotal("LB - QDE", "+"), subtotal("LB - QDE", null)], Array(4).fill(false), "e só ali");
+
+  // Todas as sequências de até quatro operações: gravar, ler de volta e calcular dá o que a calculadora de mesa daria.
+  const usados = ["RECEITA_BRUTA", "ABAT_DESC", "DEVOLUCAO", "QDE", "QDE_DEV"];
+  const linha = { RECEITA_BRUTA: 1000, ABAT_DESC: 7, DEVOLUCAO: 3, QDE: 16, QDE_DEV: 5 };
+  let sequencias = [[]];
+  let conferidas = 0;
+  for (let k = 0; k < 4; k++) {
+    sequencias = sequencias.flatMap((s) => ["+", "-", "*", "/"].map((o) => [...s, o]));
+    for (const s of sequencias) {
+      const passos = [{ operador: null, valor: item(usados[0]) }, ...s.map((operador, i) => ({ operador, valor: item(usados[i + 1]) }))];
+      const partes = itensDosPassos(passos);
+      const daMesa = s.reduce((a, o, i) => ({ "+": a + linha[usados[i + 1]], "-": a - linha[usados[i + 1]], "*": a * linha[usados[i + 1]], "/": a / linha[usados[i + 1]] })[o], linha[usados[0]]);
+      assert.ok(Math.abs(calcular(interpretar(partes, catalogo).arvore, (i) => linha[i.valor]) - daMesa) < 1e-6, s.join(" "));
+      assert.deepEqual(passosDosItens(partes, catalogo), passos, s.join(" "));
+      conferidas++;
+    }
+  }
+  eq(conferidas, 340, "as 340 sequências, na conta e na volta");
+
+  const passos = (texto) => passosDosItens(itens(texto), catalogo)?.map((p) => (p.operador ?? "") + p.valor.valor).join(" ") ?? null;
+  eq(passos("( RECEITA_LIQUIDA + VLST_LIQ )"), "RECEITA_LIQUIDA +VLST_LIQ", "o parêntese em volta de tudo, que há na 9815, não atrapalha");
+  eq(passos("#CODCLI"), "CODCLI", "uma contagem sozinha");
+  eq(["RECEITA_BRUTA - ( ABAT_DESC + DEVOLUCAO )", "LB + QDE / QDE_DEV", "TRUNC ( QDECX )", "DECODE ( pesobruto , 0 , 0 , LB / pesobruto )", "- LB", "LB +", ""].map(passos), Array(7).fill(null), "o que não cabe na conta armada vai para a fórmula");
+  ok(mesmaConta(itens("( RECEITA_LIQUIDA + VLST_LIQ )"), itens("RECEITA_LIQUIDA + VLST_LIQ"), catalogo), "a mesma conta, com e sem o parêntese");
+  ok(!mesmaConta(itens("LB - QDE"), itens("QDE - LB"), catalogo), "trocar a ordem é outra conta");
+  ok(mesmaConta(itens("TRUNC ( QDECX )"), itens("TRUNC ( QDECX )"), catalogo), "também na que só cabe em fórmula");
+
+  const daTabela = calculada(7, "Total", "( RECEITA_LIQUIDA + VLST_LIQ )");
+  const mudanca = (conta, nome) => mudancaDaColuna(daTabela, itens(conta), nome, catalogo);
+  eq(mudanca("RECEITA_LIQUIDA + VLST_LIQ", "Com ST"), { nome: "Com ST" }, "só o nome mudou: a fórmula da 9815 não é reescrita");
+  eq(mudanca("RECEITA_LIQUIDA - VLST_LIQ", "Total"), { itens: itens("RECEITA_LIQUIDA - VLST_LIQ") }, "só a conta");
+  eq(mudanca("LB", "Lucro"), { itens: itens("LB"), nome: "Lucro" }, "os dois");
+  eq(mudanca("RECEITA_LIQUIDA + VLST_LIQ", "Total"), null, "nada: não há o que gravar");
+
+  // Não existe clique que deixe dois valores sem operação, ou duas operações seguidas.
+  let f = clicar("LB QDE");
+  eq(f, clicar("QDE"), "outro valor no lugar do primeiro o troca");
+  f = clicar("LB + /");
+  eq([f.operador, f.passos.length], ["/", 1], "outra operação troca a anterior");
+  eq(escolherOperador(FITA_VAZIA, "+"), FITA_VAZIA, "operação sem valor não faz nada");
+  ok(!contaFecha(FITA_VAZIA, false) && !contaFecha(clicar("LB"), false) && !contaFecha(clicar("LB /"), false), "ainda não é uma coluna nova");
+  ok(contaFecha(clicar("LB / QDE"), false) && contaFecha(clicar("#CODCLI"), false), "duas partes, ou uma contagem, são");
+  ok(contaFecha(clicar("LB"), true) && !contaFecha(clicar("LB /"), true), "na que já existe, um valor só também: pode ser só o nome que muda");
+
+  f = clicar("LB / QDE");
+  const volta = [];
+  while (f !== FITA_VAZIA) { f = voltarUmPasso(f); volta.push(f.passos.map((p) => (p.operador ?? "") + p.valor.valor).join(" ") + (f.operador ?? "") ); }
+  eq(volta, ["LB/", "LB", ""], "voltar desfaz um clique por vez, até o começo");
+  ok(voltarUmPasso(FITA_VAZIA) === FITA_VAZIA, "e para ali");
+
+  // Os nomes por extenso, contra o catálogo de verdade da API: nenhum fica abreviado por esquecimento.
+  const fonte = fs.readFileSync(path.join(raiz, "api-new-kpi/Application/Features/Rentabilidade/CatalogoDaConta.cs"), "utf8");
+  const chaves = [...fonte.split("new[]")[1].split("}")[0].matchAll(/"(\w+)"/g)].map((m) => ({ tipo: "coluna", valor: m[1] }));
+  const campos = [...fonte.matchAll(/new\("(\w+)", "([^"]+)"\),/g)].map((m) => ({ tipo: "contagem", valor: m[1] }));
+  eq([chaves.length, campos.length], [20, 25], "o catálogo da API");
+  const semNome = [...chaves, ...campos].filter((i) => nomePorExtenso(i, { colunas: [], contagens: [] }) === i.valor);
+  eq(semNome, [], "todos têm nome por extenso");
+  const nomesTodos = [...chaves, ...campos].map((i) => nomePorExtenso(i, catalogo));
+  eq(new Set(nomesTodos).size, 45, "e nenhum se repete");
+  eq([nomePorExtenso(item("pesobruto"), catalogo), nomePorExtenso(item("#CODPROD"), catalogo), nomePorExtenso(item("1.5"), catalogo)], ["Peso bruto", "Quantos produtos diferentes (mix)", "1,5"], "por exemplo");
+  eq(nomePorExtenso({ tipo: "coluna", valor: "NOVA" }, { colunas: [{ chave: "NOVA", rotulo: "Col. nova", precisaDeCusto: false }], contagens: [] }), "Col. nova", "coluna que ainda não tem nome aqui mostra o da grade");
+
+  const v = valoresParaEscolher(catalogo, true, "");
+  eq(v.principais.map((o) => o.item.valor), ["RECEITA_LIQUIDA", "RECEITA_BRUTA", "LB", "VLST_LIQ", "DEVOLUCAO", "pesobruto", "CODCLI", "CODPROD"], "os oito mais usados vêm antes");
+  eq([v.colunas.length, v.contagens.length], [11, 3], "e a lista inteira, um clique depois");
+  const semCusto = valoresParaEscolher(catalogo, false, "");
+  ok(![...semCusto.principais, ...semCusto.colunas].some((o) => o.item.valor === "LB"), "sem o acesso, o lucro não é oferecido");
+  eq(semCusto.principais.length, 8, "e outro entra no lugar");
+  const achar = (termo) => { const r = valoresParaEscolher(catalogo, true, termo); return [...r.colunas, ...r.contagens].map((o) => o.item.valor); };
+  eq(achar("quantidade"), ["QDE", "QDE_DEV"], "acha pelo nome por extenso");
+  eq(achar("qde"), ["QDE", "QDECX", "QDE_DEV"], "e pelo da grade");
+  eq(achar("LIQUIDA"), ["RECEITA_LIQUIDA"], "com ou sem acento");
+
+  // Clientes e Mix são 95% das colunas ativas da Época: criar uma delas é um clique na primeira pergunta, com ou sem o acesso ao custo.
+  for (const [campo, nome] of [["CODCLI", "Clientes"], ["CODPROD", "Mix"]]) {
+    const feita = clicar("#" + campo);
+    eq([v, semCusto].map((o) => o.principais.some((p) => p.item.valor === campo)), [true, true], `${nome} está entre os oito`);
+    eq([contaFecha(feita, false), nomeAoSalvar(null, itensDosPassos(feita.passos), catalogo)], [true, nome], `${nome} já fecha, e com o nome certo`);
+  }
 }
 
 // ── Centavos em ponto flutuante: o que o Oracle calcula em decimal ───────────

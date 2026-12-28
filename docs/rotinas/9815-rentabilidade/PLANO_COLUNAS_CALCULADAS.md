@@ -165,7 +165,8 @@ O que a spec não fixou, ou fixou de um jeito que o código precisou completar:
     recebê-lo nasceria desmarcada.
 11. **O nome "NOVOCAMPO" vira a conta com até 40 letras**; a conta inteira fica no `title`.
 
-**Na janela**
+**Na janela** — refeita no mesmo dia, depois deste plano, com a conta armada: vale o §7 da
+[especificação](ESPECIFICACAO_COLUNAS_CALCULADAS.md#7-a-janela). As decisões 12 e 13 valem hoje só para o editor de fórmula.
 
 12. **O campo de busca fica dentro da caixa da conta**, e é o mesmo em que se digitam números e operadores. A
     spec desenhava um "Buscar" separado: eram dois lugares para digitar, e era preciso saber qual.

@@ -43,6 +43,8 @@ São 41 textos distintos. A leitura do §4.3 entende 38; os 3 que ela não enten
 | As fórmulas continuam na `TAB_GER_FORMULA`, por usuário. Substitui a sugestão do R56, de tabela nova | 28/12/2026 |
 | Melhorar a forma de montar o cálculo e a usabilidade | 28/12/2026 |
 | Contagem pode entrar numa conta (`Receita Líq. ÷ Clientes`). Essas fórmulas vão na mesma tabela, com outro código de rotina, para a 9815 as ignorar | 28/12/2026 |
+| Refazer a janela para pessoas mais velhas, com a conta armada, um passo por vez (§7) | 28/12/2026 |
+| Tirar a tela das colunas prontas, que vinha antes da conta: "Criar uma coluna" abre direto a conta armada | 28/12/2026 |
 
 ## 3. Escopo
 
@@ -199,51 +201,85 @@ botão Colunas. As ativas começam marcadas, e uma recém-criada já entra marca
 
 ## 7. A janela
 
-Aberta pelo botão **Colunas calculadas**, na barra da grade, ao lado de Tela cheia e Exportar. Usa a
-moldura e as cores dos modais dos filtros. O esboço interativo foi mostrado em 28/12/2026.
+Aberta pelo botão **Colunas calculadas**, na barra da grade, ao lado de Tela cheia e Exportar.
+
+**Refeita em 28/12/2026.** A primeira versão mostrava tudo de uma vez: 60 botões, com nomes abreviados,
+operadores e parênteses, e a conta como uma linha de fórmula. O Gabriel a achou confusa para pessoas
+mais velhas, e aprovou o desenho abaixo num protótipo. Quem a usa não precisa saber o que é uma fórmula.
+
+**Uma tela por vez, com uma pergunta em cada uma:**
+
+| Tela | O que tem |
+|---|---|
+| **Suas colunas** | uma linha por coluna: a caixa que a mostra ou tira da grade, o nome, a conta, a situação por extenso ("Aparece na grade", "Desligada", "Só na web: a 9815 não mostra esta coluna"), **Mudar** e **Excluir**. No rodapé, **Criar uma coluna** |
+| **A conta armada** | a conta como no papel, e embaixo dela a pergunta da vez |
 
 ```
 ┌ Colunas calculadas ─────────────────────────────────────── × ┐
-│ Suas colunas                                                 │
-│ [x] Clientes      contagem de clientes               ✎  🗑   │
-│ [x] Mix           contagem de produtos               ✎  🗑   │
-│ [x] Venda/cliente Receita Líq. ÷ Clientes  só na web ✎  🗑   │
-├──────────────────────────────────────────────────────────────┤
-│ Nova coluna                        ‹  Linha 1 da grade  ›    │
+│ Exemplo com uma linha da sua grade: 6890 · …  [Ver com outra]│
 │ ┌──────────────────────────────────────────────────────────┐ │
-│ │ [Receita Líq.]   ÷   [Clientes]                          │ │
-│ │  3.624.679,88            91                              │ │
+│ │     Receita bruta                           5.341.475,53 │ │
+│ │  −  Devolução                                 104.038,95 │ │
+│ │  =  Até aqui                                5.237.436,58 │ │
+│ │  ÷  Quantos clientes                                  14 │ │
+│ │ ──────────────────────────────────────────────────────── │ │
+│ │  =  Resultado                                 374.102,61 │ │
+│ │ ════════════════════════════════════════════════════════ │ │
 │ └──────────────────────────────────────────────────────────┘ │
-│ Receita Líq. ÷ Clientes                          39.831,65   │
-│ + − × ÷ ( )                                                  │
-│ Buscar: receita, clientes…                                   │
-│ Colunas: Receita Bruta · Abat./Desc. · Devolução · …         │
-│ Contagens: Clientes · Mix · Pedidos · Notas · …              │
+│ Está pronta?                               [Voltar um passo] │
+│ Nome da coluna na grade: [ Receita Bruta - …               ] │
+│ Ou continue a conta com esse resultado                       │
+│ [+ Somar] [− Subtrair] [× Multiplicar] [÷ Dividir]           │
 ├──────────────────────────────────────────────────────────────┤
-│                             Limpar        Adicionar coluna   │
+│                      Desistir desta coluna   Criar a coluna  │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**A conta mostra os números de uma linha real.** Embaixo de cada parte fica o valor dela na linha
-escolhida, e ao lado o resultado. As setas trocam a linha. É como a pessoa confere a conta antes de
-salvar, em vez de descobrir na grade. Antes da primeira apuração a conta aparece sem números; uma
-contagem ainda não apurada mostra "apure para ver".
+**As perguntas se alternam:** "A conta começa por qual valor?" → "O que fazer com esse valor?" →
+"Dividir por qual valor?" → "Está pronta?". Não existe clique que deixe dois valores sem operação, e por
+isso não há mensagem de conta malfeita. **Voltar um passo** desfaz um clique por vez. O botão de criar só
+aparece quando a conta fecha: duas partes, ou uma contagem sozinha.
 
-**Montar.** Clique na coluna, no operador ou digite: números, operadores e parênteses pelo teclado,
-`Backspace` apaga o último item, e a busca acha a coluna pelo nome, com ou sem acento. Clicar numa parte
-da conta a remove. As colunas que o acesso não mostra não são oferecidas. As funções que já existem numa
-fórmula aparecem como partes da conta; a janela não oferece novas.
+**Cada operação vale sobre o resultado até ali**, como numa calculadora de mesa: "Receita bruta −
+Devolução ÷ Clientes" divide o resultado da subtração. Os parênteses que isso pede são gravados pela
+tela, e a linha **Até aqui** aparece onde a ordem faz diferença. A 9815 lê a fórmula gravada e dá o mesmo
+número.
 
-**Erros dizem o que falta:** `Falta um operador entre "Receita Líq." e "Clientes"`, `Falta fechar o
-parêntese`. Nada é salvo com erro, nem com uma busca pela metade ou um número malfeito no campo.
+**Os valores vêm com o nome por extenso** ("Quantidade faturada", e não "QDE Fat."), cada um com o
+número dele na linha de exemplo. Primeiro os oito mais usados, entre eles os clientes e o mix, que são 95%
+das colunas ativas: cada um já é uma coluna, com o nome certo, sem mais nada a escolher. **Ver todos os
+valores** abre a lista inteira, com busca pelo nome por extenso ou pelo da grade. Um número também se digita. O que o acesso da
+pessoa não mostra não é oferecido, e outro valor entra no lugar entre os oito.
 
-**O nome já vem sugerido**, com a própria conta em até 30 caracteres, e se troca direto na lista. O
-nome sugerido usa `÷`, `×` e o hífen comum: o banco é `WE8MSWIN1252`, que não tem o `−`. Um nome com
-caractere que o banco não guarda (um emoji, por exemplo) é recusado, em vez de virar `¿`.
+**Os números são de uma linha real da grade**, a primeira; "Ver com outra linha" passa à seguinte. É como
+a pessoa confere a conta antes de criar. A contagem que esta apuração não fez aparece como "ainda não
+apurado", e depois de criar a janela diz para apurar de novo.
 
-**Tudo grava na hora:** adicionar, renomear, ligar, desligar, excluir. O rodapé não tem Aplicar nem
-Cancelar, e a janela só fecha. Excluir pede confirmação na própria linha, e ela avisa quando a coluna
-também some da 9815. Se a gravação falhar, a linha volta ao que era, com o erro ao lado.
+**Mudar** abre a mesma conta armada, já preenchida, com o nome para trocar ali. **Só se grava o que
+mudou:** trocar o nome não reescreve a fórmula.
+
+**A fórmula escrita continua**, atrás do link "Prefiro escrever a fórmula": um campo com parênteses onde
+se quiser, busca, `Backspace` e as mensagens do que falta. É nela que abre a coluna que não cabe na
+conta armada, por ter um parêntese à direita, um sinal na frente ou uma função: na Época, 5 das 2.354
+ativas. A que cabe volta para a conta armada pelo link contrário. As funções que já existem numa fórmula
+aparecem como partes dela; a janela não oferece novas.
+
+**O nome já vem sugerido**, com a própria conta em até 30 caracteres. Ele usa `÷`, `×` e o hífen comum: o
+banco é `WE8MSWIN1252`, que não tem o `−`. Um nome com caractere que o banco não guarda (um emoji, por
+exemplo) é recusado, em vez de virar `¿`.
+
+**Tudo grava na hora**, e o que deu certo é dito em cima da lista. Excluir pede confirmação na própria
+linha, e ela avisa quando a coluna também some da 9815. Se a gravação falhar, o erro aparece ao lado do
+botão, e a conta montada continua lá. Ela também sobrevive a fechar e abrir a janela.
+
+**Para quem tem pouca vista ou pouca prática:**
+
+- fora do editor de fórmula, todo controle das telas tem ao menos 48 px de altura, e nenhum texto fica
+  abaixo do tamanho base da leitura escolhida;
+- nenhum botão aparece apagado: o que ainda não serve não está na tela;
+- **o segundo clique de um duplo clique não vale** logo depois que a tela muda. Sem isso, quem dá duplo
+  clique em "Criar uma coluna" acerta o "Voltar" que surge no mesmo lugar;
+- a cada pergunta o foco vai a ela, o que serve ao teclado e ao leitor de tela.
 
 Os dois temas, a leitura ampliada, o teclado e o celular seguem
 [PADROES_DE_TELA.md](../../plataforma/PADROES_DE_TELA.md).
@@ -267,13 +303,13 @@ e de novo ao abrir a janela, para enxergar o que a pessoa mudou na 9815.
 | Script | Prova |
 |---|---|
 | `rt28` (.cs) | os 41 textos da tabela, lidos como o §4.3 diz; ler e regravar não muda o sentido; o espaço antes do `COUNT` e o `NULLIF` da divisão; texto fora da lista é recusado, inclusive tentativa de SQL; `9815` ou `-9815`; o SQL com contagem igual ao do monitor do R56; **sem contagem, idêntico ao de hoje** nos golden tests que já existem |
-| `rt29` (.mjs) | a conta (precedência, parênteses, zero, funções), as mensagens de erro, o rodapé, o NOVOCAMPO, o acesso que falta, o comparativo e o Excel |
+| `rt29` (.mjs) | a conta (precedência, parênteses, zero, funções), as mensagens de erro, o rodapé, o NOVOCAMPO, o acesso que falta, o comparativo e o Excel; a conta armada, com todas as sequências de até quatro operações gravadas, lidas de volta e recalculadas |
 
 **Com banco** (o Gabriel roda):
 
 | Script | Prova |
 |---|---|
-| `rt30` (.mjs) | clientes por RCA contra a exportação do R56, nos 275 RCAs; `Receita Líq. − CMV Liq.` igual ao Lucro Bruto; e o **tempo com e sem Clientes e Mix**, alternados |
+| `rt30` (.mjs) | clientes e mix por RCA contra a exportação do R63, nos 275 RCAs; `Receita Líq. − CMV Liq.` igual ao Lucro Bruto; e o **tempo com e sem Clientes e Mix**, alternados |
 | `rt31` (.mjs) | cria, renomeia, desliga e exclui uma fórmula na própria matrícula de quem roda. **Grava na produção**, então só roda com `--gravar`, e termina excluindo o que criou |
 
 **Na 9815**, com uma pessoa que use as duas telas:

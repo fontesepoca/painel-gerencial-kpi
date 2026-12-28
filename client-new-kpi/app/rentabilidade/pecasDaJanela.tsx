@@ -1,0 +1,106 @@
+import { cn } from "@/lib/cn";
+import { MAXIMO_DO_NOME } from "@/lib/rentabilidade/editorDaConta";
+import type { ItemDaConta } from "@/types/rentabilidade";
+
+/**
+ * As peças da janela das colunas calculadas. Quem a usa pode ter pouca vista e pouca prática: todo alvo tem ao menos 48 px de altura, e
+ * nenhum texto é menor que o da tabela (`--fs-base`).
+ */
+
+export const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
+
+const TONS = {
+  comum: "border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--primary)]",
+  principal: "border-transparent bg-[var(--primary)] font-semibold text-white hover:opacity-90",
+  perigo: "border-[var(--negative)] font-medium text-[var(--negative)] hover:bg-[var(--negative-glow)]",
+};
+
+export function Botao({ tom = "comum", className, ...props }: React.ComponentProps<"button"> & { tom?: keyof typeof TONS }) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cn("min-h-12 cursor-pointer rounded-[var(--radius-md)] border px-4 py-2 text-[length:var(--fs-base)]", TONS[tom], FOCO, className)}
+    />
+  );
+}
+
+/** A pergunta da vez. Recebe o foco quando muda, para o leitor de tela dizê-la e o teclado seguir dali. */
+export function Pergunta({ className, ...props }: React.ComponentProps<"h3">) {
+  return (
+    <h3
+      tabIndex={-1}
+      {...props}
+      className={cn("text-[length:calc(var(--fs-base)*1.2)] font-semibold text-[var(--text-primary)] outline-none", className)}
+    />
+  );
+}
+
+/** De qual linha da grade são os números, e como ver com outra. */
+export function LinhaDeExemplo({ linha, varias, onOutra }: { linha: string | undefined; varias: boolean; onOutra: () => void }) {
+  if (linha === undefined) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+      <p className="min-w-[14em] flex-1">
+        Exemplo com uma linha da sua grade: <span className="font-medium text-[var(--text-primary)]">{linha}</span>
+      </p>
+      {varias && <Botao onClick={onOutra}>Ver com outra linha</Botao>}
+    </div>
+  );
+}
+
+/** O aviso da coluna que a 9815 não executa: contagem dentro de uma conta. */
+export function SoNaWeb({ itens }: { itens: readonly ItemDaConta[] }) {
+  if (itens.length < 2 || !itens.some((i) => i.tipo === "contagem")) return null;
+  return (
+    <p className="text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+      Esta coluna aparece só na web: a 9815 não faz conta com contagem.
+    </p>
+  );
+}
+
+/** O nome que vai no título da grade. Vazio, vale o sugerido. */
+export function CampoDoNome({
+  id,
+  nome,
+  sugerido,
+  onMudar,
+  onConfirmar,
+}: {
+  id: string;
+  /** `null`: a pessoa não mexeu. */
+  nome: string | null;
+  sugerido: string;
+  onMudar: (nome: string | null) => void;
+  onConfirmar: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 text-[length:var(--fs-base)]">
+      <label htmlFor={id} className="font-medium text-[var(--text-primary)]">
+        Nome da coluna na grade
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={nome ?? sugerido}
+        maxLength={MAXIMO_DO_NOME}
+        autoComplete="off"
+        aria-describedby={`${id}-dica`}
+        onChange={(e) => onMudar(e.target.value)}
+        onBlur={() => nome?.trim() === "" && onMudar(null)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          onConfirmar();
+        }}
+        className={cn(
+          "h-12 w-full max-w-[28em] rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 text-[var(--text-primary)]",
+          FOCO,
+        )}
+      />
+      <p id={`${id}-dica`} className="text-[var(--text-secondary)]">
+        Pode deixar este ou escrever outro, com até {MAXIMO_DO_NOME} letras.
+      </p>
+    </div>
+  );
+}

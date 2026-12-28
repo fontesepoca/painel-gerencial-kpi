@@ -101,7 +101,7 @@ export function sobraDoCampo(r: Rascunho): string | null {
   return /^[\d.,]+$/.test(texto) ? `O número "${texto}" está malfeito.` : `Escolha "${texto}" na lista ou apague o que está no campo.`;
 }
 
-const semAcento = (texto: string): string =>
+export const semAcento = (texto: string): string =>
   texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 export interface Opcao {
