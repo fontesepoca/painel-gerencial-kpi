@@ -59,8 +59,6 @@ public sealed class ColunasCalculadasService
         if (nome.Falha) return Result<ColunaCalculadaDto>.Invalido(nome.Erro!);
         var conta = Conta(nova.Itens);
         if (conta.Falha) return Result<ColunaCalculadaDto>.Invalido(conta.Erro!);
-        if (ContagemRepetida(conta.Valor!, await _repositorio.ListarAsync(matricula, cancellationToken)) is { } repetida)
-            return Result<ColunaCalculadaDto>.Invalido(repetida);
 
         for (var i = 0; i < TentativasDeCodigo; i++)
         {
@@ -100,8 +98,7 @@ public sealed class ColunasCalculadasService
             nova = conferida.Valor;
         }
 
-        var gravadas = await _repositorio.ListarAsync(matricula, cancellationToken);
-        var gravada = gravadas.FirstOrDefault(f => f.CodFormula == codigo);
+        var gravada = await ObterAsync(matricula, codigo, cancellationToken);
         if (gravada is null) return Result<ColunaCalculadaDto>.NaoEncontrado(NaoExiste);
         // Ligar uma conta que a web não lê poria na apuração da 9815 um texto que ninguém conferiu.
         if ((nova ?? ContaDaColuna.DoTexto(gravada.Formula)) is not { } conta)
@@ -113,9 +110,6 @@ public sealed class ColunasCalculadasService
             if (refeita.Falha) return Result<ColunaCalculadaDto>.Invalido(refeita.Erro!);
             nova = refeita.Valor;
         }
-        if (nova is not null && (mudanca.Ativa ?? gravada.Ativo == "S")
-            && ContagemRepetida(conta, gravadas.Where(f => f.CodFormula != codigo)) is { } repetida)
-            return Result<ColunaCalculadaDto>.Invalido(repetida);
 
         var mudou = await _repositorio.AlterarAsync(matricula, codigo,
             new MudancaDaFormula(nome, nova?.Texto, RotinaDa(conta), mudanca.Ativa is { } ativa ? (ativa ? "S" : "N") : null), cancellationToken);
@@ -135,21 +129,6 @@ public sealed class ColunasCalculadasService
 
     private async Task<FormulaGravada?> ObterAsync(int matricula, int codigo, CancellationToken cancellationToken) =>
         (await _repositorio.ListarAsync(matricula, cancellationToken)).FirstOrDefault(f => f.CodFormula == codigo);
-
-    /// <summary>
-    /// O erro, se a conta for uma contagem que outra coluna ligada da pessoa já faz. A 9815 põe o campo no SELECT de dentro uma vez por
-    /// coluna: com duas iguais, a apuração da pessoa lá cai (ORA-00918). Contagem dentro de uma conta não entra: a 9815 não a vê.
-    /// </summary>
-    private static string? ContagemRepetida(ContaDaColuna conta, IEnumerable<FormulaGravada> outras)
-    {
-        if (ContagemPura(conta) is not { } campo) return null;
-        return outras.Any(f => f.Ativo == "S" && ContaDaColuna.DoTexto(f.Formula) is { } outra && ContagemPura(outra) == campo)
-            ? $"Já há uma coluna ligada que conta {CatalogoDaConta.ContagemPor(campo)!.Rotulo}, e a 9815 não aceita duas iguais."
-            : null;
-    }
-
-    private static string? ContagemPura(ContaDaColuna conta) =>
-        conta.Itens is [{ Tipo: TipoDeItem.Contagem } unica] ? unica.Valor : null;
 
     private static int RotinaDa(ContaDaColuna conta) => conta.SoNaWeb ? FormulaGravada.RotinaSoDaWeb : FormulaGravada.RotinaDa9815;
 

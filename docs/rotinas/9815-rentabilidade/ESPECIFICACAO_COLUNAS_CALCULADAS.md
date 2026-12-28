@@ -115,11 +115,6 @@ Dois formatos são obrigatórios, porque a 9815 os lê por posição:
 **Ligar uma coluna antiga regrava o texto dela nesses formatos**, porque ligar também o põe no SQL da
 9815. Renomear e desligar não tocam no texto.
 
-**Não há duas contagens iguais ligadas.** A 9815 põe o campo no SELECT de dentro uma vez por contagem
-ligada; com duas de Clientes, a apuração da pessoa lá cai (ORA-00918). Criar, editar ou ligar a segunda
-é recusado: "Já há uma coluna ligada que conta Clientes, e a 9815 não aceita duas iguais." Uma conta que
-usa Clientes não entra nessa regra, porque a 9815 não a lê.
-
 ### 4.5 Escrever sem atrapalhar a 9815
 
 - **Código novo:** `max + 1`, como a 9815, sem travar a tabela. A chave primária

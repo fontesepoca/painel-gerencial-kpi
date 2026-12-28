@@ -197,7 +197,6 @@ produto que só tem estoque.
 | Conta com CMV ou Lucro Bruto, para quem não tem o acesso 15 | aparece, e revela o custo | não aparece; a janela diz qual coluna falta | restrição |
 | Coluna que ficou com o nome "NOVOCAMPO" | mostra "NOVOCAMPO" | mostra a própria conta; o nome gravado não muda | forma |
 | Excluir | só grava no próximo Adicionar | grava na hora, com confirmação na linha | forma |
-| Duas contagens iguais ligadas (duas de Clientes) | aceita gravar, e a apuração seguinte cai (`ORA-00918`) | recusa a segunda, com o motivo | restrição |
 
 **Decisão do Gabriel, em 28/12/2026**, com a
 [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md).
