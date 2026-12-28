@@ -189,6 +189,8 @@ export function JanelaDeColunasCalculadas({
                   aoExcluir={() => {
                     if (editando === c.codigo) limpar();
                     aoReusarCodigo(chaveDaCalculada(c.codigo));
+                    // O botão que tinha o foco sai com a linha.
+                    refCampo.current?.focus();
                   }}
                 />
               ))}
@@ -257,6 +259,7 @@ function LinhaDaColuna({
     else {
       setExcluindo(false);
       setConfirmando(false);
+      refExcluir.current?.focus();
     }
   };
 
