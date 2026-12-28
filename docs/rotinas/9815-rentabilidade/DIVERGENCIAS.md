@@ -17,6 +17,7 @@ inclusive nos pontos que parecem defeito.
 | [6](#6-comparativa-por-ano-com-o-ano-final-inteiro) | Na COMPARATIVA por ANO, o 2º período vai de 01/01 a 31/12 do ano final, e não de 01/12 a 31/12 | filial 7, 2025 × 2026: a banda "2026" da 9815 tem RB 27.472.774,32, só dezembro; na web, o ano inteiro | **decidida** em 21/12/2026 |
 | [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
 | [8](#8-comparativa-com-datas-livres-variação-e-total) | A COMPARATIVA compara dois períodos de datas livres, com variação, total e gráfico, e cada período tem o seu %Despesas | nas métricas, nenhum além do nº 5; no %Despesas, a 9815 mostrou o de novembro (33,516) para outubro e novembro juntos | **decidida** em 23/12/2026 |
+| [9](#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero) | As colunas calculadas ("Col Calculada") têm total no rodapé e mostram "—" na divisão por zero; a conta com custo não aparece sem o acesso 15 | nenhum nas contagens e nas contas que a 9815 consegue apurar | **decidida** em 28/12/2026 |
 
 ---
 
@@ -180,6 +181,26 @@ pessoa informou.
 **Homologação:** cada período da web é conferido, célula a célula e no total, contra a apuração LINEAR
 dele. Contra a comparativa da 9815 conferem 14 das 18 métricas; LB, %LB, %MKP e % Part divergem pelo
 nº 5. O script é o [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs).
+
+## 9. Colunas calculadas com total e sem erro na divisão por zero
+
+A web lê as fórmulas do "Col Calculada" na mesma `TAB_GER_FORMULA` da 9815, por usuário
+([R56](MEDICOES.md#r56--col-calculada-contagem-de-clientes-e-rl--cmv-líq)). As contagens e as contas dão
+o número dela, inclusive nos dois pontos que estranham: Clientes conta quem só devolveu, e Mix conta o
+produto que só tem estoque.
+
+| O que muda | Na 9815 | Na web | Tipo |
+|---|---|---|---|
+| Divisão por zero numa linha | derruba a apuração inteira (`ORA-01476`) | "—" na linha; célula vazia no Excel | número |
+| Total das contas no rodapé | vazio | a conta refeita com os totais das colunas. A contagem, e a conta que a usa, continuam sem total: distintos não se somam | acréscimo |
+| Conta com CMV ou Lucro Bruto, para quem não tem o acesso 15 | aparece, e revela o custo | não aparece; a janela diz qual coluna falta | restrição |
+| Coluna que ficou com o nome "NOVOCAMPO" | mostra "NOVOCAMPO" | mostra a própria conta; o nome gravado não muda | forma |
+
+**Decisão do Gabriel, em 28/12/2026**, com a
+[ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md).
+
+**Homologação:** o [rt30](validacao/rt30_contagem_contra_9815.mjs) confere os clientes por RCA contra o
+R56. O Mix ainda não tem exportação da 9815 para comparar.
 
 ---
 

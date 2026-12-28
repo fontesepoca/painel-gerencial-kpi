@@ -1513,9 +1513,10 @@ de `max + 1` sem sequence nem lock.
 
 **Para a web:**
 
-- Uma "positivação" que conta quem só devolveu não é positivação. Se a web oferecer a contagem, que conte só quem comprou, e que seja registrado no DIVERGENCIAS.
-- As fórmulas do usuário ficam numa tabela nova, com prefixo próprio (EF Core), nunca na `tab_ger_formula`.
+- As fórmulas do usuário continuam na `tab_ger_formula`, a mesma da 9815, para quem já tem coluna lá continuar com ela na web. **Decisão do Gabriel em 28/12/2026**, no lugar da sugestão de 21/12/2026 (uma tabela nova).
+- A contagem é a da 9815, e conta quem só devolveu: a mesma coluna aparece nas duas telas e não pode dar dois números. Também de 28/12/2026, no lugar da sugestão de contar só quem comprou.
 - Na web, excluir uma fórmula grava na hora. Na 9815 a exclusão depende do próximo Adicionar (tabela acima).
+- O desenho é o da [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md); o que difere da 9815 está no [DIVERGENCIAS nº 9](DIVERGENCIAS.md#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero).
 
 **Limpeza:** o ✔ do rodapé da grade não habilita depois da lixeira (`print_06_grade_vazia_sem_gravar.png`). Em 21/12/2026 o Gabriel rodou no banco `DELETE FROM tab_ger_formula WHERE codrotina = 9815 AND matricula = 4893 AND codformula IN (2466, 2469)` → 2 linhas, `COMMIT`. A consulta de conferência voltou vazia: a matrícula 4893 está sem coluna calculada, como antes do R56.
 

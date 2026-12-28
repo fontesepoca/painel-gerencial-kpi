@@ -169,6 +169,22 @@ grupo `8501` sem linha correspondente.
 | `cliente_especial` | `CODCLI`, `CODFIL`, `MOSTRA_DRE` | entra se `MOSTRA_DRE = 'S'` **ou** `CONDVENDA = 5` |
 | `tab_ger_restricao_data_dre` | `MATRICULA`, `DTINI`, `DTFIM` | janela de data por usuário. **1 linha só** (matrícula 51, janela aberta) — fora do escopo do piloto |
 
+### `TAB_GER_FORMULA` — as colunas calculadas da Rentabilidade, por usuário
+
+Do `EPCTI`, criada para o "Col Calculada" da 9815. Chave: `PK_TAB_GER_FORMULA`, em `CODFORMULA`.
+
+| Coluna | Conteúdo |
+|---|---|
+| `CODFORMULA` | `NUMBER(8)`, `max + 1` sem sequence; único na tabela inteira |
+| `MATRICULA` | `NUMBER(8)`, o dono da coluna |
+| `CODROTINA` | `NUMBER(4)`: `9815`, ou `-9815` nas contas com contagem dentro, que só a web calcula |
+| `FORMULA` | `VARCHAR2(400)`: ` COUNT(DISTINCT CODCLI) ` ou `RECEITA_LIQUIDA - CMV_LIQ`. A 9815 o cola no SQL dela sem conferir |
+| `NOME_CAMPO` | `VARCHAR2(30)`; `NOVOCAMPO` é o que a 9815 dá a toda coluna nova |
+| `ATIVO` | `S` ou `N`; nulo vale como `N` |
+
+O banco é `WE8MSWIN1252`: uma letra acentuada ocupa um byte. Ver
+[ESPECIFICACAO_COLUNAS_CALCULADAS.md](../rotinas/9815-rentabilidade/ESPECIFICACAO_COLUNAS_CALCULADAS.md).
+
 ### `tab_log_exec_rotina` — a única escrita da 9815, **não usada no piloto**
 
 | Coluna | Conteúdo |

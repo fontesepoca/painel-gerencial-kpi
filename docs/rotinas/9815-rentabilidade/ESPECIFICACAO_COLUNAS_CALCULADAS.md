@@ -1,7 +1,8 @@
 # 9815 — Rentabilidade · Especificação das colunas calculadas
 
-> **Estado:** aprovada pelo Gabriel em 28/12/2026. Nada implementado: o plano é o
-> [PLANO_COLUNAS_CALCULADAS.md](PLANO_COLUNAS_CALCULADAS.md).
+> **Estado:** aprovada pelo Gabriel em 28/12/2026. A primeira entrega do §10 (mostrar as colunas que já
+> existem) está implementada pelo [PLANO_COLUNAS_CALCULADAS.md](PLANO_COLUNAS_CALCULADAS.md), que diz o
+> que ele decidiu onde esta especificação não fixou. Falta a janela e a conferência com o banco (§8, `rt30`).
 > Completa a [ESPECIFICACAO.md](ESPECIFICACAO.md) (a apuração linear) e a
 > [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md): o que não está dito aqui segue o que
 > está lá. O "Col Calculada" da 9815 foi medido no R00d e no R56 ([MEDICOES.md](MEDICOES.md)).

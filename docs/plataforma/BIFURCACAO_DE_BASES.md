@@ -252,6 +252,11 @@ lá → só então ligar regras. Nenhuma consulta é editada.
   (`false` — a tela abre no padrão e não lembra, sem erro). Para ligar lá: o bloco do
   [pr0](validacao/pr0_tab_web_preferencia_tela.sql) e a chave em `true`. Ver
   [PREFERENCIAS.md](PREFERENCIAS.md).
+- **Colunas calculadas da Rentabilidade.** `Bases:<Id>:ColunasCalculadas` (28/12/2026) nasce `false` nas
+  duas bases: a tela não mostra nada e a API não consulta. Na Época, liga depois do
+  [rt30](../rotinas/9815-rentabilidade/validacao/rt30_contagem_contra_9815.mjs) `--tempo`. No Minas Rural,
+  só depois de conferir que a `TAB_GER_FORMULA` existe lá, com a mesma chave e o mesmo conjunto de
+  caracteres, e que o usuário da API pode ler e gravar nela.
 - **Dados de ambiente local.** Quem desenvolve precisa da `OracleMinasRural` no
   `appsettings.Development.json`, com o `EDI`; o `appsettings.example.json` ganha a chave.
 

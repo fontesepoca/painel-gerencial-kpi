@@ -37,7 +37,8 @@ rodapé.
 Comparativa (com as divergências nº 5 e nº 6), curva ABC, impressão, colunas calculadas,
 preferências de coluna (o equivalente da `tab_grid_control`). A Comparativa veio depois, com a
 [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md): até ela, o modo "Comparar períodos"
-aparecia no menu do Período como "em breve" (decisão do Gabriel em 22/12/2026; §6.1).
+aparecia no menu do Período como "em breve" (decisão do Gabriel em 22/12/2026; §6.1). As colunas
+calculadas têm a [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md).
 
 ### Não entra (decidido)
 
