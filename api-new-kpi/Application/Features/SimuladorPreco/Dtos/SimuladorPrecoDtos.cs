@@ -129,6 +129,11 @@ public record ProdutoSimuladoDto(
     int EntradasCustoMedio,
     // Unidades por caixa do cadastro (PCPRODUT.QTUNITCX; 23/12/2026). Só exibida. No JSON: "qtUnitCx".
     decimal QtUnitCx,
+    // O palete do cadastro da filial (PCPRODFILIAL; 28/12/2026): caixas por palete, caixas por camada e camadas.
+    // Nulos sem cadastro. Só exibidos. No JSON: "qtTotPal", "lastroPal" e "alturaPal".
+    decimal? QtTotPal,
+    decimal? LastroPal,
+    decimal? AlturaPal,
     // O preço revista (PCTABPR.PRECOREVISTA) e a oferta que vale hoje (PCPRECOPROM.PRECOFIXO), 23/12/2026.
     // Zero quando não há. Só exibidos. No JSON: "precoRevista" e "precoOferta".
     decimal PrecoRevista,

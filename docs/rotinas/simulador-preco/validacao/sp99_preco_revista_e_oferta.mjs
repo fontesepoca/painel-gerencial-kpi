@@ -52,7 +52,7 @@ ok(/parametros\.Add\("tresEntradas"[\s\S]*?parametros\.Add\("paresPreco", ParesF
 // ── 2. O C# e os tipos ──
 for (const campo of ["PrecoRevista", "PrecoOferta"]) ok(new RegExp(`public decimal ${campo} \\{ get; init; \\}`).test(entidade), `a entidade tem ${campo}`);
 ok(/decimal PrecoRevista,[\s\S]{0,200}decimal PrecoOferta,/.test(dtos), "o DTO da linha tem os dois, seguidos");
-ok(/p\.QtUnitCx,\s+p\.PrecoRevista, p\.PrecoOferta[,)]/.test(servico), "o serviço passa os dois, na ordem do DTO");
+ok(/p\.QtUnitCx,[^\n]*\s+p\.PrecoRevista, p\.PrecoOferta[,)]/.test(servico), "o serviço passa os dois, na ordem do DTO");
 const daLinha = tipos.slice(tipos.indexOf("export interface ProdutoSimulado {"), tipos.indexOf("\n}", tipos.indexOf("export interface ProdutoSimulado {")));
 for (const campo of ["precoRevista", "precoOferta"]) {
   ok(daLinha.includes(`${campo}: number | null;`), `o tipo da linha tem ${campo}`);
@@ -63,8 +63,8 @@ for (const campo of ["precoRevista", "precoOferta"]) {
 const { COLUNAS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco").map((c) => [c.id, c.rotulo, c.posicao]),
-  [["st", "ST", 46], ["precoAntes", "Preço antes reforma", 47], ["precoRevista", "Preço revista", 48], ["precoOferta", "Preço oferta", 49]], "as quatro colunas do grupo Preço");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, 47, "o grupo Preço encolhido continua no Preço antes reforma");
+  [["st", "ST", 49], ["precoAntes", "Preço antes reforma", 50], ["precoRevista", "Preço revista", 51], ["precoOferta", "Preço oferta", 52]], "as quatro colunas do grupo Preço");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, 50, "o grupo Preço encolhido continua no Preço antes reforma");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const titulos = ["Preço antes\n", "Preço\n              <br />\n              revista", "Preço\n              <br />\n              oferta"].map((t) => cabecalho.indexOf(t));
 ok(titulos[0] > 0 && titulos[1] > titulos[0] && titulos[2] > titulos[1], "no cabeçalho, na mesma ordem, antes da Reforma", JSON.stringify(titulos));

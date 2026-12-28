@@ -488,6 +488,10 @@ export function linhaDeProdutoNovo(n: ProdutoNovo): ProdutoSimulado {
     entradasCustoMedio: 0,
     // Nem unidades por caixa (23/12/2026): elas vêm do cadastro.
     qtUnitCx: null,
+    // Nem palete (28/12/2026): é do cadastro da filial.
+    qtTotPal: null,
+    lastroPal: null,
+    alturaPal: null,
     // Nem preço revista e oferta (23/12/2026): são da tabela de preço e das ofertas do produto.
     precoRevista: null,
     precoOferta: null,

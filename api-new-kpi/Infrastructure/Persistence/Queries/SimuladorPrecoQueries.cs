@@ -452,6 +452,10 @@ public static class SimuladorPrecoQueries
     /// pela junção que já trazia o fornecedor. Vazio conta 1, como a 9815 e o Relatório Pré-Compra
     /// (<c>RelatorioPreCompraQueries.Extras</c>): a grade e o papel mostram o mesmo número. Fora do
     /// <c>ROW_NUMBER</c>. Nenhum bind novo.</para>
+    /// <para><b>O palete</b> (Gabriel, 28/12/2026): <c>QTTOTPAL</c>, <c>LASTROPAL</c> e <c>ALTURAPAL</c> da
+    /// <c>PCPRODFILIAL</c> da filial da linha, pela junção <c>PF2</c> que já trazia o fora de linha — a fonte da 9815
+    /// e do Relatório Pré-Compra. Sem <c>NVL</c>, como nos dois: vazio no cadastro é "não há". Mudam por filial.
+    /// Fora do <c>ROW_NUMBER</c>. Nenhum bind novo.</para>
     /// <para><b>O preço revista e o preço oferta</b> (Gabriel, 23/12/2026): o <c>PCTABPR.PRECOREVISTA</c> e o
     /// <c>PCPRECOPROM.PRECOFIXO</c>, na região escolhida para a filial da linha; sem valor, zero. Dois
     /// <c>OUTER APPLY</c> por fora do <c>G</c>: só as linhas da página leem a <c>PCPRECOPROM</c> (26 milhões de
@@ -487,6 +491,9 @@ public static class SimuladorPrecoQueries
                                FO.SIMPLESNACIONAL AS SIMPLESNACIONAL,
                                FO.CODFORNECPRINC AS CODFORNECPRINC,
                                NVL(PP.QTUNITCX,1) AS QTUNITCX,
+                               PF2.QTTOTPAL AS QTTOTPAL,
+                               PF2.LASTROPAL AS LASTROPAL,
+                               PF2.ALTURAPAL AS ALTURAPAL,
                                TO_CHAR(TR2.CCLASSTRIB) AS CCLASSTRIB,
                                TO_CHAR(TR2.CST) AS CST,
                                ES.QTESTGER AS QTESTGER,

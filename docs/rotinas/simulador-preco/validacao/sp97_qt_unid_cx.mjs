@@ -1,6 +1,6 @@
 /**
  * sp97: a "Qt unid. cx" na grade (Gabriel, 23/12/2026): as unidades por caixa do cadastro
- * (PCPRODUT.QTUNITCX), só leitura, no grupo Compra, logo antes da Qtd. negociada — que é digitada em
+ * (PCPRODUT.QTUNITCX), só leitura, no grupo Compra, antes da Qtd. negociada — que é digitada em
  * unidades. É o mesmo número do "Cx" do Relatório Pré-Compra. Lê o SQL, o C# e a tela como texto. Sem banco.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/simulador-preco/validacao/sp97_qt_unid_cx.mjs
@@ -50,7 +50,7 @@ ok(/qtUnitCx: null,/.test(lib), "produto novo (fora do cadastro): vazio");
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const da = (id) => COLUNAS_DA_GRADE.find((c) => c.id === id);
 eq([da("qtUnitCx")?.rotulo, da("qtUnitCx")?.grupo, da("qtUnitCx")?.posicao], ["Qt unid. cx", "compra", 24], "Qt unid. cx, na Compra, posição 24");
-eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 25], "entre o ST entrada e a Qtd. negociada");
+eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 28], "depois do ST entrada; entre ela e a Qtd. negociada, o palete (sp104)");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'));
 const [st, cx, neg] = ["ST entrada\n", "Qt unid.\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(st > 0 && cx > st && neg > cx, "no cabeçalho, na mesma ordem", JSON.stringify([st, cx, neg]));

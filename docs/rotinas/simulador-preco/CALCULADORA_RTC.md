@@ -1578,7 +1578,7 @@ Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `Permi
 
 ## Qt unid. cx na grade (23/12/2026)
 
-O grupo Compra tem a coluna **Qt unid. cx**, só leitura, logo antes da Qtd. negociada (Gabriel, 23/12/2026):
+O grupo Compra tem a coluna **Qt unid. cx**, só leitura, antes da Qtd. negociada (Gabriel, 23/12/2026):
 as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
 
 - **Por que ali:** a Qtd. negociada e a bonificada são digitadas em **unidades**, e a coluna mostra quantas
@@ -1590,6 +1590,24 @@ as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
 
 Tudo depois da coluna andou uma posição (`lib/colunasDaGrade.ts`, `lib/gruposRecolhiveis.ts` e as faixas de cor do
 `globals.css`). Teste: `sp97`, que confere as três juntas.
+
+## Palete na grade (28/12/2026)
+
+Depois da Qt unid. cx, o grupo Compra tem três colunas só leitura (Gabriel, 28/12/2026), do cadastro do produto **na
+filial** (`PCPRODFILIAL`): **Cx por palete** (`QTTOTPAL`), **Lastro** (`LASTROPAL`, caixas por camada) e **Altura**
+(`ALTURAPAL`, camadas).
+
+- **São os mesmos números da 9815 e do Relatório Pré-Compra** (Palet, Las e Alt). Nos quatro tracers da 9815, os três saem
+  da `PCPRODFILIAL` e a Qt unid. cx, da `PCPRODUT`.
+- **Cx por palete = lastro × altura.** Medido na homologação em 28/12/2026 (fornecedores 234 e 1): bate em 1.740 de 1.742
+  linhas. A grade mostra o que está no cadastro, sem refazer a conta.
+- **Mudam por filial:** no fornecedor 234, em 116 dos 147 produtos. Por isso a linha Total fica vazia.
+- **Sem cadastro, "—"**, igual ao produto novo. Nenhuma conta usa os três.
+- **O SQL:** pela junção com a `PCPRODFILIAL` que já trazia o fora de linha. A `Consulta` (sp5) não muda, e não há bind novo.
+- **Conferido na homologação em 28/12/2026:** as 1.896 linhas dos fornecedores 234 e 1 iguais às do relatório, e a página
+  continua em cerca de 1 s.
+
+Tudo depois delas andou três posições. Teste: `sp104`.
 
 ## Preço revista e Preço oferta na grade (23/12/2026)
 

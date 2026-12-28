@@ -418,7 +418,7 @@ export function TabelaSimulador({
                   cor="var(--primary)"
                   recolhido={recolhidos.has("compra")}
                   onAlternar={() => alternar("compra")}
-                  dicas={["Expandir Compra: mostrar quantidades negociada e bonificada e a verba", "Encolher Compra: ficar só com o custo de compra"]}
+                  dicas={["Expandir Compra: mostrar caixa e palete, quantidades negociada e bonificada e a verba", "Encolher Compra: ficar só com o custo de compra"]}
                 />
               </th>
             )}
@@ -595,6 +595,30 @@ export function TabelaSimulador({
               Qt unid.
               <br />
               cx
+            </th>
+            {/* O palete do cadastro da filial (Gabriel, 28/12/2026), só leitura: o "Palet", o "Las" e o "Alt" do papel. */}
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title="Caixas num palete (lastro × altura), do cadastro do produto na filial (PCPRODFILIAL.QTTOTPAL). Pode mudar de uma filial para outra."
+            >
+              Cx por
+              <br />
+              palete
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title="Caixas em cada camada do palete, do cadastro do produto na filial (PCPRODFILIAL.LASTROPAL)."
+            >
+              Lastro
+            </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_COMPRA}
+              title="Camadas do palete, do cadastro do produto na filial (PCPRODFILIAL.ALTURAPAL)."
+            >
+              Altura
             </th>
             {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação. Sem quantidades: sem rateio da bonificação.">
@@ -1154,6 +1178,12 @@ const Linha = memo(function Linha({
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
         {quantidade(p.qtUnitCx ?? null) || "—"}
       </td>
+      {/* ── O palete do cadastro da filial, só leitura (Gabriel, 28/12/2026) ── */}
+      {(["qtTotPal", "lastroPal", "alturaPal"] as const).map((campo) => (
+        <td key={campo} className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
+          {quantidade(p[campo] ?? null) || "—"}
+        </td>
+      ))}
       {/* Qtd. negociada, qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel,
           02/12/2026; a verba % e a base desde 03/12/2026). Produto novo: vazio. */}
       {(["qtdComprada", "qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
@@ -1627,7 +1657,7 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (11): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026) e Qt unid. cx (23/12/2026) vazios,
+      {/* Compra (14): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
           negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {/* O custo médio (18/12/2026): por filial, sem soma. */}
@@ -1635,6 +1665,10 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {/* A Qt unid. cx (23/12/2026): é do cadastro, igual em todas as filiais; somar não diz nada. */}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {/* O palete (28/12/2026): cada filial monta o seu; somar também não diz nada. */}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}

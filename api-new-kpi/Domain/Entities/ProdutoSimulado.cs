@@ -177,6 +177,18 @@ public class ProdutoSimulado
     public decimal QtUnitCx { get; init; }
 
     /// <summary>
+    /// Caixas por palete, do cadastro do produto NA FILIAL (<c>PCPRODFILIAL.QTTOTPAL</c>; 28/12/2026): lastro ×
+    /// altura. Nulas as três quando o cadastro está vazio. Só exibidas: nenhuma conta usa.
+    /// </summary>
+    public decimal? QtTotPal { get; init; }
+
+    /// <summary>Caixas em cada camada do palete (<c>PCPRODFILIAL.LASTROPAL</c>).</summary>
+    public decimal? LastroPal { get; init; }
+
+    /// <summary>Camadas do palete (<c>PCPRODFILIAL.ALTURAPAL</c>).</summary>
+    public decimal? AlturaPal { get; init; }
+
+    /// <summary>
     /// O preço revista da tabela de preço (<c>PCTABPR.PRECOREVISTA</c>; 23/12/2026), na região escolhida para a
     /// filial. Zero quando não há. Só exibido: nenhuma conta usa.
     /// </summary>

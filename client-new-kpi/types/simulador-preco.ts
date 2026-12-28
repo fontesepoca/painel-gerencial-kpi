@@ -161,6 +161,13 @@ export interface ProdutoSimulado {
   entradasCustoMedio: number;
   /** Unidades por caixa do cadastro (PCPRODUT.QTUNITCX; 23/12/2026), o "Cx" do papel. Nula no produto novo. */
   qtUnitCx: number | null;
+  /**
+   * O palete do cadastro do produto NA FILIAL (PCPRODFILIAL; 28/12/2026), os "Palet", "Las" e "Alt" do papel: caixas
+   * por palete (lastro × altura), caixas por camada e camadas. Nulos sem cadastro e no produto novo.
+   */
+  qtTotPal: number | null;
+  lastroPal: number | null;
+  alturaPal: number | null;
   /** O preço revista da tabela de preço (PCTABPR.PRECOREVISTA; 23/12/2026). Zero: não há. Nulo no produto novo. */
   precoRevista: number | null;
   /** A oferta que vale hoje (PCPRECOPROM.PRECOFIXO; 23/12/2026), a de maior preço. Zero: não há. Nulo no produto novo. */

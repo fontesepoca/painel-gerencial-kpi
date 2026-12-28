@@ -120,7 +120,7 @@ a diferença vira configuração em `Bases`, nunca `if` no código.
 | Objeto | Para quê |
 |---|---|
 | `PCPRODUT` | produto: descrição, NCM, classe, PIS/COFINS, fornecedor |
-| `PCPRODFILIAL` | produto na filial: ICMS de entrada e saída, redução, fora de linha |
+| `PCPRODFILIAL` | produto na filial: ICMS de entrada e saída, redução, fora de linha, palete (`QTTOTPAL`, `LASTROPAL`, `ALTURAPAL`) |
 | `PCEST` | última compra, estoque (as vendas dos meses saíram daqui em 17/12/2026) |
 | `TAB_GER_DM_FAT_PROD` (EPCTI) | as vendas dos meses: o data mart da 9815, líquido (`QDE − QDE_DEV`, `CONDVENDA IN (1,3,5,6,8)`), por `OUTER APPLY` só nas linhas da página; mês atual até ontem (17/12/2026) |
 | `PCDIASUTEIS` | dias úteis da filial no mês (`NVL(DIAVENDAS, DIAFINANCEIRO) = 'S'`), para o ritmo do mês (17/12/2026) |

@@ -23,7 +23,7 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 56). */
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 59). */
   fica: "primeira" | "ultima" | number;
 }> = [
   // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
@@ -44,19 +44,21 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // 9 desde 10/12/2026: o NET (sem ST) e o ST entrada depois do custo. Tudo depois andou mais 2.
   // 10 desde 18/12/2026: o custo médio, logo depois do custo. Tudo depois andou mais 1.
   // 11 desde 23/12/2026: a Qt unid. cx, antes da Qtd. negociada. Tudo depois andou mais 1.
-  { id: "compra", primeira: 20, colunas: 11, fica: "primeira" },
-  { id: "entrada", primeira: 31, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 37, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 40, colunas: 6, fica: "ultima" },
+  // 14 desde 28/12/2026: o palete (caixas, lastro e altura), depois da Qt unid. cx. Tudo depois andou mais 3.
+  { id: "compra", primeira: 20, colunas: 14, fica: "primeira" },
+  { id: "entrada", primeira: 34, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 40, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 43, colunas: 6, fica: "ultima" },
   // 4 desde 23/12/2026: o Preço revista e o Preço oferta no fim. Quem fica continua sendo o Preço antes
-  // reforma (47), que não é mais a última. A Reforma andou mais 2.
-  { id: "preco", primeira: 46, colunas: 4, fica: 47 },
+  // reforma (50), que não é mais a última. A Reforma andou mais 2.
+  { id: "preco", primeira: 49, colunas: 4, fica: 50 },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
   // foi da 45 para a 47; com o G. Mês e as coberturas nas Vendas (17/12/2026), para a 50; com o custo
   // médio na Compra (18/12/2026), para a 51; com o G. dia nas Vendas (18/12/2026), para a 52; com a
-  // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55; com o Próx. venc. no Estoque (28/12/2026), para a 56.
-  { id: "reforma", primeira: 50, colunas: 9, fica: 56 },
+  // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55; com o
+  // Próx. venc. no Estoque (28/12/2026), para a 56; com o palete na Compra (28/12/2026), para a 59.
+  { id: "reforma", primeira: 53, colunas: 9, fica: 59 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

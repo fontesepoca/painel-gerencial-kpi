@@ -37,17 +37,18 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
   // depois dela andou mais 1.
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
-  { id: "compra", titulo: "Compra", primeira: 20, ultima: 30 },
-  { id: "entrada", titulo: "Entrada", primeira: 31, ultima: 36 },
-  { id: "custo", titulo: "Custo", primeira: 37, ultima: 39 },
-  { id: "saida", titulo: "Saída", primeira: 40, ultima: 45 },
+  // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 33 },
+  { id: "entrada", titulo: "Entrada", primeira: 34, ultima: 39 },
+  { id: "custo", titulo: "Custo", primeira: 40, ultima: 42 },
+  { id: "saida", titulo: "Saída", primeira: 43, ultima: 48 },
   // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
-  { id: "preco", titulo: "Preço", primeira: 46, ultima: 49 },
+  { id: "preco", titulo: "Preço", primeira: 49, ultima: 52 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 50, ultima: 58 },
+  { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
 ];
 
-/** As 57 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 60 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -82,6 +83,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "stEntrada", "ST entrada"],
     // As unidades por caixa do cadastro (Gabriel, 23/12/2026), só leitura, ao lado da quantidade.
     ["compra", "qtUnitCx", "Qt unid. cx"],
+    // O palete do cadastro da filial (Gabriel, 28/12/2026), só leitura: caixas por palete = lastro × altura.
+    ["compra", "qtTotPal", "Cx por palete"],
+    ["compra", "lastroPal", "Lastro"],
+    ["compra", "alturaPal", "Altura"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).

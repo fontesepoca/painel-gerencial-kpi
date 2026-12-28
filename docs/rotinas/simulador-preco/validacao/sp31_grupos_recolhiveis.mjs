@@ -35,10 +35,10 @@ eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["identificacao", "estoque", "vendas", "
   "os nove grupos, na ordem: todos menos o Produto");
 // O 🛒 da linha entrou no fim da Compra (03/12/2026): tudo depois dela andou 1 posição. O NET (sem ST)
 // e o ST entrada entraram depois do custo (10/12/2026, spec 2026-12-10): tudo depois andou mais 2.
-eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 5], [12, 8], [20, 11], [31, 6], [37, 3], [40, 6], [46, 4], [50, 9]],
+eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 5], [12, 8], [20, 14], [34, 6], [40, 3], [43, 6], [49, 4], [53, 9]],
   "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–10, Vendas 11–18 (com G. Mês, G. dia e as duas Cobe, 17 e 18/12/2026), Compra 19–29 (com o custo médio, 18/12/2026, e a Qt unid. cx, 23/12/2026), Entrada 30–35, Custo 36–38, Saída 39–44, Preço 45–46, Reforma 47–55");
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 47, 56],
-  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com o GROSS (56); os outros com a última");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 50, 59],
+  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com o GROSS (59); os outros com a última");
 // O "+/−" de todos, ao lado do botão de colunas (Gabriel, 03/12/2026): tudo aberto → encolhe todos;
 // qualquer um encolhido → abre todos.
 eq([...alternarTodos(new Set())].sort(), GRUPOS_RECOLHIVEIS.map((g) => g.id).sort(), "tudo aberto: encolhe os nove");
