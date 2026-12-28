@@ -30,6 +30,8 @@ export interface LinhaMarcada {
   campos: CamposDaReforma | undefined;
   contexto: ContextoReforma;
   travas: TravasDaCompra | undefined;
+  /** A caixa que vale na linha (28/12/2026): sem fechá-la, a linha não entra no carrinho. */
+  caixa?: number;
   /** O pedido para o carrinho. Na impressão, sempre nulo (não é calculado). */
   pedido: PedidoDaLinha | null;
 }
@@ -55,7 +57,7 @@ export function linhaMarcada(
 ): LinhaMarcada | null {
   if (paraQue === "impressao") return { ...e, pedido: null };
   if (e.novo) return null;
-  const pedido = calcularPedido({ chave: e.chave, produto: e.produto, ajuste: e.ajuste, campos: e.campos, contexto: e.contexto });
+  const pedido = calcularPedido({ chave: e.chave, produto: e.produto, ajuste: e.ajuste, campos: e.campos, contexto: e.contexto, caixa: e.caixa });
   return pedido === null ? null : { ...e, pedido };
 }
 

@@ -1,6 +1,6 @@
 /**
  * sp97: a "Qt unid. cx" na grade (Gabriel, 23/12/2026): as unidades por caixa do cadastro
- * (PCPRODUT.QTUNITCX), só leitura, no grupo Compra, antes da Qtd. negociada — que é digitada em
+ * (PCPRODUT.QTUNITCX), no grupo Compra (editável só na tela desde 28/12/2026: sp105), antes da Qtd. negociada — que é digitada em
  * unidades. É o mesmo número do "Cx" do Relatório Pré-Compra. Lê o SQL, o C# e a tela como texto. Sem banco.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/simulador-preco/validacao/sp97_qt_unid_cx.mjs
@@ -46,19 +46,19 @@ const daLinha = tipos.slice(tipos.indexOf("export interface ProdutoSimulado {"),
 ok(/qtUnitCx: number \| null;/.test(daLinha), "o tipo da linha tem qtUnitCx");
 ok(/qtUnitCx: null,/.test(lib), "produto novo (fora do cadastro): vazio");
 
-// ── 3. A coluna: antes da Qtd. negociada, só leitura ──
+// ── 3. A coluna: antes da Qtd. negociada ──
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const da = (id) => COLUNAS_DA_GRADE.find((c) => c.id === id);
 eq([da("qtUnitCx")?.rotulo, da("qtUnitCx")?.grupo, da("qtUnitCx")?.posicao], ["Qt unid. cx", "compra", 24], "Qt unid. cx, na Compra, posição 24");
-eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 28], "depois do ST entrada; entre ela e a Qtd. negociada, o palete (sp104)");
+eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 29], "depois do ST entrada; entre ela e a Qtd. negociada, o palete (sp104) e as Caixas negociadas (sp105)");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'));
 const [st, cx, neg] = ["ST entrada\n", "Qt unid.\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(st > 0 && cx > st && neg > cx, "no cabeçalho, na mesma ordem", JSON.stringify([st, cx, neg]));
-ok(/title="Unidades por caixa[^"]*QTUNITCX[^"]*unidades/.test(cabecalho), "a dica diz de onde vem e que a quantidade é em unidades");
-const celula = tabela.indexOf("p.qtUnitCx");
-ok(celula > tabela.indexOf("formatarValor4(compra.stEntrada)") && celula < tabela.indexOf('"qtdComprada", "qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"'),
+ok(/title="Unidades por caixa[^"]*QTUNITCX[^"]*só nesta tela/.test(cabecalho), "a dica diz de onde vem e que a troca é só da tela");
+const celula = tabela.indexOf("<CelulaDaCaixa");
+ok(celula > tabela.indexOf("formatarValor4(compra.stEntrada)") && celula < tabela.indexOf('campo="qtdComprada"'),
   "a célula entre o ST entrada e a Qtd. negociada");
-ok(!/data-campo="qtUnitCx"/.test(tabela), "só leitura: fora do Tab e das setas");
+ok(!/data-campo="qtUnitCx"/.test(tabela), "fora do Tab e das setas");
 
 // ── 4. As faixas de cor do globals.css andaram junto (Entrada, Custo e Saída) ──
 for (const id of ["entrada", "custo", "saida"]) {

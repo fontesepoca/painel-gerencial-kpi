@@ -28,6 +28,8 @@ export interface EntradaDaFilial extends Omit<EntradaDoItem, "reforma" | "campos
   /** Nula quando a linha nem calcula (campo inválido no quadro, produto novo). */
   reforma: ReformaDaLinha | null;
   campos: CamposDaReforma | undefined;
+  /** A caixa que vale na tela (28/12/2026): a quantidade tem de fechá-la. Ausente: não confere (pré-pedido reaberto). */
+  caixa?: number;
 }
 
 /**
@@ -43,6 +45,8 @@ export interface PedidoDaLinha {
   compra: CompraDaLinha;
   reforma: ReformaDaLinha;
   campos: CamposDaReforma | undefined;
+  /** A caixa que valia na linha (28/12/2026). */
+  caixa?: number;
 }
 
 /**
@@ -56,19 +60,20 @@ export function pedidoDaLinha(e: {
   ajuste: AjusteDaLinha | undefined;
   campos: CamposDaReforma | undefined;
   contexto: ContextoReforma;
+  caixa?: number;
 }): PedidoDaLinha | null {
   const { produto: p, ajuste } = e;
   const percentuais = percentuaisEfetivos(p, ajuste);
   const linha = linhaCalculada(p, ajuste);
   const reforma = reformaDaLinha({ produto: p, linha, percentuais, st: stEfetivo(p, ajuste), campos: e.campos }, e.contexto);
-  if (motivoParaNaoEntrar(e.campos, reforma) !== null) return null;
-  return { chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos };
+  if (motivoParaNaoEntrar(e.campos, reforma, e.caixa) !== null) return null;
+  return { chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos, caixa: e.caixa };
 }
 
 /** O item congelado, ou o motivo de a filial não poder entrar. */
 export function itemParaOCarrinho(e: EntradaDaFilial): { item: ItemDoCarrinho | null; motivo: string | null } {
   if (e.reforma === null) return { item: null, motivo: "Sem preço novo calculado nesta filial (veja o quadro do produto)." };
-  const motivo = motivoParaNaoEntrar(e.campos, e.reforma);
+  const motivo = motivoParaNaoEntrar(e.campos, e.reforma, e.caixa);
   if (motivo !== null || e.reforma.caso !== "calculado") return { item: null, motivo };
   return {
     item: congelarItem({ ...e, reforma: e.reforma, situacaoRfb: regraDaReforma(e.reforma.aliquota) }),

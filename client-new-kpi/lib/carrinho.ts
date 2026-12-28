@@ -1,3 +1,4 @@
+import { dicaDaCaixa, fechaCaixa } from "@/lib/caixasNegociadas";
 import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar, subtrair, type Decimal } from "@/lib/decimalExato";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 import type { CompraDaLinha } from "@/lib/stEntrada";
@@ -133,10 +134,13 @@ export const CARRINHO_VAZIO: Carrinho = Object.freeze({ versao: 1, itens: [], co
 /**
  * Por que a linha NÃO pode entrar no carrinho; nulo = pode. Precisa de qtd. negociada (sem ela o
  * total e o termo sairiam zerados) e de preço novo calculado (verba % sem base, combinação sem
- * alíquota da calculadora: o quadro fiscal do termo viria vazio).
+ * alíquota da calculadora: o quadro fiscal do termo viria vazio). Com a `caixa` (28/12/2026), a quantidade
+ * tem de fechá-la: a grade e o quadro a informam. O pré-pedido reaberto não, e a quantidade gravada volta como estava.
  */
-export function motivoParaNaoEntrar(campos: CamposDaReforma | undefined, reforma: ReformaDaLinha): string | null {
-  if ((campos?.qtdComprada ?? 0) <= 0) return "Informe a qtd. negociada desta filial.";
+export function motivoParaNaoEntrar(campos: CamposDaReforma | undefined, reforma: ReformaDaLinha, caixa?: number): string | null {
+  const unidades = campos?.qtdComprada ?? 0;
+  if (unidades <= 0) return "Informe a qtd. negociada desta filial.";
+  if (caixa !== undefined && !fechaCaixa(unidades, caixa)) return dicaDaCaixa(unidades, caixa);
   if (reforma.caso !== "calculado" || reforma.resultado.precoNovo === null) {
     return "Sem preço novo calculado nesta filial (veja o quadro do produto).";
   }

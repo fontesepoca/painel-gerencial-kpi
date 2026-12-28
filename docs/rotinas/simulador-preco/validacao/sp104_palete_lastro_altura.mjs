@@ -56,17 +56,17 @@ ok(/p\.QtUnitCx, p\.QtTotPal, p\.LastroPal, p\.AlturaPal,/.test(servico), "o ser
 // ── 3. As colunas: na Compra, entre a Qt unid. cx e a Qtd. negociada ──
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
-eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 24 && c.posicao <= 28).map((c) => [c.id, c.rotulo, c.grupo]),
-  [["qtUnitCx", "Qt unid. cx", "compra"], ["qtTotPal", "Cx por palete", "compra"], ["lastroPal", "Lastro", "compra"], ["alturaPal", "Altura", "compra"], ["qtdNegociada", "Qtd. negociada", "compra"]],
-  "posições 24 a 28");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 14, fica: "primeira" }, "encolhida, a Compra continua só com o custo de compra");
+eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 24 && c.posicao <= 27).map((c) => [c.id, c.rotulo, c.grupo]),
+  [["qtUnitCx", "Qt unid. cx", "compra"], ["qtTotPal", "Cx por palete", "compra"], ["lastroPal", "Lastro", "compra"], ["alturaPal", "Altura", "compra"]],
+  "posições 24 a 27");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 15, fica: "primeira" }, "encolhida, a Compra continua só com o custo de compra");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const ordem = ["Qt unid.\n", "Cx por\n", "Lastro\n", "Altura\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(ordem.every((p, i) => p > (ordem[i - 1] ?? 0)), "no cabeçalho, na mesma ordem", JSON.stringify(ordem));
 for (const [coluna] of CAMPOS) ok(new RegExp(`title="[^"]*filial \\(PCPRODFILIAL\\.${coluna}\\)`).test(cabecalho), `a dica diz de onde vem o ${coluna}, e que é da filial`);
 ok(/\(\["qtTotPal", "lastroPal", "alturaPal"\] as const\)\.map\([\s\S]{0,260}quantidade\(p\[campo\] \?\? null\) \|\| "—"/.test(tabela), 'as três células, na ordem do cabeçalho; sem cadastro, "—"');
 const celulas = tabela.indexOf('(["qtTotPal", "lastroPal", "alturaPal"] as const)');
-ok(celulas > tabela.indexOf("quantidade(p.qtUnitCx ?? null)") && celulas < tabela.indexOf('"qtdComprada", "qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"'), "as células entre a Qt unid. cx e a Qtd. negociada");
+ok(celulas > tabela.indexOf("<CelulaDaCaixa") && celulas < tabela.indexOf('campo="qtdComprada"'), "as células entre a Qt unid. cx e a Qtd. negociada");
 ok(!/data-campo="(qtTotPal|lastroPal|alturaPal)"/.test(tabela), "só leitura: fora do Tab e das setas");
 
 // ── 4. As faixas de cor do globals.css andaram junto ──

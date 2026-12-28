@@ -38,17 +38,18 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // depois dela andou mais 1.
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
   // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
-  { id: "compra", titulo: "Compra", primeira: 20, ultima: 33 },
-  { id: "entrada", titulo: "Entrada", primeira: 34, ultima: 39 },
-  { id: "custo", titulo: "Custo", primeira: 40, ultima: 42 },
-  { id: "saida", titulo: "Saída", primeira: 43, ultima: 48 },
+  // Com 15 no mesmo dia (as Caixas negociadas, antes da Qtd. negociada): tudo depois delas andou mais 1.
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 34 },
+  { id: "entrada", titulo: "Entrada", primeira: 35, ultima: 40 },
+  { id: "custo", titulo: "Custo", primeira: 41, ultima: 43 },
+  { id: "saida", titulo: "Saída", primeira: 44, ultima: 49 },
   // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
-  { id: "preco", titulo: "Preço", primeira: 49, ultima: 52 },
+  { id: "preco", titulo: "Preço", primeira: 50, ultima: 53 },
   // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
+  { id: "reforma", titulo: "Reforma", primeira: 54, ultima: 62 },
 ];
 
-/** As 60 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 61 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -87,6 +88,8 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "qtTotPal", "Cx por palete"],
     ["compra", "lastroPal", "Lastro"],
     ["compra", "alturaPal", "Altura"],
+    // A mesma quantidade em caixas (Gabriel, 28/12/2026): digitar um lado preenche o outro.
+    ["compra", "caixasNegociadas", "Caixas negociadas"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
     ["compra", "qtdBonificada", "Qtd. bonificada"],
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).

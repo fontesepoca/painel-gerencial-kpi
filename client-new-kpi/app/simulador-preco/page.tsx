@@ -54,6 +54,7 @@ import type { ModoDoSimulador } from "@/lib/modoCompra";
 import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
+import { caixaQueVale, SEM_CAIXAS, trocarCaixa, type CaixasTrocadas } from "@/lib/caixasNegociadas";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
 import { podeReduzirMargem } from "@/lib/travaDaMargem";
@@ -230,6 +231,11 @@ function Simulador() {
    * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só na memória da aba.
    */
   const [rascunhoTotais, setRascunhoTotais] = useState<TotaisPorConsulta>({});
+  /**
+   * As caixas trocadas na tela, por PRODUTO (spec 2026-12-28-simulador-caixas-negociadas-design): valem em todas as
+   * filiais dele. Como as edições: só na memória da aba, nada vai ao banco.
+   */
+  const [caixas, setCaixas] = useState<CaixasTrocadas>(SEM_CAIXAS);
   // O quadro que apaga as edições, e por onde ele foi aberto: o botão do cartão ou o "⋯" da grade.
   const [limpando, setLimpando] = useState<"simulacao" | "edicoes" | null>(null);
   /** O quadro "Parâmetros" dos cenários da Reforma. */
@@ -483,6 +489,7 @@ function Simulador() {
     setAplicado(null);
     setRascunhos({});
     setRascunhoTotais({});
+    setCaixas(SEM_CAIXAS);
     setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setForaDeLinha(false);
@@ -505,6 +512,7 @@ function Simulador() {
     // D15: as qtd. gravadas entram na grade como qtd. negociada; o rascunho de antes sai.
     setRascunhos(alteracao.ajustesIniciais);
     setRascunhoTotais({});
+    setCaixas(SEM_CAIXAS);
     setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setClasses(CLASSES);
@@ -551,8 +559,8 @@ function Simulador() {
 
   const pendencias = useMemo(
     () =>
-      contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + novosNaTela.length,
-    [rascunhos, rascunhoTotais, novosNaTela],
+      contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + novosNaTela.length + Object.keys(caixas).length,
+    [rascunhos, rascunhoTotais, novosNaTela, caixas],
   );
 
   /** Troca a lista de produtos novos, no rascunho. */
@@ -609,6 +617,11 @@ function Simulador() {
   const mudarBaseDaVerba = useCallback(
     (chave: string, base: "NET" | "GROSS" | null) => ajustar(chave, (a) => gravarBaseDaVerba(a, base)),
     [ajustar],
+  );
+  /** A caixa do produto trocada na grade (28/12/2026): as unidades negociadas não mudam. */
+  const mudarCaixa = useCallback(
+    (codProd: number, caixa: number | null, doCadastro: number | null) => setCaixas((c) => trocarCaixa(c, codProd, caixa, doCadastro)),
+    [],
   );
   const abrir = useCallback((chave: string) => setQuadro({ tipo: "existente", chave }), []);
 
@@ -718,7 +731,7 @@ function Simulador() {
   const temConsulta = aplicado !== null && dados !== undefined;
   const totalItens = dados?.totalItens ?? 0;
   const totalPaginas = dados?.totalPaginas ?? 0;
-  const temEdicoes = contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) > 0;
+  const temEdicoes = contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + Object.keys(caixas).length > 0;
   const temNovos = novosNaTela.length > 0;
   const temAlgoParaLimpar = !modoAlteracao && (temEdicoes || temNovos);
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
@@ -1142,7 +1155,7 @@ function Simulador() {
                     const varias = consultasDaTela.length > 1;
                     if (
                       !window.confirm(
-                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados. Só fica gravado no Salvar.`,
+                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados.${Object.keys(caixas).length > 0 ? " As caixas trocadas voltam às do cadastro." : ""} Só fica gravado no Salvar.`,
                       )
                     ) {
                       return;
@@ -1151,6 +1164,8 @@ function Simulador() {
                     setRascunhos((r) => ({ ...r, ...vazias }));
                     // Os totais da negociação das filiais e regiões vão junto (01/12/2026).
                     setRascunhoTotais((r) => ({ ...r, ...vazias }));
+                    // As caixas são do produto, e não de uma filial: voltam todas ao cadastro (28/12/2026).
+                    setCaixas(SEM_CAIXAS);
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
                   onLimpar={() => setLimpando("edicoes")}
@@ -1244,6 +1259,8 @@ function Simulador() {
                 travasDaCompra={travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
                 onBaseDaVerba={mudarBaseDaVerba}
+                caixas={caixas}
+                onCaixa={mudarCaixa}
                 // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha), só no modo
                 // Compra. No Simulação a coluna fica vazia (o "Marcar para imprimir" saiu em 15/12/2026).
                 selecao={selecaoNaGrade}
@@ -1309,6 +1326,7 @@ function Simulador() {
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
+          caixa={caixaQueVale(linhaDoQuadro.produto.qtUnitCx, caixas[linhaDoQuadro.produto.codProd])}
           ajustesDaConsulta={(consultaDoQuadro && ajustesPorConsulta[consultaDoQuadro]) || {}}
           totais={(consultaDoQuadro && totaisPorConsulta[consultaDoQuadro]) || {}}
           reforma={
@@ -1452,6 +1470,7 @@ function Simulador() {
             if (o.edicoes) {
               setRascunhos({});
               setRascunhoTotais({});
+              setCaixas(SEM_CAIXAS);
             }
             if (o.novos) setNovosNaTela(SEM_NOVOS);
             setQuadro(null);

@@ -18,6 +18,7 @@ import {
   type PercentuaisDaLinha,
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
+import { caixasDasUnidades, dicaDaCaixa, fechaCaixa, lerQuantidade, textoDasSugestoes } from "@/lib/caixasNegociadas";
 import { motivoParaNaoEntrar, type ItemDoCarrinho } from "@/lib/carrinho";
 import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
 import {
@@ -64,6 +65,8 @@ type Props =
       chave: string;
       produto: ProdutoSimulado;
       ajuste: AjusteDaLinha | undefined;
+      /** A caixa que vale na grade (spec 2026-12-28): a Qtd. negociada tem de fechá-la. Troca-se só na grade. */
+      caixa: number;
       /**
        * Os ajustes da consulta (filial e região) e os totais da negociação por família (spec
        * 2026-12-01-simulador-totais-da-negociacao): a divisão soma as negociadas da família inteira.
@@ -250,6 +253,13 @@ export function QuadroSimulacao(props: Props) {
   // Os campos da Reforma lidos: vazio = padrão (ausente); inválido = NaN, e trava o Confirmar.
   const camposReforma = lerCamposDaReforma(reformaTexto);
   const reformaInvalida = props.modo === "existente" && camposReforma === null;
+  // A CAIXA (spec 2026-12-28, C8): a quantidade tem de fechar, como na grade. A que já estava gravada e não fecha
+  // (a caixa mudou depois, ou veio de um pré-pedido) só avisa: não prende o Confirmar das outras edições.
+  const caixa = props.modo === "existente" ? props.caixa : 1;
+  const unidades = camposReforma?.qtdComprada ?? 0;
+  const naoFecha = !fechaCaixa(unidades, caixa);
+  const quantidadeRecusada =
+    naoFecha && props.modo === "existente" && unidades !== (props.ajuste?.reforma?.qtdComprada ?? 0);
   // D13 sem padrão (Gabriel, 01/12/2026): verba % > 0 sem base escolhida trava o Confirmar.
   const faltaBaseVerba =
     props.modo === "existente" &&
@@ -303,7 +313,7 @@ export function QuadroSimulacao(props: Props) {
 
   const faltaDescricao = props.modo === "novo" && descricao.trim() === "";
   const faltaPreco = props.modo === "novo" && precoLido === null;
-  const podeConfirmar = r !== null && !faltaDescricao && !faltaPreco && !reformaInvalida && !faltaBaseVerba && !totaisInvalidos;
+  const podeConfirmar = r !== null && !faltaDescricao && !faltaPreco && !reformaInvalida && !quantidadeRecusada && !faltaBaseVerba && !totaisInvalidos;
 
   /** O que o Confirmar leva à linha: só o que difere do SQL, e os totais quando mudaram. */
   const montarAjuste = (): {
@@ -364,7 +374,7 @@ export function QuadroSimulacao(props: Props) {
     ? motivoDosCampos
     : reformaDoQuadro === null
       ? "Sem preço novo calculado nesta filial."
-      : motivoParaNaoEntrar(camposQueValem, reformaDoQuadro);
+      : motivoParaNaoEntrar(camposQueValem, reformaDoQuadro, caixa);
   const podeAdicionar = podeConfirmar && motivoDaAberta === null;
   const adicionar = () => {
     if (!carrinho || !podeAdicionar || props.modo !== "existente" || r === null) return;
@@ -561,6 +571,13 @@ export function QuadroSimulacao(props: Props) {
       const lido = lerCampoDaReforma(c, reformaTexto[c]);
       const invalido = Number.isNaN(lido);
       const alterado = !invalido && (lido ?? 0) !== 0;
+      const daCaixa = c === "qtdComprada" && !invalido && unidades > 0;
+      const recusada = daCaixa && quantidadeRecusada;
+      // Embaixo da quantidade (28/12/2026): "2 cx de 24", ou "Use 24 ou 48" se não fecha.
+      const textoDaCaixa = naoFecha
+        ? `Use ${textoDasSugestoes(unidades, caixa)}`
+        : `${quantidade(caixasDasUnidades(unidades, caixa) ?? 0)} cx de ${quantidade(caixa)}`;
+      const dicaDaQuantidade = naoFecha ? dicaDaCaixa(unidades, caixa) : "As caixas da quantidade. A caixa se troca na grade, na Qt unid. cx.";
       // Total da negociação informado: o campo mostra a parte do produto, bloqueado (01/12/2026).
       const travado =
         negociacao === null
@@ -603,10 +620,20 @@ export function QuadroSimulacao(props: Props) {
           rotulo={rotulo}
           rotuloCompleto={rotuloCompleto}
           info={info}
-          erro={invalido ? (c === "verbaPct" ? "Percentual entre 0 e 100." : "Valor inválido.") : undefined}
+          erro={
+            invalido
+              ? c === "verbaPct"
+                ? "Percentual entre 0 e 100."
+                : "Valor inválido."
+              : recusada
+                ? textoDaCaixa
+                : undefined
+          }
           alterado={alterado}
           original="0"
-          textoAlterado="Padrão 0"
+          textoAlterado={daCaixa ? textoDaCaixa : "Padrão 0"}
+          dicaDoEstado={daCaixa ? dicaDaQuantidade : undefined}
+          atencao={daCaixa && naoFecha}
           // Bonificada sem comprada: sem rateio (30/11/2026) — o campo pede a comprada.
           nota={c === "qtdComprada" && faltaQtdComprada(reformaTexto) ? "informe p/ ratear" : undefined}
           notaDica="Informe a qtd. negociada para ratear a bonificação."
@@ -620,7 +647,8 @@ export function QuadroSimulacao(props: Props) {
               value={reformaTexto[c]}
               placeholder="0"
               onChange={(e) => setReformaTexto((t) => ({ ...t, [c]: e.target.value }))}
-              className={cn(campo(invalido, alterado, c === "qtdComprada"), "tabular text-right")}
+              title={daCaixa && naoFecha ? dicaDaQuantidade : undefined}
+              className={cn(campo(invalido || recusada, alterado, c === "qtdComprada"), "tabular text-right")}
             />
           )}
         </Campo>,
@@ -1197,6 +1225,8 @@ function Campo({
   nota,
   notaDica,
   textoAlterado,
+  dicaDoEstado,
+  atencao,
   destaque,
   children,
 }: {
@@ -1215,6 +1245,10 @@ function Campo({
   notaDica?: string;
   /** No lugar do "SQL …" quando o valor de referência não é o do SQL (campos da Reforma). */
   textoAlterado?: string;
+  /** A frase inteira do estado, na dica dele. Ausente: o próprio texto. */
+  dicaDoEstado?: string;
+  /** O valor vale, mas pede atenção: o estado em âmbar (a quantidade que não fecha a caixa). */
+  atencao?: boolean;
   /** Rótulo em azul e negrito: o campo que mais importa no quadro (Qtd. negociada). */
   destaque?: boolean;
   children: (id: string) => React.ReactNode;
@@ -1268,8 +1302,8 @@ function Campo({
           <span className="absolute inset-x-1.5 top-full z-[1] mt-px flex min-w-0 items-center gap-x-1 whitespace-nowrap text-[length:var(--fs-rotulo)] leading-tight">
             {textoDoEstado !== undefined && (
               <span
-                title={textoDoEstado}
-                className={cn("min-w-0 truncate", erro ? "text-[var(--negative)]" : "tabular text-[var(--primary)]")}
+                title={dicaDoEstado ?? textoDoEstado}
+                className={cn("min-w-0 truncate", erro ? "text-[var(--negative)]" : atencao ? "text-[var(--warning)]" : "tabular text-[var(--primary)]")}
               >
                 {textoDoEstado}
               </span>
@@ -1437,7 +1471,8 @@ function faltaQtdComprada(t: CamposDaReformaEmTexto): boolean {
 }
 
 function lerCampoDaReforma(campo: CampoNumericoDaReforma, texto: string): number | null {
-  const v = lerNaoNegativo(texto);
+  // Nas unidades, "1.200" é mil e duzentos, como na grade (lib/caixasNegociadas.ts).
+  const v = campo === "qtdComprada" ? lerQuantidade(texto) : lerNaoNegativo(texto);
   return campo === "verbaPct" && v !== null && v > 100 ? Number.NaN : v;
 }
 

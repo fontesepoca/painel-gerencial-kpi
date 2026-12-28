@@ -1578,11 +1578,12 @@ Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `Permi
 
 ## Qt unid. cx na grade (23/12/2026)
 
-O grupo Compra tem a coluna **Qt unid. cx**, só leitura, antes da Qtd. negociada (Gabriel, 23/12/2026):
+O grupo Compra tem a coluna **Qt unid. cx**, antes da Qtd. negociada (Gabriel, 23/12/2026; editável só na tela desde
+28/12/2026, ver [Caixas negociadas](#caixas-negociadas-28122026)):
 as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
 
 - **Por que ali:** a Qtd. negociada e a bonificada são digitadas em **unidades**, e a coluna mostra quantas
-  fecham uma caixa. Nenhuma conta usa o número, e a quantidade digitada não é conferida contra ele.
+  fecham uma caixa. Desde 28/12/2026, a quantidade negociada tem de fechar essa caixa.
 - **É o "Cx" do Relatório Pré-Compra:** mesma coluna, mesma regra (vazio no cadastro conta 1, como a 9815).
 - **Na linha Total** fica vazia: é do cadastro, igual em todas as filiais. Produto novo: "—".
 - **O SQL:** entra só na `ConsultaPaginada`, pela junção com a `PCPRODUT` que já trazia o fornecedor. A
@@ -1608,6 +1609,26 @@ filial** (`PCPRODFILIAL`): **Cx por palete** (`QTTOTPAL`), **Lastro** (`LASTROPA
   continua em cerca de 1 s.
 
 Tudo depois delas andou três posições. Teste: `sp104`.
+
+## Caixas negociadas (28/12/2026)
+
+A compra é negociada em caixa fechada: com caixa de 24, a quantidade é 24 ou 48, nunca 25 (Gabriel, 28/12/2026; spec
+`docs/superpowers/specs/2026-12-28-simulador-caixas-negociadas-design.md`, C1 a C19).
+
+- **Coluna Caixas negociadas**, à esquerda da Qtd. negociada. Digitar um lado preenche o outro. O que se guarda é sempre a
+  quantidade em **unidades** (`reforma.qtdComprada`), como a 9815; as caixas são calculadas.
+- **Não fecha, não grava:** campo vermelho e "24 ou 48" embaixo. Ao sair, volta o valor de quando a pessoa entrou.
+- **A Qt unid. cx se troca na tela** quando o vendedor informa outra. É do produto: vale em todas as filiais. As unidades
+  ficam e as caixas são recalculadas. Apagar o campo volta ao cadastro. Vive na memória da página: some no F5, no "Descartar
+  edições" e no "Desfazer".
+- **A caixa trocada deixou a quantidade quebrada:** aviso em âmbar, e a linha não entra no carrinho. Nada é arredondado
+  sozinho. O pré-pedido reaberto volta ao carrinho com a quantidade gravada, só com o aviso na grade.
+- **O quadro do produto (F2)** segue a mesma regra e mostra "2 cx de 24" embaixo da quantidade. A bonificada é livre.
+- **Não mudam:** preço, verba, totais, carrinho, termo, pré-pedido, papel e API. Todos usam as unidades.
+
+Código: `lib/caixasNegociadas.ts` (a regra), `CelulasDaCaixa.tsx` (os campos), `motivoParaNaoEntrar` (a trava do carrinho).
+A coluna é a 28; tudo depois dela andou uma posição. Teste: `sp105`. Difere da 9815:
+[DIVERGENCIAS.md, nº 25](DIVERGENCIAS.md).
 
 ## Preço revista e Preço oferta na grade (23/12/2026)
 

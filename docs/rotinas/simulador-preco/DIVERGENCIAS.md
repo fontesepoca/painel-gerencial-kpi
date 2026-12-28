@@ -33,6 +33,7 @@ não estiver aqui é defeito, não escolha.
 | [22](#22-as-contas-da-9815-copiadas-no-resumo-do-fornecedor--18122026) | Contas da 9815 que parecem defeito, no resumo do fornecedor | nenhuma: copiadas de propósito | F7 out/26 em produção: 459.224,19 com CKT nas contas, 457.862,68 sem CKT no RL(Fat) | regra de 27/08/2026; spec de 18/12/2026 |
 | [23](#23-o-st-do-relatório-pré-compra-é-o-da-última-entrada--23122026) | %ST no Relatório Pré-Compra | só o papel: o % passa a ser o da ST entrada da grade, com o valor ao lado (ST ult ent) | fornecedor 234, homologação: 309 de 649 linhas; 66633 F24: "-" antes, 15,21% agora | Gabriel, 23/12/2026 |
 | [24](#24-a-oferta-que-vale-hoje-uma-só-e-até-o-último-dia--23122026) | Preço oferta na grade e no papel | só a coluna nova; nenhuma conta | 38834 F7: ofertas de 81,50 e 91,50, sai 91,50 | Gabriel, 23/12/2026 |
+| [25](#25-caixa-fechada-e-caixa-trocada-na-tela--28122026) | Quantidade negociada em caixa fechada, e a caixa que se troca na tela | o que se pode digitar; nenhum número gravado muda | 25 unidades com caixa de 24: recusadas aqui | Gabriel, 28/12/2026 |
 
 ---
 
@@ -488,3 +489,19 @@ oferta do produto.
 **Zero não quer dizer que a filial não tem oferta**, e nisto o simulador é igual à 9815: só vale a oferta da região do
 comprador. A F12 tinha 12.142 ofertas valendo em 28/12/2026, em oito regiões, nenhuma na 1. Quem tem a região 1 na F12 vê zero
 em todos os produtos dela.
+
+## 25. Caixa fechada e caixa trocada na tela — 28/12/2026
+
+**A 9815:** nos tracers, grava a `QTPEDIDA` em unidades e não tem trava de quantidade quebrada: a consulta da impressão do
+pré-pedido calcula a `qt_sug_cx`, que arredonda para cima a quantidade que não fecha a `QTUNITCX`. Também não aparece nada
+que troque a caixa pela tela.
+
+**O simulador:** a Qtd. negociada só aceita múltiplo da caixa, na grade e no quadro do produto, e a nova coluna Caixas
+negociadas faz a conversão. A Qt unid. cx pode ser trocada só na tela: as unidades ficam, e as caixas são recalculadas, como a
+9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar.
+
+**Por que fica assim:** decisão do Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24". A troca na
+tela atende o vendedor que informa uma caixa nova antes de o cadastro mudar.
+
+**Efeito nos números:** nenhum. O pré-pedido continua gravado em unidades. A caixa trocada não é gravada: um pré-pedido feito
+com ela reabre com a caixa do cadastro, a quantidade como estava e o aviso na grade.
