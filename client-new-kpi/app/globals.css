@@ -2304,6 +2304,29 @@ html[data-tema="claro"] .cartao-login {
   background: rgb(0 0 0 / 0.6);
 }
 
+/* Janela cuja lista encolhe com a busca: sem altura fixa, ela pularia a cada letra. */
+.dialogo-de-edicao.altura-fixa {
+  height: 85vh;
+}
+
+/* O campo dentro da conta, nas colunas calculadas da Rentabilidade. No fim da conta
+   ele ocupa o que sobra da linha; entre duas partes, o bastante para o cursor e um
+   número, e cresce com o que se escreve onde o navegador sabe medir. */
+.campo-da-conta {
+  min-width: 9em;
+}
+
+/* Quem mostra o foco é a caixa da conta inteira. */
+.campo-da-conta:focus-visible {
+  outline: none;
+}
+
+.campo-da-conta.no-meio {
+  min-width: 2.5em;
+  width: 5em;
+  field-sizing: content;
+}
+
 /* A busca de dimensões, no alto do "Agrupar e filtrar". */
 .busca-de-dimensoes {
   width: 16em;

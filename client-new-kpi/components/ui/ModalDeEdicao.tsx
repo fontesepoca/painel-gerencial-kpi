@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { cn } from "@/lib/cn";
 
 /**
  * Um modal que edita um RASCUNHO e só grava no Aplicar — nasceu para os filtros da
@@ -12,6 +13,8 @@ import { useEffect, useId, useRef } from "react";
  * dimensões, o Aplicar não pode sumir para o fim dela.
  *
  * - **Aplicar** grava (`onAplicar`); **Cancelar**, o × e o `Esc` descartam (`onCancelar`).
+ * - **Com `rodape` próprio não há rascunho**: cada ação do modal já grava, o rodapé é o de quem chama, e o × e o
+ *   `Esc` só fecham.
  * - **Clique no fundo não fecha**, como no detalhamento da DRE: um clique fora dado sem querer
  *   jogaria fora o que a pessoa marcou. Restam as saídas deliberadas.
  * - Ao abrir, o foco vai a `focoInicial` (senão o navegador o dá ao primeiro controle, que é o
@@ -27,6 +30,8 @@ export function ModalDeEdicao({
   devolverFocoA,
   onCancelar,
   onAplicar,
+  rodape,
+  alturaFixa = false,
   children,
 }: {
   aberto: boolean;
@@ -38,7 +43,11 @@ export function ModalDeEdicao({
   focoInicial?: React.RefObject<HTMLElement | null>;
   devolverFocoA: React.RefObject<HTMLElement | null>;
   onCancelar: () => void;
-  onAplicar: () => void;
+  onAplicar?: () => void;
+  /** No lugar do Cancelar e do Aplicar. */
+  rodape?: React.ReactNode;
+  /** Para o conteúdo que muda de tamanho enquanto se digita. */
+  alturaFixa?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -65,7 +74,7 @@ export function ModalDeEdicao({
         e.preventDefault();
         onCancelar();
       }}
-      className="dialogo-de-edicao"
+      className={cn("dialogo-de-edicao", alturaFixa && "altura-fixa")}
       style={{ "--largura-do-modal": largura } as React.CSSProperties}
     >
       {aberto && (
@@ -77,8 +86,8 @@ export function ModalDeEdicao({
             <button
               type="button"
               onClick={onCancelar}
-              aria-label="Fechar sem aplicar"
-              title="Fechar sem aplicar"
+              aria-label={rodape ? "Fechar" : "Fechar sem aplicar"}
+              title={rodape ? "Fechar" : "Fechar sem aplicar"}
               className="grid size-[var(--altura-controle)] shrink-0 place-items-center rounded-[var(--radius-md)] border border-[var(--border-strong)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
             >
               <svg
@@ -100,20 +109,24 @@ export function ModalDeEdicao({
           <div className="min-h-0 flex-1 overflow-auto px-5 py-4">{children}</div>
 
           <footer className="flex flex-wrap justify-end gap-3 border-t border-[var(--border)] px-5 py-4">
-            <button
-              type="button"
-              onClick={onCancelar}
-              className="h-[var(--altura-controle)] rounded-[var(--radius-md)] border border-[var(--border-strong)] px-5 text-[length:var(--fs-base)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={onAplicar}
-              className="h-[var(--altura-controle)] rounded-[var(--radius-md)] bg-[var(--primary)] px-5 text-[length:var(--fs-base)] font-semibold text-white transition-opacity hover:opacity-90"
-            >
-              Aplicar
-            </button>
+            {rodape ?? (
+              <>
+                <button
+                  type="button"
+                  onClick={onCancelar}
+                  className="h-[var(--altura-controle)] rounded-[var(--radius-md)] border border-[var(--border-strong)] px-5 text-[length:var(--fs-base)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={onAplicar}
+                  className="h-[var(--altura-controle)] rounded-[var(--radius-md)] bg-[var(--primary)] px-5 text-[length:var(--fs-base)] font-semibold text-white transition-opacity hover:opacity-90"
+                >
+                  Aplicar
+                </button>
+              </>
+            )}
           </footer>
         </>
       )}

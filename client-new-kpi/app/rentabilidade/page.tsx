@@ -8,9 +8,10 @@ import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
 import { FiltrosRentabilidade, OPCOES_CARREGANDO } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
+import { JanelaDeColunasCalculadas } from "@/app/rentabilidade/JanelaDeColunasCalculadas";
 import { MenuDeColunas } from "@/app/rentabilidade/MenuDeColunas";
 import { BotaoExpandir } from "@/components/ui/BotaoExpandir";
-import { useColunasCalculadas } from "@/hooks/useColunasCalculadas";
+import { useColunasCalculadas, useEdicaoDasCalculadas } from "@/hooks/useColunasCalculadas";
 import { useColunasDoComparativo } from "@/hooks/useColunasDoComparativo";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
@@ -28,7 +29,7 @@ import {
   reconciliarTravas,
 } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
-import { metricasDe, metricasVisiveis, tabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
+import { esquecerCalculada, metricasDe, metricasVisiveis, tabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
 import type { Escolha } from "@/lib/rentabilidade/colunasDoComparativo";
 import type {
   ApuracaoRentabilidade,
@@ -52,7 +53,7 @@ import type {
  * - **O gráfico** (tarefa 22, `GraficoDeColunas`) num painel recolhível abaixo da grade.
  * - **A exportação** (tarefa 23, `lib/rentabilidade/exportar`): o que está na tela, na ordem da grade.
  * - **As colunas calculadas** da pessoa (ESPECIFICACAO_COLUNAS_CALCULADAS): a apuração leva as contagens que elas usam, e a conta é
- *   feita aqui. A leitura delas não segura a tela nem a apuração.
+ *   feita aqui. A leitura delas não segura a tela nem a apuração. Cada pessoa monta as suas na `JanelaDeColunasCalculadas`.
  */
 export default function RentabilidadePage() {
   const opcoes = useOpcoesRentabilidade();
@@ -234,6 +235,7 @@ export default function RentabilidadePage() {
           <AreaDoResultado
             resultado={exibido}
             calculadas={calculadas.data}
+            onRelerCalculadas={() => void calculadas.refetch()}
             semCalculadas={calculadas.isError && !calculadas.data}
             opcoes={dados}
             apurando={apurando}
@@ -313,7 +315,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  *
  * - **A barra:** à esquerda o aviso quando os filtros já não são os que produziram o resultado, o do
  *   Exclusivo que não achou fornecedor e o que impede apurar; à direita, discretos, o que a apuração devolveu (`fatosDoResultado`:
- *   %Despesas, estoque, linhas e duração), as **Colunas** (só na comparação de períodos), a
+ *   %Despesas, estoque, linhas e duração), as **Colunas** (só na comparação de períodos), as **Colunas calculadas**, a
  *   **Tela cheia** (como a da DRE; `Esc` volta) e o Exportar (`BotaoExportar`). O que foi pedido não se repete aqui: está no cabeçalho de filtros.
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
@@ -327,6 +329,7 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
 function AreaDoResultado({
   resultado,
   calculadas,
+  onRelerCalculadas,
   semCalculadas,
   opcoes,
   apurando,
@@ -337,6 +340,8 @@ function AreaDoResultado({
 }: {
   resultado: ResultadoRentabilidade;
   calculadas: ColunasCalculadas | undefined;
+  /** Ao abrir a janela: a pessoa pode ter mudado as colunas na 9815. */
+  onRelerCalculadas: () => void;
   /** A leitura das colunas calculadas falhou: a grade sai sem elas. */
   semCalculadas: boolean;
   opcoes: OpcoesRentabilidade;
@@ -354,6 +359,9 @@ function AreaDoResultado({
   const [expandida, setExpandida] = useState(false);
   /** As métricas da comparação de períodos, lembradas por usuário. */
   const [escolha, mudarEscolha] = useColunasDoComparativo();
+  const [janelaAberta, setJanelaAberta] = useState(false);
+  const refCalculadas = useRef<HTMLButtonElement>(null);
+  const edicao = useEdicaoDasCalculadas();
   // A mesma tabela enquanto nada muda: a página se redesenha a cada segundo da apuração, e a grade é
   // `memo`. Num período só ela não depende da escolha.
   const marcadas = resultado.comparacao ? escolha : null;
@@ -418,6 +426,19 @@ function AreaDoResultado({
           {resultado.comparacao && (
             <MenuDeColunas metricas={metricasDe(completo.colunas)} escolha={escolha} onMudar={aoMudarColunas} />
           )}
+          {calculadas?.disponivel && (
+            <BotaoDaBarra
+              ref={refCalculadas}
+              title="Criar colunas com contagens e contas suas"
+              onClick={() => {
+                onRelerCalculadas();
+                setJanelaAberta(true);
+              }}
+            >
+              <IconeCalculadas />
+              Colunas calculadas
+            </BotaoDaBarra>
+          )}
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={completo}
@@ -437,7 +458,57 @@ function AreaDoResultado({
         <GradeVirtual tabela={tabela} ordem={ordem} aoMudarOrdem={setOrdem} />
         <GraficoDeColunas resultado={resultado} limite={limiteDoGrafico} />
       </div>
+
+      {calculadas?.disponivel && (
+        <JanelaDeColunasCalculadas
+          aberta={janelaAberta}
+          dados={calculadas}
+          resultado={resultado}
+          veCusto={opcoes.acessos.veCusto}
+          edicao={edicao}
+          aoReusarCodigo={(chave) => {
+            const nova = esquecerCalculada(escolha, chave);
+            if (nova !== escolha) mudarEscolha(nova);
+          }}
+          onFechar={() => setJanelaAberta(false)}
+          devolverFocoA={refCalculadas}
+        />
+      )}
     </section>
+  );
+}
+
+/** O botão da barra do resultado, no desenho da Tela cheia. */
+function BotaoDaBarra(props: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      {...props}
+      className={cn(
+        "flex shrink-0 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
+        "text-[length:var(--fs-apoio)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+      )}
+    />
+  );
+}
+
+/** Uma coluna e os sinais de mais e igual ao lado, em traço. */
+function IconeCalculadas() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4 shrink-0"
+    >
+      <rect x="3" y="4" width="7" height="16" rx="2" />
+      <path d="M17.5 5v6M14.5 8h6M14.5 15.5h6M14.5 19h6" />
+    </svg>
   );
 }
 
