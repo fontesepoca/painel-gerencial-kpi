@@ -23,7 +23,7 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 60). */
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 61). */
   fica: "primeira" | "ultima" | number;
 }> = [
   // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
@@ -48,19 +48,20 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // 15 no mesmo dia: as Caixas negociadas, antes da Qtd. negociada. Tudo depois andou mais 1.
   { id: "compra", primeira: 20, colunas: 15, fica: "primeira" },
   { id: "entrada", primeira: 35, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 41, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 44, colunas: 6, fica: "ultima" },
+  // 4 desde 28/12/2026: a Base CBS saiu, o IBS e a verba entraram. Tudo depois andou mais 1.
+  { id: "custo", primeira: 41, colunas: 4, fica: "ultima" },
+  { id: "saida", primeira: 45, colunas: 6, fica: "ultima" },
   // 4 desde 23/12/2026: o Preço revista e o Preço oferta no fim. Quem fica continua sendo o Preço antes
-  // reforma (51), que não é mais a última. A Reforma andou mais 2.
-  { id: "preco", primeira: 50, colunas: 4, fica: 51 },
+  // reforma (52), que não é mais a última. A Reforma andou mais 2.
+  { id: "preco", primeira: 51, colunas: 4, fica: 52 },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
   // foi da 45 para a 47; com o G. Mês e as coberturas nas Vendas (17/12/2026), para a 50; com o custo
   // médio na Compra (18/12/2026), para a 51; com o G. dia nas Vendas (18/12/2026), para a 52; com a
   // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55; com o
   // Próx. venc. no Estoque (28/12/2026), para a 56; com o palete na Compra (28/12/2026), para a 59; com as
-  // Caixas negociadas (28/12/2026), para a 60.
-  { id: "reforma", primeira: 54, colunas: 9, fica: 60 },
+  // Caixas negociadas (28/12/2026), para a 60; com o Custo de 4 colunas (28/12/2026), para a 61.
+  { id: "reforma", primeira: 55, colunas: 9, fica: 61 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

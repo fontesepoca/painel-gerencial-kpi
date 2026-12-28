@@ -505,3 +505,30 @@ tela atende o vendedor que informa uma caixa nova antes de o cadastro mudar.
 
 **Efeito nos números:** nenhum. O pré-pedido continua gravado em unidades. A caixa trocada não é gravada: um pré-pedido feito
 com ela reabre com a caixa do cadastro, a quantidade como estava e o aviso na grade.
+
+## 26. Entrada, Custo e Saída com a conta da Reforma — 28/12/2026
+
+**O SQL original:** calcula ICMS, PIS, COFINS, CBS, custo, índice e CMV de antes da Reforma. Não conhece a bonificação nem a
+verba, e a CBS da tabela de tributação entra cheia, dentro do índice.
+
+**O simulador:** até 28/12/2026 os três grupos da grade mostravam essa conta, e o quadro do produto mostrava a da Reforma, com os
+mesmos nomes de coluna. Agora a grade mostra os números do quadro. No grupo Custo, a Base CBS saiu (é igual ao Totalizador da
+Entrada) e entraram o IBS e a Verba.
+
+**Por que fica assim:** decisão do Gabriel, 28/12/2026: "Igual ao quadro".
+
+**Efeito nos números**, medido na tela com o 65118 F7, 72.000 compradas + 10 bonificadas, cenário 2026, base de homologação:
+
+| Coluna | Antes | Agora, igual ao quadro |
+|---|---|---|
+| ICMS da entrada | 1,8050 | 1,8047 |
+| CBS do custo | 0,0487 (0,9%) | 0,0195 (0,36%, com a redução da Receita) |
+| Totalizador do custo | 5,3661 | 5,3925 |
+| Margem | 1,3013 | 1,2912 |
+| ICMS da saída | 0,9186 | 0,9114 |
+| CMV | 7,6550 | 7,5950 |
+
+**O que não mudou:** o **Preço antes reforma** continua com a conta do SQL original (9,2525 no exemplo), e a Dif. (R$) e a Dif. (%)
+continuam medidas contra ele. Por isso CMV + ST deixou de dar o Preço antes reforma. O GROSS depois reforma, o carrinho, o
+pré-pedido e os impressos já usavam a conta certa para cada um e ficaram iguais. **Produto novo** continua com a conta de antes da
+Reforma nos três grupos, como o quadro dele.

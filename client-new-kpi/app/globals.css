@@ -2224,7 +2224,8 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    Desde 23/12/2026 (custo médio, G. dia e a Qt unid. cx): Compra 19–29, Entrada 30–35, Custo 36–38,
    Saída 39–44, Preço 45–48 (com a revista e a oferta), Reforma 49–57. Desde 28/12/2026 (o Próx. venc. no
    Estoque) tudo depois do Estoque anda mais 1, e com o palete na Compra (28/12/2026) mais 3 e com as Caixas negociadas mais 1: Entrada 35–40,
-   Custo 41–43, Saída 44–49 (a sp97, a sp102, a sp104 e a sp105 conferem estas faixas com o catálogo). */
+   Custo 41–44 (4 desde 28/12/2026: CBS, IBS, verba e total), Saída 45–50 (a sp97, a sp102, a sp104, a
+   sp105 e a sp107 conferem estas faixas com o catálogo). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
@@ -2239,27 +2240,27 @@ html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
 .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 35):nth-child(-n + 40) {
   background-image: linear-gradient(rgb(108 239 163 / 0.13), rgb(108 239 163 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 41):nth-child(-n + 43) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 41):nth-child(-n + 44) {
   background-image: linear-gradient(rgb(239 108 152 / 0.13), rgb(239 108 152 / 0.13));
 }
-.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 44):nth-child(-n + 49) {
+.tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 45):nth-child(-n + 50) {
   background-image: linear-gradient(rgb(108 152 239 / 0.13), rgb(108 152 239 / 0.13));
 }
 .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 35):nth-child(-n + 40) { background-color: rgb(108 239 163 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 41):nth-child(-n + 43) { background-color: rgb(239 108 152 / 0.07); }
-.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 44):nth-child(-n + 49) { background-color: rgb(108 152 239 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 41):nth-child(-n + 44) { background-color: rgb(239 108 152 / 0.07); }
+.tabela-rolagem .tabela-simulador tbody td:nth-child(n + 45):nth-child(-n + 50) { background-color: rgb(108 152 239 / 0.07); }
 html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 35):nth-child(-n + 40) {
   background-image: linear-gradient(rgb(0 230 96 / 0.09), rgb(0 230 96 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 41):nth-child(-n + 43) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 41):nth-child(-n + 44) {
   background-image: linear-gradient(rgb(230 0 76 / 0.09), rgb(230 0 76 / 0.09));
 }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 44):nth-child(-n + 49) {
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 45):nth-child(-n + 50) {
   background-image: linear-gradient(rgb(0 77 230 / 0.09), rgb(0 77 230 / 0.09));
 }
 html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 35):nth-child(-n + 40) { background-color: rgb(0 230 96 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 41):nth-child(-n + 43) { background-color: rgb(230 0 76 / 0.05); }
-html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 44):nth-child(-n + 49) { background-color: rgb(0 77 230 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 41):nth-child(-n + 44) { background-color: rgb(230 0 76 / 0.05); }
+html[data-tema="claro"] .tabela-rolagem .tabela-simulador tbody td:nth-child(n + 45):nth-child(-n + 50) { background-color: rgb(0 77 230 / 0.05); }
 
 
 /* ── OS DOIS RESULTADOS (15/10/2026) ──
