@@ -21,6 +21,14 @@ public interface IPrePedidoRepository
     Task<bool> PlanoExisteAsync(int codPlPag, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A margem de cada produto na <c>PCTABPR</c> da região, na ordem recebida (trava da margem, spec
+    /// 2026-12-22). Nulo = o produto não tem linha na região. Só leitura.
+    /// </summary>
+    Task<IReadOnlyList<decimal?>> MargensDaTabelaAsync(
+        IReadOnlyList<(int CodProd, int NumRegiao)> itens,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// A conta de cada item com o <c>PCEST</c> de hoje, na ordem recebida. Nulo = o produto não tem
     /// cadastro ou <c>PCEST</c> na filial.
     /// </summary>

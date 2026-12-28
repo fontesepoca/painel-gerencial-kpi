@@ -1,3 +1,4 @@
+import { dicaDaCaixa, fechaCaixa } from "@/lib/caixasNegociadas";
 import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar, subtrair, type Decimal } from "@/lib/decimalExato";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 import type { CompraDaLinha } from "@/lib/stEntrada";
@@ -104,6 +105,12 @@ export interface ItemDoCarrinho {
    * quando é verdadeiro. Opcional: item de antes de 11/12/2026 lê como falso (D18).
    */
   netDigitado?: boolean;
+  /**
+   * A margem (%) que valia na linha (trava da margem, spec 2026-12-22): vai à API só para ela conferir
+   * com a da tabela de preço; não é gravada. Opcional: item de antes de 22/12/2026 não a tem, e a API
+   * pede para adicioná-lo de novo a quem não pode reduzir a margem.
+   */
+  margem?: number;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -127,10 +134,13 @@ export const CARRINHO_VAZIO: Carrinho = Object.freeze({ versao: 1, itens: [], co
 /**
  * Por que a linha NÃO pode entrar no carrinho; nulo = pode. Precisa de qtd. negociada (sem ela o
  * total e o termo sairiam zerados) e de preço novo calculado (verba % sem base, combinação sem
- * alíquota da calculadora: o quadro fiscal do termo viria vazio).
+ * alíquota da calculadora: o quadro fiscal do termo viria vazio). Com a `caixa` (28/12/2026), a quantidade
+ * tem de fechá-la: a grade e o quadro a informam. O pré-pedido reaberto não, e a quantidade gravada volta como estava.
  */
-export function motivoParaNaoEntrar(campos: CamposDaReforma | undefined, reforma: ReformaDaLinha): string | null {
-  if ((campos?.qtdComprada ?? 0) <= 0) return "Informe a qtd. negociada desta filial.";
+export function motivoParaNaoEntrar(campos: CamposDaReforma | undefined, reforma: ReformaDaLinha, caixa?: number): string | null {
+  const unidades = campos?.qtdComprada ?? 0;
+  if (unidades <= 0) return "Informe a qtd. negociada desta filial.";
+  if (caixa !== undefined && !fechaCaixa(unidades, caixa)) return dicaDaCaixa(unidades, caixa);
   if (reforma.caso !== "calculado" || reforma.resultado.precoNovo === null) {
     return "Sem preço novo calculado nesta filial (veja o quadro do produto).";
   }
@@ -154,7 +164,7 @@ export interface EntradaDoItem {
    * que entraram no `calcular` da `linha` — o termo não pode mostrar uma alíquota e um NET de outra
    * (revisão final, I1).
    */
-  percentuais: Pick<PercentuaisDaLinha, "percIpi" | "percIcmsEnt" | "percBaseRedEnt" | "perPis" | "perCofins" | "percFreteFob">;
+  percentuais: Pick<PercentuaisDaLinha, "percIpi" | "percIcmsEnt" | "percBaseRedEnt" | "perPis" | "perCofins" | "percFreteFob" | "margem">;
   reforma: Extract<ReformaDaLinha, { caso: "calculado" }>;
   cenario: { id: string; rotulo: string };
   numRegiao?: number | null;
@@ -210,6 +220,7 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     custoSemSt: n0(e.compra.net),
     vlStEntrada: n0(e.compra.stEntrada),
     netDigitado: e.compra.netDigitado ?? false,
+    margem: n0(pc.margem),
     percIva: n0(p.percIva),
     percAliqInt: n0(p.percAliqInt),
     percAliqExt: n0(p.percAliqExt),
@@ -414,6 +425,21 @@ export function totalBrutoDoItem(i: Pick<ItemDoCarrinho, "qtdComprada" | "custoC
   return paraNumero(multiplicar(de(n0(i.qtdComprada)), de(n0(i.custoCompra))));
 }
 
+/**
+ * O ST de UM item, em R$ (qtd. comprada × ST por unidade), em decimal exato: as mesmas contas de
+ * {@link totaisDoTermo}, item por item (spec 2026-12-22-simulador-st-por-item). O de ENTRADA já está no custo;
+ * o de SAÍDA soma no total a pagar. Entrada nula = o item entrou antes de 10/12/2026 e não guardou o ST.
+ */
+export function stDoItem(
+  i: Pick<ItemDoCarrinho, "qtdComprada" | "vlSt" | "vlStEntrada">,
+): { entrada: number | null; saida: number } {
+  const qtd = de(n0(i.qtdComprada));
+  return {
+    entrada: i.vlStEntrada === undefined ? null : paraNumero(multiplicar(qtd, de(n0(i.vlStEntrada)))),
+    saida: paraNumero(multiplicar(qtd, de(n0(i.vlSt)))),
+  };
+}
+
 /** A cláusula 5 do termo, em decimal exato. Arredondar só na exibição. */
 export function totaisDoTermo(itens: readonly ItemDoCarrinho[]): TotaisDoTermo {
   let comprada = ZERO;
@@ -568,7 +594,7 @@ const CAMPOS_NUMERICOS = [
   "efetivaIbsUf", "efetivaIbsMun", "custoNet", "creditoUnit",
 ] as const;
 /** Numéricos que um item de antes pode não ter; quando há, têm de ser número. */
-const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt"] as const;
+const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
 /** A forma mínima de um item guardado: o que as telas leem sem conferir. */

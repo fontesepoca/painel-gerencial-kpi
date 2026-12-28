@@ -88,6 +88,18 @@ export interface TermoMontado {
   foro: string;
 }
 
+/** O título da aba do termo, que também é o nome sugerido do PDF (22/12/2026). Sem as partes, sem o fornecedor. */
+export function tituloDosTermos(
+  termos: readonly { codFilial: string; fornecedor: { razaoSocial: string } }[],
+): string {
+  const [termo] = termos;
+  if (!termo) return "Termos de negociação";
+  if (termos.length > 1) return `Termos de negociação - ${termos.length} termos`;
+  const { razaoSocial } = termo.fornecedor;
+  const fornecedor = razaoSocial === EM_BRANCO ? "" : ` - ${razaoSocial}`;
+  return `Termo de negociação${fornecedor} - Filial ${termo.codFilial}`;
+}
+
 // ── Os textos fixos do modelo (cláusulas 2, 4, 6 e 7), palavra por palavra ──
 export const TEXTO_OBJETO =
   "O presente Termo formaliza as condições comerciais, logísticas e tributárias acordadas entre as partes no Simulador de Formação de Preços para os itens listados no carrinho de compras abaixo. Os custos líquidos e volumes negociados têm como premissa obrigatória o cumprimento exato das alíquotas, classificações fiscais (NCM, CST, cClassTrib) e regras da Reforma Tributária (CBS/IBS) discriminadas na Cláusula 4.";

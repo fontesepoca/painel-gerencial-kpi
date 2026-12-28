@@ -16,13 +16,19 @@ public sealed record EsperadoDoItemDto(decimal Custo, decimal Net, decimal StEnt
 /// <summary>Um item do pré-pedido, como o front manda (spec 7.2).</summary>
 /// <param name="Qtd">Decimal para a API recusar a fracionada com mensagem, e não com erro de formato.</param>
 /// <param name="NetDigitado">Nulo = o custo é o da última compra.</param>
+/// <param name="Margem">A margem (%) que o item usou, para a trava da margem (spec 2026-12-22). Não é
+/// gravada. Nula = o item entrou no carrinho antes da trava.</param>
+/// <param name="NumRegiao">A região do preço do item: é nela que a margem da tabela é lida. Nula = a do
+/// vínculo do comprador na filial.</param>
 public sealed record ItemDoPrePedidoDto(
     int CodProd,
     string? CodFilial,
     decimal Qtd,
     decimal? NetDigitado,
     decimal PercIpi,
-    EsperadoDoItemDto? Esperado);
+    EsperadoDoItemDto? Esperado,
+    decimal? Margem = null,
+    int? NumRegiao = null);
 
 /// <summary>O plano de pagamento de uma filial (prazo por filial, spec 2026-12-16, seção 6).</summary>
 public sealed record PrazoDaFilialDto(string? CodFilial, int CodPlPag);

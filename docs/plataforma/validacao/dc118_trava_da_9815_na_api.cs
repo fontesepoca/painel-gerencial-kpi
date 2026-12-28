@@ -107,7 +107,7 @@ var gerador = new GeradorDeToken(Options.Create(new OpcoesDeToken { Chave = chav
 async Task<ClaimsPrincipal> Ler(IReadOnlyList<string> rotinas)
 {
     var usuario = new Epoca.Kpi.Api.Application.Features.Autenticacao.Dtos.UsuarioDto(
-        1, "Teste", "TESTE", ["7"], rotinas, new Epoca.Kpi.Api.Application.Common.Bases.BaseDto("epoca", "Época"));
+        1, "Teste", "TESTE", ["7"], rotinas, [], new Epoca.Kpi.Api.Application.Common.Bases.BaseDto("epoca", "Época"));
     var (token, _) = gerador.Emitir(usuario);
     var r = await new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters
     {

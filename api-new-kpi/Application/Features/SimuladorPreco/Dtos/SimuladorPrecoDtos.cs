@@ -126,7 +126,21 @@ public record ProdutoSimuladoDto(
     // "custoMedioTresEntradas" e "entradasCustoMedio".
     decimal? CustoMedioWinthor,
     decimal? CustoMedioTresEntradas,
-    int EntradasCustoMedio);
+    int EntradasCustoMedio,
+    // Unidades por caixa do cadastro (PCPRODUT.QTUNITCX; 23/12/2026). Só exibida. No JSON: "qtUnitCx".
+    decimal QtUnitCx,
+    // O palete do cadastro da filial (PCPRODFILIAL; 28/12/2026): caixas por palete, caixas por camada e camadas.
+    // Nulos sem cadastro. Só exibidos. No JSON: "qtTotPal", "lastroPal" e "alturaPal".
+    decimal? QtTotPal,
+    decimal? LastroPal,
+    decimal? AlturaPal,
+    // O preço revista (PCTABPR.PRECOREVISTA) e a oferta que vale hoje (PCPRECOPROM.PRECOFIXO), 23/12/2026.
+    // Zero quando não há. Só exibidos. No JSON: "precoRevista" e "precoOferta".
+    decimal PrecoRevista,
+    decimal PrecoOferta,
+    // A validade mais próxima do que há em estoque (VW_DTVALIDADE_HARPIA, 28/12/2026). Vem de uma consulta à
+    // parte, só na grade: nula sem data na view, e sempre nula no Relatório Pré-Compra. No JSON: "proxVencimento".
+    DateTime? ProxVencimento = null);
 
 /// <summary>
 /// A resposta: UMA PÁGINA (spec 2026-11-24-simulador-paginacao-no-backend). A
@@ -143,7 +157,10 @@ public record ConsultaSimuladorDto(
     int TotalLinhas,
     BaseDto? Base = null,
     // A fonte do custo médio que a consulta usou ("WINTHOR" ou "TRES_ENTRADAS"), para o título da coluna.
-    string? CustoMedio = null);
+    string? CustoMedio = null,
+    // A busca do próximo vencimento falhou (28/12/2026): a grade abre sem as datas, e a tela diz que é por isso,
+    // e não por faltar data.
+    bool VencimentoIndisponivel = false);
 
 /// <summary>
 /// O Relatório Pré-Compra (plano 2026-12-15): TODAS as linhas da consulta (todas as páginas, com

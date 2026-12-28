@@ -9,7 +9,7 @@ import type {
 import { linhasDoResumoEstoque, linhasDoResumoImpostos, totalDoFornecedor } from "@/lib/resumoDoFornecedor";
 import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
-import { compraDaLinha } from "@/lib/stEntrada";
+import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
 import {
   coberturaDoTotal,
   coberturaNoRitmoDoTotal,
@@ -29,39 +29,39 @@ import {
  */
 
 /*
- * A ALTURA DA FOLHA, em milímetros, medida no navegador a 8pt (21/12/2026, com os rótulos em cada
- * filial). A folha A4 deitada tem 194mm úteis (210 − 2×8); o cabeçalho da folha leva 11,6. Cada
- * produto leva a margem e o fio de cima, o título, a faixa dos grupos e o TOTAL com os títulos de
- * cada soma (20,97), mais, por filial, os rótulos e os números das duas linhas (12,06). 3 produtos de
- * até 3 filiais por folha; de 4 a 6, 2 (com 6, só com o APERTO, {@link PASSO_DO_APERTO}); de 7 em
- * diante, 1. (Até 18/12 a conta não tinha os rótulos em cada filial: com 6 filiais
- * punha 3 por folha e o terceiro saía sozinho na página seguinte.)
+ * A ALTURA DA FOLHA, em milímetros, medida no navegador a 9pt (23/12/2026). A folha A4 deitada tem
+ * 194mm úteis (210 − 2×8); o cabeçalho da folha leva 12,8. Cada produto leva a margem e o fio de cima,
+ * o título, a faixa dos grupos e o TOTAL com os títulos de cada soma (22,95), mais, por filial, os
+ * rótulos e os números das duas linhas (13,42). 2 produtos por folha até 6 filiais (com 5 e 6, só com o
+ * APERTO, {@link PASSO_DO_APERTO}); de 7 em diante, 1. Mudou a letra ou uma entrelinha no CSS? Meça de
+ * novo: a conta errada manda o segundo produto para a página seguinte, sozinho.
  */
-/** O que sobra para os produtos: 194 − 12 do cabeçalho da folha − 2 de folga. */
+/** O que sobra para os produtos: 194 − 12,8 do cabeçalho da folha − 1,2 de folga. */
 export const ALTURA_UTIL_DA_FOLHA_MM = 180;
 /**
  * O TOTAL: rótulos e somas das duas linhas, como uma filial (Gabriel, 21/12/2026: o título de cada soma).
- * Medido: 12,06. Até 21/12 era a linha dupla sem rótulos, 7,02.
+ * As alturas são a 9pt, medidas no navegador em 23/12/2026 (a 8pt, o TOTAL e a filial eram 12,06).
  */
-export const ALTURA_DO_TOTAL_MM = 12.1;
-/** O que todo produto leva além das filiais: margem e fio, título, faixa dos grupos e TOTAL. Medido: 20,97. */
-export const ALTURA_FIXA_DO_PRODUTO_MM = 21;
-/** Uma filial: rótulos da linha 1, números da linha 1, rótulos da linha 2, números da linha 2. Medido: 12,06. */
-export const ALTURA_DA_FILIAL_MM = 12.1;
-/** O fixo do produto com o aperto máximo (entrelinha 1,0). Medido: 19,33. */
-export const ALTURA_FIXA_APERTADA_MM = 19.4;
-/** Uma filial com o aperto máximo (entrelinha 1,0 e sem a folga de cima dos rótulos). Medido: 10,41. */
-export const ALTURA_DA_FILIAL_APERTADA_MM = 10.45;
+export const ALTURA_DO_TOTAL_MM = 13.45;
+/** O que todo produto leva além das filiais: margem e fio, título, faixa dos grupos e TOTAL. Medido: 22,95. */
+export const ALTURA_FIXA_DO_PRODUTO_MM = 23;
+/** Uma filial: rótulos da linha 1, números da linha 1, rótulos da linha 2, números da linha 2. Medido: 13,42. */
+export const ALTURA_DA_FILIAL_MM = 13.45;
+/** O fixo do produto com o aperto máximo (entrelinha 0,95). Medido: 20,85. */
+export const ALTURA_FIXA_APERTADA_MM = 20.9;
+/** Uma filial com o aperto máximo (entrelinha 0,95 e sem a folga de cima dos rótulos). Medido: 11,32. */
+export const ALTURA_DA_FILIAL_APERTADA_MM = 11.35;
 /**
  * O APERTO (Gabriel, 21/12/2026: "reduzir aos poucos o espaço ao inserir mais filiais, para os
  * produtos caberem, sem alterar a visualização"). Quando o próximo produto só cabe apertado, a folha
- * leva um aperto entre 0 e 1, de 5 em 5% para cima: o CSS encolhe a entrelinha de 1,15 até 1,0 na
+ * leva um aperto entre 0 e 1, de 5 em 5% para cima: o CSS encolhe a entrelinha de 1,15 até 0,95 na
  * mesma proporção (`--rpc-aperto`). A letra, as cores e as larguras não mudam. Folha apertada não
- * tem respiro nem vão.
+ * tem respiro nem vão. O mínimo era 1,0; o 0,95 (23/12/2026) é o que põe 2 produtos de 6 filiais, a
+ * empresa inteira, na mesma folha a 9pt.
  */
 export const PASSO_DO_APERTO = 0.05;
 /**
- * O respiro (Gabriel, 16/12/2026: os 3 produtos têm de ocupar a folha, sem o branco embaixo). A letra
+ * O respiro (Gabriel, 16/12/2026: os produtos têm de ocupar a folha, sem o branco embaixo). A letra
  * não cresce mais (a largura das colunas é o limite), então a sobra de altura da folha vira espaço em
  * cada linha dupla, até este máximo: uma folha com um produto só não estica as linhas sem fim.
  */
@@ -81,8 +81,10 @@ const ALTURA_PARA_ESTICAR_MM = ALTURA_UTIL_DA_FOLHA_MM - FOLGA_DA_FOLHA_MM;
  * distribuído por igual.
  */
 export const VAO_MAXIMO_MM = 3;
-/** Até 3 produtos por folha (Gabriel, 16/12/2026; a 9815 põe 4). Com muitas filiais, menos. */
-export const PRODUTOS_POR_FOLHA = 3;
+/** Até 2 produtos por folha (Gabriel, 23/12/2026; eram 3, e a 9815 põe 4). Com muitas filiais, 1. */
+export const PRODUTOS_POR_FOLHA = 2;
+/** Quantas cores a paleta das filiais tem: `.rpc-cor-0` a `.rpc-cor-7`, no `globals.css`. */
+const CORES_DAS_FILIAIS = 8;
 
 /*
  * O RESUMO DO FORNECEDOR (spec 2026-12-18): as alturas, em mm, a 7pt. Medidas no navegador em
@@ -121,6 +123,11 @@ export interface LinhaDoRelatorio {
   extra: ExtraDaLinha | null;
   /** O digitado: Qde negociada, bonificada e o NET de compra digitado (sem ST). */
   compra: { qde: number | null; bonif: number | null; preco: number | null };
+  /**
+   * A ST ult ent (Gabriel, 23/12/2026): o valor por unidade e o % da coluna "ST entrada" da grade, com
+   * o IVA e as alíquotas da última entrada. O valor já está dentro do custo de compra.
+   */
+  stEntrada: { valor: number; pct: number };
   /** A verba efetiva da linha (já dividida pela família, como na grade). */
   verba: { pct: number | null; valor: number | null };
   /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
@@ -232,7 +239,8 @@ export function linhaDoRelatorio(
 ): LinhaDoRelatorio {
   const conta = linhaCalculada(p, ajuste);
   const digitado = lerPreco(ajuste?.preco ?? "");
-  const preco = digitado === null || Number.isNaN(digitado) ? null : compraDaLinha(p, ajuste).net;
+  const compra = compraDaLinha(p, ajuste);
+  const preco = digitado === null || Number.isNaN(digitado) ? null : compra.net;
 
   const r = reformaDaLinha(
     { produto: p, linha: conta, percentuais: percentuaisEfetivos(p, ajuste), st: stEfetivo(p, ajuste), campos },
@@ -256,6 +264,7 @@ export function linhaDoRelatorio(
     produto: p,
     extra,
     compra: { qde: positivo(campos?.qtdComprada), bonif: positivo(campos?.qtdBonificada), preco },
+    stEntrada: { valor: compra.stEntrada, pct: percentualStEntrada(p) },
     verba: { pct: positivo(campos?.verbaPct), valor: positivo(campos?.verbaFixa) },
     simulado: { futuro: conta.prFuturo, final: conta.prFinal },
     giroMes: giroDoMes(p.qtVendMes1, p.qtVendMes2, p.qtVendMes3),
@@ -329,6 +338,22 @@ export function agruparProdutos(linhas: LinhaDoRelatorio[]): ProdutoDoRelatorio[
   return saida;
 }
 
+/**
+ * A COR PADRÃO DA FILIAL (Gabriel, 23/12/2026: "independente da ordem"): o número da cor (0 a 7), que
+ * sai só do código — o resto da divisão por 8, um MOD(codfilial, 8). A filial 7 tem a mesma cor em
+ * qualquer consulta, e não há lista para manter. As seis do simulador (7, 12, 24, 25, 27 e 34) dão
+ * restos diferentes; códigos a um múltiplo de 8 (a 12 e a 28) teriam a mesma cor. Sem código, a cor 0.
+ */
+export function corDaFilial(codFilial: string): number {
+  const codigo = Number(codFilial);
+  return Number.isInteger(codigo) && codigo > 0 ? codigo % CORES_DAS_FILIAIS : 0;
+}
+
+/** O código da filial da linha, sem espaços. */
+export function filialDaLinha(l: LinhaDoRelatorio): string {
+  return (l.produto.codFilial ?? "").trim();
+}
+
 /** A altura de um produto com `filiais` linhas, em mm, com o `aperto` (0 a 1) da folha. */
 const alturaDoProduto = (filiais: number, aperto = 0): number =>
   ALTURA_FIXA_DO_PRODUTO_MM -
@@ -378,7 +403,7 @@ function vaoDaFolha(produtos: ProdutoDoRelatorio[]): number {
 }
 
 /**
- * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 3 produtos ou quando o
+ * As folhas, na ordem: fecha a folha ao trocar de fornecedor, ao chegar a 2 produtos ou quando o
  * próximo não cabe na altura da folha nem com o aperto máximo. Um produto nunca se parte; o maior que a folha sai sozinho. Menos
  * produtos por folha com muitas filiais — a fonte não diminui (D1).
  */

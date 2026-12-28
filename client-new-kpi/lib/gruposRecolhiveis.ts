@@ -23,34 +23,44 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
   primeira: number;
   colunas: number;
-  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 45). */
+  /** Ou a POSIÇÃO exata, quando a que fica está no meio do grupo (a Reforma: o GROSS, 60). */
   fica: "primeira" | "ultima" | number;
 }> = [
   // Identificação e Estoque desde 03/12/2026 (Gabriel: o grupo da Curva ABC "não tem a setinha… nem
   // nome"). A Identificação fica com a Curva ABC, a PRIMEIRA; o Estoque, com o disponível.
   { id: "identificacao", primeira: 2, colunas: 5, fica: "primeira" },
-  { id: "estoque", primeira: 7, colunas: 4, fica: "ultima" },
+  // 5 desde 28/12/2026 (o Próx. venc. no fim): encolhido, continua no disponível (10), que não é mais a
+  // última. Tudo depois andou mais 1.
+  { id: "estoque", primeira: 7, colunas: 5, fica: 10 },
   // Vendas com 7 desde 17/12/2026 (spec 2026-12-17-simulador-giro-e-cobertura): os 4 meses, o G. Mês e
-  // as duas coberturas. Encolhido continua só com o mês corrente, agora no meio do grupo (14). Tudo
+  // as duas coberturas. Encolhido continua só com o mês corrente, agora no meio do grupo. Tudo
   // depois andou 3 posições.
-  // 8 desde 18/12/2026 (o G. dia depois do G. Mês); encolhido continua no mês corrente (14).
-  { id: "vendas", primeira: 11, colunas: 8, fica: 14 },
+  // 8 desde 18/12/2026 (o G. dia depois do G. Mês); encolhido continua no mês corrente (15).
+  { id: "vendas", primeira: 12, colunas: 8, fica: 15 },
   // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
   // comprador mais digita; somem as quantidades e a verba.
   // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
   // 7 desde o 🛒 da linha (03/12/2026), a última da Compra: tudo depois andou 1 posição.
   // 9 desde 10/12/2026: o NET (sem ST) e o ST entrada depois do custo. Tudo depois andou mais 2.
   // 10 desde 18/12/2026: o custo médio, logo depois do custo. Tudo depois andou mais 1.
-  { id: "compra", primeira: 19, colunas: 10, fica: "primeira" },
-  { id: "entrada", primeira: 29, colunas: 6, fica: "ultima" },
-  { id: "custo", primeira: 35, colunas: 3, fica: "ultima" },
-  { id: "saida", primeira: 38, colunas: 6, fica: "ultima" },
-  { id: "preco", primeira: 44, colunas: 2, fica: "ultima" },
+  // 11 desde 23/12/2026: a Qt unid. cx, antes da Qtd. negociada. Tudo depois andou mais 1.
+  // 14 desde 28/12/2026: o palete (caixas, lastro e altura), depois da Qt unid. cx. Tudo depois andou mais 3.
+  // 15 no mesmo dia: as Caixas negociadas, antes da Qtd. negociada. Tudo depois andou mais 1.
+  { id: "compra", primeira: 20, colunas: 15, fica: "primeira" },
+  { id: "entrada", primeira: 35, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 41, colunas: 3, fica: "ultima" },
+  { id: "saida", primeira: 44, colunas: 6, fica: "ultima" },
+  // 4 desde 23/12/2026: o Preço revista e o Preço oferta no fim. Quem fica continua sendo o Preço antes
+  // reforma (51), que não é mais a última. A Reforma andou mais 2.
+  { id: "preco", primeira: 50, colunas: 4, fica: 51 },
   // A Reforma (Gabriel, 03/12/2026): fica o GROSS depois reforma, no meio do grupo (Situação RFB,
   // CBS %, CBS, IBS %, IBS, NET, GROSS, Dif. R$, Dif. %). Com a CBS % e o IBS % (14/12/2026), o GROSS
   // foi da 45 para a 47; com o G. Mês e as coberturas nas Vendas (17/12/2026), para a 50; com o custo
-  // médio na Compra (18/12/2026), para a 51; com o G. dia nas Vendas (18/12/2026), para a 52.
-  { id: "reforma", primeira: 46, colunas: 9, fica: 52 },
+  // médio na Compra (18/12/2026), para a 51; com o G. dia nas Vendas (18/12/2026), para a 52; com a
+  // Qt unid. cx na Compra (23/12/2026), para a 53; com os preços revista e oferta (23/12/2026), para a 55; com o
+  // Próx. venc. no Estoque (28/12/2026), para a 56; com o palete na Compra (28/12/2026), para a 59; com as
+  // Caixas negociadas (28/12/2026), para a 60.
+  { id: "reforma", primeira: 54, colunas: 9, fica: 60 },
 ];
 
 /** Um conjunto NOVO com o grupo trocado (estado do React: o anterior não muda). */

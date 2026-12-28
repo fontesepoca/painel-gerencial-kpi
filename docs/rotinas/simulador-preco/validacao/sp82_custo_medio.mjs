@@ -96,6 +96,11 @@ eq(cm.custoMedioDaLinha({ custoMedioWinthor: null, custoMedioTresEntradas: null,
   "produto novo (sem PCEST): vazio");
 eq(cm.tituloDoCustoMedio("WINTHOR"), "C. médio est.", "o título diz a fonte: C. médio est. (o PCEST.CUSTOFIN; Gabriel, 18/12/2026)");
 eq(cm.FONTES_DO_CUSTO_MEDIO.find((f) => f.id === "WINTHOR")?.rotulo, "Custo médio do estoque", "a opção da flag se chama Custo médio do estoque");
+// Na leitura ampliada, o nome curto (Gabriel, 22/12/2026): o longo não cabia no campo.
+eq(cm.rotuloDaFonte("TRES_ENTRADAS", false), "Média das 3 últimas entradas", "leitura normal: o nome inteiro");
+eq(cm.rotuloDaFonte("TRES_ENTRADAS", true), "Média ult. 3 ent.", "leitura ampliada: o nome curto");
+eq(cm.rotuloDaFonte("WINTHOR", false), "Custo médio do estoque", "leitura normal: o custo do estoque com o nome inteiro");
+eq(cm.rotuloDaFonte("WINTHOR", true), "Custo m. est.", "leitura ampliada: o custo do estoque com o nome curto");
 ok(!/Winthor/.test(JSON.stringify(cm.FONTES_DO_CUSTO_MEDIO)), "nenhum nome da flag fala em Winthor");
 eq(cm.tituloDoCustoMedio("TRES_ENTRADAS"), "C. médio 3 ent.", "o título diz a fonte: 3 entradas");
 ok(/1 entrada\b/.test(cm.dicaDoCustoMedio({ ...linha, entradasCustoMedio: 1 }, "TRES_ENTRADAS")), "o hover diz quando foi 1 entrada");
@@ -105,9 +110,9 @@ ok(/CUSTOFIN/.test(cm.dicaDoCustoMedio(linha, "WINTHOR")), "o hover do Winthor c
 eq(cm.FONTES_DO_CUSTO_MEDIO.map((f) => f.id), ["WINTHOR", "TRES_ENTRADAS"], "as duas opções da flag, Winthor primeiro");
 
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
-eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 20)?.id, "custoMedio", "a coluna fica logo à direita do custo de compra (20, depois do G. dia)");
-eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 19, ultima: 28 },
-  "a Compra passa a ter 10 colunas");
+eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 21)?.id, "custoMedio", "a coluna fica logo à direita do custo de compra (21, desde o Próx. venc. no Estoque)");
+eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 20, ultima: 34 },
+  "a Compra com 11 colunas (10 com o custo médio, 11 com a Qt unid. cx de 23/12/2026)");
 ok(/custoMedioDaLinha\(/.test(tabela) && /tituloDoCustoMedio\(/.test(tabela), "a grade usa as funções da lib");
 ok(/custoMedio\?: FonteDoCustoMedio \| null/.test(tipos), "o pedido leva a fonte (nula = padrão da base)");
 for (const campo of ["custoMedioWinthor", "custoMedioTresEntradas", "entradasCustoMedio"]) {

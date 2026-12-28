@@ -15,6 +15,10 @@ export interface ItemDoPrePedido {
   percIpi: number;
   /** O que o carrinho calculou: a API refaz com o banco de hoje e compara, com 6 casas. */
   esperado: { custo: number; net: number; stEntrada: number; vlIpi: number };
+  /** A margem (%) usada, para a trava da margem (22/12/2026); não é gravada. Nula = item de antes da trava. */
+  margem: number | null;
+  /** A região do preço do item: é nela que a API lê a margem da tabela. */
+  numRegiao: number | null;
 }
 
 /** O plano de pagamento de uma filial (prazo por filial, spec 2026-12-16). Espelha `PrazoDaFilialDto`. */

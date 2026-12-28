@@ -19,12 +19,17 @@ export interface RelatorioComAliquotas {
  * no navegador. Junta a resposta da API (já conferida contra a base da sessão) com as alíquotas da
  * calculadora de todas as linhas. A calculadora fora não derruba o relatório: as linhas da filial
  * saem com o motivo.
+ *
+ * <b>A resposta não fica na memória depois do uso</b> (Gabriel, 23/12/2026, spec relatorio-mais-rapido):
+ * ela leva custo, margem, faturamento e contatos. A página chama `limpar` ao cancelar e depois de
+ * imprimir, e o `gcTime: 0` descarta na hora — o padrão do React Query a seguraria por mais 5 minutos.
  */
 export function useRelatorioPreCompra() {
   const { data: usuario } = useSessao();
   const baseId = usuario?.base.id;
 
   const mutacao = useMutation({
+    gcTime: 0,
     // O sinal: Cancelar no "Preparando" aborta o POST e as chamadas à calculadora (revisão final).
     mutationFn: async ({ pedido, signal }: { pedido: PedidoDePagina; signal: AbortSignal }): Promise<RelatorioComAliquotas> => {
       // O filtro é o da consulta da tela; a página não importa (a API percorre todas).

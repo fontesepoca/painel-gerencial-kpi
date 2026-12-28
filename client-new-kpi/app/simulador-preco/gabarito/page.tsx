@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
+import { BarraDaImpressao } from "@/components/simulador-preco/BarraDaImpressao";
 import {
   ABAS_DO_GABARITO,
   CAMPOS_DO_GABARITO,
@@ -40,22 +40,12 @@ export default function PaginaDoGabarito() {
           '@media print { @page { size: 210mm 297mm; margin: 15mm; @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 8pt; } } }'
         }
       </style>
-      <div className="nao-imprime sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-        <h1 className="font-semibold">Tabela gabarito</h1>
-        <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-          O gabarito inteiro, em folhas A4 em pé. Imprima ou salve em PDF.
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          <ControlesDeExibicao />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] focus-visible:outline-none"
-          >
-            Imprimir / salvar PDF
-          </button>
-        </div>
-      </div>
+      <BarraDaImpressao
+        titulo="Tabela gabarito"
+        tituloDaAba="Tabela gabarito"
+        voltar={{ rotulo: "Voltar à simulação", href: "/simulador-preco" }}
+        aviso="O gabarito inteiro, em folhas A4 em pé. Imprima ou salve em PDF."
+      />
 
       <article className="gabarito-impresso">
         <header className="gabarito-cabecalho">

@@ -45,12 +45,13 @@ export function RelatorioPreCompra({
           style={{ "--rpc-respiro": `${folha.respiro}mm`, "--rpc-vao": `${folha.vao}mm`, "--rpc-aperto": String(folha.aperto) } as React.CSSProperties}
         >
           <CabecalhoDoRelatorio folha={folha} cenario={cenario} emissao={emissao} regiao={regiao} />
-          {folha.produtos.map((produto) => (
+          {folha.produtos.map((produto, i) => (
             <BlocoDoProduto
               key={`${produto.codFornec}-${produto.codProd}`}
               produto={produto}
               meses={rotulosDosMeses(emissao)}
               cenario={cenario.rotulo}
+              forte={i % 2 === 1}
             />
           ))}
           {folha.pedacosDoResumo.map((pedaco) => (

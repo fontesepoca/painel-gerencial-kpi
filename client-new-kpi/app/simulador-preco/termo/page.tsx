@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ControlesDeExibicao } from "@/components/layout/ControlesDeExibicao";
+import { BarraDaImpressao } from "@/components/simulador-preco/BarraDaImpressao";
 import { TermoDeNegociacao } from "@/components/simulador-preco/TermoDeNegociacao";
 import { useCarrinho } from "@/hooks/useCarrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
 import { useSessao } from "@/hooks/useSessao";
-import { montarTermos } from "@/lib/termoDeNegociacao";
+import { montarTermos, tituloDosTermos } from "@/lib/termoDeNegociacao";
 
 /**
  * Os Termos de Negociação da pré-compra, prontos para imprimir ou salvar em PDF (spec
@@ -52,10 +52,13 @@ export default function PaginaDoTermo() {
           globals.css no documento, então a margem dele vence a global só nesta página. As tabelas
           cabem nos 174mm que sobram (medido com o termo do sp35). */}
       <style>{"@media print { @page { size: 210mm 297mm; margin: 18mm; } }"}</style>
-      <div className="nao-imprime sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-        <h1 className="font-semibold">Termos de negociação</h1>
-        <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]" aria-live="polite">
-          {!pronto
+      <BarraDaImpressao
+        titulo="Termos de negociação"
+        tituloDaAba={tituloDosTermos(termos)}
+        voltar={{ rotulo: "Voltar ao carrinho", href: "/simulador-preco" }}
+        podeImprimir={termos.length > 0}
+        aviso={
+          !pronto
             ? "Carregando a sessão…"
             : termos.length === 0
               ? "O carrinho está vazio."
@@ -63,20 +66,9 @@ export default function PaginaDoTermo() {
                 ? "Buscando razão social, CNPJ e endereço das partes…"
                 : partes.isError
                   ? "Não foi possível buscar os dados das partes: os campos saem [ ] para preencher à mão."
-                  : `${termos.length === 1 ? "1 termo" : `${termos.length} termos`}, um por folha.`}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          <ControlesDeExibicao />
-          <button
-            type="button"
-            onClick={() => window.print()}
-            disabled={termos.length === 0}
-            className="inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] bg-[var(--primary)] px-4 font-semibold whitespace-nowrap text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Imprimir / salvar PDF
-          </button>
-        </div>
-      </div>
+                  : `${termos.length === 1 ? "1 termo" : `${termos.length} termos`}, um por folha.`
+        }
+      />
 
       {pronto && termos.length === 0 ? (
         <p className="nao-imprime mx-auto mt-16 max-w-xl text-center text-[var(--text-secondary)]">

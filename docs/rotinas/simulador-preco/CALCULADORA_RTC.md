@@ -31,7 +31,7 @@ e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/202
 | D14 | **O gestor aprovou** as tabelas "De onde vem cada dado" e "Onde cada cálculo acontece" (enviadas pelo Gabriel como planilha, abas Dados, Cálculos e Legenda). | Gestor, via Gabriel, 27/11/2026 |
 | D15 | **ICMS vem do cadastro**, e não da tabela de CST ICMS da planilha: ICMS de entrada (`PCPRODFILIAL.PERCICMS_ENT`), redução de base (`PERC_BASE_RED`), ICMS de saída (`PERCICMS_SAID`) e ST (`PCTABPR.VLST`), todos já no SQL v3. O "Fator ICMS/ST" do cenário multiplica cada um. | Gabriel, 27/11/2026 |
 | D16 | **"Bonificação gera crédito?"**: opção no modal de edição, por produto, com **padrão NÃO**, digitada pelo comprador. Vale **só para o crédito de ICMS e de PIS/COFINS** (colunas R da v3 e o crédito de PIS/COFINS). SIM quando a nota de bonificação do fornecedor vem com o imposto destacado: o crédito por unidade usa o preço cheio. NÃO: o crédito da compra é diluído por `qtd comprada ÷ (comprada + bonificada)`. Exemplo: 100 un a R$ 10,00 + 20 bonificadas, ICMS 12% → NÃO = R$ 1,00/un (R$ 120 no total); SIM = R$ 1,20/un (R$ 144). Padrão NÃO porque não promete crédito que talvez não exista (o preço não sai mais baixo do que deveria). **CBS e IBS não usam essa opção**: a bonificação que consta da nota não tem CBS/IBS, logo não gera crédito (a confirmar com o fiscal). O crédito de CBS/IBS da compra depende do produto (CST e classe), item em aberto. Com bonificação zero, a opção não muda nada. | Gabriel, 27/11/2026 |
-| D17 | **Conformidade com a Receita.** Só o cenário **2026 Oficial RFB** é alinhado com a Receita, porque as alíquotas e reduções vêm da calculadora oficial. A tela mostra: (1) no 2026, o selo **"Oficial RFB"**; (2) nos outros 4 cenários, o aviso **"Estimativa — não usar para tributação"**, sempre visível enquanto um deles estiver selecionado; (3) o **estado por linha** vindo da calculadora (calculado, cálculo simulado, inconsistência de cadastro), para o comprador saber em qual preço confiar. O simulador **não emite nada nem vai para a NF-e**: a proteção contra multa e tributação errada depende do **cadastro fiscal** (NCM, CST, classe) e da **NF-e emitida pelo Winthor**. As inconsistências que a calculadora aponta (ex.: `REG-011`) servem de alerta para corrigir o cadastro. | Gabriel, 27/11/2026 |
+| D17 | **Conformidade com a Receita.** Só o cenário **2026 Oficial RFB** é alinhado com a Receita, porque as alíquotas e reduções vêm da calculadora oficial. A tela mostra: (1) no 2026, o selo **"Oficial RFB"**; (2) nos outros 4 cenários, o aviso **"Estimativa — não usar para tributação"**, sempre visível enquanto um deles estiver selecionado (desde 22/12/2026, sempre que houver preço na tela); (3) o **estado por linha** vindo da calculadora (calculado, cálculo simulado, inconsistência de cadastro), para o comprador saber em qual preço confiar. O simulador **não emite nada nem vai para a NF-e**: a proteção contra multa e tributação errada depende do **cadastro fiscal** (NCM, CST, classe) e da **NF-e emitida pelo Winthor**. As inconsistências que a calculadora aponta (ex.: `REG-011`) servem de alerta para corrigir o cadastro. | Gabriel, 27/11/2026 |
 | D18 | **O cenário 2027 leva o selo "Referência TCU — aguarda resolução do Senado"** (azul), no lugar da faixa "Estimativa". O TCU já calculou a CBS de referência de 2027 (11,3%, Acórdão 2933/2026), e a CBS cobrada em 2027 é 11,2%, o valor do cenário; falta o Senado fixá-la. Continua editável. Na tabela de parâmetros e ao lado do seletor de cenário aparece curto: "Aguardando Senado" (texto do Gabriel, 30/11/2026). Quando o Senado publicar a resolução, rever se vira "oficial". 2029, 2033 e Personalizado continuam "Estimativa". | Gabriel, 30/11/2026 |
 | ~~D6~~ | ~~**Só 2026 por enquanto.**~~ Substituída pela D8. | Gabriel |
 
@@ -584,7 +584,7 @@ quadro ou o painel de colunas aberto). Nada guardado no navegador.
 ### O cartão do resultado, como o do DRE (03/12/2026)
 
 Spec `docs/superpowers/specs/2026-12-03-simulador-cartao-do-resultado-design.md`. O cartão de cima
-ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto, Parâmetros, Novo
+ficou só com o que consultar (Filial, Região, Fornecedor, Cenário com o selo curto — que saiu em 22/12/2026 —, Parâmetros, Novo
 produto, Consultar). A barra e a grade viraram um cartão só (`CabecalhoDoResultado`): título
 "Simulação" com o selo inteiro (D17), busca, Só simulados (desde 04/12/2026 "Ver simulados"), Filtros, Tela cheia, ⋯ e Salvar; embaixo, o
 resumo da consulta com a paginação. O Desfazer foi para o ⋯, com o Limpar. A tela cheia leva o cartão
@@ -689,7 +689,7 @@ pré-compra:
 3. **"Ver carrinho"** no cabeçalho do resultado, com `N itens · Total a pagar: R$`: o total **com
    impostos** (bruto + ST + IPI; Gabriel, 03/12/2026: "a ideia central é ver o total do pedido a pagar
    com impostos" — antes era só Σ qtd. negociada × custo). O mesmo total no topo da tela do carrinho
-   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral na metade direita** da tela (04/12/2026; antes, tela cheia), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
+   e no cabeçalho de cada termo ("a pagar R$ …"). O carrinho é um **painel lateral à direita**, com metade da tela ou o que a tabela dos itens precisa, o que for maior (04/12/2026; a largura mínima, `--largura-carrinho`, desde 22/12/2026), sobre um véu que escurece a grade: fecha no clique fora dele, no "Voltar à simulação" ou no Esc (em tela estreita, a largura toda). Um bloco por termo
    (fornecedor + filial + região + cenário), com a **filial no selo amarelo** (o mesmo do quadro),
    representante, prazo, frete/entrega e validade (padrão: hoje até o fim do mês), e os itens.
    **Abaixo dos itens, a discriminação do total a pagar** (Gabriel, 03/12/2026): total bruto + ST +
@@ -699,6 +699,11 @@ pré-compra:
    título e o "Voltar à simulação" na linha de cima (à direita) e o resumo e os controles de exibição
    embaixo; a lista de termos, que é a única parte que rola; e o rodapé preso, com o "Esvaziar" à
    esquerda e o "Total a pagar" do carrinho e o "Emitir pedido" à direita, sempre à vista.
+   **O ✕ de cada item é vermelho e pergunta antes de remover** (Gabriel, 22/12/2026): o quadro mostra
+   produto, filial e quantidade, e avisa quando é o último item do termo, porque as condições escritas
+   nele saem junto. O **"Remover termo"** e o **"Esvaziar"** usam o mesmo quadro, no lugar da janela do
+   navegador. O foco começa no "Voltar", então um Enter sem querer não apaga, e ao voltar ele retorna ao
+   botão que abriu a pergunta (`ConfirmarRemocao.tsx`, sp34).
    **"Ver impostos"** em cada termo (04/12/2026, abre e fecha ao clicar): decompõe todos os impostos da
    NF-e, só das unidades compradas — ST e IPI ("somam ao preço") e ICMS, PIS, COFINS, CBS, IBS
    estadual e municipal ("já estão no preço") — e o **total em impostos**. ICMS, PIS e COFINS são os
@@ -731,6 +736,31 @@ aba até o F5 e nunca gravam na simulação salva; aparecem o 🛒, o rodapé do
 e o **"Importar simulação"**, que lista as salvas das filiais e regiões da tela e copia a escolhida
 (pergunta antes de substituir edições da compra). Trocar de modo não perde nada até o F5. Peças:
 `lib/modoCompra.ts` (sp37), `InterruptorDoModo.tsx`, o encaixe `controles` do `AppShell`.
+
+**No cartão dos filtros (22/12/2026).** Pedido do Gabriel: os dois saíram da barra do topo, que fica
+com o que vale para o app inteiro (aparência e sessão). O modo é o campo **Modo**, depois do
+"Parâmetros", com as duas opções à vista e a escolhida em azul (`components/ui/Segmentado.tsx`, o
+mesmo do Regime do DRE, que segue no cinza); o `InterruptorDoModo.tsx` saiu. O link é o **"Consultar pré-pedidos existentes"**, ao lado do Consultar
+e da mesma altura dele. Na tela dos pré-pedidos, o **"Voltar ao simulador"** também foi para o cartão dos
+filtros, no mesmo canto direito. Conferido pelo sp92.
+
+- **Uma linha só, até em 1920.** A folga dos campos e botões do cartão é de 8px, pela variável
+  `--campo-x`. O DRE usa os mesmos campos sem defini-la e segue com 12px. Em telas menores, quem desce
+  para a linha de baixo são o **"Novo produto"** e o **"Limpar simulação"**, juntos, no começo dela, à
+  esquerda, com as larguras da Filial e da Região (`hooks/useBotoesAlinhados.ts`). O Modo não sai do lugar
+  ao ser clicado.
+- **O selo do cenário, uma vez só.** O selo curto que ficava em cima do "Parâmetros" ("Estimativa",
+  "Oficial RFB"…) saiu, porque repetia o cenário escolhido e o selo da grade. O inteiro ("Estimativa — não
+  usar para tributação", D17) continua ao lado do título "Simulação", sempre que houver preço na tela. Desde
+  então ele aparece também só com produto novo, sem consulta, caso em que antes só havia o curto.
+- **"Limpar simulação".** Só no modo Simulação, ao lado do "Novo produto". Abre o mesmo quadro do
+  "Descartar edições" do "⋯", com a mesma confirmação, e fica apagado sem nada para limpar. As edições
+  são uma só nos dois modos, então elas saem também da Compra; o carrinho não muda.
+- **Leitura ampliada.** As fontes do custo médio têm nome curto no filtro: **"Custo m. est."** (Custo
+  médio do estoque) e **"Média ult. 3 ent."** (Média das 3 últimas entradas). É o `rotuloDaFonte`, em
+  `lib/custoMedio.ts`. O campo fica mais estreito, e a sobra vai para a Região.
+- **Leitura normal.** Os dois modos têm as mesmas medidas: no Compra, o lugar dos dois botões fica
+  guardado, e os campos não mudam de tamanho nem de posição ao trocar de modo.
 
 **Uma edição só nos dois modos (04/12/2026).** Pedido do Gabriel: "sincronize as edições da
 simulação com o modo compra". Ele escolheu **uma edição só**. O parágrafo acima é o histórico:
@@ -933,6 +963,21 @@ Pedido do Gabriel: mostrar, ao lado dos totais do carrinho, o total em % do impo
   As colunas alinham por `grid-cols-subgrid`.
 - A conta é `percentualDe` em `lib/carrinho.ts`. Base zero ou negativa não mostra %. A tela exibe
   uma casa ("7,5%"). Teste: 5 conferências novas no `sp38` (25 no total).
+
+### O ST de cada item no carrinho (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-st-por-item-design.md). Na tabela de itens de cada termo, depois do
+"Total bruto", duas colunas:
+
+- **ST entrada (no custo):** qtd. negociada × `vlStEntrada`. Já está dentro do total bruto.
+- **ST saída (+):** qtd. negociada × `vlSt`. Soma no total a pagar.
+
+Embaixo do R$, o % sobre o total bruto **do item**, com as casas do resumo (duas no de entrada, uma no de saída). A
+conta é `stDoItem` em `lib/carrinho.ts`; a linha Total usa os mesmos números do resumo. A bonificada não entra. Sem
+ST, "—"; item de antes de 10/12/2026 não guardou o de entrada e mostra "—" com uma dica.
+
+Para caber sem rolagem lateral, o painel tem largura mínima de 70rem (80rem na leitura ampliada). Na grade, nada mudou:
+o Gabriel pediu só o carrinho por enquanto. Teste: `sp95_st_por_item.mjs`.
 
 ### Verba maior que o custo, com aviso (04/12/2026)
 
@@ -1493,6 +1538,136 @@ imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm d
 `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
 e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
 `DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+
+## Voltar das telas de impressão (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-voltar-da-impressao-design.md). O termo, o pré-pedido e a tabela
+gabarito abrem numa aba nova. As três têm a mesma barra (`BarraDaImpressao.tsx`), com um "Voltar" à esquerda:
+
+- **O clique fecha a aba**, e o navegador mostra a de origem como ela estava: consulta, filtros e carrinho aberto.
+- **Antes, a tela pergunta** se o simulador ou a lista de pré-pedidos está aberto em outra aba (`lib/abaDeOrigem.ts`, um
+  `BroadcastChannel`). Sem resposta, ou se o navegador não deixar fechar, a própria aba vai para a tela de origem.
+  Senão, quem já tivesse fechado a simulação fecharia o navegador ao voltar.
+- **Cada aba tem o seu título** ("Pré-pedido 44264"), que também é o nome sugerido do PDF. Ele é reaplicado, porque o
+  Next escreve o dele depois.
+
+Tela de impressão nova: usar a `BarraDaImpressao`. Tela nova que abra uma impressão: responder com
+`useEffect(responderOutrasAbas, [])`. Teste: `sp96_voltar_da_impressao.mjs`.
+
+## Trava na redução da margem (22/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-22-simulador-trava-da-margem-design.md). O comprador só usa uma margem **menor
+que a da `PCTABPR`** (do produto, na região da linha) se tiver o **item 17 da rotina 201**, "gravar com margem
+reduzida". Igual ou maior, qualquer um usa.
+
+- **No quadro do produto**, o único lugar onde a margem se altera: abaixo do mínimo, o campo fica em erro, a conta
+  não sai e Confirmar e Adicionar ao carrinho ficam desligados. O ↺ devolve a margem da tabela. Com a permissão,
+  nada muda. O produto novo fica fora: não tem tabela de preço nem vai ao pré-pedido.
+- **Ao gravar o pré-pedido**, a API confere de novo: o item leva a margem e a região, e a API lê a `PCTABPR` de
+  hoje. Abaixo, responde 403 dizendo produto, filial, margem e mínimo, e nada é gravado. Pega o carrinho guardado
+  no navegador e a tabela que subiu depois. Item de antes desta data não tem a margem: sem a permissão, a API pede
+  para adicioná-lo de novo.
+- **A região não é escolhida por quem chama:** passa pela mesma regra da consulta (o vínculo do comprador, ou outra
+  ativa do cadastro dele).
+- **Margem zero na tabela:** o mínimo é zero, e só a negativa é recusada.
+- **O que não pega:** uma chamada montada à mão que minta a margem. Ela não é gravada no pré-pedido, então não há
+  com o que comparar.
+
+Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `PermissoesDoWinthor.cs`. Testes: `sp94`
+(tela e API), `sp34` e `sp51` (o item e o envio), `tb4` (login).
+
+## Qt unid. cx na grade (23/12/2026)
+
+O grupo Compra tem a coluna **Qt unid. cx**, antes da Qtd. negociada (Gabriel, 23/12/2026; editável só na tela desde
+28/12/2026, ver [Caixas negociadas](#caixas-negociadas-28122026)):
+as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
+
+- **Por que ali:** a Qtd. negociada e a bonificada são digitadas em **unidades**, e a coluna mostra quantas
+  fecham uma caixa. Desde 28/12/2026, a quantidade negociada tem de fechar essa caixa.
+- **É o "Cx" do Relatório Pré-Compra:** mesma coluna, mesma regra (vazio no cadastro conta 1, como a 9815).
+- **Na linha Total** fica vazia: é do cadastro, igual em todas as filiais. Produto novo: "—".
+- **O SQL:** entra só na `ConsultaPaginada`, pela junção com a `PCPRODUT` que já trazia o fornecedor. A
+  `Consulta` conferida contra a v3 (sp5) não muda, e não há bind novo.
+
+Tudo depois da coluna andou uma posição (`lib/colunasDaGrade.ts`, `lib/gruposRecolhiveis.ts` e as faixas de cor do
+`globals.css`). Teste: `sp97`, que confere as três juntas.
+
+## Palete na grade (28/12/2026)
+
+Depois da Qt unid. cx, o grupo Compra tem três colunas só leitura (Gabriel, 28/12/2026), do cadastro do produto **na
+filial** (`PCPRODFILIAL`): **Cx por palete** (`QTTOTPAL`), **Lastro** (`LASTROPAL`, caixas por camada) e **Altura**
+(`ALTURAPAL`, camadas).
+
+- **São os mesmos números da 9815 e do Relatório Pré-Compra** (Palet, Las e Alt). Nos quatro tracers da 9815, os três saem
+  da `PCPRODFILIAL` e a Qt unid. cx, da `PCPRODUT`.
+- **Cx por palete = lastro × altura.** Medido na homologação em 28/12/2026 (fornecedores 234 e 1): bate em 1.740 de 1.742
+  linhas. A grade mostra o que está no cadastro, sem refazer a conta.
+- **Mudam por filial:** no fornecedor 234, em 116 dos 147 produtos. Por isso a linha Total fica vazia.
+- **Sem cadastro, "—"**, igual ao produto novo. Nenhuma conta usa os três.
+- **O SQL:** pela junção com a `PCPRODFILIAL` que já trazia o fora de linha. A `Consulta` (sp5) não muda, e não há bind novo.
+- **Conferido na homologação em 28/12/2026:** as 1.896 linhas dos fornecedores 234 e 1 iguais às do relatório, e a página
+  continua em cerca de 1 s.
+
+Tudo depois delas andou três posições. Teste: `sp104`.
+
+## Caixas negociadas (28/12/2026)
+
+A compra é negociada em caixa fechada: com caixa de 24, a quantidade é 24 ou 48, nunca 25 (Gabriel, 28/12/2026; spec
+`docs/superpowers/specs/2026-12-28-simulador-caixas-negociadas-design.md`, C1 a C19).
+
+- **Coluna Caixas negociadas**, à esquerda da Qtd. negociada. Digitar um lado preenche o outro. O que se guarda é sempre a
+  quantidade em **unidades** (`reforma.qtdComprada`), como a 9815; as caixas são calculadas.
+- **Não fecha, não grava:** campo vermelho e "24 ou 48" embaixo. Ao sair, volta o valor de quando a pessoa entrou.
+- **A Qt unid. cx se troca na tela** quando o vendedor informa outra. É do produto: vale em todas as filiais. As unidades
+  ficam e as caixas são recalculadas. Apagar o campo volta ao cadastro. Vive na memória da página: some no F5, no "Descartar
+  edições" e no "Desfazer".
+- **A caixa trocada deixou a quantidade quebrada:** aviso em âmbar, e a linha não entra no carrinho. Nada é arredondado
+  sozinho. O pré-pedido reaberto volta ao carrinho com a quantidade gravada, só com o aviso na grade.
+- **O quadro do produto (F2)** segue a mesma regra e mostra "2 cx de 24" embaixo da quantidade. A bonificada é livre.
+- **Não mudam:** preço, verba, totais, carrinho, termo, pré-pedido, papel e API. Todos usam as unidades.
+
+Código: `lib/caixasNegociadas.ts` (a regra), `CelulasDaCaixa.tsx` (os campos), `motivoParaNaoEntrar` (a trava do carrinho).
+A coluna é a 28; tudo depois dela andou uma posição. Teste: `sp105`. Difere da 9815:
+[DIVERGENCIAS.md, nº 25](DIVERGENCIAS.md).
+
+## Preço revista e Preço oferta na grade (23/12/2026)
+
+O grupo Preço termina com duas colunas só leitura (Gabriel, 23/12/2026), depois do Preço antes reforma, para comparar
+com o preço simulado ao lado:
+
+- **Preço revista:** `PCTABPR.PRECOREVISTA`, na região escolhida para a filial da linha.
+- **Preço oferta:** `PCPRECOPROM.PRECOFIXO` da oferta que vale hoje, na mesma região e filial. Com mais de uma, a de
+  **maior** preço: a regra que o analista já usa ([DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24).
+- **Sem valor, zero** (NVL). Na oferta, o zero é daquela região: a filial pode ter oferta em outra.
+  Produto novo: "—". Na linha Total ficam vazias: preço não se soma.
+- **Nenhuma conta usa os dois.** No papel são a P.Revista e a P.Oferta, com 2 casas, como o PV ao lado.
+- **Encolhido,** o grupo Preço continua no Preço antes reforma.
+- **O SQL:** dois `OUTER APPLY` por fora da página na `ConsultaPaginada`, com um bind novo (`:paresPreco`). A `PCPRECOPROM`
+  tem 26 milhões de linhas; a busca usa o índice por produto, região e vigência (sp98). A `Consulta` (sp5) não muda.
+
+A Reforma andou duas posições. Testes: `sp99` (regra, grade e papel) e `sp15` (ordem dos binds).
+
+## Próx. venc. na grade (28/12/2026)
+
+O grupo Estoque termina com a data de validade mais próxima do que há em estoque na filial, só leitura (spec
+`2026-12-28-simulador-proximo-vencimento-design.md`, aprovada pelo Gabriel em 28/12/2026):
+
+- **A conta** é a do "Prox Vencimento" da 9815: a menor `DTVAL` da `VW_DTVALIDADE_HARPIA` com `QTEST > 0`, por filial e
+  produto.
+- **Cores:** vermelho se já venceu, âmbar se vence em até 90 dias (`DIAS_DO_AVISO`, em `lib/proximoVencimento.ts`).
+- **Sem data na view, "—"**, e a dica explica que isso não quer dizer "não vence". No fornecedor 234, a F27 não tem
+  data nenhuma (sp101). Linha TOTAL e produto novo: em branco.
+- **Encolhido,** o grupo Estoque continua no Estoque disp.
+- **O papel não mostra a data.** O "Venc" de lá é outra coisa: as unidades já vencidas, da `PCESTENDERECO`. As duas fontes
+  não batem (25281 F7: 06/06/2027 na view, 01/10/2025 no endereço); qual está certa, só o depósito confirma.
+- **O SQL é à parte** (`ProximosVencimentos`), com as filiais e os produtos da página, e espera no máximo 5 s. A view lê outro
+  banco, por database link: se falhar, a grade abre do mesmo jeito, com a palavra "indisponível" no título da coluna. A
+  primeira versão tinha a view dentro da consulta da grade, e o ORA-02019 da homologação, onde o link não existe, derrubou a
+  grade inteira (28/12/2026). **Na homologação a coluna sai sempre "indisponível"**; as datas foram conferidas na produção (sp103,
+  28/12/2026).
+
+Tudo depois do Estoque andou uma posição (`lib/colunasDaGrade.ts`, `lib/gruposRecolhiveis.ts` e as faixas de cor do
+`globals.css`). Teste: `sp102`.
 
 ## Em aberto
 

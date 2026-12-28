@@ -29,6 +29,8 @@ interface UsuarioDaApi {
   nomeGuerra: string;
   filiais: string[];
   rotinas: string[];
+  /** As permissões de item (22/12/2026). Ausente numa API anterior. */
+  permissoes?: string[];
   base: { id: string; rotulo: string };
 }
 
@@ -60,6 +62,8 @@ function paraSessao(token: string, usuario: UsuarioDaApi): SessaoDeBase {
       nomeGuerra: usuario.nomeGuerra,
       filiais: usuario.filiais,
       rotinas: usuario.rotinas ?? [],
+      // Sem o campo (API anterior), nenhuma permissão: a margem fica travada, que é o lado seguro.
+      permissoes: usuario.permissoes ?? [],
       base: usuario.base,
     },
   };

@@ -10,10 +10,13 @@ import type { Filial } from "@/types/dre-gerencial";
  * (spec 2026-12-01-simulador-varias-filiais, F1). As duas telas usam este mesmo componente.
  */
 
-/** O campo dos filtros do DRE — a mesma string que `FiltrosDre` usa nos outros campos. */
+/**
+ * O campo dos filtros do DRE — a mesma string que `FiltrosDre` usa nos outros campos. A folga dos lados
+ * é a `--campo-x`: 12px, ou o que a tela definir (o cartão do simulador usa 8px, 22/12/2026).
+ */
 export const CAMPO_DE_FILTRO =
   "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
+  "bg-[var(--surface-2)] px-[var(--campo-x,0.75rem)] text-[length:var(--fs-base)] text-[var(--text-primary)] " +
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
 
 /**

@@ -26,6 +26,7 @@ public sealed class CredenciaisWinthor
     public string SenhaConfere { get; init; } = "N";
     public string TemRotina { get; init; } = "N";
     public string TemControle { get; init; } = "N";
+    public string TemMargemReduzida { get; init; } = "N";
 
     /// <summary>Aba 2-Vendas (<c>PCCONTROI</c>, controle 2).</summary>
     public string TemVendas { get; init; } = "N";
@@ -55,4 +56,7 @@ public sealed class CredenciaisWinthor
     /// como na 9815 — UBase.pas:26391-26394.
     /// </summary>
     public bool PodeVerRentabilidade => Sim(TemVendas) && Sim(TemRentabilidade);
+
+    /// <summary>Pode gravar com margem reduzida (<c>PCCONTROI</c>, rotina 201, controle 17).</summary>
+    public bool PodeReduzirMargem => Sim(TemMargemReduzida);
 }

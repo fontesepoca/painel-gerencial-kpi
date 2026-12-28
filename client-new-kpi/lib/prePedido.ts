@@ -104,6 +104,8 @@ export function pedidoDeGravacao(
       netDigitado: i.netDigitado ? (i.custoSemSt ?? null) : null,
       percIpi: i.percIpi,
       esperado: { custo: i.custoCompra, net: i.custoSemSt ?? 0, stEntrada: i.vlStEntrada ?? 0, vlIpi: i.vlIpi },
+      margem: i.margem ?? null,
+      numRegiao: i.numRegiao,
     })),
   };
 }

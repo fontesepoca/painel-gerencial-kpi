@@ -70,7 +70,9 @@ const carrinho = {
   eq(ped.itens[1].esperado, { custo: 5.956031, net: 5.05, stEntrada: 0.906031, vlIpi: 0 }, "esperado = os campos do carrinho");
   eq([ped.base, ped.codFornec, ped.prazos, ped.obs], ["Epoca", 234, prazos, ["obs 1", "", ""]], "cabeçalho do pedido, com a base do carrinho e os prazos por filial");
   eq(ped.itens[0], { codProd: 66632, codFilial: "7", qtd: 50, netDigitado: null, percIpi: 0,
-    esperado: { custo: 22.37384, net: 22.37384, stEntrada: 0, vlIpi: 0 } }, "o item inteiro");
+    esperado: { custo: 22.37384, net: 22.37384, stEntrada: 0, vlIpi: 0 }, margem: null, numRegiao: 1 }, "o item inteiro; sem margem guardada vai nulo");
+  const comMargem = pedidoDeGravacao("Epoca", [{ ...a7, margem: 0 }, { ...b27, margem: 17.5, numRegiao: null }], 234, prazos, []);
+  eq(comMargem.itens.map((i) => [i.margem, i.numRegiao]), [[0, 1], [17.5, null]], "a margem (zero inclusive) e a região vão ao pedido, para a trava da API");
 }
 // O flag é congelado de compraDaLinha: NET digitado igual ao do SQL volta ao caminho do SQL.
 {

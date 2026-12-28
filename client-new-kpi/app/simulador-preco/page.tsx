@@ -8,7 +8,6 @@ import { useEscalaDeImpressao } from "@/hooks/useEscalaDeImpressao";
 import { CabecalhoDaFolha } from "@/components/simulador-preco/CabecalhoDaFolha";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
-import { DivisorDoCabecalho, LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
 import {
   FiltrosSimulador,
   type EstadoDosFiltros,
@@ -20,6 +19,7 @@ import { useCarrinho } from "@/hooks/useCarrinho";
 import { useAlteracaoDoPrePedido } from "@/hooks/useAlteracaoDoPrePedido";
 import { FaixaDaAlteracao, FaixaSemAlteracao } from "@/components/simulador-preco/FaixaDaAlteracao";
 import { QuadroSairDaAlteracao } from "@/components/simulador-preco/QuadroSairDaAlteracao";
+import { responderOutrasAbas } from "@/lib/abaDeOrigem";
 import { linkDaLista, mensagemDaAlteracao } from "@/lib/prePedido";
 import { adicionarItens, preencherPrazosDoCadastro, resumoDoCarrinho, totaisDoTermo, type ItemDoCarrinho } from "@/lib/carrinho";
 import { usePartesDoTermo } from "@/hooks/usePartesDoTermo";
@@ -34,6 +34,7 @@ import {
   agruparProdutos,
   linhaDoRelatorio,
   montarFolhas,
+  PRODUTOS_POR_FOLHA,
   regiaoNoPapel,
   type Folha,
 } from "@/lib/relatorioPreCompra";
@@ -49,13 +50,14 @@ import {
 } from "@/lib/selecaoDoCarrinho";
 import type { SelecaoNaGrade } from "@/components/simulador-preco/TabelaSimulador";
 import { ConfirmacaoDoCarrinho } from "@/components/simulador-preco/ConfirmacaoDoCarrinho";
-import { InterruptorDoModo } from "@/components/simulador-preco/InterruptorDoModo";
 import type { ModoDoSimulador } from "@/lib/modoCompra";
 import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoes } from "@/components/simulador-preco/BarraDeAcoes";
 import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
+import { caixaQueVale, SEM_CAIXAS, trocarCaixa, type CaixasTrocadas } from "@/lib/caixasNegociadas";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
+import { podeReduzirMargem } from "@/lib/travaDaMargem";
 import { useAliquotasRtc, useFiliaisDoSimulador, usePaginaSimulador } from "@/hooks/useSimuladorPreco";
 import { useCenariosReforma } from "@/hooks/useCenariosReforma";
 import { CENARIOS, icmsSobreCbsValeNoCenario } from "@/lib/cenariosReforma";
@@ -229,11 +231,19 @@ function Simulador() {
    * 2026-12-01-simulador-totais-da-negociacao). Como as edições: só na memória da aba.
    */
   const [rascunhoTotais, setRascunhoTotais] = useState<TotaisPorConsulta>({});
-  const [limpando, setLimpando] = useState(false);
+  /**
+   * As caixas trocadas na tela, por PRODUTO (spec 2026-12-28-simulador-caixas-negociadas-design): valem em todas as
+   * filiais dele. Como as edições: só na memória da aba, nada vai ao banco.
+   */
+  const [caixas, setCaixas] = useState<CaixasTrocadas>(SEM_CAIXAS);
+  // O quadro que apaga as edições, e por onde ele foi aberto: o botão do cartão ou o "⋯" da grade.
+  const [limpando, setLimpando] = useState<"simulacao" | "edicoes" | null>(null);
   /** O quadro "Parâmetros" dos cenários da Reforma. */
   const [parametrosAbertos, setParametrosAbertos] = useState(false);
 
   const { data: usuario } = useSessao();
+  // As telas de impressão perguntam se esta ainda está aberta antes de o "Voltar" delas fechar a aba.
+  useEffect(responderOutrasAbas, []);
   // Só as filiais em que o comprador tem região vinculada, cada uma com a sua (25/11/2026).
   const filiais = useFiliaisDoSimulador();
 
@@ -479,6 +489,7 @@ function Simulador() {
     setAplicado(null);
     setRascunhos({});
     setRascunhoTotais({});
+    setCaixas(SEM_CAIXAS);
     setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setForaDeLinha(false);
@@ -501,6 +512,7 @@ function Simulador() {
     // D15: as qtd. gravadas entram na grade como qtd. negociada; o rascunho de antes sai.
     setRascunhos(alteracao.ajustesIniciais);
     setRascunhoTotais({});
+    setCaixas(SEM_CAIXAS);
     setNovosNaTela(SEM_NOVOS);
     setModo("compra");
     setClasses(CLASSES);
@@ -547,8 +559,8 @@ function Simulador() {
 
   const pendencias = useMemo(
     () =>
-      contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + novosNaTela.length,
-    [rascunhos, rascunhoTotais, novosNaTela],
+      contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + novosNaTela.length + Object.keys(caixas).length,
+    [rascunhos, rascunhoTotais, novosNaTela, caixas],
   );
 
   /** Troca a lista de produtos novos, no rascunho. */
@@ -605,6 +617,11 @@ function Simulador() {
   const mudarBaseDaVerba = useCallback(
     (chave: string, base: "NET" | "GROSS" | null) => ajustar(chave, (a) => gravarBaseDaVerba(a, base)),
     [ajustar],
+  );
+  /** A caixa do produto trocada na grade (28/12/2026): as unidades negociadas não mudam. */
+  const mudarCaixa = useCallback(
+    (codProd: number, caixa: number | null, doCadastro: number | null) => setCaixas((c) => trocarCaixa(c, codProd, caixa, doCadastro)),
+    [],
   );
   const abrir = useCallback((chave: string) => setQuadro({ tipo: "existente", chave }), []);
 
@@ -714,7 +731,7 @@ function Simulador() {
   const temConsulta = aplicado !== null && dados !== undefined;
   const totalItens = dados?.totalItens ?? 0;
   const totalPaginas = dados?.totalPaginas ?? 0;
-  const temEdicoes = contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) > 0;
+  const temEdicoes = contarPendencias(NADA, rascunhos) + contarPendencias(NADA, rascunhoTotais) + Object.keys(caixas).length > 0;
   const temNovos = novosNaTela.length > 0;
   const temAlgoParaLimpar = !modoAlteracao && (temEdicoes || temNovos);
   const filtrando = buscaAtrasada !== "" || classesParaApi(classes) !== null || soSimulados !== null;
@@ -882,6 +899,8 @@ function Simulador() {
     } finally {
       document.documentElement.classList.remove("imprimindo-relatorio");
       setFolhasDoRelatorio(null);
+      // A resposta (custo, margem, contatos) sai da memória, como ao cancelar (Gabriel, 23/12/2026).
+      relatorio.limpar();
     }
   };
   /** As folhas a partir da resposta: as linhas com as MESMAS funções da grade, agrupadas e paginadas. */
@@ -955,17 +974,6 @@ function Simulador() {
     // ver app/dre-gerencial/page.tsx. Uma tela da casa não pode parecer de outro sistema.
     <AppShell
       trilha={["Época Analytics", "Simulador de Preço"]}
-      controles={
-        <span className="flex items-center gap-4">
-          {/* A lista de pré-pedidos e a exportação (etapa 3, spec 2026-12-11-simulador-exportar, 6). */}
-          <LinkDeNavegacao href="/simulador-preco/pre-pedidos" sentido="ir">
-            Consultar pré-pedidos
-          </LinkDeNavegacao>
-          {/* Na alteração, só o modo Compra (spec 6.2). */}
-          {!modoAlteracao && <InterruptorDoModo modo={modo} onMudar={trocarModo} />}
-          <DivisorDoCabecalho />
-        </span>
-      }
     >
       {/* SEM O TETO DE LARGURA DO DRE (Gabriel, 03/12/2026, print num monitor wide: sobrava margem dos
           dois lados). O DRE tem `max-w-[110rem]` (~1.760px); a grade do simulador tem 45 colunas e
@@ -1008,8 +1016,8 @@ function Simulador() {
             consultando={consulta.isFetching}
             onConsultar={consultar}
             // O cenário da Reforma (D10) e o "Novo produto" (D23) na mesma linha dos filtros
-            // (Gabriel, 30/11/2026: compactar a tela). O selo curto do cenário fica no rótulo do
-            // campo, no cartão que não rola com a tabela: sempre visível (D17).
+            // (Gabriel, 30/11/2026: compactar a tela). O selo do cenário fica no cabeçalho da
+            // grade, junto dos preços e fora da rolagem (D17; aqui saiu em 22/12/2026).
             cenario={cenarios.cenario}
             onEscolherCenario={cenarios.escolher}
             // A flag da lei MG mora no quadro Parâmetros desde 18/12/2026; o botão só avisa se vale.
@@ -1017,9 +1025,14 @@ function Simulador() {
             custoMedioNaTela={consulta.data?.custoMedio ?? "WINTHOR"}
             onParametros={() => setParametrosAbertos(true)}
             onNovoProduto={emCompra ? undefined : () => setQuadro({ tipo: "novo", id: null })}
+            temAlgoParaLimpar={temAlgoParaLimpar}
+            onLimparSimulacao={() => setLimpando("simulacao")}
             fornecedorTravado={
               emAlteracao && alteracao.prePedido ? `${alteracao.prePedido.codFornec} ${alteracao.prePedido.fornecedor}` : undefined
             }
+            modo={modo}
+            // Na alteração, só o modo Compra (spec 6.2).
+            onMudarModo={modoAlteracao ? undefined : trocarModo}
           />
         </section>
 
@@ -1103,7 +1116,8 @@ function Simulador() {
             )}
           >
             <CabecalhoDoResultado
-              natureza={temConsulta ? definicaoDoCenario.natureza : null}
+              // Onde há preço, há selo (D17): também só com produto novo, sem consulta.
+              natureza={temConsulta || novos.length > 0 ? definicaoDoCenario.natureza : null}
               busca={temConsulta ? <CampoDeBusca busca={busca} onBusca={setBusca} /> : undefined}
               acoes={
                 <AcoesDaSimulacao
@@ -1141,7 +1155,7 @@ function Simulador() {
                     const varias = consultasDaTela.length > 1;
                     if (
                       !window.confirm(
-                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados. Só fica gravado no Salvar.`,
+                        `Voltar ao SQL ${quantos} ${varias ? "nestas filiais e regiões" : "nesta filial e região"}, de todos os fornecedores? Os totais da negociação ${varias ? "destas filiais e regiões" : "desta filial e região"} também são apagados.${Object.keys(caixas).length > 0 ? " As caixas trocadas voltam às do cadastro." : ""} Só fica gravado no Salvar.`,
                       )
                     ) {
                       return;
@@ -1150,9 +1164,11 @@ function Simulador() {
                     setRascunhos((r) => ({ ...r, ...vazias }));
                     // Os totais da negociação das filiais e regiões vão junto (01/12/2026).
                     setRascunhoTotais((r) => ({ ...r, ...vazias }));
+                    // As caixas são do produto, e não de uma filial: voltam todas ao cadastro (28/12/2026).
+                    setCaixas(SEM_CAIXAS);
                   }}
                   temAlgoParaLimpar={temAlgoParaLimpar}
-                  onLimpar={() => setLimpando(true)}
+                  onLimpar={() => setLimpando("edicoes")}
                   onAbrirGabarito={() => setVendoGabarito(true)}
                   pendencias={pendencias}
                   expandida={expandida && temConsulta}
@@ -1164,7 +1180,7 @@ function Simulador() {
                     temConsulta ? (
                       <MenuExportar
                         onImprimir={abrirRelatorio}
-                        avisoDaImpressao="Relatório Pré-Compra: todos os produtos da consulta, até 3 por folha"
+                        avisoDaImpressao={`Relatório Pré-Compra: todos os produtos da consulta, até ${PRODUTOS_POR_FOLHA} por folha`}
                       />
                     ) : undefined
                   }
@@ -1243,6 +1259,8 @@ function Simulador() {
                 travasDaCompra={travasDaCompra}
                 onCampoDaCompra={mudarCampoDaCompra}
                 onBaseDaVerba={mudarBaseDaVerba}
+                caixas={caixas}
+                onCaixa={mudarCaixa}
                 // O checkbox do carrinho (04/12/2026; antes, o 🛒 com uma pergunta por linha), só no modo
                 // Compra. No Simulação a coluna fica vazia (o "Marcar para imprimir" saiu em 15/12/2026).
                 selecao={selecaoNaGrade}
@@ -1253,6 +1271,7 @@ function Simulador() {
                 noCarrinho={emCompra ? chavesNoCarrinho : undefined}
                 rotuloDoCenario={definicaoDoCenario.rotulo}
                 fonteDoCustoMedio={consulta.data?.custoMedio ?? "WINTHOR"}
+                vencimentoIndisponivel={consulta.data?.vencimentoIndisponivel ?? false}
               />
             )}
             {/* O RODAPÉ DO CARRINHO (Gabriel, 04/12/2026): o "Ver carrinho" à esquerda (saiu do cabeçalho)
@@ -1307,6 +1326,7 @@ function Simulador() {
           modo="existente"
           produto={linhaDoQuadro.produto}
           ajuste={ajustes[linhaDoQuadro.chave]}
+          caixa={caixaQueVale(linhaDoQuadro.produto.qtUnitCx, caixas[linhaDoQuadro.produto.codProd])}
           ajustesDaConsulta={(consultaDoQuadro && ajustesPorConsulta[consultaDoQuadro]) || {}}
           totais={(consultaDoQuadro && totaisPorConsulta[consultaDoQuadro]) || {}}
           reforma={
@@ -1314,6 +1334,7 @@ function Simulador() {
           }
           rotuloDoCenario={definicaoDoCenario.rotulo}
           natureza={definicaoDoCenario.natureza}
+          podeReduzirMargem={podeReduzirMargem(usuario)}
           onConfirmar={(ajuste, totaisDoQuadro) => {
             ajustar(linhaDoQuadro.chave, () => ajuste);
             if (totaisDoQuadro && consultaDoQuadro) ajustarTotais(consultaDoQuadro, totaisDoQuadro.familia, totaisDoQuadro.valores);
@@ -1442,18 +1463,20 @@ function Simulador() {
       )}
       {limpando && (
         <QuadroLimpar
+          {...(limpando === "simulacao" && { titulo: "Limpar simulação", verbo: "Limpar" })}
           temEdicoes={temEdicoes}
           temNovos={temNovos}
           onLimpar={(o) => {
             if (o.edicoes) {
               setRascunhos({});
               setRascunhoTotais({});
+              setCaixas(SEM_CAIXAS);
             }
             if (o.novos) setNovosNaTela(SEM_NOVOS);
             setQuadro(null);
-            setLimpando(false);
+            setLimpando(null);
           }}
-          onFechar={() => setLimpando(false)}
+          onFechar={() => setLimpando(null)}
         />
       )}
     </AppShell>

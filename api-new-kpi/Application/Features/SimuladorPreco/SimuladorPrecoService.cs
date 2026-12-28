@@ -12,8 +12,13 @@ namespace Epoca.Kpi.Api.Application.Features.SimuladorPreco;
 public sealed class SimuladorPrecoService
 {
     private readonly ISimuladorPrecoRepository _repositorio;
+    private readonly ILogger<SimuladorPrecoService> _logger;
 
-    public SimuladorPrecoService(ISimuladorPrecoRepository repositorio) => _repositorio = repositorio;
+    public SimuladorPrecoService(ISimuladorPrecoRepository repositorio, ILogger<SimuladorPrecoService> logger)
+    {
+        _repositorio = repositorio;
+        _logger = logger;
+    }
 
     public async Task<Result<ConsultaSimuladorDto>> ConsultarAsync(
         SimuladorPrecoFiltroDto filtro,
@@ -52,25 +57,68 @@ public sealed class SimuladorPrecoService
                 filtro.Pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas, cancellationToken);
         }
 
+        var vencimentos = await BuscarVencimentosAsync(linhas, cancellationToken);
+
         // Página vazia é resposta, nunca nulo: o front distingue "nenhum produto" de erro.
         return Result<ConsultaSimuladorDto>.Ok(new ConsultaSimuladorDto(
             new PagedResult<ProdutoSimuladoDto>
             {
-                Itens = linhas.Select(ParaDto).ToList(),
+                Itens = linhas
+                    .Select(p => ParaDto(p) with
+                    {
+                        ProxVencimento = vencimentos?.GetValueOrDefault((p.CodFilial?.Trim() ?? "", p.CodProd)),
+                    })
+                    .ToList(),
                 Pagina = filtro.Pagina,
                 TamanhoPagina = TamanhoDaPagina,
                 TotalItens = totalProdutos,
             },
             pares.Select(p => new RegiaoDaFilialDto(p.CodFilial, p.NumRegiao)).ToList(),
-            totalLinhas));
+            totalLinhas,
+            VencimentoIndisponivel: vencimentos is null));
     }
 
     /// <summary>
-    /// O Relatório Pré-Compra (plano 2026-12-15): todas as páginas da consulta, com os mesmos
+    /// O próximo vencimento das linhas da página, por filial e produto (28/12/2026). <b>Nulo quando a busca
+    /// falha</b>: a view lê outro banco, por database link, e a queda dele não pode derrubar a grade (foi o que o
+    /// ORA-02019 fez na homologação). No log, só o tipo e o código do erro: a mensagem do Oracle pode citar o outro
+    /// banco. O cancelamento pedido pela pessoa sobe como sempre.
+    /// </summary>
+    private async Task<Dictionary<(string CodFilial, decimal CodProd), DateTime?>?> BuscarVencimentosAsync(
+        IReadOnlyList<ProdutoSimulado> linhas,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var lidos = await _repositorio.ObterProximosVencimentosAsync(
+                linhas.Select(p => p.CodFilial?.Trim() ?? "").Distinct().ToList(),
+                linhas.Select(p => p.CodProd).Distinct().ToList(),
+                cancellationToken);
+
+            return lidos.ToDictionary(v => (v.CodFilial.Trim(), v.CodProd), v => v.ProxVencimento);
+        }
+        catch (Exception e) when (!cancellationToken.IsCancellationRequested)
+        {
+            var codigo = e is Oracle.ManagedDataAccess.Client.OracleException oracle ? oracle.Number : 0;
+            _logger.LogWarning(
+                "Próximo vencimento indisponível: {Tipo} código {Codigo}. A grade segue sem a data.",
+                e.GetType().Name, codigo);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// O Relatório Pré-Compra (plano 2026-12-15): todos os produtos da consulta, com os mesmos
     /// filtros e a mesma validação, mais os campos da 9815 que a grade não tem e o cabeçalho de
     /// cada fornecedor. Só leitura. Acima de <see cref="LimiteDoRelatorio"/> produtos recusa logo
-    /// na primeira página, antes do SQL dos campos da 9815.
+    /// na leitura dos produtos, antes do SQL dos campos da 9815.
     /// </summary>
+    /// <remarks>
+    /// <b>UMA leitura de produtos</b>, do tamanho do teto (23/12/2026, spec relatorio-mais-rapido). Antes
+    /// eram páginas de 100 em fila, e cada uma custava quase o mesmo que a consulta inteira: o peso é
+    /// rodar o SELECT, não a quantidade de linhas. Como era: commit <c>99d8dad</c>. A GRADE não passa
+    /// por aqui: continua em <see cref="TamanhoDaPagina"/> produtos por consulta.
+    /// </remarks>
     public async Task<Result<RelatorioPreCompraDto>> GerarRelatorioAsync(
         SimuladorPrecoFiltroDto filtro,
         int matricula,
@@ -84,27 +132,18 @@ public sealed class SimuladorPrecoService
 
         var (pares, fornecedores, busca, classes, codigos, semResultado) = validado.Valor!;
 
-        var linhas = new List<ProdutoSimulado>();
+        IReadOnlyList<ProdutoSimulado> linhas = [];
         if (!semResultado)
         {
-            for (var pagina = 1; ; pagina++)
+            (linhas, var totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
+                pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
+                // O papel não lê o PCMOV: o C.Méd.F dele é o CUSTOFIN, com ou sem a flag (18/12/2026).
+                pagina: 1, LimiteDoRelatorio, busca, classes, codigos, tresEntradas: false, cancellationToken);
+
+            if (totalProdutos > LimiteDoRelatorio)
             {
-                var (itens, totalProdutos, _) = await _repositorio.ConsultarPaginaAsync(
-                    pares, filtro.IncluirForaDeLinha, fornecedores, matricula,
-                    // O papel não lê o PCMOV: o C.Méd.F dele é o CUSTOFIN, com ou sem a flag (18/12/2026).
-                    pagina, TamanhoDaPagina, busca, classes, codigos, tresEntradas: false, cancellationToken);
-
-                if (totalProdutos > LimiteDoRelatorio)
-                {
-                    return Result<RelatorioPreCompraDto>.Invalido(
-                        $"Mais de {LimiteDoRelatorio} produtos: filtre a consulta para imprimir.");
-                }
-
-                linhas.AddRange(itens);
-                if (itens.Count == 0 || pagina * TamanhoDaPagina >= totalProdutos)
-                {
-                    break;
-                }
+                return Result<RelatorioPreCompraDto>.Invalido(
+                    $"Mais de {LimiteDoRelatorio} produtos: filtre a consulta para imprimir.");
             }
         }
 
@@ -386,7 +425,7 @@ public sealed class SimuladorPrecoService
     /// filial só, outra ativa do cadastro dele (spec 2026-11-30). O código da filial sai do
     /// vínculo ("07" pedido vira "7", como está na TAB_REG_PR_FILIAL e na PCEST).
     /// </summary>
-    private static Result<FilialRegiao> ResolverRegiao(
+    internal static Result<FilialRegiao> ResolverRegiao(
         IReadOnlyList<VinculoDeRegiao> cadastro, string codFilial, int? escolhida)
     {
         var daFilial = cadastro.Where(v => MesmaFilial(v.CodFilial, codFilial)).ToList();
@@ -610,5 +649,7 @@ public sealed class SimuladorPrecoService
         p.QtVendMes, p.QtVendMes1, p.QtVendMes2, p.QtVendMes3,
         p.DiasUteisPassados, p.DiasUteisMes, p.DiasUteisGiro,
         p.ForaLinha?.Trim(), p.MotivoForaLinha?.Trim(),
-        p.CustoMedioWinthor, p.CustoMedioTresEntradas, p.EntradasCustoMedio);
+        p.CustoMedioWinthor, p.CustoMedioTresEntradas, p.EntradasCustoMedio,
+        p.QtUnitCx, p.QtTotPal, p.LastroPal, p.AlturaPal,
+        p.PrecoRevista, p.PrecoOferta);
 }

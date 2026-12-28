@@ -115,6 +115,10 @@ public sealed class AutenticacaoController : ControllerBase
             .Select(c => c.Value)
             .ToList();
 
+        var permissoes = User.FindAll(GeradorDeToken.ClaimPermissao)
+            .Select(c => c.Value)
+            .ToList();
+
         // O OnTokenValidated já recusou token sem base válida; isto é a rede de baixo.
         var baseDaSessao = _bases.Buscar(User.FindFirstValue(BaseAtual.ClaimBase));
         if (baseDaSessao is null)
@@ -128,6 +132,7 @@ public sealed class AutenticacaoController : ControllerBase
             User.FindFirstValue(ClaimTypes.Name) ?? string.Empty,
             filiais,
             rotinas,
+            permissoes,
             BaseDto.De(baseDaSessao))));
     }
 }

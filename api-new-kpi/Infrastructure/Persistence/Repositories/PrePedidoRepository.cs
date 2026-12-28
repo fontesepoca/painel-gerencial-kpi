@@ -83,6 +83,31 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             cancellationToken: cancellationToken)) > 0;
     }
 
+    public async Task<IReadOnlyList<decimal?>> MargensDaTabelaAsync(
+        IReadOnlyList<(int CodProd, int NumRegiao)> itens,
+        CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        var margens = new List<decimal?>(itens.Count);
+
+        // Um SELECT por item, na mesma conexão, como em ContasAsync.
+        foreach (var item in itens)
+        {
+            // A ordem é a dos placeholders: :pProd, :pRegiao.
+            var parametros = new DynamicParameters();
+            parametros.Add("pProd", item.CodProd);
+            parametros.Add("pRegiao", item.NumRegiao);
+
+            margens.Add(await conexao.QueryFirstOrDefaultAsync<decimal?>(new CommandDefinition(
+                PrePedidoQueries.MargemDaTabela,
+                parametros,
+                commandTimeout: TempoLimiteSegundos,
+                cancellationToken: cancellationToken)));
+        }
+
+        return margens;
+    }
+
     public async Task<IReadOnlyList<ContaDoItemPrePedido?>> ContasAsync(
         IReadOnlyList<(int CodProd, string CodFilial, decimal? NetDigitado, decimal PercIpi)> itens,
         CancellationToken cancellationToken = default)

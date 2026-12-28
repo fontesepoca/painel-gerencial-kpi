@@ -54,10 +54,13 @@ public sealed record LoginResponse(
 /// <para><b>Lista, e não um booleano por rotina.</b> Hoje só existe a 9815, e um
 /// <c>PodeVerDre</c> seria mais curto — mas a próxima rotina obrigaria a mudar o contrato,
 /// o BFF e a tela de uma vez. Com a lista, ela entra acrescentando um código.</para></param>
+/// <param name="Permissoes">As permissões de item do Winthor (<c>rotina/item</c>), que mudam o que a
+/// pessoa pode fazer dentro de uma tela — ver <see cref="PermissoesDoWinthor"/>. Vazia é estado válido.</param>
 public sealed record UsuarioDto(
     int Matricula,
     string Nome,
     string NomeGuerra,
     IReadOnlyList<string> Filiais,
     IReadOnlyList<string> Rotinas,
+    IReadOnlyList<string> Permissoes,
     BaseDto Base);

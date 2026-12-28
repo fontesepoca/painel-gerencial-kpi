@@ -9,6 +9,7 @@
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp34_carrinho.mjs
  */
+import { readFileSync } from "node:fs";
 import {
   CARRINHO_VAZIO,
   adicionarItens,
@@ -174,6 +175,13 @@ eq(lerCarrinho("{"), CARRINHO_VAZIO, "JSON quebrado");
 eq(lerCarrinho('{"versao":2,"itens":[]}'), CARRINHO_VAZIO, "outra versão");
 eq(lerCarrinho('{"versao":1}'), CARRINHO_VAZIO, "sem itens");
 eq(lerCarrinho(JSON.stringify(varios)), varios, "ida e volta");
+{
+  // A margem é opcional (item de antes de 22/12/2026), mas, se vier, é número.
+  const com = (margem) => lerCarrinho(JSON.stringify({ ...varios, itens: [{ ...varios.itens[0], margem }] })).itens;
+  eq(com(17.5)[0]?.margem, 17.5, "a margem guardada volta");
+  eq(com(undefined).length, 1, "item sem margem continua valendo");
+  eq(com("17").length, 0, "margem em texto: item torto, sai");
+}
 
 // ── 7. Congelar a linha ──
 const entradaCongelada = {
@@ -189,7 +197,7 @@ const entradaCongelada = {
   // O NET e o ST de entrada que a linha mostra (spec 2026-12-10).
   compra: { net: 5.271, stEntrada: 1.9495 },
   // O comprador editou o ICMS de entrada (25 → 7) e o frete FOB (0 → 2) no quadro.
-  percentuais: { percIpi: null, percIcmsEnt: 7, percBaseRedEnt: null, perPis: 1.65, perCofins: 7.6, percFreteFob: 2 },
+  percentuais: { percIpi: null, percIcmsEnt: 7, percBaseRedEnt: null, perPis: 1.65, perCofins: 7.6, percFreteFob: 2, margem: 22.5 },
   reforma: {
     caso: "calculado",
     aliquota: { ibsUf: { aliquota: 0.1, reducao: 0 }, ibsMun: { aliquota: 0.1, reducao: 0 } },
@@ -212,6 +220,7 @@ eq([congelado.qtdComprada, congelado.qtdBonificada, congelado.bonifGeraCredito],
 eq([congelado.verbaPct, congelado.baseVerba, congelado.verbaFixa, congelado.verbaUnit], [2, "NET", 0, 0.102422], "verba");
 eq([congelado.percIpi, congelado.percBaseRedEnt], [0, 0], "nulos viram zero");
 eq([congelado.percIcmsEnt, congelado.percFreteFob], [7, 2], "revisão final I1: os percentuais EDITADOS, não os do SQL");
+eq(congelado.margem, 22.5, "a margem que vale na linha vai no item (trava da margem, 22/12/2026)");
 eq(congelado.regimeSimples, true, "simplesNacional S");
 ok(perto(congelado.efetivaIbsUf, 0.0316) && perto(congelado.efetivaIbsMun, 0.0084), "revisão final I2: IBS UF e município como a Reforma calculou no cenário");
 ok(perto(congelado.creditoUnit, 2), "créditos por unidade somados (ICMS + PIS/COFINS + CBS + IBS)");
@@ -301,6 +310,37 @@ eq(congeladoLei.cenario, { id: "2026", rotulo: "Reforma – 2026", icmsSobreCbs:
 eq(congelado.cenario.icmsSobreCbs, false, "congelar sem a flag: false");
 eq(cenarioDoTermo(comLei), "Reforma – 2027 · com ICMS sobre a CBS", "cabeçalho do termo no carrinho: com a lei, diz");
 eq(cenarioDoTermo(semCampo), "Reforma – 2027", "cabeçalho do termo no carrinho: sem a lei, só o cenário");
+
+// ── O X de cada item: vermelho, e só remove depois da confirmação (Gabriel, 22/12/2026) ──
+{
+  const lerTela = (c) => {
+    try {
+      return readFileSync(new URL(`../../../../client-new-kpi/components/simulador-preco/${c}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    } catch {
+      return "";
+    }
+  };
+  const tela = lerTela("Carrinho.tsx");
+  const quadro = lerTela("ConfirmarRemocao.tsx");
+  const botaoX = tela.slice(tela.indexOf("aria-label={`Remover ${i.codProd}"), tela.indexOf("✕", tela.indexOf("aria-label={`Remover ${i.codProd}")));
+  eq(/(^|[ "])text-\[var\(--negative\)\]/.test(botaoX), true, "o X é vermelho sempre, e não só com o mouse em cima");
+  eq(/onRemoverItem=\{\(item\) => setRemovendo\(\{ tipo: "item", item, ultimoDoTermo: t\.itens\.length === 1 \}\)\}/.test(tela), true, "o X só abre a pergunta");
+  eq((tela.match(/removerItem\(c, /g) ?? []).length, 1, "um caminho só para remover um item");
+  // O "Remover termo" e o "Esvaziar" usam o MESMO quadro, e não a janela do navegador (Gabriel, 22/12/2026).
+  eq(/window\.confirm/.test(tela), false, "nenhuma pergunta do carrinho usa a janela do navegador");
+  eq(/onRemoverTermo=\{\(\) => setRemovendo\(\{ tipo: "termo", termo: t \}\)\}/.test(tela), true, "o Remover termo só abre a pergunta");
+  eq(/onClick=\{\(\) => setRemovendo\(\{ tipo: "tudo", itens: resumo\.itens, termos: termos\.length \}\)\}/.test(tela), true, "o Esvaziar só abre a pergunta");
+  const aoRemover = tela.slice(tela.indexOf("const removerDeVez"), tela.indexOf("return (", tela.indexOf("const removerDeVez")));
+  eq(/removerItem\(c, alvo\.item\.chave\)/.test(aoRemover), true, "quem remove o item é o Remover do quadro");
+  eq(/removerTermo\(c, alvo\.termo\.chave\)/.test(aoRemover), true, "quem remove o termo é o Remover do quadro");
+  eq(/esvaziar\(\)/.test(aoRemover), true, "quem esvazia é o Esvaziar do quadro");
+  eq([(tela.match(/removerTermo\(c, /g) ?? []).length, (tela.match(/esvaziar\(\)/g) ?? []).length], [1, 1], "um caminho só para cada um");
+  eq((tela.match(/<ConfirmarRemocao/g) ?? []).length === 1 && /onRemover=\{\(\) => removerDeVez\(removendo\)\}/.test(tela), true, "um quadro só para os três");
+  eq(/Esvaziar o carrinho\?/.test(quadro) && /Remover este termo do carrinho\?/.test(quadro), true, "o quadro diz o que sai: o item, o termo ou tudo");
+  eq(/showModal\(\)/.test(quadro) && /voltar\.current\?\.focus\(\)/.test(quadro), true, "o foco começa no Voltar: um Enter sem querer não apaga");
+  eq(/const sair = \(\) => \{\s*dialogo\.current\?\.close\(\);\s*onVoltar\(\);/.test(quadro) && (quadro.match(/onVoltar\(\)/g) ?? []).length === 1 && /onClick=\{sair\}/.test(quadro), true, "Voltar e Esc fecham o quadro antes de sair: o foco volta ao botão que abriu");
+  eq(/ultimoDoTermo \? "[^"]*condições[^"]*" : null/.test(quadro), true, "o último item do termo avisa que as condições também saem");
+}
 
 console.log(`sp34: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

@@ -3,7 +3,7 @@ import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 
 /**
  * O selo do cenário da Reforma (D17, spec 2026-11-27-simulador-calculadora-rtc, seção 3). Um só
- * componente para o topo, o quadro do produto e o quadro de parâmetros:
+ * componente para o cabeçalho da grade, o quadro do produto e o quadro de parâmetros:
  * - "oficial" (2026): verde, "Oficial RFB" — alíquotas da calculadora da Receita;
  * - "referencia" (2027): azul, "Referência TCU — aguarda resolução do Senado" — o TCU calculou
  *   11,3% (Acórdão 2933/2026) e a CBS de 2027 fica em 11,2%; falta o Senado fixar (Gabriel,
@@ -45,7 +45,7 @@ export function SeloDoCenario({
 }: {
   natureza: NaturezaDoCenario;
   compacto?: boolean;
-  /** Para quem precisa encaixar o selo num lugar (ex.: a coluna do botão "Parâmetros"). */
+  /** Para quem precisa encaixar o selo num lugar. */
   className?: string;
   /** Texto curto: na tabela de parâmetros, que não pode ganhar barra de rolagem. */
   curto?: boolean;

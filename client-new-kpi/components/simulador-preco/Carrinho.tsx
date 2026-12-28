@@ -13,6 +13,7 @@ import {
   removerItem,
   removerTermo,
   resumoDoCarrinho,
+  stDoItem,
   totaisDoTermo,
   totalBrutoDoItem,
   type Carrinho as DadosDoCarrinho,
@@ -23,6 +24,7 @@ import {
 import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
+import { ConfirmarRemocao, type AlvoDaRemocao } from "@/components/simulador-preco/ConfirmarRemocao";
 import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
 import { fornecedoresDoCarrinho, linkDaLista, motivoDeBloqueio, rotuloDoBotao, semOFornecedor, type FornecedorDoCarrinho } from "@/lib/prePedido";
 import type { PrazoDaFilial } from "@/types/pre-pedido";
@@ -54,7 +56,7 @@ const BOTAO_ESVAZIAR = cn(
 );
 const TH = "px-2 py-1.5 text-center font-medium text-[var(--text-secondary)]";
 const TD = "px-2 py-1.5";
-const TD_NUM = cn(TD, "tabular text-right");
+const TD_NUM = cn(TD, "tabular whitespace-nowrap text-right");
 
 const QTD = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
 const reais = (v: number) => `R$ ${formatarValor(v)}`;
@@ -103,6 +105,8 @@ export function Carrinho({
   // O pré-pedido é por FORNECEDOR, juntando os termos dele (D1): um botão por fornecedor.
   const fornecedores = fornecedoresDoCarrinho(carrinho);
   const [gravando, setGravando] = useState<FornecedorDoCarrinho | null>(null);
+  // O ✕, o "Remover termo" e o "Esvaziar" perguntam antes, no mesmo quadro (Gabriel, 22/12/2026).
+  const [removendo, setRemovendo] = useState<AlvoDaRemocao | null>(null);
   // O texto do aviso e o link para o pré-pedido na lista (etapa 3: "Ver na lista de pré-pedidos").
   const [gravado, setGravado] = useState<{ texto: string; link: string } | null>(null);
 
@@ -117,10 +121,12 @@ export function Carrinho({
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [onFechar]);
 
-  const esvaziarTudo = () => {
-    const quantos = resumo.itens === 1 ? "o item" : `os ${resumo.itens} itens`;
-    if (!window.confirm(`Tirar ${quantos} do carrinho? As condições escritas nos termos também são apagadas. Não dá para desfazer.`)) return;
-    onMudar(() => esvaziar());
+  /** O que o quadro confirmou: só daqui um item, um termo ou tudo sai do carrinho a pedido do comprador. */
+  const removerDeVez = (alvo: AlvoDaRemocao) => {
+    if (alvo.tipo === "item") onMudar((c) => removerItem(c, alvo.item.chave));
+    else if (alvo.tipo === "termo") onMudar((c) => removerTermo(c, alvo.termo.chave));
+    else onMudar(() => esvaziar());
+    setRemovendo(null);
   };
 
   return (
@@ -133,8 +139,8 @@ export function Carrinho({
         aria-modal="true"
         aria-labelledby="titulo-carrinho"
         data-carrinho
-        // `@container`: o painel tem metade da tela, então as colunas de dentro olham a largura DELE.
-        className="carrinho-lateral @container relative flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--shadow-modal)] md:w-1/2"
+        // `@container`: o painel não tem a largura da tela, então as colunas de dentro olham a largura DELE.
+        className="carrinho-lateral @container relative flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-primary)] max-w-full shadow-[var(--shadow-modal)] md:w-[max(50%,var(--largura-carrinho))]"
       >
         {/* O PAINEL EM TRÊS FAIXAS (Gabriel, 04/12/2026), o desenho de carrinho lateral de loja: o
             cabeçalho e o rodapé ficam presos, e só a lista de termos rola entre eles.
@@ -216,12 +222,8 @@ export function Carrinho({
                   onCondicao={(campo, valor) =>
                     onMudar((c) => ({ ...c, condicoes: { ...c.condicoes, [t.chave]: { ...t.condicoes, ...(c.condicoes[t.chave] ?? {}), [campo]: valor } } }))
                   }
-                  onRemoverTermo={() => {
-                    const n = t.itens.length;
-                    if (!window.confirm(`Tirar este termo do carrinho (${n === 1 ? "1 item" : `${n} itens`})? As condições escritas nele também são apagadas.`)) return;
-                    onMudar((c) => removerTermo(c, t.chave));
-                  }}
-                  onRemoverItem={(chave) => onMudar((c) => removerItem(c, chave))}
+                  onRemoverTermo={() => setRemovendo({ tipo: "termo", termo: t })}
+                  onRemoverItem={(item) => setRemovendo({ tipo: "item", item, ultimoDoTermo: t.itens.length === 1 })}
                 />
               ))}
             </div>
@@ -229,7 +231,13 @@ export function Carrinho({
         </div>
 
         <footer className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] bg-[var(--surface-1)] px-5 py-3">
-          <button type="button" onClick={esvaziarTudo} disabled={resumo.itens === 0} className={BOTAO_ESVAZIAR} title="Tira todos os itens do carrinho">
+          <button
+            type="button"
+            onClick={() => setRemovendo({ tipo: "tudo", itens: resumo.itens, termos: termos.length })}
+            disabled={resumo.itens === 0}
+            className={BOTAO_ESVAZIAR}
+            title="Tira todos os itens do carrinho"
+          >
             {/* A lixeira (Gabriel, 03/12/2026): SVG no traço dos outros ícones da casa, na cor do texto
                 (vermelho, como o botão). */}
             <svg
@@ -287,6 +295,9 @@ export function Carrinho({
           </div>
         </footer>
       </div>
+      {removendo && (
+        <ConfirmarRemocao alvo={removendo} onVoltar={() => setRemovendo(null)} onRemover={() => removerDeVez(removendo)} />
+      )}
       {gravando && sessao && (
         <QuadroPrePedido
           fornecedor={gravando}
@@ -387,7 +398,7 @@ function BlocoDoTermo({
   termo: TermoAgrupado;
   onCondicao: (campo: keyof CondicoesDoTermo, valor: string) => void;
   onRemoverTermo: () => void;
-  onRemoverItem: (chave: string) => void;
+  onRemoverItem: (item: ItemDoCarrinho) => void;
 }) {
   const i0 = termo.itens[0]!;
   const totais = totaisDoTermo(termo.itens);
@@ -452,6 +463,15 @@ function BlocoDoTermo({
               <th className={TH}>Verba</th>
               <th className={TH}>Base</th>
               <th className={TH}>Total bruto</th>
+              {/* O ST de cada item (Gabriel, 22/12/2026): o de entrada já está no custo, o de saída soma. */}
+              <th className={cn(TH, "whitespace-nowrap")} title="ST de entrada do item: qtd. × ST por unidade. Já está dentro do custo. O % é sobre o total bruto do item.">
+                ST entrada
+                <span className="block text-[length:var(--fs-apoio)] font-normal text-[var(--text-muted)]">(no custo)</span>
+              </th>
+              <th className={cn(TH, "whitespace-nowrap")} title="ST de saída do item: qtd. × ST por unidade. Soma no total a pagar. O % é sobre o total bruto do item.">
+                ST saída
+                <span className="block text-[length:var(--fs-apoio)] font-normal text-[var(--text-muted)]">(+)</span>
+              </th>
               <th className={TH}>
                 <span className="sr-only">Remover</span>
               </th>
@@ -459,7 +479,7 @@ function BlocoDoTermo({
           </thead>
           <tbody>
             {termo.itens.map((i) => (
-              <LinhaDoItem key={i.chave} item={i} onRemover={() => onRemoverItem(i.chave)} />
+              <LinhaDoItem key={i.chave} item={i} onRemover={() => onRemoverItem(i)} />
             ))}
           </tbody>
           <tfoot>
@@ -471,6 +491,8 @@ function BlocoDoTermo({
               <td className={TD_NUM}>{QTD.format(totais.qtdBonificada)}</td>
               <td className={TD} colSpan={3} />
               <td className={TD_NUM}>{reais(totais.totalBruto)}</td>
+              <td className={TD_NUM}>{reais(totais.totalStEntrada)}</td>
+              <td className={TD_NUM}>{reais(totais.totalSt)}</td>
               <td className={TD} />
             </tr>
           </tfoot>
@@ -610,7 +632,28 @@ function TotalAPagar({ totais, itens }: { totais: ReturnType<typeof totaisDoTerm
   );
 }
 
+/**
+ * O ST de um item (spec 2026-12-22-simulador-st-por-item): o R$ e, embaixo, o % sobre o total bruto do item, com as
+ * casas do resumo. Sem ST, só o traço.
+ */
+function CelulaDoSt({ valor, base, casas, dica }: { valor: number | null; base: number; casas: 1 | 2; dica?: string }) {
+  return (
+    <td className={TD_NUM} title={dica}>
+      {valor === null || valor === 0 ? (
+        "—"
+      ) : (
+        <>
+          {reais(valor)}
+          <span className="block text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">{pct(valor, base, casas)}</span>
+        </>
+      )}
+    </td>
+  );
+}
+
 function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: () => void }) {
+  const bruto = totalBrutoDoItem(i);
+  const st = stDoItem(i);
   const verba =
     i.verbaPct > 0 ? `${QTD.format(i.verbaPct)}%` : i.verbaFixa > 0 ? `R$ ${formatarValor4(i.verbaFixa)}/un` : "—";
   return (
@@ -634,14 +677,21 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
       <td className={TD_NUM}>{formatarValor4(i.custoCompra)}</td>
       <td className={TD_NUM}>{verba}</td>
       <td className={cn(TD, "text-center")}>{i.verbaPct > 0 ? (i.baseVerba ?? "—") : "—"}</td>
-      <td className={TD_NUM}>{reais(totalBrutoDoItem(i))}</td>
+      <td className={TD_NUM}>{reais(bruto)}</td>
+      <CelulaDoSt
+        valor={st.entrada}
+        base={bruto}
+        casas={2}
+        dica={st.entrada === null ? "Entrou no carrinho antes desta conta. Adicione de novo pela grade para ver." : undefined}
+      />
+      <CelulaDoSt valor={st.saida} base={bruto} casas={1} />
       <td className={cn(TD, "text-center")}>
         <button
           type="button"
           onClick={onRemover}
-          aria-label={`Tirar ${i.codProd} da filial ${i.codFilial} do carrinho`}
-          title="Tira este item do carrinho"
-          className={cn(FOCO, "grid size-7 place-items-center rounded-[var(--radius-md)] text-[var(--text-muted)] hover:bg-[var(--surface-3)] hover:text-[var(--negative)]")}
+          aria-label={`Remover ${i.codProd} da filial ${i.codFilial} do carrinho`}
+          title="Remove este item do carrinho"
+          className={cn(FOCO, "grid size-7 place-items-center rounded-[var(--radius-md)] font-semibold text-[var(--negative)] hover:bg-[var(--negative-glow)]")}
         >
           ✕
         </button>

@@ -1,12 +1,15 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode, type Ref } from "react";
+import { useLeitura } from "@/context/LeituraProvider";
+import { useBotoesAlinhados } from "@/hooks/useBotoesAlinhados";
 import { cn } from "@/lib/cn";
 import { SelecaoDeFornecedores } from "@/components/dre-gerencial/SelecaoDeFornecedores";
+import { LinkDeNavegacao } from "@/components/ui/LinkDeNavegacao";
+import { Segmentado } from "@/components/ui/Segmentado";
 import { SeletorFiliais } from "@/components/ui/SeletorFiliais";
-import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { CENARIOS, type IdCenario } from "@/lib/cenariosReforma";
-import { FONTES_DO_CUSTO_MEDIO, type FonteDoCustoMedio } from "@/lib/custoMedio";
+import { FONTES_DO_CUSTO_MEDIO, rotuloDaFonte, type FonteDoCustoMedio } from "@/lib/custoMedio";
 import {
   motivoParaNaoConsultar,
   regiaoNasOpcoes,
@@ -14,6 +17,7 @@ import {
   rotuloDaRegiao,
   type RegiaoDoComprador,
 } from "@/lib/filtroSimulador";
+import type { ModoDoSimulador } from "@/lib/modoCompra";
 import type { FilialDoSimulador } from "@/hooks/useSimuladorPreco";
 import type { Fornecedor } from "@/types/dre-gerencial";
 
@@ -33,7 +37,7 @@ import type { Fornecedor } from "@/types/dre-gerencial";
  * <b>Uma linha só (Gabriel, 30/11/2026: compactar a tela)</b>: Filial · Região · Fornecedor ·
  * Cenário da Reforma · "Novo produto" · Consultar, com larguras fixas. Em tela estreita os campos
  * quebram em mais linhas (flex-wrap), sem barra de rolagem horizontal. O cenário (D10) saiu do
- * bloco de baixo do cartão: o selo curto fica no rótulo do campo e o "⚙" abre os Parâmetros.
+ * bloco de baixo do cartão, e o "⚙" abre os Parâmetros. O selo dele fica só na grade (22/12/2026).
  *
  * <b>Só o que consultar (Gabriel, 03/12/2026; spec 2026-12-03-simulador-cartao-do-resultado)</b>:
  * como o cartão de filtros do DRE. A busca e as ações foram para o cabeçalho do cartão do
@@ -53,13 +57,19 @@ const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 const DICA_CUSTO_MEDIO =
   "De onde vem a coluna Custo médio da grade: o CUSTOFIN do Winthor (o da 9815) ou a média ponderada das 3 últimas entradas de compra da filial. Vale no próximo Consultar; nenhuma conta muda.";
 
+/** O modo do simulador (spec 2026-12-03-simulador-modo-compra-design): o que cada um põe na tela. */
+const MODOS: readonly { valor: ModoDoSimulador; rotulo: string; dica: string }[] = [
+  { valor: "simulacao", rotulo: "Simulação", dica: "Simular preços e produtos novos, sem carrinho" },
+  { valor: "compra", rotulo: "Compra", dica: "As mesmas edições da simulação, com o carrinho e o pré-pedido" },
+];
+
 /** `whitespace-nowrap`: o rótulo nunca quebra palavras (Gabriel, 30/11/2026). */
 export const ROTULO =
   "whitespace-nowrap text-[length:var(--fs-rotulo)] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]";
 
 export const CAMPO =
   "h-[var(--altura-controle)] w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--border-strong)] " +
-  "bg-[var(--surface-2)] px-3 text-[length:var(--fs-base)] text-[var(--text-primary)] " +
+  "bg-[var(--surface-2)] px-[var(--campo-x,0.75rem)] text-[length:var(--fs-base)] text-[var(--text-primary)] " +
   "focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]";
 
 export interface EstadoDosFiltros {
@@ -90,7 +100,11 @@ export function FiltrosSimulador({
   custoMedioNaTela,
   onParametros,
   onNovoProduto,
+  temAlgoParaLimpar,
+  onLimparSimulacao,
   fornecedorTravado,
+  modo,
+  onMudarModo,
 }: {
   filtros: EstadoDosFiltros;
   onMudar: (f: EstadoDosFiltros) => void;
@@ -118,16 +132,24 @@ export function FiltrosSimulador({
   /** Abre o quadro do produto novo — não depende de consulta (D23). */
   /** Ausente no modo Compra (spec 2026-12-03-simulador-modo-compra-design): produto novo não entra no termo. */
   onNovoProduto?: () => void;
+  /** Há edição ou produto novo na aba? Sem nada, o "Limpar simulação" fica apagado. */
+  temAlgoParaLimpar: boolean;
+  /** Abre o quadro que pede a confirmação. O botão acompanha o "Novo produto": só no modo Simulação. */
+  onLimparSimulacao: () => void;
   /** Etapa 4 (spec 2026-12-14, 6.2): na alteração, o fornecedor do pré-pedido, só para ler. */
   fornecedorTravado?: string;
+  modo: ModoDoSimulador;
+  /** Ausente na alteração do pré-pedido, que é sempre Compra (spec 2026-12-14, 6.2). */
+  onMudarModo?: (modo: ModoDoSimulador) => void;
 }) {
   const motivo = motivoParaNaoConsultar(filtros);
   const pode = motivo === null && !consultando;
   const vinculo = regioes.find((r) => r.vinculo)?.numRegiao ?? null;
   /** Mais de uma filial marcada: cada uma usa a região do seu vínculo, e o seletor fica desligado. */
   const varias = filtros.filiais.length > 1;
-  const natureza = CENARIOS.find((c) => c.id === cenario)?.natureza ?? "estimativa";
   const idCenario = useId();
+  const { ampliada } = useLeitura();
+  const { filial: refFilial, regiao: refRegiao, botoes: refBotoes } = useBotoesAlinhados(onNovoProduto !== undefined);
 
   return (
     <form
@@ -136,15 +158,27 @@ export function FiltrosSimulador({
       // Dois blocos (Gabriel, 30/11/2026): à esquerda, os campos e as ações, correndo da esquerda
       // para a direita e quebrando de linha quando não cabem; à direita, "Novo produto" e
       // Consultar, SEMPRE na primeira linha e no canto direito — antes e depois de consultar.
-      className="flex flex-col gap-3 sm:flex-row sm:items-start"
+      //
+      // `--campo-x`: 8px de folga nos campos e nos botões, e 8px entre eles (Gabriel, 22/12/2026: tudo
+      // numa linha só). O DRE usa os mesmos campos e, sem definir a variável, segue com 12px.
+      className="flex flex-col gap-3 [--campo-x:0.5rem] sm:flex-row sm:items-start sm:gap-2"
       onSubmit={(e) => {
         // Enter num campo consulta, como o botão — sem recarregar a página.
         e.preventDefault();
         if (pode) onConsultar();
       }}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
-      <Campo rotulo="Filial" className="w-full sm:w-[12rem]">
+      <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-2 gap-y-3">
+      {/* Cada campo tem um mínimo, que decide a quebra da linha, e um máximo (22/12/2026). O espaço que
+          sobra vai primeiro ao Custo médio e à Região, os textos longos. */}
+      <Campo
+        ref={refFilial}
+        rotulo="Filial"
+        // Na ampliada, 1rem a mais, tirado do Fornecedor: o "Novo produto" copia esta largura ao descer.
+        className={
+          ampliada ? "w-full sm:max-w-[12rem] sm:flex-[1_1_9rem]" : "w-full sm:max-w-[12rem] sm:flex-[1_1_8rem]"
+        }
+      >
         {() => (
           // O seletor de filiais do DRE (Gabriel, 01/12/2026: "o mesmo padrão e comportamento"). A
           // lista é a das filiais com região vinculada, como antes. Trocar de filial volta à região
@@ -160,7 +194,15 @@ export function FiltrosSimulador({
 
       {/* A região (30/11/2026): as ativas do cadastro do comprador, com a do vínculo primeiro.
           Uma opção só (ou nenhuma filial): desabilitado. */}
-      <Campo rotulo="Região" className="w-full sm:w-[12rem]">
+      <Campo
+        ref={refRegiao}
+        rotulo="Região"
+        className={
+          ampliada
+            ? "w-full sm:max-w-[12rem] sm:flex-[8_1_calc(var(--fs-base)*6.7+2.3rem)]"
+            : "w-full sm:max-w-[12rem] sm:flex-[8_1_7.5rem]"
+        }
+      >
         {(id) => (
           <SelectComSeta
             id={id}
@@ -196,7 +238,14 @@ export function FiltrosSimulador({
           próximo código entra junto. Obrigatório desde 01/12/2026 (Gabriel). */}
       <Campo
         rotulo="Fornecedor"
-        className="w-full sm:w-[17rem]"
+        // Escolhido, o campo mostra só o código ou "3 forn."; na alteração, o nome do fornecedor.
+        className={
+          fornecedorTravado
+            ? "w-full sm:w-[17rem]"
+            : ampliada
+              ? "w-full sm:max-w-[12rem] sm:flex-[1_1_7rem]"
+              : "w-full sm:max-w-[12rem] sm:flex-[1_1_8rem]"
+        }
         dica="Obrigatório: digite o código e tecle Enter para incluir um fornecedor (pode incluir vários)"
       >
         {() =>
@@ -219,8 +268,17 @@ export function FiltrosSimulador({
 
       {/* A fonte do custo médio (spec 2026-12-18), logo depois do Fornecedor (Gabriel, 18/12/2026):
           muda a consulta e vale no próximo Consultar, como a filial — por isso fica com os campos
-          da consulta, com o rótulo em cima e a mesma altura dos outros. */}
-      <Campo rotulo="Custo médio" className="w-full sm:w-[18.5rem]" dica={DICA_CUSTO_MEDIO}>
+          da consulta, com o rótulo em cima e a mesma altura dos outros. Na leitura ampliada os nomes
+          são os curtos (`rotuloDaFonte`), e o campo é mais estreito: a sobra vai para a Região. */}
+      <Campo
+        rotulo="Custo médio"
+        className={
+          ampliada
+            ? "w-full sm:max-w-[12rem] sm:flex-[1_1_calc(var(--fs-base)*7.6+2.3rem)]"
+            : "w-full sm:max-w-[18rem] sm:flex-[10_1_calc(var(--fs-base)*11.2+2.3rem)]"
+        }
+        dica={DICA_CUSTO_MEDIO}
+      >
         {(id) => (
           <SelectComSeta
             id={id}
@@ -229,24 +287,24 @@ export function FiltrosSimulador({
           >
             {FONTES_DO_CUSTO_MEDIO.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.rotulo}
+                {rotuloDaFonte(f.id, ampliada)}
               </option>
             ))}
           </SelectComSeta>
         )}
       </Campo>
 
-      {/* O cenário da Reforma (D10), com a cara do "Tipo de análise" do DRE. O selo CURTO vai no
-          rótulo — sempre visível e sem alargar o campo (D17); o texto inteiro fica nesta mesma
-          linha, entre as ações, só com preços na tela (Gabriel, 30/11/2026). */}
-      {/* Uma grade de 2 colunas (Gabriel, 30/11/2026): em cima, o rótulo e o selo; embaixo, o
-          seletor e o botão "Parâmetros". O selo fica na MESMA coluna do botão, com a largura
-          dele e centralizado — exatamente alinhados. O rótulo não quebra palavras. */}
-      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-2 sm:w-auto sm:grid-cols-[13rem_auto]">
-        <label htmlFor={idCenario} className={ROTULO}>
-          Cenário da Reforma
-        </label>
-        <SeloDoCenario natureza={natureza} curto className="justify-self-stretch text-center whitespace-nowrap" />
+      {/* O cenário da Reforma (D10), com a cara do "Tipo de análise" do DRE. Uma grade de 2 colunas:
+          em cima, o rótulo; embaixo, o seletor e o botão "Parâmetros". O selo curto que ficava em cima
+          do botão saiu (Gabriel, 22/12/2026): repetia o inteiro, que fica junto dos preços, no
+          cabeçalho da grade (D17). O rótulo tem a altura dos do `Campo` (`min-h-5`), para o
+          Consultar terminar na linha dos campos. */}
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-x-1.5 gap-y-2 sm:w-auto sm:grid-cols-[11.25rem_auto]">
+        <div className="col-span-2 flex min-h-5 items-center">
+          <label htmlFor={idCenario} className={ROTULO}>
+            Cenário da Reforma
+          </label>
+        </div>
         <SelectComSeta
           id={idCenario}
           value={cenario}
@@ -264,8 +322,7 @@ export function FiltrosSimulador({
               onClick={onParametros}
               title="Parâmetros dos cenários: as alíquotas de cada cenário e o crédito do fornecedor do Simples"
               className={cn(
-                // `justify-self-stretch`: o botão e o selo de cima têm sempre a mesma largura.
-                "inline-flex h-[var(--altura-controle)] shrink-0 justify-self-stretch items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-3",
+                "inline-flex h-[var(--altura-controle)] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-strong)] px-2",
                 "text-[length:var(--fs-base)] font-medium whitespace-nowrap text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
                 FOCO,
               )}
@@ -284,28 +341,94 @@ export function FiltrosSimulador({
             </button>
       </div>
 
-      </div>
+      {/* O MODO, depois do "Parâmetros" (Gabriel, 22/12/2026), no desenho do Regime do DRE: as duas
+          opções à vista. Antes era um interruptor na barra do topo, que só mostrava o modo ligado.
+          Na leitura normal, as duas com a mesma largura; na ampliada, a linha não tem essa sobra. */}
+      {onMudarModo && (
+        <Campo rotulo="Modo" className={ampliada ? "w-full sm:w-auto" : "w-full sm:w-[11rem]"}>
+          {() => (
+            <Segmentado
+              destaque
+              rotulo="Modo"
+              opcoes={MODOS}
+              valor={modo}
+              onMudar={(v) => onMudarModo(v as ModoDoSimulador)}
+            />
+          )}
+        </Campo>
+      )}
+      {/* NA LEITURA NORMAL, OS DOIS MODOS COM AS MESMAS MEDIDAS (Gabriel, 22/12/2026): no Compra, este
+          vazio guarda o lugar do "Novo produto" e do "Limpar" (as larguras mais os espaços), e os campos não mudam
+          de tamanho nem de posição ao trocar de modo. Só onde a Simulação cabe em uma linha (o "ICMS MG"
+          pede mais 68px): abaixo disso os dois descem, e a linha já é igual nos dois modos. */}
+      {!ampliada && onMudarModo && !onNovoProduto && (
+        <div
+          aria-hidden
+          className={cn(
+            "-ml-2 hidden max-w-[15.125rem] flex-[1000_1_0%]",
+            icmsSobreCbsLigada ? "min-[1838px]:block" : "min-[1770px]:block",
+          )}
+        />
+      )}
 
-      {/* "Novo produto" e Consultar no canto direito da PRIMEIRA linha, sempre (Gabriel,
-          30/11/2026). O "Novo produto" fica embaixo, na linha dos controles; o Consultar tem a
-          ALTURA DO APURAR do DRE (Gabriel, 03/12/2026): do topo dos rótulos ao pé dos controles —
-          rótulo (1,25rem) + espaço (0,5rem) + controle. `type="button"`, para não enviar o formulário. */}
-      <div className="flex shrink-0 items-end justify-end gap-3">
+      {/* "Novo produto" e "Limpar simulação", juntos: os últimos da linha dos campos, para serem os
+          PRIMEIROS a descer quando falta espaço (Gabriel, 22/12/2026) — antes era o Modo, que saía do
+          lugar ao ser clicado. Na mesma linha, ficam ao lado do Modo; embaixo, no começo, com as larguras
+          da Filial e da Região (`useBotoesAlinhados`). `type="button"`, para não enviar o formulário. */}
       {onNovoProduto && (
+      <div ref={refBotoes} className="flex gap-2">
       <button
         type="button"
         onClick={onNovoProduto}
         title="Simula um produto que não está no cadastro"
         className={cn(
-          "inline-flex h-[var(--altura-controle)] items-center gap-2 rounded-[var(--radius-md)] border px-3 text-[length:var(--fs-base)] font-medium whitespace-nowrap",
+          "inline-flex h-[var(--altura-controle)] w-[var(--largura-filial,auto)] items-center justify-center gap-1.5 rounded-[var(--radius-md)] border px-2 text-[length:var(--fs-base)] font-medium whitespace-nowrap",
           "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)] hover:bg-[var(--primary-glow)]",
           FOCO,
         )}
       >
-        <IconeMais className="size-4" />
+        <IconeMais className="size-4 shrink-0" />
         Novo produto
       </button>
+      {/* O mesmo quadro do "Descartar edições" do "⋯", com a confirmação (Gabriel, 22/12/2026). Em duas
+          linhas e na letra de apoio, como o link dos pré-pedidos: "Limpar" sozinho pareceria os filtros. */}
+      <button
+        type="button"
+        disabled={!temAlgoParaLimpar}
+        onClick={onLimparSimulacao}
+        title={temAlgoParaLimpar ? "Apaga as edições e os produtos novos desta aba, com confirmação" : "Nenhuma edição para limpar"}
+        className={cn(
+          "inline-flex h-[var(--altura-controle)] w-[var(--largura-regiao,auto)] items-center justify-center gap-1.5 rounded-[var(--radius-md)] border px-2 text-left text-[length:var(--fs-apoio)] leading-[1.15] font-medium whitespace-nowrap",
+          temAlgoParaLimpar
+            ? "border-[var(--border-strong)] text-[var(--negative)] hover:border-[var(--negative)] hover:bg-[var(--negative-glow)]"
+            : "cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]",
+          FOCO,
+        )}
+      >
+        <IconeLixeira className="size-4 shrink-0" />
+        <span>
+          Limpar
+          <br />
+          simulação
+        </span>
+      </button>
+      </div>
       )}
+      </div>
+
+      {/* O link dos pré-pedidos e o Consultar no canto direito da PRIMEIRA linha, sempre (Gabriel,
+          30/11/2026), os dois com a ALTURA DO APURAR do DRE (Gabriel, 03/12 e 22/12/2026): do topo dos
+          rótulos ao pé dos controles — rótulo (1,25rem) + espaço (0,5rem) + controle. */}
+      <div className="flex shrink-0 flex-wrap items-end justify-end gap-2">
+      {/* A lista de pré-pedidos e a exportação (spec 2026-12-11-simulador-exportar, 6), ao lado do
+          Consultar (Gabriel, 22/12/2026). O "existentes" separa o que ela consulta do que ele consulta. */}
+      <LinkDeNavegacao emDuasLinhas href="/simulador-preco/pre-pedidos" sentido="ir">
+        <span>
+          Consultar pré-pedidos
+          <br />
+          existentes
+        </span>
+      </LinkDeNavegacao>
 
       <button
         type="submit"
@@ -315,6 +438,7 @@ export function FiltrosSimulador({
           (consultando ? "Consultando os produtos…" : "Busca os produtos da filial, região e fornecedores escolhidos")
         }
         className={cn(
+          // A forma do Apurar do DRE, `px-6` inclusive (Gabriel, 22/12/2026: "deixe ele como o do DRE").
           "flex h-[var(--altura-controle)] items-center justify-center gap-1.5 rounded-[var(--radius-md)] px-6 text-[length:var(--fs-base)] font-medium whitespace-nowrap sm:h-[calc(var(--altura-controle)+1.75rem)]",
           FOCO,
           "transition-colors duration-[var(--dur-fast)]",
@@ -337,16 +461,18 @@ export function FiltrosSimulador({
 
 /**
  * Rótulo + controle. O `id` liga o `<label>` ao campo, para o leitor de tela e o clique. `extra`
- * entra à direita do rótulo (o selo e o "⚙" do cenário); `dica` é o `title` do campo inteiro,
+ * entra à direita do rótulo; `dica` é o `title` do campo inteiro,
  * repetida em `sr-only` para o leitor de tela, como no DRE.
  */
 function Campo({
+  ref,
   rotulo,
   className,
   extra,
   dica,
   children,
 }: {
+  ref?: Ref<HTMLDivElement>;
   rotulo: string;
   className?: string;
   extra?: ReactNode;
@@ -355,8 +481,8 @@ function Campo({
 }) {
   const id = useId();
   return (
-    <div title={dica} className={cn("flex min-w-0 flex-col gap-2", className)}>
-      {/* `min-h-5`: a linha do rótulo reserva a altura do selo do cenário; o `items-end` do
+    <div ref={ref} title={dica} className={cn("flex min-w-0 flex-col gap-2", className)}>
+      {/* `min-h-5`: a linha do rótulo tem a mesma altura em todos os campos; o `items-end` do
           formulário alinha os controles pela base de qualquer jeito. */}
       <div className="flex min-h-5 items-center justify-between gap-2 whitespace-nowrap">
         <label htmlFor={id} className={ROTULO}>
@@ -373,13 +499,13 @@ function Campo({
 /**
  * O `<select>` com a cara do "Tipo de análise" do DRE — os três da linha 1 iguais (Gabriel,
  * 30/11/2026: compactar a tela). `appearance-none` apaga a seta do navegador e a nossa entra por
- * cima; o `pr-9` abre o espaço dela, e o `pointer-events-none` deixa o clique na seta abrir a lista.
+ * cima; o `pr` (36px, ou 28 com a `--campo-x` do cartão) abre o espaço dela, e o `pointer-events-none` deixa o clique na seta abrir a lista.
  */
 export function SelectComSeta({ className, ...props }: ComponentProps<"select">) {
   return (
     <div className="relative">
-      <select {...props} className={cn(CAMPO, "appearance-none pr-9", className)} />
-      <Seta className="pointer-events-none absolute top-1/2 right-[13px] -translate-y-1/2" />
+      <select {...props} className={cn(CAMPO, "appearance-none pr-[calc(var(--campo-x,0.75rem)*2+0.75rem)] text-ellipsis", className)} />
+      <Seta className="pointer-events-none absolute top-1/2 right-[calc(var(--campo-x,0.75rem)+1px)] -translate-y-1/2" />
     </div>
   );
 }
@@ -410,6 +536,16 @@ function IconeMais({ className }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
       <path d="M10 4v12M4 10h12" />
+    </svg>
+  );
+}
+
+/** A lixeira do "⋯" (`BarraDeAcoes`), copiada: importar de lá fecharia um ciclo com este arquivo. */
+function IconeLixeira({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3.5 5.5h13M8 5.5V4h4v1.5M5 5.5l.8 10.5a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L15 5.5" />
+      <path d="M8.5 9v5M11.5 9v5" />
     </svg>
   );
 }

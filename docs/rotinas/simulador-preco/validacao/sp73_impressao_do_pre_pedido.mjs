@@ -166,7 +166,7 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   const css = ler("client-new-kpi/app/globals.css");
   ok(pagina !== "" && hook !== "" && folha !== "", "a página, o hook e a folha existem");
   ok(/<Suspense/.test(pagina) && /useSearchParams\(\)/.test(pagina), "a página lê ?numero= dentro de <Suspense>");
-  ok(/<ControlesDeExibicao \/>/.test(pagina), "a página tem <ControlesDeExibicao />");
+  ok(/<BarraDaImpressao/.test(pagina) && /<ControlesDeExibicao \/>/.test(ler("client-new-kpi/components/simulador-preco/BarraDaImpressao.tsx")), "a página tem <ControlesDeExibicao />, pela barra comum");
   ok(/@page \{ size: 297mm 210mm/.test(pagina), "A4 deitada no @page");
   ok((pagina.match(/window\.print\(\)/g) ?? []).length >= 1 && /jaImprimiu = useRef\(false\)/.test(pagina), "imprime sozinha uma vez, guardada por useRef");
   ok(!/localStorage|sessionStorage|indexedDB/.test(pagina + hook + folha), "nada guardado no navegador");

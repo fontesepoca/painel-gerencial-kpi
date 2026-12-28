@@ -1,3 +1,4 @@
+using System.Globalization;
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Features.SimuladorPreco.Dtos;
 using Epoca.Kpi.Api.Domain.Entities;
@@ -15,6 +16,7 @@ public sealed class PrePedidoService
     private const int MaxObs = 3;
     private const int TamanhoObs = 100;
     private const int CasasDaConta = 6;
+    private const int ItensNaMensagem = 5;
 
     private readonly IPrePedidoRepository _repositorio;
     private readonly ISimuladorPrecoRepository _simulador;
@@ -31,10 +33,12 @@ public sealed class PrePedidoService
     /// escrita; só a última chama <c>GravarAsync</c>.
     /// </summary>
     /// <param name="filiaisDoToken">As filiais do JWT: a filial do item é conferida contra elas, nunca contra a requisição.</param>
+    /// <param name="podeReduzirMargem">A permissão do JWT (item 17 da rotina 201). Sem ela, margem menor que a da <c>PCTABPR</c> é recusada.</param>
     public async Task<Result<RespostaDaGravacaoDto>> GravarAsync(
         GravarPrePedidoRequest pedido,
         int matricula,
         IReadOnlySet<string> filiaisDoToken,
+        bool podeReduzirMargem,
         CancellationToken cancellationToken = default)
     {
         // 2. formato (o passo 1, a chave da base, saiu em 14/12/2026: a gravação está sempre ligada)
@@ -108,6 +112,17 @@ public sealed class PrePedidoService
         if (repetidos.Count > 0)
         {
             return Result<RespostaDaGravacaoDto>.Ok(new RespostaDaGravacaoDto("repetido", Repetidos: repetidos));
+        }
+
+        // 4b. margem (spec 2026-12-22-simulador-trava-da-margem): a tela já trava; a API confere de novo,
+        // porque o carrinho fica guardado no navegador e a tabela de preço pode ter subido depois.
+        if (!podeReduzirMargem)
+        {
+            var barrado = await ConferirMargensAsync(itens, matricula, cancellationToken);
+            if (barrado is not null)
+            {
+                return barrado.Value;
+            }
         }
 
         // 5. cadastro: o plano, e cada produto do fornecedor com PCEST na filial
@@ -218,6 +233,72 @@ public sealed class PrePedidoService
         return Result<RespostaDaGravacaoDto>.Ok(new RespostaDaGravacaoDto(
             "gravado", gravado.CodPrePedido, gravado.Posicao, Substituido: pedido.Substitui));
     }
+
+    /// <summary>
+    /// A trava da margem para quem não tem a permissão: nenhum item abaixo da margem da <c>PCTABPR</c> do
+    /// produto na região dele. Nulo = pode seguir. Produto sem linha na região tem piso zero, como o
+    /// <c>NVL</c> da grade.
+    /// <para>A região passa pela MESMA regra da consulta (<see cref="SimuladorPrecoService.ResolverRegiao"/>):
+    /// sem isso, bastaria mandar uma região de margem menor.</para>
+    /// </summary>
+    private async Task<Result<RespostaDaGravacaoDto>?> ConferirMargensAsync(
+        IReadOnlyList<ItemDoPrePedidoDto> itens, int matricula, CancellationToken cancellationToken)
+    {
+        var comMargem = itens.Where(i => i.Margem is not null).ToList();
+        var abaixo = new List<string>();
+
+        if (comMargem.Count > 0)
+        {
+            var cadastro = await _simulador.ObterVinculosDeRegiaoAsync(matricula, cancellationToken);
+            var chaves = new List<(int CodProd, int NumRegiao)>(comMargem.Count);
+            foreach (var item in comMargem)
+            {
+                var regiao = SimuladorPrecoService.ResolverRegiao(cadastro, item.CodFilial!, item.NumRegiao);
+                if (regiao.Falha)
+                {
+                    return Result<RespostaDaGravacaoDto>.Invalido(regiao.Erro!);
+                }
+
+                chaves.Add((item.CodProd, regiao.Valor!.NumRegiao));
+            }
+
+            var pisos = await _repositorio.MargensDaTabelaAsync(chaves, cancellationToken);
+            for (var n = 0; n < comMargem.Count; n++)
+            {
+                // Com as 6 casas da conta: o navegador corta o número depois da 17ª casa, e a margem que
+                // ninguém mexeu não pode ser recusada por isso.
+                var margem = Arredondar(comMargem[n].Margem!.Value, CasasDaConta);
+                var piso = Arredondar(pisos[n] ?? 0, CasasDaConta);
+                if (margem < piso)
+                {
+                    abaixo.Add($"produto {comMargem[n].CodProd} na filial {comMargem[n].CodFilial} com {Percentual(margem)} (mínimo {Percentual(piso)})");
+                }
+            }
+        }
+
+        var antigos = itens.Where(i => i.Margem is null).Select(i => $"produto {i.CodProd} na filial {i.CodFilial}").ToList();
+
+        var partes = new List<string>();
+        if (abaixo.Count > 0)
+        {
+            partes.Add($"Margem abaixo da tabela de preço: {Resumir(abaixo)}. Para reduzir, peça o item 17 da rotina 201.");
+        }
+        if (antigos.Count > 0)
+        {
+            partes.Add($"Entrou no carrinho antes da trava da margem: {Resumir(antigos)}. Adicione de novo pela grade.");
+        }
+
+        return partes.Count == 0 ? null : Result<RespostaDaGravacaoDto>.Proibido(string.Join(" ", partes));
+    }
+
+    /// <summary>Os primeiros da lista e quantos ficaram de fora: a mensagem cabe no quadro.</summary>
+    private static string Resumir(List<string> textos) =>
+        string.Join("; ", textos.Take(ItensNaMensagem))
+        + (textos.Count > ItensNaMensagem ? $" e mais {textos.Count - ItensNaMensagem}" : string.Empty);
+
+    /// <summary>"17,5%": vírgula, sem zeros à direita.</summary>
+    private static string Percentual(decimal valor) =>
+        valor.ToString("0.######", CultureInfo.InvariantCulture).Replace('.', ',') + "%";
 
     /// <summary>As filiais em ordem numérica ("7" antes de "27"); as não numéricas no fim, em ordem de texto.</summary>
     private static IEnumerable<string> EmOrdemDeFilial(IEnumerable<string> filiais) =>

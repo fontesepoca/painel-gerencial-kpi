@@ -44,6 +44,16 @@ public interface ISimuladorPrecoRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A validade mais próxima do que há em estoque (28/12/2026), dos <paramref name="produtos"/> nas
+    /// <paramref name="filiais"/>. Só leitura, e só vem linha de quem tem data. <b>Pode falhar sem que o resto do
+    /// banco falhe</b>: a view lê outro banco. Quem chama decide o que fazer sem ela.
+    /// </summary>
+    Task<IReadOnlyList<VencimentoDoProduto>> ObterProximosVencimentosAsync(
+        IReadOnlyList<string> filiais,
+        IReadOnlyList<decimal> produtos,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Os campos do Relatório Pré-Compra que a grade não tem, dos <paramref name="produtos"/> da
     /// grade nas filiais dos pares (plano 2026-12-15). Só leitura. Os lotes que cabem num bind são
     /// assunto do repositório.

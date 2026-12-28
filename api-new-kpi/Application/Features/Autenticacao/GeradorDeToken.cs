@@ -36,6 +36,12 @@ public sealed class GeradorDeToken
     /// </summary>
     public const string ClaimRotina = "rotina";
 
+    /// <summary>
+    /// Uma claim por permissão de item, como <c>201/17</c> — ver <see cref="PermissoesDoWinthor"/>. No
+    /// token pelo mesmo motivo da rotina: é com ela que a API recusa a gravação de quem não pode.
+    /// </summary>
+    public const string ClaimPermissao = "permissao";
+
     private readonly OpcoesDeToken _opcoes;
     private readonly SigningCredentials _assinatura;
 
@@ -84,6 +90,11 @@ public sealed class GeradorDeToken
         foreach (var rotina in usuario.Rotinas)
         {
             identidade.AddClaim(new Claim(ClaimRotina, rotina));
+        }
+
+        foreach (var permissao in usuario.Permissoes)
+        {
+            identidade.AddClaim(new Claim(ClaimPermissao, permissao));
         }
 
         var descritor = new SecurityTokenDescriptor

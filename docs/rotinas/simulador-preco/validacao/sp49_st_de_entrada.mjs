@@ -140,6 +140,11 @@ eq(percentualStEntrada({ percIva: 51.19, percAliqInt: 18, percAliqExt: 12 }), 15
 {
   const tabela = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/TabelaSimulador.tsx", import.meta.url), "utf8");
   eq(/Custo de compra\s*<span[^>]*>com ST ult\. ent\.<\/span>/.test(tabela), true, "o título da coluna diz: Custo de compra com ST ult. ent.");
+  // Gabriel, 23/12/2026: a dica da ST de saída (grupo Preço) dizia o % do cadastro (PERCST), que contradizia
+  // o % da coluna ST entrada. Agora os dois saem da mesma conta.
+  eq(/p\.percSt\b/.test(tabela), false, "a grade não mostra mais o PERCST do cadastro");
+  eq(/: percentualStEntrada\(p\) !== 0\s*\? `ST de saída, da tabela de preço\. O ST de entrada é outro: \$\{formatarPercentualLivre\(percentualStEntrada\(p\)\)\}%/.test(tabela), true,
+    "a dica da ST de saída usa o % da coluna ST entrada");
 }
 
 console.log(`${conferencias - falhas}/${conferencias} conferências${falhas ? ` — ${falhas} FALHA(S)` : " OK"}`);

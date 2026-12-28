@@ -101,6 +101,18 @@ public static class PrePedidoQueries
         """;
 
     /// <summary>
+    /// A margem do produto na tabela de preço da região: o mínimo que a trava da margem aceita (spec
+    /// 2026-12-22-simulador-trava-da-margem). O mesmo <c>NVL(MARGEM,0)</c> da consulta da grade. Sem
+    /// linha = o produto não tem preço na região. Binds, nesta ordem: <c>:pProd</c>, <c>:pRegiao</c>.
+    /// </summary>
+    public const string MargemDaTabela = """
+        SELECT NVL(TP.MARGEM, 0)
+          FROM PCTABPR TP
+         WHERE TP.CODPROD = :pProd
+           AND TP.NUMREGIAO = :pRegiao
+        """;
+
+    /// <summary>
     /// O próximo número, como a 9815: <c>max + 1</c>, sem sequence (sp44). Dois ao mesmo tempo pegam
     /// o mesmo; o segundo bate no <c>ORA-00001</c> do cabeçalho e o repositório tenta de novo.
     /// </summary>

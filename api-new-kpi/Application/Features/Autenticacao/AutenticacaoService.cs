@@ -129,6 +129,7 @@ public sealed class AutenticacaoService
             credenciais.NomeGuerra.Trim(),
             filiais,
             rotinas,
+            PermissoesDe(credenciais),
             BaseDto.De(baseAlvo));
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
@@ -248,6 +249,7 @@ public sealed class AutenticacaoService
             credenciais.NomeGuerra.Trim(),
             filiais,
             rotinas,
+            PermissoesDe(credenciais),
             BaseDto.De(baseAlvo));
 
         var (token, expiraEm) = _tokens.Emitir(usuario);
@@ -264,6 +266,13 @@ public sealed class AutenticacaoService
     private static IReadOnlyList<string> RotinasDe(
         CredenciaisWinthor credenciais,
         IReadOnlyList<string> filiais) => TelasDaSessao.De(credenciais, filiais);
+
+    /// <summary>
+    /// As permissões de item desta pessoa. Faltar alguma não impede entrar nem abrir tela: só o que ela
+    /// faz lá dentro.
+    /// </summary>
+    private static IReadOnlyList<string> PermissoesDe(CredenciaisWinthor credenciais) =>
+        credenciais.PodeReduzirMargem ? [PermissoesDoWinthor.MargemReduzida] : [];
 
     /// <summary>
     /// Recusa registrando o motivo real no log e devolvendo a mensagem própria.
