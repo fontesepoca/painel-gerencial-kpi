@@ -40,6 +40,10 @@ export const chaveDeFornecedores = (baseId: string | null, termo: string) =>
 export const chaveDeOpcoesRentabilidade = (baseId: string | null, matricula: number | null) =>
   ["rentabilidade", "opcoes", baseId, matricula] as const;
 
+/** As colunas calculadas da Rentabilidade: são de cada pessoa. */
+export const chaveDeColunasCalculadas = (baseId: string | null, matricula: number | null) =>
+  ["rentabilidade", "colunas-calculadas", baseId, matricula] as const;
+
 /** A busca da lupa da Rentabilidade, por base, matrícula (os acessos 10, 21 e 22 restringem) e dimensão. */
 export const chaveDeBuscaRentabilidade = (
   baseId: string | null,

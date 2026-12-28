@@ -302,6 +302,7 @@ export const GradeVirtual = memo(function GradeVirtual({
                 key={g.chave}
                 scope="colgroup"
                 colSpan={g.colunas}
+                title={g.dica}
                 className={cn(CABECALHO, "col-bloco text-center text-[var(--text-secondary)]")}
               >
                 {g.rotulo}
@@ -362,6 +363,7 @@ export const GradeVirtual = memo(function GradeVirtual({
                     classeDaPresa(p),
                   )}
                   style={estiloDaPresa(p)}
+                  title={c.coluna.dicaDoTotal}
                 >
                   {texto}
                   <Medida largura={c.largura} />

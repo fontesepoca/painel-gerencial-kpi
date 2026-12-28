@@ -10,9 +10,11 @@ import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
 import { GraficoDeColunas } from "@/app/rentabilidade/GraficoDeColunas";
 import { MenuDeColunas } from "@/app/rentabilidade/MenuDeColunas";
 import { BotaoExpandir } from "@/components/ui/BotaoExpandir";
+import { useColunasCalculadas } from "@/hooks/useColunasCalculadas";
 import { useColunasDoComparativo } from "@/hooks/useColunasDoComparativo";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
+import { avisoDeContagem, comColunasCalculadas, contagensDoPedido } from "@/lib/rentabilidade/colunasCalculadas";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
 import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
@@ -28,7 +30,12 @@ import {
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
 import { metricasDe, metricasVisiveis, tabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
 import type { Escolha } from "@/lib/rentabilidade/colunasDoComparativo";
-import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+import type {
+  ApuracaoRentabilidade,
+  ColunasCalculadas,
+  OpcoesRentabilidade,
+  ResultadoRentabilidade,
+} from "@/types/rentabilidade";
 
 /**
  * A Rentabilidade (9815, aba 2-Vendas, sub-aba 2.3). ESPECIFICACAO §6.
@@ -44,10 +51,13 @@ import type { ApuracaoRentabilidade, OpcoesRentabilidade, ResultadoRentabilidade
  * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
  * - **O gráfico** (tarefa 22, `GraficoDeColunas`) num painel recolhível abaixo da grade.
  * - **A exportação** (tarefa 23, `lib/rentabilidade/exportar`): o que está na tela, na ordem da grade.
+ * - **As colunas calculadas** da pessoa (ESPECIFICACAO_COLUNAS_CALCULADAS): a apuração leva as contagens que elas usam, e a conta é
+ *   feita aqui. A leitura delas não segura a tela nem a apuração.
  */
 export default function RentabilidadePage() {
   const opcoes = useOpcoesRentabilidade();
   const apuracao = useApuracaoRentabilidade();
+  const calculadas = useColunasCalculadas();
 
   /**
    * O pedido da barra. `null` = o padrão do `/opcoes` (sem efeito para copiá-lo ao chegar: o
@@ -156,7 +166,8 @@ export default function RentabilidadePage() {
 
   const aoApurar = () => {
     if (motivo !== null || apurando) return;
-    const envio = pedidoParaEnvio(pedido, dados.acessos);
+    const contagens = contagensDoPedido(calculadas.data, dados.acessos.veCusto);
+    const envio = { ...pedidoParaEnvio(pedido, dados.acessos), ...(contagens.length > 0 ? { contagens } : {}) };
     const aviso = pedidoPesado(envio);
     if (aviso) setPesado({ aviso, pedido: envio });
     else executar(envio);
@@ -222,6 +233,8 @@ export default function RentabilidadePage() {
         <div className="relative flex min-h-0 flex-1 flex-col max-md:flex-none">
           <AreaDoResultado
             resultado={exibido}
+            calculadas={calculadas.data}
+            semCalculadas={calculadas.isError && !calculadas.data}
             opcoes={dados}
             apurando={apurando}
             devolvido={devolvido}
@@ -313,6 +326,8 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  */
 function AreaDoResultado({
   resultado,
+  calculadas,
+  semCalculadas,
   opcoes,
   apurando,
   devolvido,
@@ -321,6 +336,9 @@ function AreaDoResultado({
   motivo,
 }: {
   resultado: ResultadoRentabilidade;
+  calculadas: ColunasCalculadas | undefined;
+  /** A leitura das colunas calculadas falhou: a grade sai sem elas. */
+  semCalculadas: boolean;
   opcoes: OpcoesRentabilidade;
   apurando: boolean;
   /** %Despesas, estoque, linhas e duração (`fatosDoResultado`); vazio enquanto apura. */
@@ -339,13 +357,18 @@ function AreaDoResultado({
   // A mesma tabela enquanto nada muda: a página se redesenha a cada segundo da apuração, e a grade é
   // `memo`. Num período só ela não depende da escolha.
   const marcadas = resultado.comparacao ? escolha : null;
-  const tabela = useMemo(() => tabelaDaGrade(resultado, marcadas), [resultado, marcadas]);
+  const completo = useMemo(() => comColunasCalculadas(resultado, calculadas), [resultado, calculadas]);
+  // A origem é o resultado da API: ligar uma coluna calculada não devolve a rolagem ao começo.
+  const tabela = useMemo(
+    () => ({ ...tabelaDaGrade(completo, marcadas), origem: resultado }),
+    [completo, resultado, marcadas],
+  );
 
   const aoMudarColunas = (nova: Escolha) => {
     mudarEscolha(nova);
     // Saiu a coluna que dava a ordem: volta a inicial, e marcá-la de novo não traz a ordem de volta.
     const metrica = ordem?.chave.split("|")[0];
-    const metricas = metricasDe(resultado.colunas);
+    const metricas = metricasDe(completo.colunas);
     if (metricas.some((c) => c.chave === metrica) && !metricasVisiveis(metricas, nova).includes(metrica ?? "")) {
       setOrdem(null);
     }
@@ -381,6 +404,11 @@ function AreaDoResultado({
           <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
             {!apurando && avisoDoExclusivo(resultado.filtroAplicado)}
           </p>
+          <p role="status" className="text-[length:var(--fs-apoio)] text-[var(--warning)] empty:sr-only">
+            {semCalculadas
+              ? "As suas colunas calculadas não carregaram, e a grade está sem elas. Recarregue a página para tentar de novo."
+              : !apurando && avisoDeContagem(resultado, calculadas)}
+          </p>
           {motivo}
         </div>
 
@@ -388,11 +416,11 @@ function AreaDoResultado({
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           {devolvido.length > 0 && <FatosDaBarra titulo="O que a apuração devolveu" fatos={devolvido} discreto />}
           {resultado.comparacao && (
-            <MenuDeColunas metricas={metricasDe(resultado.colunas)} escolha={escolha} onMudar={aoMudarColunas} />
+            <MenuDeColunas metricas={metricasDe(completo.colunas)} escolha={escolha} onMudar={aoMudarColunas} />
           )}
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
-            resultado={resultado}
+            resultado={completo}
             contexto={{ opcoes, ordem, metricas: escolha }}
             apurando={apurando}
           />
