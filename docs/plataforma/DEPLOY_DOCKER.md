@@ -54,10 +54,6 @@ Opcionais, com padrão já definido — só mexa se precisar:
   da Rentabilidade usa o paralelismo do Oracle. `0` desliga. Ver [PARALELISMO.md](./PARALELISMO.md).
 - `RENTABILIDADE_PERIODOS_EM_PARALELO` (padrão `false`): na comparação de períodos, as consultas dos dois
   períodos rodam juntas. Só ligue depois de medir. Ver [PARALELISMO.md](./PARALELISMO.md).
-- `RENTABILIDADE_LIMITE_DE_LINHAS` (padrão `100000`): quantas linhas uma apuração da Rentabilidade
-  pode ter. Passou disso, ela para e a tela diz o que fazer (agrupar por menos campos, ou reduzir o
-  período ou as filiais); nunca sai resultado cortado. Protege a memória da API e do navegador. `0`
-  desliga; negativo impede a API de subir.
 - `COLUNAS_CALCULADAS_EPOCA` e `COLUNAS_CALCULADAS_MINAS_RURAL` (padrão `false`): mostram as colunas
   calculadas da Rentabilidade naquela base. **Ligadas, gravam na `TAB_GER_FORMULA`, a mesma tabela da
   9815**: num servidor de teste que use o banco de produção, o que se cria ou apaga na web muda na 9815

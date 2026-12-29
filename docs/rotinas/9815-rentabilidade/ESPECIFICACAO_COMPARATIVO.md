@@ -44,7 +44,7 @@ A consulta da linear roda **duas vezes, uma por período**, e a API junta as lin
 | Alternativa | Por que não |
 |---|---|
 | Uma consulta com os dois períodos, como a 9815 (`(DATA BETWEEN …) OR (DATA BETWEEN …)`, com `REF`) | mexe no SQL já provado contra o monitor, e uma venda só pode cair num período: datas em comum (o ano inteiro contra um mês dele) sairiam erradas |
-| O navegador pede duas apurações e junta | a junção e os limites ficariam na tela, e uma troca de acesso entre as duas daria períodos com regras diferentes |
+| O navegador pede duas apurações e junta | a junção ficaria na tela, e uma troca de acesso entre as duas daria períodos com regras diferentes |
 
 Os acessos, o Exclusivo e o "hoje" são lidos **uma vez** e valem para os dois períodos.
 
@@ -70,19 +70,20 @@ não precisa de regra: ele não existe no catálogo da web.
 
 ### 4.3 O resultado
 
-O `resultado` da linear, com um campo a mais:
+Os pacotes da linear ([ESPECIFICACAO.md](ESPECIFICACAO.md) §4.2), cada um com o lado do comparado (`null` na apuração normal):
 
 ```jsonc
-{ "colunas": [ /* agrupamentos e métricas, como hoje */ ],
-  "linhas":  [ /* agrupamentos e métricas do período PRINCIPAL */ ],
-  "rodape":  [ /* do período principal */ ],
-  "percentualDespesas": 33.516, "estoqueApuradoEm": null,
-  "comparacao": {                       // null na apuração normal
-    "linhas": [ /* só as métricas, na ordem de "colunas"; linha i = linha i de cima */ ],
-    "rodape": [ /* só as métricas */ ],
-    "percentualDespesas": 31.2, "estoqueApuradoEm": null },
-  "filtroAplicado": { /* com a "comparacao" */ }, "base": { } }
+// cabecalho: "colunas" são as de hoje, e "filtroAplicado" traz a "comparacao" do pedido
+{ /* … */ "comparacao": { "percentualDespesas": 31.2, "estoqueApuradoEm": null } }
+// linhas
+{ "linhas":    [ /* agrupamentos e métricas do período PRINCIPAL */ ],
+  "comparado": [ /* só as métricas, na ordem de "colunas"; linha i = linha i de cima */ ] }
+// fim
+{ "quantidade": 288, "rodape": [ /* do período principal */ ], "rodapeDoComparado": [ /* só as métricas */ ] }
 ```
+
+A API lê o período comparado inteiro e o guarda compacto; depois lê o principal e entrega cada linha já com o par dela. As que só existem no
+comparado vão no fim.
 
 - **A chave da junção é o conjunto das colunas de agrupamento**, código e nome, comparadas como a
   consulta as devolveu, sem aparar espaços; nulo é igual a nulo. O `GROUP BY` garante que ela não se
@@ -96,7 +97,6 @@ O `resultado` da linear, com um campo a mais:
   ordem da consulta dele.
 - `%Despesas`, %LB−%DE, %P. RL e o estoque são os **de cada período**. O estoque é a posição no fim
   de cada um.
-- O `LimiteDeLinhas` vale para cada consulta, como hoje, e para o total depois da junção.
 
 A variação não vem da API: a tela a calcula numa função só (§5.3), usada pela grade, pela ordenação e
 pelo Excel. É como a DRE faz, e evita aumentar em metade o tráfego de números.
@@ -108,7 +108,7 @@ Chave nova na seção `Rentabilidade`: **`PeriodosEmParalelo`** (no Docker,
 
 - **Ligada:** as duas consultas rodam juntas. Com o %Desp também em paralelo são até **quatro
   conexões por apuração**, de um pool de 20 por processo. A que falhar cancela a outra.
-- **Desligada:** o período principal e depois o comparado.
+- **Desligada:** o período comparado e depois o principal, que já sai com os pares.
 - O hint de paralelismo é decidido por período, pela regra de hoje (três meses ou mais).
 
 **Nasce desligada.** Só se liga depois de medida: a carga no banco dobra, e o ganho é suposição. O
@@ -233,7 +233,7 @@ Uma entrada nova no [DIVERGENCIAS.md](DIVERGENCIAS.md), escrita junto com o cód
 
 | Script | Prova |
 |---|---|
-| `rt25` (.cs) | as recusas do pedido; o SQL de cada período **idêntico** ao da linear dele; a junção: chave com espaço no fim, nulo, linha de um lado só, chave repetida; o rodapé antes dos zeros; o limite depois da junção; uma consulta que falha cancela a outra; sem `comparacao`, o resultado é o de hoje |
+| `rt25` (.cs) | as recusas do pedido; o SQL de cada período **idêntico** ao da linear dele; a junção: chave com espaço no fim, nulo, linha de um lado só, chave repetida; o rodapé antes dos zeros; uma consulta que falha cancela a outra; sem `comparacao`, o resultado é o de hoje |
 | `rt26` (.mjs) | os atalhos e o acompanhamento do segundo período (com os casos do Dashboard), o aviso de durações, a variação (zero, negativo, percentual) e a escolha de colunas |
 | `rt19` a `rt23` | os que já existem, com os casos do comparativo no pedido, no resumo, na grade, no gráfico e na planilha |
 

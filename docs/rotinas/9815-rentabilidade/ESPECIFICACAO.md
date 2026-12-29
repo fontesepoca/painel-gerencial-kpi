@@ -174,10 +174,7 @@ número, por duas chaves da seção `Rentabilidade` do appsettings
 
 As medições estão no [TEMPO_DE_RESPOSTA.md](TEMPO_DE_RESPOSTA.md).
 
-A terceira chave da seção é uma proteção, não um ganho: **`LimiteDeLinhas`** (100.000; `0` desliga;
-negativo impede a subida). Passou do limite, a leitura para, o comando é cancelado e a apuração
-termina em `falha` com o número e o que fazer: agrupar por menos campos, ou reduzir o período ou as
-filiais. Nunca sai resultado cortado.
+Não há limite de linhas: a API entrega o resultado em blocos, sem guardá-lo inteiro (§4.1). Nunca sai resultado cortado.
 
 ## 4. API
 
@@ -198,28 +195,35 @@ Como o lote da DRE (`LoteDeDetalhe`): cada pacote sai com `FlushAsync`, cabeçal
 | Pacote | Quando | Conteúdo |
 |---|---|---|
 | `inicio` | na hora | base, momento de início |
-| `aguarde` | a cada 15 s | segundos decorridos |
-| `resultado` | no fim | ver 4.2 |
-| `falha` | erro | mensagem para a tela; detalhe técnico só no log |
+| `aguarde` | depois de 15 s sem outro pacote | segundos decorridos |
+| `cabecalho` | quando o banco começa a responder | ver 4.2 |
+| `linhas` | a cada 2.000 linhas | ver 4.2 |
+| `fim` | no fim | ver 4.2 |
+| `falha` | erro, também no meio das linhas | mensagem para a tela; detalhe técnico só no log |
 
 Cancelar no front aborta o fetch; o `CancellationToken` cancela o comando no Oracle. O tempo limite
 da consulta (também quando o Oracle o devolve como ORA-01013) é `falha`, com a orientação de reduzir
-o período. A tela confere a base do `inicio` e a do `resultado` contra a da sessão, como a DRE, e
+o período. A tela confere a base do `inicio` e a do `cabecalho` contra a da sessão, como a DRE, e
 recusa a que for outra.
 
-### 4.2 `resultado`
+### 4.2 O resultado, em blocos
 
 ```jsonc
-{
-  "colunas": [{ "chave": "RECEITA_BRUTA", "rotulo": "Receita Bruta", "tipo": "valor", "casas": 2 }],
-  "linhas": [["", 6890, "WAGNER LUIZ PACHECO- DIST.CAPITAL", 5341475.53, /* … */]],
-  "rodape": [null, null, null, 38903669.88, /* … */],
+// cabecalho
+{ "colunas": [{ "chave": "RECEITA_BRUTA", "rotulo": "Receita Bruta", "tipo": "valor", "casas": 2 }],
   "percentualDespesas": 33.516,        // null sem o acesso 17
   "estoqueApuradoEm": "2026-11-30",    // null quando o estoque não entra
   "filtroAplicado": { /* o pedido normalizado, para o resumo e a exportação */ },
-  "base": { /* BaseDto */ }
-}
+  "base": { /* BaseDto */ },
+  "total": null,                       // quantas linhas virão; null enquanto a API não souber antes
+  "comparacao": null }                 // ESPECIFICACAO_COMPARATIVO §4.3
+// linhas
+{ "linhas": [["", 6890, "WAGNER LUIZ PACHECO- DIST.CAPITAL", 5341475.53, /* … */]], "comparado": null }
+// fim
+{ "quantidade": 7289, "rodape": [null, null, null, 38903669.88, /* … */], "rodapeDoComparado": null }
 ```
+
+- A tela confere a `quantidade`: se vieram menos linhas, ou se o fluxo acaba sem o `fim`, é erro, e nenhum número aparece.
 
 - `linhas` são **arrays alinhados às `colunas`**, não objetos: com milhares de linhas, repetir
   os nomes dos campos dobra o tráfego.
@@ -357,7 +361,8 @@ primeira versão (tarefa 20).
 ### 6.2 Durante a apuração
 
 Aviso no desenho da espera da DRE (cartão centralizado: pontos, relógio, barra indeterminada e
-explicação), com **Cancelar**. A grade anterior fica esmaecida, com o aviso centralizado sobre ela, até a nova chegar; se
+explicação), com **Cancelar**. Quando as linhas começam a chegar, as 2.000 primeiras aparecem na grade, com a contagem e o
+Cancelar numa barra em cima dela ([ESPECIFICACAO_MUITAS_LINHAS.md](ESPECIFICACAO_MUITAS_LINHAS.md) §4.4). A grade anterior fica esmaecida, com o aviso centralizado sobre ela, até a nova chegar; se
 a apuração falhar, ela continua utilizável. Com a grade em tela cheia, o aviso fica por cima dela, com
 o Cancelar à mão.
 
@@ -365,7 +370,8 @@ o Cancelar à mão.
 
 - Ocupa a tela; cabeçalho e rodapé fixos; colunas de agrupamento presas na rolagem horizontal.
 - **Desenha só as linhas visíveis** (linhas de altura fixa), escrito no projeto, **sem
-  biblioteca nova**.
+  biblioteca nova**. Acima de 15 milhões de px de altura (umas 566 mil linhas, ou 380 mil na leitura ampliada) a rolagem é proporcional, porque o
+  navegador não aceita uma tabela muito mais alta.
 - Números com `tabular-nums`, negativos entre parênteses, as casas decimais da grade Delphi.
 - Rodapé com largura que caiba o total (a 9815 corta: R58, `5.113.796,59` no lugar de
   15.113.796,59).
@@ -380,7 +386,8 @@ agora: mudá-lo redesenha o gráfico, sem nova apuração.
 
 ### 6.5 Exportação
 
-ExcelJS (aprovado em 16/10/2026): o resultado exibido, com o Rank e as colunas no formato da tela,
+Gravador próprio, em blocos (`lib/planilha.ts`), com o progresso, o Cancelar e a continuação em outras abas acima do limite do Excel
+([ESPECIFICACAO_MUITAS_LINHAS.md](ESPECIFICACAO_MUITAS_LINHAS.md) §4.7): o resultado exibido, com o Rank e as colunas no formato da tela,
 **as linhas na ordem da tela** (a que o cabeçalho clicado deixou) e o rodapé na última linha. O
 cabeçalho descreve o pedido que produziu aquele resultado: base, filiais, período, tipo de análise (e o aviso da Venda sem CBS e IBS, §6.1),
 agrupamentos, filtros (e o aviso do Exclusivo sem fornecedor cadastrado, §6.1), **Opções** (só as que diferem do padrão, pela regra do balão da §6.1; sem
@@ -407,6 +414,6 @@ apoio são escritas e entregues a ele.
 | Risco | Mitigação |
 |---|---|
 | A base muda entre a exportação da 9815 e a chamada da web (produção viva) | comparar meses fechados (novembro/2026); registrar a hora das duas |
-| Agrupamento por NF ou pedido em período longo gera centenas de milhares de linhas | aviso antes de apurar (6.1) e limite de linhas com mensagem (3.7) |
+| Agrupamento por NF ou pedido em período longo gera centenas de milhares de linhas | aviso antes de apurar (6.1) e resultado em blocos, da API à planilha (4.1, 6.2 e 6.5) |
 | Golden test frágil a espaços e quebras | normalização única, testada; o `diff` mostra a primeira linha diferente |
 | Consulta de minutos atrás de proxy | batimento de 15 s (4.1), já provado no lote da DRE |

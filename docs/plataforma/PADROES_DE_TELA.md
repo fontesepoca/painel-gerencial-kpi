@@ -183,6 +183,9 @@ aparece na próxima auditoria.
 
 Sem negrito: estilo de célula é recurso da versão paga do SheetJS.
 
+A planilha que pode ter centenas de milhares de linhas (a da Rentabilidade) usa o `lib/planilha.ts`, que grava em blocos, sem biblioteca, com
+progresso e Cancelar.
+
 **Gerar e baixar são funções separadas.** É o que permite validar a exportação de verdade sem
 abrir diálogo de salvar na máquina de ninguém — `URL.createObjectURL` e
 `HTMLAnchorElement.click` interceptados no navegador.

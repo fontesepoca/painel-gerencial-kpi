@@ -175,6 +175,8 @@ cada subtração para no 15º algarismo da maior parcela, o último em que o nav
 Uma função só monta as colunas calculadas a partir do resultado, antes da grade, da ordenação, do
 comparativo e do Excel, que não mudam.
 
+Enquanto as linhas chegam, as primeiras já mostram as colunas calculadas. Criar e mudar contas espera o fim da carga.
+
 | Situação | O que aparece |
 |---|---|
 | divisão por zero | "—" na tela e célula vazia no Excel |

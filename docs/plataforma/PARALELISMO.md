@@ -223,11 +223,9 @@ Três chaves próprias. No `appsettings.json`, **as duas primeiras estão ligada
   %LB−%DE, que entrava no SQL como literal, passa a ser calculado na API (`LbMenosDespesas`). Se uma das consultas falha, a
   outra é cancelada. Sem o acesso 17 não há %Desp, e nada muda.
 - **`PeriodosEmParalelo`** — na comparação de períodos, as consultas dos dois períodos rodam juntas; desligada, primeiro a do
-  principal e depois a do comparado. Com o `PercentualEmParalelo`, são até quatro conexões por apuração, de um pool de 20 por
+  comparado e depois a do principal. Com o `PercentualEmParalelo`, são até quatro conexões por apuração, de um pool de 20 por
   processo. Se uma falha, as outras são canceladas. O hint é decidido por período. **Só se liga depois de medida** com o
   [rt24](../rotinas/9815-rentabilidade/validacao/rt24_sequencia_ou_junto.mjs), porque dobra a carga no banco durante a apuração.
-
-A mesma seção tem o `LimiteDeLinhas`, que não é de paralelismo: ver [DEPLOY_DOCKER.md](./DEPLOY_DOCKER.md).
 
 As medições estão em [TEMPO_DE_RESPOSTA.md](../rotinas/9815-rentabilidade/TEMPO_DE_RESPOSTA.md), "Onde vai o tempo".
 

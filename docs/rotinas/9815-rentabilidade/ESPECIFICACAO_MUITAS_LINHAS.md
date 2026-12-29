@@ -1,6 +1,6 @@
 # 9815 — Rentabilidade · Especificação dos resultados com muitas linhas e da consulta em partes
 
-> **Estado:** aprovada pelo Gabriel em 29/12/2026. Nada foi implementado.
+> **Estado:** aprovada pelo Gabriel em 29/12/2026. A primeira entrega (§4) está implementada; a segunda (§5), não.
 > Completa a [ESPECIFICACAO.md](ESPECIFICACAO.md) (a apuração linear), a
 > [ESPECIFICACAO_COMPARATIVO.md](ESPECIFICACAO_COMPARATIVO.md) e a
 > [ESPECIFICACAO_COLUNAS_CALCULADAS.md](ESPECIFICACAO_COLUNAS_CALCULADAS.md): o que não está dito aqui segue o que
