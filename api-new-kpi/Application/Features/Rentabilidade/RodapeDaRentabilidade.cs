@@ -7,23 +7,51 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// Reproduz o rodapé da 9815: somas do cxGrid nas colunas de valor e quantidade, e os percentuais recalculados
 /// sobre as somas por <c>TAOwner.GetTextVendFat</c> (LIB.pas:381-432). Trabalha só pelas chaves presentes em
 /// <c>colunas</c>: sem o acesso 15 não há CMV/LB/%LB/%MKP no rodapé, nem conta que os use.
+///
+/// <para>As linhas entram uma a uma (<see cref="Somar"/>), conforme saem do banco, e o total sai no fim (<see cref="Fechar"/>): a API
+/// não guarda as linhas (ESPECIFICACAO_MUITAS_LINHAS §4.1).</para>
 /// </summary>
-public static class RodapeDaRentabilidade
+public sealed class RodapeDaRentabilidade
 {
-    /// <summary>Devolve um valor por coluna, alinhado a <paramref name="colunas"/>; as de agrupamento (Texto) saem <c>null</c>.</summary>
+    private readonly IReadOnlyList<Coluna> _colunas;
+    private readonly Dictionary<string, int> _indice = [];
+    private readonly decimal[] _somas;
+
+    /// <summary>Quantas linhas têm valor em cada coluna: o divisor do Pz. Médio.</summary>
+    private readonly int[] _preenchidas;
+
+    public RodapeDaRentabilidade(IReadOnlyList<Coluna> colunas)
+    {
+        _colunas = colunas;
+        for (var i = 0; i < colunas.Count; i++) _indice[colunas[i].Chave] = i;
+        _somas = new decimal[colunas.Count];
+        _preenchidas = new int[colunas.Count];
+    }
+
+    /// <summary>O total de uma lista de linhas inteira.</summary>
     public static object?[] Calcular(IReadOnlyList<Coluna> colunas, IReadOnlyList<object?[]> linhas)
     {
-        var indice = new Dictionary<string, int>();
-        for (var i = 0; i < colunas.Count; i++) indice[colunas[i].Chave] = i;
+        var rodape = new RodapeDaRentabilidade(colunas);
+        foreach (var linha in linhas) rodape.Somar(linha);
+        return rodape.Fechar();
+    }
 
-        // Soma de uma coluna (decimal; null conta como 0, como o skSum do cxGrid); null se a coluna não está na grade.
-        decimal? Soma(string chave)
+    /// <summary>Soma mais uma linha, alinhada às colunas; <c>null</c> conta como 0, como o skSum do cxGrid.</summary>
+    public void Somar(object?[] linha)
+    {
+        for (var i = 0; i < _colunas.Count; i++)
         {
-            if (!indice.TryGetValue(chave, out var i)) return null;
-            var s = 0m;
-            foreach (var l in linhas) s += Decimal(l[i]) ?? 0m;
-            return s;
+            if (_colunas[i].Tipo == TipoDeColuna.Texto || Decimal(linha[i]) is not { } v) continue;
+            _somas[i] += v;
+            _preenchidas[i]++;
         }
+    }
+
+    /// <summary>Devolve um valor por coluna, alinhado às colunas; as de agrupamento (Texto) saem <c>null</c>.</summary>
+    public object?[] Fechar()
+    {
+        // null se a coluna não está na grade.
+        decimal? Soma(string chave) => _indice.TryGetValue(chave, out var i) ? _somas[i] : null;
         // numerador / denominador × 100; denominador não positivo → 0 (o "if ... > 0 ... else val := 0" do fonte);
         // coluna ausente (sem acesso) → null.
         decimal? Razao(string numerador, string denominador)
@@ -33,11 +61,12 @@ public static class RodapeDaRentabilidade
             if (n is null || d is null) return null;
             return d > 0 ? n / d * 100m : 0m;
         }
+        decimal Media(int i) => _preenchidas[i] == 0 ? 0m : _somas[i] / _preenchidas[i];
 
-        var r = new object?[colunas.Count];
-        for (var i = 0; i < colunas.Count; i++)
+        var r = new object?[_colunas.Count];
+        for (var i = 0; i < _colunas.Count; i++)
         {
-            var c = colunas[i];
+            var c = _colunas[i];
             r[i] = c.Chave switch
             {
                 "Perc_Desc" => Razao("ABAT_DESC", "RECEITA_BRUTA"),                 // LIB.pas:387-389 (item[1]/item[0])
@@ -47,7 +76,7 @@ public static class RodapeDaRentabilidade
                 // É o defeito da 9815 (§10 nº 7: 1.109,508 no R01), reproduzido de propósito.
                 "MKP" => Razao("LB", "CMV_DEV"),
                 // Pz. Médio = média simples das linhas (skAverage, UBase.pas:12179; §10 nº 14): null não conta, zero conta.
-                "PzMedio" => Media(c.Chave, indice, linhas),
+                "PzMedio" => Media(i),
                 // Preços médios e %LB−%DE não têm item de rodapé na 9815.
                 "PUNIT_MED" or "PUNIT_MED_CX" or "LB_DE" => null,
                 // %P. RL e %P. Est. são somas das linhas (100 ± arredondamento: no R22, 100,0003 na %P. RL e 100,0001 na %P. Est.).
@@ -58,18 +87,6 @@ public static class RodapeDaRentabilidade
             };
         }
         return r;
-    }
-
-    private static decimal? Media(string chave, Dictionary<string, int> indice, IReadOnlyList<object?[]> linhas)
-    {
-        if (!indice.TryGetValue(chave, out var i)) return null;
-        decimal soma = 0m;
-        var n = 0;
-        foreach (var l in linhas)
-        {
-            if (Decimal(l[i]) is { } v) { soma += v; n++; }
-        }
-        return n == 0 ? 0m : soma / n;
     }
 
     private static decimal? Decimal(object? v) => v switch
