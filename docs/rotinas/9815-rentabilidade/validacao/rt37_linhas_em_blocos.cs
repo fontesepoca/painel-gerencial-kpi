@@ -61,5 +61,65 @@ Console.WriteLine("A — o total somado linha a linha é o da lista inteira");
         }
 }
 
+Console.WriteLine("B — a comparação, com o outro período guardado compacto, é a da junção das duas listas");
+{
+    List<Coluna> colunas = [codigo, nome, .. CatalogoDeColunas.Metricas.Take(3)];
+    static bool MesmaChave(object?[] a, object?[] b) => object.Equals(a[0], b[0]) && object.Equals(a[1], b[1]);
+    object?[] zeros = [0m, 0m, 0m];
+
+    // A junção como era, com os dois períodos inteiros na mão.
+    List<(object?[] Linha, object?[] Outro)> ComAsListas(List<object?[]> principal, List<object?[]> comparado) =>
+    [
+        .. principal.Select(p => (p, comparado.Find(c => MesmaChave(c, p))?[2..] ?? zeros)),
+        .. comparado.Where(c => !principal.Exists(p => MesmaChave(c, p))).Select(c => ((object?[])[c[0], c[1], .. zeros], c[2..])),
+    ];
+    List<(object?[] Linha, string Outro)> Compacta(IEnumerable<object?[]> principal, IEnumerable<object?[]> comparado)
+    {
+        var guardado = new PeriodoComparado(colunas);
+        foreach (var linha in comparado) guardado.Guardar(linha);
+        var juntas = principal.Select(p => (p, JsonSerializer.Serialize(guardado.ParDe(p)))).ToList();
+        juntas.AddRange(guardado.SoDoComparado().Select(s => (s.Linha, JsonSerializer.Serialize(s.Metricas))));
+        return juntas;
+    }
+    void Conferir(string oque, List<object?[]> principal, List<object?[]> comparado)
+    {
+        var (veio, esperado) = (Compacta(principal, comparado), ComAsListas(principal, comparado));
+        var diferentes = veio.Zip(esperado).Count(x =>
+            !x.First.Linha.SequenceEqual(x.Second.Linha) || x.First.Outro != JsonSerializer.Serialize(x.Second.Outro));
+        Afirmar(veio.Count == esperado.Count && diferentes == 0, $"{oque}: {esperado.Count} linhas, as mesmas e na mesma ordem",
+            diferentes == 0 ? "" : $"({diferentes} diferentes, de {veio.Count})");
+    }
+
+    var longo = 0.1234567890123456789012345678m;
+    List<object?[]> principal =
+    [
+        [1m, "ANA", 10.50m, null, 3m], [2m, "BIA", 1m, 1m, 1m], [2m, "BIA ", 2m, 2m, 2m], [null, "SEM CÓDIGO", 4m, 4m, 4m], [5m, null, 5m, 5m, 5m],
+    ];
+    List<object?[]> comparado =
+    [
+        [9m, "SÓ NELE \"2\" \\ <É>\t", longo, null, -7.10m], [1.00m, "ANA", 100.0m, null, 0.00m], [2m, "BIA ", 22m, null, 22m],
+        [null, "SEM CÓDIGO", 44m, 44m, 44m], [5m, null, 55m, 55m, 55m], ["1", "ANA", 7m, 7m, 7m], [0m, "2027-01-31", 8m, 8m, 8m],
+    ];
+    Conferir("1 e 1,00, nulo, espaço no fim, texto e número", principal, comparado);
+    Conferir("sem o principal", [], comparado);
+    Conferir("sem o comparado", principal, []);
+    Conferir("sem os dois", [], []);
+    var sorte = new Random(43);
+    List<object?[]> Sorteadas(int quantas) => [.. Enumerable.Range(0, 900).OrderBy(_ => sorte.Next()).Take(quantas).Select(i =>
+        (object?[])[new decimal(i * 100, 0, 0, false, 2) / (sorte.Next(2) == 0 ? 1m : 1.00m), $"NOME {i % 7}", (decimal)sorte.Next(999), sorte.Next(3) == 0 ? null : 1.5m, -0.25m])];
+    Conferir("sorteadas, umas de um lado só", Sorteadas(600), Sorteadas(500));
+
+    string Recusa(List<object?[]> principal, List<object?[]> comparado)
+    {
+        try { Compacta(principal, comparado); return "passou"; } catch (InvalidOperationException e) { return e.Message; }
+    }
+    Afirmar(Recusa([], [[1.0m, "ANA", 1m, 1m, 1m], [1m, "ANA", 2m, 2m, 2m]]) == "A chave (1 | ANA) se repete no período comparado: a junção perderia uma linha.",
+        "chave repetida no comparado: recusa, dizendo qual");
+    Afirmar(Recusa([[1m, null, 1m, 1m, 1m], [1m, null, 2m, 2m, 2m]], [[1m, null, 1m, 1m, 1m]]) == "A chave (1 | null) se repete no período principal: a junção perderia uma linha.",
+        "repetida no principal, com par");
+    Afirmar(Recusa([[1m, "ANA", 1m, 1m, 1m], [1m, "ANA", 2m, 2m, 2m]], []) == "A chave (1 | ANA) se repete no período principal: a junção perderia uma linha.",
+        "e sem par");
+}
+
 Console.WriteLine(falhas == 0 ? "\nrt37: tudo ok" : $"\nrt37: {falhas} falha(s)");
 return falhas == 0 ? 0 : 1;
