@@ -7,6 +7,7 @@
 // Lê o referencia-oficial/R55/export.tsv (NÃO versionado; gerado pelo rt00): o %LB−%DE que a 9815 calculou, linha a linha.
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using ApoioDaValidacao;
 using Epoca.Kpi.Api.Application.Common.Bases;
@@ -45,18 +46,18 @@ var r01 = PedidoRentabilidade.De(cenarios["R01"]).Valor!;
     return (servico, repo, log);
 }
 
-async Task<PacoteDaApuracao> Apurar(RentabilidadeService s, ApuracaoRentabilidadeDto dto)
+async Task<List<PacoteDaApuracao>> Apurar(RentabilidadeService s, ApuracaoRentabilidadeDto dto)
 {
-    PacoteDaApuracao? ultimo = null;
-    await foreach (var p in s.ApurarAsync(dto, sessao)) ultimo = p;
-    return ultimo!;
+    var pacotes = new List<PacoteDaApuracao>();
+    await foreach (var p in s.ApurarAsync(dto, sessao)) pacotes.Add(p);
+    return pacotes;
 }
 
-static ResultadoRentabilidadeDto? Resultado(PacoteDaApuracao p) => p.Dados as ResultadoRentabilidadeDto;
-static string Mensagem(PacoteDaApuracao p) => (p.Dados as FalhaDaApuracao)?.Mensagem ?? "";
-static int Coluna(ResultadoRentabilidadeDto r, string chave) => r.Colunas.ToList().FindIndex(c => c.Chave == chave);
+static ResultadoInteiro? Resultado(List<PacoteDaApuracao> pacotes) => ResultadoInteiro.De(pacotes);
+static string Mensagem(List<PacoteDaApuracao> pacotes) => (pacotes[^1].Dados as FalhaDaApuracao)?.Mensagem ?? "";
+static int Coluna(ResultadoInteiro r, string chave) => r.Colunas.ToList().FindIndex(c => c.Chave == chave);
 // Célula a célula, fora o LB_DE (que no sequencial vem do banco). Cada coluna do falso tem um valor próprio, então uma troca aparece.
-static bool MesmasCelulas(ResultadoRentabilidadeDto a, ResultadoRentabilidadeDto b)
+static bool MesmasCelulas(ResultadoInteiro a, ResultadoInteiro b)
 {
     var de = Coluna(a, "LB_DE");
     return a.Linhas.Count == b.Linhas.Count
@@ -122,7 +123,7 @@ Console.WriteLine("C — o hint no ramo de faturamento, com o limiar de meses da
     {
         var (s, repo, _) = Montar(limiar: limiar, grau: grau);
         var p = await Apurar(s, dto);
-        if (p.Tipo != PacoteDaApuracao.TipoResultado) Afirmar(false, "apurou", Mensagem(p));
+        if (Resultado(p) is null) Afirmar(false, "apurou", Mensagem(p));
         return repo.SqlDaApuracao;
     }
 
@@ -150,7 +151,7 @@ Console.WriteLine("C — o hint no ramo de faturamento, com o limiar de meses da
     {
         var (s, repo, _) = Montar(limiar: 1);
         var p = await Apurar(s, dto);
-        if (p.Tipo != PacoteDaApuracao.TipoResultado) { comProblema.Add($"{chave}: {Mensagem(p)}"); continue; }
+        if (Resultado(p) is null) { comProblema.Add($"{chave}: {Mensagem(p)}"); continue; }
         conferidos++;
         var sql = repo.SqlDaApuracao!;
         var from = Regex.Match(sql, @"\bFROM\s+(PCNFSAID\s.*?)\bWHERE\b", RegexOptions.Singleline | RegexOptions.IgnoreCase);
@@ -193,7 +194,7 @@ Console.WriteLine("D — PercentualEmParalelo: as duas ao mesmo tempo, o %LB−%
     var relogio = Stopwatch.StartNew();
     var p = await Apurar(s, dto);
     relogio.Stop();
-    Afirmar(p.Tipo == PacoteDaApuracao.TipoResultado, "resultado", Mensagem(p));
+    Afirmar(Resultado(p) is not null, "resultado", Mensagem(p));
     // Quem prova a simultaneidade é a ordem dos eventos, abaixo; o tempo é só uma rede, com folga para uma máquina carregada.
     Afirmar(relogio.ElapsedMilliseconds < 1900, "1 s + 1 s em menos de 1,9 s", $"({relogio.ElapsedMilliseconds} ms)");
     Afirmar(repo.Eventos.Take(2).All(e => e.StartsWith("inicio", StringComparison.Ordinal)), "as duas começam antes de qualquer uma terminar",
@@ -266,8 +267,8 @@ Console.WriteLine("E — a falha de uma cancela a outra, e a mensagem é a da fa
             var (s, _, log) = Montar(repo, paralelo: true);
             var apuracao = Apurar(s, cenarios["R01"]);
             var terminou = await Task.WhenAny(apuracao, Task.Delay(5000)) == apuracao;
-            var p = terminou ? await apuracao : PacoteDaApuracao.Falha("(não terminou)");
-            Afirmar(p.Tipo == PacoteDaApuracao.TipoFalha && Mensagem(p).Contains(trecho), $"{qualFalha} falha ({nome}): a mensagem dela", Mensagem(p));
+            var p = terminou ? await apuracao : [PacoteDaApuracao.Falha("(não terminou)")];
+            Afirmar(p[^1].Tipo == PacoteDaApuracao.TipoFalha && Mensagem(p).Contains(trecho), $"{qualFalha} falha ({nome}): a mensagem dela", Mensagem(p));
             Afirmar(repo.Eventos.Contains($"cancelado {outra}") && repo.Eventos.Contains($"fim {outra}"),
                 $"{qualFalha} falha ({nome}): a outra foi cancelada e já terminou", string.Join(" | ", repo.Eventos));
             Afirmar(log.Entradas.Count == 1 && !log.Entradas.Any(e => (e.Texto + e.Excecao).Contains("ORA-01013")),
@@ -294,7 +295,7 @@ Console.WriteLine("F — cancelar cancela as duas");
     catch (Exception e) { erro = e; }
     for (var i = 0; i < 100 && repo.Eventos.Count(e => e.StartsWith("fim", StringComparison.Ordinal)) < 2; i++) await Task.Delay(20);
     Afirmar(repo.Eventos.Contains("cancelado percentual") && repo.Eventos.Contains("cancelado apurar"), "as duas canceladas", string.Join(" | ", repo.Eventos));
-    Afirmar(erro is OperationCanceledException && !pacotes.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha),
+    Afirmar(erro is OperationCanceledException && !pacotes.Any(p => p.Tipo is PacoteDaApuracao.TipoFim or PacoteDaApuracao.TipoFalha),
         "OperationCanceledException, sem resultado nem falha", erro?.GetType().Name ?? "sem exceção");
     Afirmar(log.Entradas.Count == 0, "e nada no log");
 }
@@ -305,7 +306,6 @@ Console.WriteLine("G — a seção Rentabilidade do appsettings chega ao serviç
     var arquivo = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath("api-new-kpi/appsettings.json")).Build();
     var secao = arquivo.GetSection("Rentabilidade");
     Afirmar(secao["PercentualEmParalelo"] == "True" && secao["MesesParaParalelizar"] == "3", "o appsettings.json liga o %Desp em paralelo e o hint a partir de 3 meses");
-    Afirmar(secao["LimiteDeLinhas"] == "100000", "e traz o limite de 100.000 linhas");
 
     async Task<string> SqlPelaDi(params (string Chave, string Valor)[] valores)
     {
@@ -330,19 +330,8 @@ Console.WriteLine("G — a seção Rentabilidade do appsettings chega ao serviç
     var ligado = await SqlPelaDi(("Rentabilidade:PercentualEmParalelo", "true"), ("Rentabilidade:MesesParaParalelizar", "2"), ("Oracle:GrauDeParalelismo", "4"));
     Afirmar(Hints(ligado) == 1 && !ligado.Contains("LB_DE"), "com a seção, o serviço da DI liga as duas coisas");
 
-    static OpcoesDaRentabilidade? OpcoesDoModulo(string? limite)
-    {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(
-            limite is null ? [] : new Dictionary<string, string?> { ["Rentabilidade:LimiteDeLinhas"] = limite }).Build();
-        var services = new ServiceCollection();
-        new RentabilidadeModule().Instalar(services, config);
-        return services.Single(d => d.ServiceType == typeof(OpcoesDaRentabilidade)).ImplementationInstance as OpcoesDaRentabilidade;
-    }
-    Afirmar(OpcoesDoModulo(null)?.LimiteDeLinhas == 100_000 && OpcoesDoModulo("0")?.LimiteDeLinhas == 0 && OpcoesDoModulo("500")?.LimiteDeLinhas == 500,
-        "LimiteDeLinhas: 100.000 sem a chave; 0 e 500 como estão na configuração");
-    Exception? naSubida = null;
-    try { OpcoesDoModulo("-1"); } catch (Exception e) { naSubida = e; }
-    Afirmar(naSubida is InvalidOperationException && naSubida.Message.Contains("LimiteDeLinhas"), "negativo: a API não sobe", naSubida?.Message ?? "subiu");
+    var antiga = await SqlPelaDi(("Rentabilidade:LimiteDeLinhas", "-1"), ("Oracle:GrauDeParalelismo", "4"));
+    Afirmar(antiga == desligado, "o limite de linhas que sobrou numa configuração antiga não faz nada");
 }
 
 Console.WriteLine(falhas == 0 ? "\nrt16: tudo ok" : $"\nrt16: {falhas} falha(s)");
@@ -395,18 +384,19 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         return Percentual;
     }
 
-    public async Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken ct)
+    public async IAsyncEnumerable<object?[]> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, [EnumeratorCancellation] CancellationToken ct)
     {
         SqlDaApuracao = sql;
         ColunasRecebidas = colunas;
         await Rodar("apurar", AtrasoDaApuracao, ErroNaApuracao, ct);
         // Duas linhas, a segunda com receita líquida negativa. Cada coluna tem um valor próprio, derivado da chave.
-        return LinhasLidas = [.. new[] { 100m, -5m }.Select((rl, linha) => colunas.Select(c => c.Chave switch
+        LinhasLidas = [.. new[] { 100m, -5m }.Select((rl, linha) => colunas.Select(c => c.Chave switch
         {
             "RECEITA_LIQUIDA" => (object?)rl,
             "PERC_LB" => 40m + linha,
             _ => c.Tipo == TipoDeColuna.Texto ? $"{c.Chave} {linha}" : ValorDe(c.Chave) + linha,
         }).ToArray())];
+        foreach (var linha in LinhasLidas) yield return linha;
     }
 
     public Task<IReadOnlyList<AcessoRentabilidade>> ObterAcessosAsync(int matricula, CancellationToken ct) =>

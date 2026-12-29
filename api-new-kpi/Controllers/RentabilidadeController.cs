@@ -106,8 +106,8 @@ public sealed class RentabilidadeController : ControllerBase
     }
 
     /// <summary>
-    /// A apuração, em fluxo NDJSON (ESPECIFICACAO §4.1): <c>inicio</c>, <c>aguarde</c> a cada 15 s, e <c>resultado</c> ou
-    /// <c>falha</c>. Pode levar minutos.
+    /// A apuração, em fluxo NDJSON (ESPECIFICACAO_MUITAS_LINHAS §4.2): <c>inicio</c>, <c>cabecalho</c>, <c>linhas</c> em blocos e <c>fim</c>,
+    /// com o <c>aguarde</c> a cada 15 s de silêncio; ou <c>falha</c>, em qualquer ponto. Pode levar minutos.
     ///
     /// <para><b>Pedido inválido por si só</b> (sem período, sem agrupamento, dimensão fora do catálogo…) é 400 com a razão,
     /// antes de abrir o fluxo (§4.3). O que só se sabe com os acessos da sessão — lidos do banco — e o que falha na consulta

@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Epoca.Kpi.Api.Application.Common;
 using Epoca.Kpi.Api.Application.Common.Bases;
 using Epoca.Kpi.Api.Application.Features.DreGerencial;
@@ -12,7 +12,7 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 
 /// <summary>
 /// A apuração da Rentabilidade (rotina 9815, sub-aba 2.3), de ponta a ponta: liga as peças puras — o pedido, os acessos, o
-/// montador, o %Desp e o rodapé — ao banco, e entrega o fluxo de pacotes da ESPECIFICACAO §4.1.
+/// montador, o %Desp e o rodapé — ao banco, e entrega o fluxo de pacotes da ESPECIFICACAO_MUITAS_LINHAS §4.2.
 ///
 /// <para><b>A ordem dos passos</b> (a do brief da tarefa 12, com os acessos antes do pedido, porque o
 /// <see cref="PedidoRentabilidade.De"/> precisa saber do acesso 20):</para>
@@ -26,10 +26,11 @@ namespace Epoca.Kpi.Api.Application.Features.Rentabilidade;
 /// no passo 9;</item>
 /// <item>o montador, com o "hoje" de Brasília;</item>
 /// <item>as regras da base da sessão (<see cref="Domain.Entities.RegrasDaBase.Aplicar"/>);</item>
-/// <item>a apuração, o rodapé e o resultado.</item>
+/// <item>a apuração: o cabeçalho sai com a primeira linha, as linhas em blocos, e o rodapé no fim.</item>
 /// </list>
-/// <para>No comparativo, os passos 6 a 9 rodam uma vez por período (<see cref="ApurarPeriodoAsync"/>), com os acessos, o Exclusivo e o
-/// "hoje" lidos uma vez só; depois a <see cref="JuncaoDosPeriodos"/> põe as linhas lado a lado.</para>
+/// <para>Os passos 6 a 9 são a <see cref="LeituraDoPeriodo"/>. No comparativo eles rodam uma vez por período, com os acessos, o Exclusivo e o
+/// "hoje" lidos uma vez só: o comparado é lido inteiro e fica no <see cref="PeriodoComparado"/>, e cada linha do principal sai com o seu
+/// par.</para>
 /// <para>Toda recusa vira um pacote <c>falha</c> com a razão, e nada toca o banco depois dela.</para>
 /// </summary>
 public sealed class RentabilidadeService
@@ -40,6 +41,12 @@ public sealed class RentabilidadeService
 
     /// <summary>O maior termo que a lupa aceita.</summary>
     public const int TamanhoMaximoDoTermo = 100;
+
+    /// <summary>Quantas linhas vão em cada pacote.</summary>
+    private const int LinhasPorBloco = 2_000;
+
+    /// <summary>Quantos pacotes a leitura adianta: se o envio atrasar, ela espera, e a memória de uma apuração não passa de 20 MB.</summary>
+    private const int PacotesNaFila = 4;
 
     private const string NaoFoiPossivel = "Não foi possível apurar";
 
@@ -67,10 +74,16 @@ public sealed class RentabilidadeService
     }
 
     /// <summary>
-    /// De quanto em quanto tempo sai um <c>aguarde</c> enquanto a consulta roda: 15 s, o batimento do lote da DRE — abaixo do
+    /// Quanto tempo o fluxo pode ficar calado antes de sair um <c>aguarde</c>: 15 s, o batimento do lote da DRE — abaixo do
     /// que um proxy espera antes de derrubar uma conexão calada. O teste o encurta.
     /// </summary>
     public TimeSpan Intervalo { get; init; } = LoteDeDetalhe.IntervaloDoBatimento;
+
+    /// <summary>
+    /// Quanto uma apuração pode levar, da leitura dos acessos à última linha: os quarenta minutos que cada comando já tinha. O tempo do
+    /// comando não conta o envio das linhas, e uma tela parada seguraria a conexão. O teste o encurta.
+    /// </summary>
+    public TimeSpan TempoLimite { get; init; } = TimeSpan.FromSeconds(2_400);
 
     /// <summary>
     /// Os acessos da sessão à 9815, lidos do banco agora (ESPECIFICACAO §3.4: a cada apuração, para uma mudança valer sem novo
@@ -112,13 +125,14 @@ public sealed class RentabilidadeService
     }
 
     /// <summary>
-    /// A apuração em fluxo (ESPECIFICACAO §4.1): <c>inicio</c>; <c>aguarde</c> a cada <see cref="Intervalo"/> enquanto a consulta
-    /// roda; e <c>resultado</c> ou <c>falha</c>. O detalhe técnico de uma falha vai só para o log.
+    /// A apuração em fluxo (ESPECIFICACAO_MUITAS_LINHAS §4.2): <c>inicio</c>; <c>cabecalho</c>, quando a primeira linha chega;
+    /// <c>linhas</c>, em blocos; e <c>fim</c>. O <c>aguarde</c> sai a cada <see cref="Intervalo"/> de silêncio, e a <c>falha</c> pode vir em
+    /// qualquer ponto. O detalhe técnico dela vai só para o log.
     ///
     /// <para><b>Cancelado</b> (o usuário fechou a aba, ou o controller desistiu), o token chega ao repositório — o ODP.NET
     /// cancela o comando no servidor — e o enumerador termina com <see cref="OperationCanceledException"/>, sem
-    /// <c>resultado</c> nem <c>falha</c>: é o que o lote da DRE faz, e o que o controller e o
-    /// <c>GlobalExceptionMiddleware</c> já sabem tratar.</para>
+    /// <c>fim</c> nem <c>falha</c>: é o que o lote da DRE faz, e o que o controller e o
+    /// <c>GlobalExceptionMiddleware</c> já sabem tratar. Largado no meio, também: a consulta já está fechada quando ele termina.</para>
     /// </summary>
     public async IAsyncEnumerable<PacoteDaApuracao> ApurarAsync(
         ApuracaoRentabilidadeDto dto,
@@ -130,21 +144,57 @@ public sealed class RentabilidadeService
         yield return PacoteDaApuracao.Inicio(baseDaSessao, HoraDeBrasilia.Em(_relogio.GetUtcNow()));
 
         cancellationToken.ThrowIfCancellationRequested();
-        var tarefa = ProcessarAsync(dto, sessao, baseDaSessao, cancellationToken);
+        // A leitura e o envio andam cada um no seu passo, com a fila no meio. A parada leva à consulta a desistência de quem lê o fluxo.
+        var fila = Channel.CreateBounded<PacoteDaApuracao>(PacotesNaFila);
+        using var parada = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var leitura = EncherAsync(fila.Writer, dto, sessao, baseDaSessao, comeco, parada.Token);
+        try
+        {
+            while (true)
+            {
+                var proximo = fila.Reader.WaitToReadAsync(cancellationToken).AsTask();
+                await foreach (var _ in LoteDeDetalhe.Esperar(proximo, Intervalo, cancellationToken))
+                    yield return PacoteDaApuracao.Aguarde((int)_relogio.GetElapsedTime(comeco).TotalSeconds);
+                if (!await proximo) break;
+                while (fila.Reader.TryRead(out var pacote)) yield return pacote;
+            }
+        }
+        finally
+        {
+            parada.Cancel();
+            await leitura;
+        }
+    }
 
-        await foreach (var _ in LoteDeDetalhe.Esperar(tarefa, Intervalo, cancellationToken))
-            yield return PacoteDaApuracao.Aguarde((int)_relogio.GetElapsedTime(comeco).TotalSeconds);
-
-        yield return await tarefa;
+    /// <summary>Põe na fila tudo o que vem depois do <c>inicio</c>, e a fecha.</summary>
+    private async Task EncherAsync(
+        ChannelWriter<PacoteDaApuracao> fila, ApuracaoRentabilidadeDto dto, SessaoDaRentabilidade sessao, BaseDto baseDaSessao, long comeco,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await fila.WriteAsync(await ProcessarAsync(fila, dto, sessao, baseDaSessao, comeco, cancellationToken), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Quem lia o fluxo já foi embora.
+        }
+        finally
+        {
+            fila.Complete();
+        }
     }
 
     /// <summary>
-    /// Os passos da apuração, numa tarefa só, para o <see cref="ApurarAsync"/> poder bater o <c>aguarde</c> enquanto ela roda.
-    /// Devolve o pacote final; só lança se o token foi cancelado.
+    /// Os passos da apuração, numa tarefa só, para o <see cref="ApurarAsync"/> poder bater o <c>aguarde</c> enquanto ela roda. O cabeçalho e
+    /// as linhas vão para a fila; o pacote final, <c>fim</c> ou <c>falha</c>, é o que ele devolve. Só lança se o token foi cancelado.
     /// </summary>
     private async Task<PacoteDaApuracao> ProcessarAsync(
-        ApuracaoRentabilidadeDto dto, SessaoDaRentabilidade sessao, BaseDto baseDaSessao, CancellationToken cancellationToken)
+        ChannelWriter<PacoteDaApuracao> fila, ApuracaoRentabilidadeDto dto, SessaoDaRentabilidade sessao, BaseDto baseDaSessao, long comeco,
+        CancellationToken cancellationToken)
     {
+        using var limite = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limite.CancelAfter(TempoLimite);
         try
         {
             // 1. O que o pedido recusa por si só não chega ao banco. Sem o acesso 20 o De não recusa o estoque — essa
@@ -156,7 +206,7 @@ public sealed class RentabilidadeService
             AcessosDaRentabilidade acessos;
             try
             {
-                acessos = await ObterAcessosAsync(sessao, cancellationToken);
+                acessos = await ObterAcessosAsync(sessao, limite.Token);
             }
             catch (ArgumentException e)
             {
@@ -177,7 +227,7 @@ public sealed class RentabilidadeService
             // 5. O Exclusivo: a tabela vira o filtro do fornecedor principal (UBase.pas:20264-20310).
             if (pedido.FornecedorExclusivo)
             {
-                var exclusivos = await _repositorio.ObterFornecedoresExclusivosAsync(pedido.Filiais, cancellationToken);
+                var exclusivos = await _repositorio.ObterFornecedoresExclusivosAsync(pedido.Filiais, limite.Token);
                 try
                 {
                     pedido = pedido.ComExclusivoResolvido(exclusivos);
@@ -191,40 +241,46 @@ public sealed class RentabilidadeService
                 }
             }
 
-            // 6 a 9. A apuração do período; no comparativo, dos dois, com o mesmo "hoje" de Brasília.
+            // 6 a 9. A leitura do período; no comparativo, dos dois, com o mesmo "hoje" de Brasília.
             var hoje = DateOnly.FromDateTime(HoraDeBrasilia.Em(_relogio.GetUtcNow()).DateTime);
-            var principal = pedido.SoDoPeriodo(new Periodo(pedido.Inicio, pedido.Fim));
-            if (pedido.Comparacao is not { } periodoComparado)
-            {
-                var unico = await ApurarPeriodoAsync(principal, acessos, hoje, cancellationToken);
-                return PacoteDaApuracao.Resultado(new ResultadoRentabilidadeDto(
-                    [.. unico.Colunas.Select(ColunaDto.De)], unico.Linhas, unico.Rodape, unico.PercentualDespesas, unico.EstoqueApuradoEm,
-                    FiltroAplicado(pedido, dto.FornecedorExclusivo), baseDaSessao));
-            }
+            LeituraDoPeriodo Ler(Periodo periodo, CancellationToken ct) =>
+                new(_repositorio, _baseAtual.Base.Regras, _opcoes, _paralelismo, pedido.SoDoPeriodo(periodo), acessos, hoje, ct);
 
-            var comparado = pedido.SoDoPeriodo(periodoComparado);
-            ApuracaoDoPeriodo a, b;
-            if (_opcoes.PeriodosEmParalelo)
+            await using var principal = Ler(new Periodo(pedido.Inicio, pedido.Fim), limite.Token);
+            Comparado? comparado = null;
+            if (pedido.Comparacao is not { } outro)
             {
-                (a, b) = await AoMesmoTempo.ExecutarAsync(
-                    ct => ApurarPeriodoAsync(principal, acessos, hoje, ct),
-                    ct => ApurarPeriodoAsync(comparado, acessos, hoje, ct),
-                    cancellationToken);
+                await principal.AbrirAsync(limite.Token);
+            }
+            else if (_opcoes.PeriodosEmParalelo)
+            {
+                (_, comparado) = await AoMesmoTempo.ExecutarAsync(principal.AbrirAsync, ct => GuardarAsync(Ler(outro, ct), ct), limite.Token);
             }
             else
             {
-                a = await ApurarPeriodoAsync(principal, acessos, hoje, cancellationToken);
-                b = await ApurarPeriodoAsync(comparado, acessos, hoje, cancellationToken);
+                comparado = await GuardarAsync(Ler(outro, limite.Token), limite.Token);
+                await principal.AbrirAsync(limite.Token);
             }
 
-            // 10. Lado a lado. As colunas são as mesmas nos dois: dependem dos acessos, do agrupamento e do tipo de análise, e não das
-            //     datas. Os rodapés já vieram prontos, de antes dos zeros da junção: o Pz. Médio é a média simples das linhas.
-            var junto = JuncaoDosPeriodos.Juntar(a.Colunas, a.Linhas, b.Linhas, _opcoes.LimiteDeLinhas);
-            var metricas = a.Colunas.Count(c => c.Tipo != TipoDeColuna.Texto);
-            return PacoteDaApuracao.Resultado(new ResultadoRentabilidadeDto(
-                [.. a.Colunas.Select(ColunaDto.De)], junto.Principal, a.Rodape, a.PercentualDespesas, a.EstoqueApuradoEm,
-                FiltroAplicado(pedido, dto.FornecedorExclusivo), baseDaSessao,
-                new ComparacaoDto(junto.Comparado, [.. b.Rodape.TakeLast(metricas)], b.PercentualDespesas, b.EstoqueApuradoEm)));
+            // 10. O cabeçalho, as linhas e o fim. No comparativo, as colunas são as mesmas nos dois: dependem dos acessos, do agrupamento e do
+            //     tipo de análise, e não das datas. Cada total é o de antes dos zeros da junção: o Pz. Médio é a média simples das linhas.
+            var primeira = _relogio.GetElapsedTime(comeco);
+            await fila.WriteAsync(PacoteDaApuracao.Cabecalho(new CabecalhoDaApuracao(
+                [.. principal.Colunas.Select(ColunaDto.De)], principal.PercentualDespesas, principal.EstoqueApuradoEm,
+                FiltroAplicado(pedido, dto.FornecedorExclusivo), baseDaSessao, Total: null,
+                comparado is null ? null : new CabecalhoDoComparado(comparado.PercentualDespesas, comparado.EstoqueApuradoEm))), limite.Token);
+
+            var quantidade = 0;
+            await foreach (var bloco in LadoALado(principal, comparado?.Linhas).Chunk(LinhasPorBloco))
+            {
+                await fila.WriteAsync(PacoteDaApuracao.Linhas(new LinhasDaApuracao(
+                    [.. bloco.Select(l => l.Linha)], comparado is null ? null : [.. bloco.Select(l => l.Par)])), limite.Token);
+                quantidade += bloco.Length;
+            }
+
+            _log.LogInformation("Rentabilidade: {Linhas} linhas, a primeira em {Primeira:0.0} s e a última em {Ultima:0.0} s. " + Contexto,
+                [quantidade, primeira.TotalSeconds, _relogio.GetElapsedTime(comeco).TotalSeconds, .. Argumentos(dto, sessao)]);
+            return PacoteDaApuracao.Fim(new FimDaApuracao(quantidade, principal.Total(), comparado?.Total));
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -237,19 +293,13 @@ public sealed class RentabilidadeService
             _log.LogWarning("Rentabilidade: base {Base} indisponível ({CodigoOra})", e.BaseId, e.CodigoOra ?? "sem código ORA");
             return PacoteDaApuracao.Falha($"{NaoFoiPossivel}: a base {e.Rotulo} não respondeu. Tente de novo em alguns minutos.");
         }
-        catch (OperationCanceledException e)
+        catch (Exception e) when (e is OperationCanceledException || limite.IsCancellationRequested)
         {
-            // Cancelamento que não veio do token: é o commandTimeout do ODP.NET (o repositório converte o ORA-01013 dele nisto).
+            // O tempo limite: o da apuração, que cancela a consulta (e o ODP.NET pode avisar com ORA-01013), ou o commandTimeout do ODP.NET
+            // (o repositório converte o ORA-01013 dele em OperationCanceledException).
             _log.LogWarning(e, "Rentabilidade: a apuração passou do tempo limite. " + Contexto, Argumentos(dto, sessao));
             return PacoteDaApuracao.Falha(
                 $"{NaoFoiPossivel}: a consulta passou do tempo limite. Reduza o período ou o número de filiais e tente de novo.");
-        }
-        catch (LimiteDeLinhasException e)
-        {
-            _log.LogWarning("Rentabilidade: a apuração passou de {Limite} linhas. " + Contexto, [e.Limite, .. Argumentos(dto, sessao)]);
-            var limite = e.Limite.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.');
-            return PacoteDaApuracao.Falha(
-                $"{NaoFoiPossivel}: o resultado passa de {limite} linhas, o limite da tela. Agrupe por menos campos, ou reduza o período ou as filiais, e tente de novo.");
         }
         catch (Exception e)
         {
@@ -258,86 +308,25 @@ public sealed class RentabilidadeService
         }
     }
 
-    /// <summary>O que uma apuração devolve de um período: as colunas lidas, as linhas, o rodapé, o %Desp e a data do estoque.</summary>
-    private sealed record ApuracaoDoPeriodo(
-        IReadOnlyList<Coluna> Colunas, IReadOnlyList<object?[]> Linhas, IReadOnlyList<object?> Rodape,
-        decimal? PercentualDespesas, DateOnly? EstoqueApuradoEm);
+    /// <summary>O período comparado, já lido inteiro: as linhas, o total das métricas, o %Desp e a data do estoque.</summary>
+    private sealed record Comparado(
+        PeriodoComparado Linhas, IReadOnlyList<object?> Total, decimal? PercentualDespesas, DateOnly? EstoqueApuradoEm);
 
-    /// <summary>Os passos 6 a 9, para um período: é a apuração normal, e o comparativo a roda duas vezes.</summary>
-    private async Task<ApuracaoDoPeriodo> ApurarPeriodoAsync(
-        PedidoRentabilidade pedido, AcessosDaRentabilidade acessos, DateOnly hoje, CancellationToken cancellationToken)
+    private static async Task<Comparado> GuardarAsync(LeituraDoPeriodo leitura, CancellationToken cancellationToken)
     {
-        var regras = _baseAtual.Base.Regras;
-
-        // 6. O %Desp, só com o acesso 17, antes da apuração (como na 9815). NULL segue null até o montador, que escreve
-        //    "PERC_LB - 0" (sPercDesp := '0', UBase.pas:15284-15297); na tela, o percentual é 0. Em paralelo, ele não
-        //    entra no SQL: fica para o passo 9, e o LB_DE é calculado aqui.
-        var sqlDoPercentual = acessos.VeDespesas ? regras.Aplicar(PercentualDeDespesas.Montar(pedido)) : null;
-        var emParalelo = sqlDoPercentual is not null && _opcoes.PercentualEmParalelo;
-        decimal? percentual = null;
-        if (sqlDoPercentual is not null && !emParalelo)
-            percentual = await _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, cancellationToken);
-
-        // 7 e 8. O SQL, com o "hoje" (decide entre pcest e pchistest) e as regras da base da sessão.
-        var consulta = MontadorRentabilidade.Montar(pedido, acessos, hoje, new OpcoesDaMontagem(percentual, emParalelo, Hint(pedido), regras.DescontaCbsIbs));
-        var sql = regras.Aplicar(consulta.Sql);
-
-        // 9. A apuração: as colunas de agrupamento (texto) e as métricas que a sessão vê, lidas por nome.
-        IReadOnlyList<Coluna> colunas =
-        [
-            .. pedido.Agrupamentos.SelectMany(d => d.Colunas.Select((nome, i) =>
-                new Coluna(nome, CatalogoDeDimensoes.TituloDaColuna(d, i), TipoDeColuna.Texto, 0, null))),
-            .. consulta.Colunas,
-        ];
-        IReadOnlyList<object?[]> linhas;
-        if (emParalelo)
-            (percentual, linhas) = await ApurarEmParaleloAsync(sqlDoPercentual!, sql, colunas, cancellationToken);
-        else
-            linhas = await _repositorio.ApurarAsync(sql, colunas, cancellationToken);
-
-        return new ApuracaoDoPeriodo(
-            colunas, linhas, RodapeDaRentabilidade.Calcular(colunas, linhas),
-            // Com as 3 casas que o SQL recebeu ("0.000"): a tela mostra o número que entrou no %LB−%DE, não a divisão inteira.
-            acessos.VeDespesas ? LbMenosDespesas.Arredondar(percentual ?? 0m) : null,
-            consulta.EstoqueApuradoEm);
+        await using var aberta = leitura;
+        await leitura.AbrirAsync(cancellationToken);
+        var linhas = new PeriodoComparado(leitura.Colunas);
+        await foreach (var linha in leitura.LinhasAsync()) linhas.Guardar(linha);
+        var metricas = leitura.Colunas.Count(c => c.Tipo != TipoDeColuna.Texto);
+        return new Comparado(linhas, [.. leitura.Total().TakeLast(metricas)], leitura.PercentualDespesas, leitura.EstoqueApuradoEm);
     }
 
-    /// <summary>
-    /// O hint do faturamento: sai quando o período toca <see cref="OpcoesDaRentabilidade.MesesParaParalelizar"/> meses-calendário
-    /// ou mais; vai preso às tabelas do faturamento, com o grau e o liga/desliga do <see cref="OpcoesDeParalelismo"/>.
-    /// </summary>
-    private string Hint(PedidoRentabilidade p)
+    /// <summary>As linhas do principal, cada uma com o seu par; no fim, as que só o comparado tem.</summary>
+    private static async IAsyncEnumerable<(object?[] Linha, LinhaPronta Par)> LadoALado(LeituraDoPeriodo principal, PeriodoComparado? comparado)
     {
-        var meses = (p.Fim.Year - p.Inicio.Year) * 12 + p.Fim.Month - p.Inicio.Month + 1;
-        return _paralelismo is not null && _opcoes.MesesParaParalelizar > 0 && meses >= _opcoes.MesesParaParalelizar
-            ? _paralelismo.HintPara(meses, BlocosDaRentabilidade.ApelidosDoFaturamento)
-            : "";
-    }
-
-    /// <summary>
-    /// O %Desp e a apuração ao mesmo tempo (<see cref="AoMesmoTempo"/>), cada um na própria conexão, e o LB_DE calculado aqui.
-    /// </summary>
-    private async Task<(decimal? Percentual, IReadOnlyList<object?[]> Linhas)> ApurarEmParaleloAsync(
-        string sqlDoPercentual, string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken)
-    {
-        // A conta precisa da RECEITA_LIQUIDA e do PERC_LB, que a sessão pode não ver (acesso 15): o que faltar é lido no fim
-        // da linha e não vai ao resultado.
-        List<Coluna> lidas = [.. colunas.Where(c => c.Chave != "LB_DE")];
-        lidas.AddRange(CatalogoDeColunas.Metricas.Where(m => m.Chave is "RECEITA_LIQUIDA" or "PERC_LB" && !lidas.Any(c => c.Chave == m.Chave)));
-
-        var (desp, apuradas) = await AoMesmoTempo.ExecutarAsync(
-            ct => _repositorio.ObterPercentualDespesasAsync(sqlDoPercentual, ct),
-            ct => _repositorio.ApurarAsync(sql, lidas, ct),
-            cancellationToken);
-
-        int receita = lidas.FindIndex(c => c.Chave == "RECEITA_LIQUIDA"), lb = lidas.FindIndex(c => c.Chave == "PERC_LB");
-        var origem = colunas.Select(c => lidas.FindIndex(l => l.Chave == c.Chave)).ToArray(); // -1 = o LB_DE
-        var linhas = apuradas.Select(lida =>
-        {
-            object? lbDe = lida[receita] is decimal rl && lida[lb] is decimal percLb ? LbMenosDespesas.Calcular(rl, percLb, desp ?? 0m) : null;
-            return origem.Select(i => i < 0 ? lbDe : lida[i]).ToArray();
-        }).ToList();
-        return (desp, linhas);
+        await foreach (var linha in principal.LinhasAsync()) yield return (linha, comparado?.ParDe(linha) ?? default);
+        foreach (var soDele in comparado?.SoDoComparado() ?? []) yield return soDele;
     }
 
     /// <summary>

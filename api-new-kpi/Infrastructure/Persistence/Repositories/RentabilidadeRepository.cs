@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Dapper;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade;
 using Epoca.Kpi.Api.Application.Features.Rentabilidade.Dtos;
@@ -29,13 +30,8 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     private const int CanceladoNoOracle = 1013;
 
     private readonly IOracleConnectionFactory _conexoes;
-    private readonly int _limiteDeLinhas;
 
-    public RentabilidadeRepository(IOracleConnectionFactory conexoes, OpcoesDaRentabilidade? opcoes = null)
-    {
-        _conexoes = conexoes;
-        _limiteDeLinhas = (opcoes ?? new OpcoesDaRentabilidade()).LimiteDeLinhas;
-    }
+    public RentabilidadeRepository(IOracleConnectionFactory conexoes) => _conexoes = conexoes;
 
     public async Task<IReadOnlyList<AcessoRentabilidade>> ObterAcessosAsync(int matricula, CancellationToken cancellationToken)
     {
@@ -101,17 +97,17 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
             return leitor.GetDecimal(0);
         }, cancellationToken);
 
-    public Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken) =>
-        ComTempoLimiteAsync(async () =>
-        {
-            using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
-            // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
-            using var comando = CriarComandoDaApuracao(conexao, sql);
-            using var cancelamento = cancellationToken.Register(comando.Cancel);
-            using var leitor = await comando.ExecuteReaderAsync(cancellationToken);
-            ArredondarNumeroLongo(leitor);
-            return await LerLinhasAsync(leitor, colunas, cancellationToken, _limiteDeLinhas, comando.Cancel);
-        }, cancellationToken);
+    public async IAsyncEnumerable<object?[]> ApurarAsync(
+        string sql, IReadOnlyList<Coluna> colunas, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+        // Sem bind (decisão 1 do plano): o SQL chega montado, com os valores já validados como literais.
+        using var comando = CriarComandoDaApuracao(conexao, sql);
+        using var cancelamento = cancellationToken.Register(comando.Cancel);
+        using var leitor = await ComTempoLimiteAsync(() => comando.ExecuteReaderAsync(cancellationToken), cancellationToken);
+        ArredondarNumeroLongo(leitor);
+        await foreach (var linha in LerLinhasAsync(leitor, colunas, cancellationToken)) yield return linha;
+    }
 
     /// <summary>
     /// O <c>commandTimeout</c> do ODP.NET chega como <see cref="OperationCanceledException"/> ou como ORA-01013, o mesmo código de um
@@ -187,7 +183,7 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     }
 
     /// <summary>
-    /// Lê as linhas da apuração: uma célula por coluna de <paramref name="colunas"/>, achada pelo NOME — o Oracle devolve o alias
+    /// As linhas da apuração, uma a uma: uma célula por coluna de <paramref name="colunas"/>, achada pelo NOME — o Oracle devolve o alias
     /// em maiúsculas (<c>Perc_Desc</c> vem <c>PERC_DESC</c>), por isso sem diferenciar caixa. Coluna do SQL fora da lista não sai
     /// (é assim que o custo some sem o acesso 15: o SQL da 9815 ainda projeta o CMV). Coluna da lista fora do SQL é erro de
     /// montagem, e lança dizendo qual.
@@ -195,10 +191,8 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
     /// <para>Número sai <see cref="decimal"/> (o NUMBER do Oracle, sem passar por <c>double</c>); data, texto ISO — sem a hora
     /// quando é meia-noite; nulo, <c>null</c>. Pública e estática para o teste ler um <c>DataTable</c> sem banco.</para>
     /// </summary>
-    /// <param name="limite">quantas linhas cabem (<see cref="OpcoesDaRentabilidade.LimiteDeLinhas"/>); <c>0</c> = sem limite. Na primeira
-    /// a mais, chama <paramref name="aoPassarDoLimite"/> — o cancelamento do comando — e lança <see cref="LimiteDeLinhasException"/>.</param>
-    public static async Task<IReadOnlyList<object?[]>> LerLinhasAsync(
-        DbDataReader leitor, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken, int limite = 0, Action? aoPassarDoLimite = null)
+    public static async IAsyncEnumerable<object?[]> LerLinhasAsync(
+        DbDataReader leitor, IReadOnlyList<Coluna> colunas, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var porNome = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < leitor.FieldCount; i++) porNome.TryAdd(leitor.GetName(i), i);
@@ -208,19 +202,12 @@ public sealed class RentabilidadeRepository : IRentabilidadeRepository
                 : throw new InvalidOperationException($"A apuração não trouxe a coluna {c.Chave}."))
             .ToArray();
 
-        var linhas = new List<object?[]>();
         while (await leitor.ReadAsync(cancellationToken))
         {
-            if (limite > 0 && linhas.Count == limite)
-            {
-                aoPassarDoLimite?.Invoke();
-                throw new LimiteDeLinhasException(limite);
-            }
             var linha = new object?[indices.Length];
             for (var j = 0; j < indices.Length; j++) linha[j] = Valor(leitor, indices[j]);
-            linhas.Add(linha);
+            yield return linha;
         }
-        return linhas;
     }
 
     private static object? Valor(DbDataReader leitor, int i)

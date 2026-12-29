@@ -12,6 +12,7 @@ using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
 using ApoioDaValidacao;
@@ -73,20 +74,20 @@ static async Task<(List<PacoteDaApuracao> Pacotes, Exception? Erro)> Coletar(
 }
 
 static string Tipos(List<PacoteDaApuracao> pacotes) => string.Join(",", pacotes.Select(p => p.Tipo));
-static ResultadoRentabilidadeDto? Resultado(List<PacoteDaApuracao> pacotes) =>
-    pacotes.LastOrDefault(p => p.Tipo == PacoteDaApuracao.TipoResultado)?.Dados as ResultadoRentabilidadeDto;
+const string Apurou = "inicio,cabecalho,linhas,fim";
+static ResultadoInteiro? Resultado(List<PacoteDaApuracao> pacotes) => ResultadoInteiro.De(pacotes);
 static string? Mensagem(List<PacoteDaApuracao> pacotes) =>
     (pacotes.LastOrDefault(p => p.Tipo == PacoteDaApuracao.TipoFalha)?.Dados as FalhaDaApuracao)?.Mensagem;
 
 // ── A. Batimento ───────────────────────────────────────────────────────────────────────────
-Console.WriteLine("A — batimento: inicio, 2 aguarde e resultado");
+Console.WriteLine("A — batimento: inicio, 2 aguarde e os pacotes do resultado");
 {
     // Escala 1:100 dos 37,5 s com batimento de 15 s: 150 ms de intervalo e 375 ms de apuração — longe das bordas de
     // 300 ms (o 2º aguarde) e 450 ms (o 3º), para o teste não depender do relógio da máquina.
     var (s, repo, _) = Montar(new RepositorioFalso { Atraso = TimeSpan.FromMilliseconds(375) });
     var (pacotes, erro) = await Coletar(s.ApurarAsync(Pedido(), sessao));
     Afirmar(erro is null, "o fluxo termina sem exceção", erro?.Message ?? "");
-    Afirmar(Tipos(pacotes) == "inicio,aguarde,aguarde,resultado", "inicio, aguarde, aguarde, resultado", Tipos(pacotes));
+    Afirmar(Tipos(pacotes) == "inicio,aguarde,aguarde,cabecalho,linhas,fim", "inicio, aguarde, aguarde e os três do resultado", Tipos(pacotes));
     var inicio = pacotes[0].Dados as InicioDaApuracao;
     Afirmar(inicio is { Base.Id: "Epoca" }, "o inicio traz a base da sessão");
     Afirmar(inicio?.Inicio == dezembro && inicio.Inicio.Offset == TimeSpan.FromHours(-3) && inicio.Inicio.Hour == 15,
@@ -113,7 +114,7 @@ Console.WriteLine("B — pedido inválido: falha com a razão, sem tocar no banc
         "leu os acessos, não rodou %Desp nem apuração", string.Join(",", repo2.Chamadas));
     var (s3, repo3, _) = Montar(new RepositorioFalso { Controles = RepositorioFalso.Com(10, 15, 17, 21, 22, 48) });
     var (p3, _) = await Coletar(s3.ApurarAsync(semDeduzir, sessao));
-    Afirmar(Tipos(p3) == "inicio,resultado", "sem o acesso 20 o mesmo pedido apura (sem estoque não há conflito)", Tipos(p3));
+    Afirmar(Tipos(p3) == Apurou, "sem o acesso 20 o mesmo pedido apura (sem estoque não há conflito)", Tipos(p3));
     Afirmar(repo3.SqlDaApuracao?.Contains("pchistest") == false && repo3.SqlDaApuracao?.Contains(" pcest ") == false, "e sem bloco de estoque");
 }
 
@@ -166,7 +167,7 @@ Console.WriteLine("E — cancelamento no meio: o repositório recebe o token e o
     var observou = await Task.WhenAny(repo.Cancelou.Task, Task.Delay(2000)) == repo.Cancelou.Task;
     Afirmar(observou && repo.CancelamentoRecebido, "o ApurarAsync falso recebeu o cancelamento pelo token");
     Afirmar(erro is OperationCanceledException, "o enumerador termina com OperationCanceledException, como o lote da DRE", erro?.GetType().Name ?? "sem exceção");
-    Afirmar(!pacotes.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha), "sem resultado e sem falha", Tipos(pacotes));
+    Afirmar(!pacotes.Any(p => p.Tipo is PacoteDaApuracao.TipoFim or PacoteDaApuracao.TipoFalha), "sem resultado e sem falha", Tipos(pacotes));
 
     // O ODP.NET pode avisar o cancelamento com ORA-01013 em vez de OperationCanceledException: continua sendo cancelamento.
     var repo2 = new RepositorioFalso { EsperarCancelamento = true, ErroAoCancelar = () => new InvalidOperationException("ORA-01013: user requested cancel of current operation") };
@@ -174,7 +175,7 @@ Console.WriteLine("E — cancelamento no meio: o repositório recebe o token e o
     using var cts2 = new CancellationTokenSource();
     var (p2, e2) = await Coletar(s2.ApurarAsync(Pedido(), sessao, cts2.Token), p => { if (p.Tipo == PacoteDaApuracao.TipoAguarde) cts2.Cancel(); });
     await Task.WhenAny(repo2.Cancelou.Task, Task.Delay(2000));
-    Afirmar(e2 is OperationCanceledException && !p2.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha),
+    Afirmar(e2 is OperationCanceledException && !p2.Any(p => p.Tipo is PacoteDaApuracao.TipoFim or PacoteDaApuracao.TipoFalha),
         "ORA-01013 com o token cancelado também termina sem resultado nem falha", e2?.GetType().Name ?? "sem exceção");
     Afirmar(!log2.Entradas.Any(e => e.Nivel >= LogLevel.Error), "e não vira erro no log");
 
@@ -183,7 +184,7 @@ Console.WriteLine("E — cancelamento no meio: o repositório recebe o token e o
     using var cts3 = new CancellationTokenSource();
     cts3.Cancel();
     var (p3, e3) = await Coletar(s3.ApurarAsync(Pedido(), sessao, cts3.Token));
-    Afirmar(e3 is OperationCanceledException && !p3.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha),
+    Afirmar(e3 is OperationCanceledException && !p3.Any(p => p.Tipo is PacoteDaApuracao.TipoFim or PacoteDaApuracao.TipoFalha),
         "token já cancelado: sem resultado nem falha", Tipos(p3));
     Afirmar(!repo3.Chamadas.Contains("apurar"), "e sem apuração");
 }
@@ -250,7 +251,7 @@ Console.WriteLine("G — sem o acesso 15 o resultado não leva custo (Foco da re
     };
     using (var leitor = tabela.CreateDataReader())
     {
-        var linhas = await RentabilidadeRepository.LerLinhasAsync(leitor, pedidas, CancellationToken.None);
+        var linhas = await RentabilidadeRepository.LerLinhasAsync(leitor, pedidas, CancellationToken.None).ToListAsync();
         var l0 = linhas[0];
         Afirmar(linhas.Count == 2 && l0.Length == pedidas.Count, "duas linhas, uma célula por coluna pedida");
         Afirmar(l0[0] is 6890m && l0[1] is "WAGNER" && l0[3] is 5341475.53m && l0[4] is 1.5m && l0[5] is 25m, "valores por nome (Perc_Desc ↔ PERC_DESC), número como decimal",
@@ -269,7 +270,7 @@ Console.WriteLine("G — sem o acesso 15 o resultado não leva custo (Foco da re
     using (var leitor = tabela.CreateDataReader())
     {
         Exception? faltou = null;
-        try { await RentabilidadeRepository.LerLinhasAsync(leitor, [.. pedidas, CatalogoDeColunas.Metricas.Single(c => c.Chave == "QDE")], CancellationToken.None); }
+        try { await RentabilidadeRepository.LerLinhasAsync(leitor, [.. pedidas, CatalogoDeColunas.Metricas.Single(c => c.Chave == "QDE")], CancellationToken.None).ToListAsync(); }
         catch (Exception e) { faltou = e; }
         Afirmar(faltou is InvalidOperationException && faltou.Message.Contains("QDE"), "coluna que o SQL não projeta: erro que diz qual", faltou?.Message ?? "");
     }
@@ -281,7 +282,7 @@ Console.WriteLine("H — o Exclusivo lê a tab_ger_fornec_exclusivo e vira o fil
     var exclusivo = Pedido("fornecprinc") with { FornecedorExclusivo = true, Filiais = ["7", "12"] };
     var (s, repo, _) = Montar(new RepositorioFalso { Exclusivos = ["12", "34", "12"] });
     var (pacotes, _) = await Coletar(s.ApurarAsync(exclusivo, sessao));
-    Afirmar(Tipos(pacotes) == "inicio,resultado", "apura", Tipos(pacotes));
+    Afirmar(Tipos(pacotes) == Apurou, "apura", Tipos(pacotes));
     Afirmar(repo.FiliaisDoExclusivo is ["7", "12"], "a consulta recebe as filiais do pedido");
     Afirmar(repo.SqlDaApuracao?.Contains("FORN.codfornecprinc IN (12,34)") == true, "FORN.codfornecprinc IN (12,34) no SQL");
     var r = Resultado(pacotes)!;
@@ -353,7 +354,7 @@ Console.WriteLine("J — com todos os acessos, o SQL que chega ao repositório �
 }
 
 // ── K. Rodapé, resultado e JSON ────────────────────────────────────────────────────────────
-Console.WriteLine("K — rodapé, filtroAplicado e o pacote em JSON");
+Console.WriteLine("K — rodapé, filtroAplicado e os pacotes em JSON");
 {
     var (s, _, _) = Montar();
     var pedido = Pedido("rca") with { Filtros = new Dictionary<string, string> { ["produto"] = "20180, 20180,, 57152", ["icms"] = "12,5; 7" } };
@@ -368,12 +369,16 @@ Console.WriteLine("K — rodapé, filtroAplicado e o pacote em JSON");
         && r.FiltroAplicado.Agrupamentos.SequenceEqual(["rca"]), "filtroAplicado é o pedido normalizado");
     Afirmar(r.Base.Id == "Epoca", "resultado com a base");
 
-    var json = JsonSerializer.Serialize(pacotes.Last(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-    Afirmar(json.StartsWith("{\"tipo\":\"resultado\",\"dados\":{\"colunas\":[{\"chave\":\"CODRCA\",\"rotulo\":\"C\\u00F3d.\",\"tipo\":\"texto\",\"casas\":0}", StringComparison.Ordinal),
-        "JSON: {tipo, dados: {colunas: [{chave, rotulo, tipo, casas}]…}}", json[..Math.Min(json.Length, 140)]);
-    Afirmar(json.Contains("\"linhas\":[[\"X\",\"X\",10,") && json.Contains("\"estoqueApuradoEm\":null") && json.Contains("\"percentualDespesas\":33.516"),
-        "linhas como arrays alinhados, números como número");
-    var aguarde = JsonSerializer.Serialize(PacoteDaApuracao.Aguarde(15), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var (cabecalho, linhas, fim) = (JsonSerializer.Serialize(pacotes[1], web), JsonSerializer.Serialize(pacotes[2], web), JsonSerializer.Serialize(pacotes[3], web));
+    Afirmar(cabecalho.StartsWith("{\"tipo\":\"cabecalho\",\"dados\":{\"colunas\":[{\"chave\":\"CODRCA\",\"rotulo\":\"C\\u00F3d.\",\"tipo\":\"texto\",\"casas\":0}", StringComparison.Ordinal)
+        && cabecalho.Contains("],\"percentualDespesas\":33.516,\"estoqueApuradoEm\":null,\"filtroAplicado\":{") && cabecalho.EndsWith("\"total\":null,\"comparacao\":null}}", StringComparison.Ordinal),
+        "cabecalho: {tipo, dados: {colunas: [{chave, rotulo, tipo, casas}]…}}", cabecalho[..Math.Min(cabecalho.Length, 140)]);
+    Afirmar(linhas.StartsWith("{\"tipo\":\"linhas\",\"dados\":{\"linhas\":[[\"X\",\"X\",10,", StringComparison.Ordinal) && linhas.EndsWith("]],\"comparado\":null}}", StringComparison.Ordinal),
+        "linhas: arrays alinhados, números como número", linhas[..Math.Min(linhas.Length, 80)]);
+    Afirmar(fim.StartsWith("{\"tipo\":\"fim\",\"dados\":{\"quantidade\":2,\"rodape\":[null,null,30,", StringComparison.Ordinal) && fim.EndsWith("],\"rodapeDoComparado\":null}}", StringComparison.Ordinal),
+        "fim: a quantidade e o rodapé", fim[..Math.Min(fim.Length, 80)]);
+    var aguarde = JsonSerializer.Serialize(PacoteDaApuracao.Aguarde(15), web);
     Afirmar(aguarde == "{\"tipo\":\"aguarde\",\"dados\":{\"segundos\":15}}", "aguarde em JSON", aguarde);
 }
 
@@ -394,7 +399,7 @@ Console.WriteLine("L — os acessos vêm do banco a cada apuração (PCCONTROI, 
         && a2.FornecedoresLiberados.SequenceEqual(["197", "198"]) && a2.SupervisoresLiberados.SequenceEqual(["5"]), "sem 10/21/22, PCLIB 3 e 7 lidos; sem PCEMPR, codusur 0");
     var (p2, _) = await Coletar(s2.ApurarAsync(Pedido(), sessao));
     var sql = repo2.SqlDaApuracao ?? "";
-    Afirmar(Tipos(p2) == "inicio,resultado" && sql.Contains("PROD.codfornec IN (197,198)") && sql.Contains("COMPR.matricula = 144") && sql.Contains("NFS.CODUSUR = 0"),
+    Afirmar(Tipos(p2) == Apurou && sql.Contains("PROD.codfornec IN (197,198)") && sql.Contains("COMPR.matricula = 144") && sql.Contains("NFS.CODUSUR = 0"),
         "o SQL leva as restrições: fornecedores do PCLIB 3, a matrícula e o codusur", Tipos(p2));
 
     var (s3, _, log3) = Montar(new RepositorioFalso { Controles = RepositorioFalso.Com(15, 17, 20, 21, 22, 48), PcLib3 = ["197", "1A"] });
@@ -533,55 +538,9 @@ Console.WriteLine("O — ORA-01013 que ninguém pediu é tempo limite, em série
         var (sc, _, logc) = Montar(new RepositorioFalso { DriverDaApuracao = Driver(AteCancelar) }, intervaloMs: 50, paralelo: paralelo);
         using var cts = new CancellationTokenSource();
         var (pc, ec) = await Coletar(sc.ApurarAsync(Pedido(), sessao, cts.Token), p => { if (p.Tipo == PacoteDaApuracao.TipoAguarde) cts.Cancel(); });
-        Afirmar(ec is OperationCanceledException && !pc.Any(p => p.Tipo is PacoteDaApuracao.TipoResultado or PacoteDaApuracao.TipoFalha) && logc.Entradas.Count == 0,
+        Afirmar(ec is OperationCanceledException && !pc.Any(p => p.Tipo is PacoteDaApuracao.TipoFim or PacoteDaApuracao.TipoFalha) && logc.Entradas.Count == 0,
             $"{modo}, 1013 com o token da pessoa cancelado: cancelamento, sem falha e sem log", ec?.GetType().Name ?? Tipos(pc));
     }
-}
-
-// ── P. Limite de linhas ────────────────────────────────────────────────────────────────────
-Console.WriteLine("P — o limite de linhas: para de ler, cancela o comando e diz o que fazer");
-{
-    var tabela = new DataTable();
-    tabela.Columns.Add("CODRCA", typeof(decimal));
-    for (var i = 1; i <= 5; i++) tabela.Rows.Add((decimal)i);
-    List<Coluna> coluna = [new("CODRCA", "CODRCA", TipoDeColuna.Texto, 0, null)];
-
-    async Task<(int Linhas, Exception? Erro, int Cancelamentos, bool Sobrou)> Ler(int limite)
-    {
-        var cancelamentos = 0;
-        using var leitor = tabela.CreateDataReader();
-        try
-        {
-            var linhas = await RentabilidadeRepository.LerLinhasAsync(leitor, coluna, CancellationToken.None, limite, () => cancelamentos++);
-            return (linhas.Count, null, cancelamentos, leitor.Read());
-        }
-        catch (Exception e) { return (0, e, cancelamentos, leitor.Read()); }
-    }
-    var exato = await Ler(5);
-    Afirmar(exato is { Linhas: 5, Erro: null, Cancelamentos: 0 }, "exatamente o limite: passa inteiro");
-    var passou = await Ler(3);
-    Afirmar(passou.Erro is LimiteDeLinhasException { Limite: 3 }, "uma a mais: LimiteDeLinhasException com o limite", passou.Erro?.GetType().Name ?? $"{passou.Linhas} linhas");
-    Afirmar(passou is { Cancelamentos: 1, Sobrou: true }, "o comando é cancelado, e o que faltava nem é lido");
-    Afirmar(await Ler(0) is { Linhas: 5, Erro: null }, "0 desliga o limite");
-
-    foreach (var paralelo in new[] { false, true })
-    {
-        var (s, _, log) = Montar(new RepositorioFalso { ErroNaApuracao = () => new LimiteDeLinhasException(100_000) }, paralelo: paralelo);
-        var (p, e) = await Coletar(s.ApurarAsync(Pedido("nf"), sessao));
-        var m = Mensagem(p) ?? "";
-        Afirmar(e is null && Tipos(p) == "inicio,falha" && m.Contains("100.000 linhas") && m.Contains("menos campos") && m.Contains("período") && m.Contains("filiais"),
-            $"{(paralelo ? "em paralelo" : "em série")}: falha com o número e o que fazer", m);
-        Afirmar(log.Entradas is [{ Nivel: LogLevel.Warning }], "um aviso no log, não um erro");
-    }
-
-    Afirmar(new OpcoesDaRentabilidade().LimiteDeLinhas == 100_000, "o padrão do C# é 100.000");
-    static Exception? Validar(int limite)
-    {
-        try { new OpcoesDaRentabilidade { LimiteDeLinhas = limite }.Validar(); return null; } catch (Exception e) { return e; }
-    }
-    Afirmar(Validar(0) is null && Validar(100_000) is null, "0 e positivo: válidos");
-    Afirmar(Validar(-1) is InvalidOperationException negativo && negativo.Message.Contains("Rentabilidade:LimiteDeLinhas") && negativo.Message.Contains("Rentabilidade__LimiteDeLinhas"),
-        "negativo: recusado, dizendo a chave e a variável", Validar(-1)?.Message ?? "passou");
 }
 
 Console.WriteLine(falhas == 0 ? "rt12: tudo ok" : $"rt12: {falhas} falha(s)");
@@ -667,12 +626,16 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         return Task.FromResult(Percentual);
     }
 
-    public async Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken ct)
+    public async IAsyncEnumerable<object?[]> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, [EnumeratorCancellation] CancellationToken ct)
     {
         Chamadas.Add("apurar");
         SqlDaApuracao = sql;
         ColunasRecebidas = colunas;
-        if (DriverDaApuracao is not null) return await DriverDaApuracao.ApurarAsync(sql, colunas, ct);
+        if (DriverDaApuracao is not null)
+        {
+            await foreach (var linha in DriverDaApuracao.ApurarAsync(sql, colunas, ct)) yield return linha;
+            yield break;
+        }
         if (EsperarCancelamento)
         {
             try { await Task.Delay(Timeout.Infinite, ct); }
@@ -687,7 +650,7 @@ sealed class RepositorioFalso : IRentabilidadeRepository
         if (Atraso > TimeSpan.Zero) await Task.Delay(Atraso, ct);
         if (ErroNaApuracao is not null) throw ErroNaApuracao();
         // Duas linhas: texto nas colunas de agrupamento, 10 e 20 nas de número.
-        return [.. new[] { 10m, 20m }.Select(n => colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)"X" : n).ToArray())];
+        foreach (var n in new[] { 10m, 20m }) yield return [.. colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)"X" : n)];
     }
 
     public Task<IReadOnlyList<ItemDeBusca>> BuscarAsync(string dimensao, string termo, AcessosDaRentabilidade acessos, CancellationToken ct)

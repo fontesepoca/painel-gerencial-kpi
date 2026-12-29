@@ -3,6 +3,7 @@
 #:property PublishAot=false
 // rt25 — o comparativo de períodos na API (ESPECIFICACAO_COMPARATIVO §4 e §7). Sem banco: o repositório é falso, sabe de qual período é
 // cada SQL pela data de início e anota o que recebeu. Rode da RAIZ com --no-cache e -p:BaseOutputPath="$TEMP/rt25/".
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using ApoioDaValidacao;
 using Epoca.Kpi.Api.Application.Common.Bases;
@@ -28,26 +29,23 @@ static ApuracaoRentabilidadeDto Pedido(PeriodoDto? comparacao, params string[] a
     agrupamentos.Length == 0 ? ["rca"] : agrupamentos, new Dictionary<string, string>(), 10, Comparacao: comparacao);
 
 (RentabilidadeService Servico, RepositorioFalso Repo, LogFalso Log) Montar(
-    RepositorioFalso? repo = null, bool percentualJunto = false, bool periodosJuntos = false, int limite = 100_000, int meses = 0)
+    RepositorioFalso? repo = null, bool percentualJunto = false, bool periodosJuntos = false, int meses = 0)
 {
     repo ??= new RepositorioFalso();
     var log = new LogFalso();
     return (new RentabilidadeService(repo, new BaseFalsa(), new RelogioFalso(), log,
-        new OpcoesDaRentabilidade
-        {
-            PercentualEmParalelo = percentualJunto, PeriodosEmParalelo = periodosJuntos, LimiteDeLinhas = limite, MesesParaParalelizar = meses,
-        },
+        new OpcoesDaRentabilidade { PercentualEmParalelo = percentualJunto, PeriodosEmParalelo = periodosJuntos, MesesParaParalelizar = meses },
         new OpcoesDeParalelismo { GrauDeParalelismo = 4 }) { Intervalo = TimeSpan.FromSeconds(30) }, repo, log);
 }
 
-async Task<PacoteDaApuracao> Apurar(RentabilidadeService s, ApuracaoRentabilidadeDto dto, CancellationToken ct = default)
+async Task<List<PacoteDaApuracao>> Apurar(RentabilidadeService s, ApuracaoRentabilidadeDto dto, CancellationToken ct = default)
 {
-    PacoteDaApuracao? ultimo = null;
-    await foreach (var p in s.ApurarAsync(dto, sessao, ct)) ultimo = p;
-    return ultimo!;
+    var pacotes = new List<PacoteDaApuracao>();
+    await foreach (var p in s.ApurarAsync(dto, sessao, ct)) pacotes.Add(p);
+    return pacotes;
 }
-static ResultadoRentabilidadeDto Resultado(PacoteDaApuracao p) => (ResultadoRentabilidadeDto)p.Dados!;
-static string Mensagem(PacoteDaApuracao p) => (p.Dados as FalhaDaApuracao)?.Mensagem ?? "";
+static ResultadoInteiro Resultado(List<PacoteDaApuracao> pacotes) => ResultadoInteiro.De(pacotes)!;
+static string Mensagem(List<PacoteDaApuracao> pacotes) => (pacotes[^1].Dados as FalhaDaApuracao)?.Mensagem ?? "";
 static bool MesmasLinhas(IEnumerable<object?[]> a, IEnumerable<object?[]> b) =>
     a.Select(l => string.Join("|", l.Select(v => v ?? "null"))).SequenceEqual(b.Select(l => string.Join("|", l.Select(v => v ?? "null"))));
 
@@ -95,7 +93,8 @@ foreach (var (percentualJunto, meses) in new[] { (false, 0), (true, 1) })
         var c = Resultado(await Apurar(s, dto with { Comparacao = outro }));
         conferidos++;
         if (p2.EstoqueApuradoEm is not null) comEstoque++;
-        if (!r.Sqls.SequenceEqual([.. r1.Sqls, .. r2.Sqls]) || c.EstoqueApuradoEm != p1.EstoqueApuradoEm || c.Comparacao!.EstoqueApuradoEm != p2.EstoqueApuradoEm)
+        if (!r.Sqls.SequenceEqual([.. r2.Sqls, .. r1.Sqls]) // o comparado é lido primeiro
+            || c.EstoqueApuradoEm != p1.EstoqueApuradoEm || c.Comparacao!.EstoqueApuradoEm != p2.EstoqueApuradoEm)
             errados.Add(nome);
     }
     Afirmar(errados.Count == 0 && conferidos > 40 && comEstoque > 5,
@@ -110,7 +109,16 @@ Console.WriteLine("C — a junção das linhas");
     Coluna[] colunas = [Texto("COD"), Texto("NOME"), Valor("RB"), Valor("RL")];
     object?[][] principal = [[1m, "ANA", 10m, 9m], [2m, "BIA ", 20m, 18m], [null, null, 5m, 4m], [4m, "SÓ AQUI", 1m, null]];
     object?[][] comparado = [[7m, "SÓ LÁ", 70m, 60m], [2m, "BIA", 99m, 98m], [null, null, 50m, 40m], [1.00m, "ANA", 11m, 8m], [2m, "BIA ", 21m, 17m]];
-    var j = JuncaoDosPeriodos.Juntar(colunas, principal, comparado, 0);
+    // Como o serviço faz: o comparado inteiro, cada linha do principal com o seu par, e no fim as que só o comparado tem.
+    (List<object?[]> Principal, List<object?[]> Comparado) Juntar(object?[][] doPrincipal, object?[][] doComparado)
+    {
+        var guardado = new PeriodoComparado(colunas);
+        foreach (var linha in doComparado) guardado.Guardar(linha);
+        List<(object?[] Linha, LinhaPronta Par)> juntas = [.. doPrincipal.Select(l => (l, guardado.ParDe(l)))];
+        juntas.AddRange(guardado.SoDoComparado());
+        return ([.. juntas.Select(l => l.Linha)], [.. juntas.Select(l => ResultadoInteiro.Celulas(l.Par))]);
+    }
+    var j = Juntar(principal, comparado);
     Afirmar(MesmasLinhas(j.Principal.Take(4), principal), "as linhas do principal vêm primeiro, na ordem dele e sem mudança");
     Afirmar(MesmasLinhas(j.Principal.Skip(4), [[7m, "SÓ LÁ", 0m, 0m], [2m, "BIA", 0m, 0m]]), "as que só o comparado tem vêm depois, na ordem dele, com zero",
         string.Join(" / ", j.Principal.Skip(4).Select(l => string.Join("|", l))));
@@ -119,23 +127,19 @@ Console.WriteLine("C — a junção das linhas");
     Afirmar(j.Principal[1][1] is "BIA " && j.Principal[5][1] is "BIA", "\"BIA \" e \"BIA\" são linhas diferentes: a chave não é aparada");
     Afirmar(j.Principal[3][3] is null, "métrica nula do principal continua nula");
 
-    var vazia = JuncaoDosPeriodos.Juntar(colunas, [], comparado, 0);
+    var vazia = Juntar([], comparado);
     Afirmar(vazia.Principal.Count == 5 && vazia.Principal.All(l => l[2] is 0m && l[3] is 0m), "principal sem linha nenhuma: saem as do comparado, com zero");
-    var semPar = JuncaoDosPeriodos.Juntar(colunas, principal, [], 0);
+    var semPar = Juntar(principal, []);
     Afirmar(semPar.Comparado.Count == 4 && semPar.Comparado.All(l => l is [0m, 0m]), "comparado sem linha nenhuma: zeros");
-    Afirmar(JuncaoDosPeriodos.Juntar(colunas, [], [], 0) is { Principal.Count: 0, Comparado.Count: 0 }, "os dois vazios: nada");
+    Afirmar(Juntar([], []) is { Principal.Count: 0, Comparado.Count: 0 }, "os dois vazios: nada");
 
     foreach (var (nome, a, b) in new (string, object?[][], object?[][])[]
              { ("principal", [[1m, "ANA", 1m, 1m], [1m, "ANA", 2m, 2m]], []), ("comparado", [], [[null, null, 1m, 1m], [null, null, 2m, 2m]]) })
     {
         Exception? erro = null;
-        try { JuncaoDosPeriodos.Juntar(colunas, a, b, 0); } catch (Exception e) { erro = e; }
+        try { Juntar(a, b); } catch (Exception e) { erro = e; }
         Afirmar(erro is InvalidOperationException && erro.Message.Contains($"no período {nome}"), $"chave repetida no {nome}: exceção", erro?.Message ?? "não lançou");
     }
-    Afirmar(JuncaoDosPeriodos.Juntar(colunas, principal, comparado, 6).Principal.Count == 6, "no limite exato: passa");
-    LimiteDeLinhasException? passou = null;
-    try { JuncaoDosPeriodos.Juntar(colunas, principal, comparado, 5); } catch (LimiteDeLinhasException e) { passou = e; }
-    Afirmar(passou?.Limite == 5, "uma a mais: LimiteDeLinhasException");
 }
 
 // ── D. O resultado ─────────────────────────────────────────────────────────────────────────
@@ -179,7 +183,7 @@ Console.WriteLine("D — o resultado do comparativo, pelo serviço");
 
     var (sr, _, logR) = Montar(new RepositorioFalso { RepetirChave = true });
     var repetida = await Apurar(sr, Pedido(outubro));
-    Afirmar(repetida.Tipo == PacoteDaApuracao.TipoFalha && Mensagem(repetida) == "Não foi possível apurar. Tente de novo; se o erro continuar, avise o suporte.",
+    Afirmar(repetida[^1].Tipo == PacoteDaApuracao.TipoFalha && Mensagem(repetida) == "Não foi possível apurar. Tente de novo; se o erro continuar, avise o suporte.",
         "chave repetida: falha, sem o detalhe na tela", Mensagem(repetida));
     Afirmar(logR.Entradas is [{ Nivel: LogLevel.Error, Excecao: InvalidOperationException } e] && e.Texto.Contains("período 2026-11-01 a 2026-11-30 comparado com 2026-10-01 a 2026-10-31"),
         "e o detalhe no log, com os dois períodos", logR.Entradas.FirstOrDefault().Texto ?? "");
@@ -196,10 +200,6 @@ Console.WriteLine("D — o resultado do comparativo, pelo serviço");
         Afirmar(v.Linhas.Count == 2 && v.Comparacao.Linhas.Count == 2 && zerado is 0m && cheio is decimal and > 0m,
             $"nenhuma venda em {vazio}/2026: saem as linhas de {comLinhas}/2026, e o total do outro é zero", $"({total} e {totalComparado})");
     }
-
-    var (sl, _, _) = Montar(limite: 2);
-    var limite = await Apurar(sl, Pedido(outubro));
-    Afirmar(Mensagem(limite).Contains("passa de 2 linhas"), "o limite vale para o total depois da junção", Mensagem(limite));
 }
 
 // ── E. Os dois períodos ao mesmo tempo ─────────────────────────────────────────────────────
@@ -207,8 +207,8 @@ Console.WriteLine("E — PeriodosEmParalelo");
 {
     var (s0, r0, _) = Montar();
     var emFila = Resultado(await Apurar(s0, Pedido(outubro)));
-    Afirmar(string.Join(",", r0.Eventos) == "inicio %11,fim %11,inicio 11,fim 11,inicio %10,fim %10,inicio 10,fim 10",
-        "desligada: o principal inteiro e depois o comparado", string.Join(",", r0.Eventos));
+    Afirmar(string.Join(",", r0.Eventos) == "inicio %10,fim %10,inicio 10,fim 10,inicio %11,fim %11,inicio 11,fim 11",
+        "desligada: o comparado inteiro e depois o principal", string.Join(",", r0.Eventos));
 
     foreach (var percentualJunto in new[] { false, true })
     {
@@ -250,7 +250,7 @@ Console.WriteLine("E — PeriodosEmParalelo");
     var (sh, rh, _) = Montar(meses: 3);
     await Apurar(sh, Pedido(Periodo("2026-08-01", "2026-10-31")));
     var apuracoes = rh.Sqls.Where(q => q.Contains("RECEITA_LIQUIDA")).ToList();
-    Afirmar(apuracoes.Count == 2 && !apuracoes[0].Contains("PARALLEL(") && apuracoes[1].Contains("PARALLEL("), "o hint é decidido por período");
+    Afirmar(apuracoes.Count == 2 && apuracoes[0].Contains("PARALLEL(") && !apuracoes[1].Contains("PARALLEL("), "o hint é decidido por período");
 }
 
 // ── F. Configuração ────────────────────────────────────────────────────────────────────────
@@ -322,13 +322,12 @@ sealed class RepositorioFalso : IRentabilidadeRepository
     public Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken ct) =>
         Rodar<decimal?>("%" + PeriodoDe(sql), sql, () => PeriodoDe(sql) == "11" ? 33.516m : 31.2m, ct);
 
-    public Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken ct) =>
-        Rodar<IReadOnlyList<object?[]>>(PeriodoDe(sql), sql, () =>
-        {
-            if (PeriodoDe(sql) == SemLinhasEm) return [];
-            (string Chave, decimal Valor)[] linhas = PeriodoDe(sql) == "11" ? [("X", 10m), (RepetirChave ? "X" : "Y", 20m)] : [("X", 100m), ("Z", 200m)];
-            return [.. linhas.Select(l => colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)l.Chave : l.Valor).ToArray())];
-        }, ct);
+    public async IAsyncEnumerable<object?[]> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var linhas = await Rodar<(string Chave, decimal Valor)[]>(PeriodoDe(sql), sql, () =>
+            PeriodoDe(sql) == SemLinhasEm ? [] : PeriodoDe(sql) == "11" ? [("X", 10m), (RepetirChave ? "X" : "Y", 20m)] : [("X", 100m), ("Z", 200m)], ct);
+        foreach (var l in linhas) yield return [.. colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)l.Chave : l.Valor)];
+    }
 
     public Task<IReadOnlyList<AcessoRentabilidade>> ObterAcessosAsync(int matricula, CancellationToken ct)
     {

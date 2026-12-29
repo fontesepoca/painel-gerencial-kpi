@@ -29,10 +29,11 @@ public interface IRentabilidadeRepository
     Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Roda a apuração e devolve uma linha por registro, com uma célula por coluna de <paramref name="colunas"/>, lida pelo NOME
-    /// da coluna — o SQL projeta mais do que a sessão pode ver (o CMV sem o acesso 15), e o que não está nas colunas não sai.
+    /// Roda a apuração e entrega cada linha assim que o banco a manda, com uma célula por coluna de <paramref name="colunas"/>, lida pelo
+    /// NOME da coluna — o SQL projeta mais do que a sessão pode ver (o CMV sem o acesso 15), e o que não está nas colunas não sai. A
+    /// conexão fica aberta até a última linha, ou até quem lê parar.
     /// </summary>
-    Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken);
+    IAsyncEnumerable<object?[]> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken cancellationToken);
 
     /// <summary>
     /// A lupa de uma dimensão: até 50 itens com o código igual ao termo ou o nome contendo o termo, já restritos pelos acessos

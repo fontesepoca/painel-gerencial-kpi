@@ -44,37 +44,40 @@ public sealed record ColunaDto(string Chave, string Rotulo, string Tipo, int Cas
 }
 
 /// <summary>
-/// O pacote <c>resultado</c> da apuração (ESPECIFICACAO §4.2).
+/// O que vem no pacote <c>cabecalho</c>: tudo o que se sabe quando a primeira linha chega do banco (ESPECIFICACAO_MUITAS_LINHAS §4.2).
 /// </summary>
 /// <param name="Colunas">as de agrupamento (na ordem fixa da grade) e as métricas que a sessão pode ver. Sem o Rank: a tela o
 /// calcula pela ordem atual (tarefa 21).</param>
-/// <param name="Linhas">arrays alinhados a <paramref name="Colunas"/> — repetir os nomes em milhares de linhas dobraria o tráfego.
-/// Número como número, com a precisão do Oracle (até 28 dígitos); data como texto ISO; nulo como <c>null</c>.</param>
-/// <param name="Rodape">um valor por coluna (<see cref="RodapeDaRentabilidade"/>); <c>null</c> nas de agrupamento.</param>
 /// <param name="PercentualDespesas">o %Desp que entrou no %LB−%DE; <c>null</c> sem o acesso 17.</param>
 /// <param name="EstoqueApuradoEm">a data do estoque; <c>null</c> quando o estoque não entra.</param>
 /// <param name="FiltroAplicado">o pedido normalizado (filtros sem repetição, %ICMS com ponto, Exclusivo já resolvido).</param>
-/// <param name="Comparacao">o segundo período; <c>null</c> na apuração normal. Com ele, os outros campos são os do período principal,
-/// e <paramref name="Linhas"/> tem também as linhas que só existem no comparado, com zero nas métricas.</param>
-public sealed record ResultadoRentabilidadeDto(
+/// <param name="Total">quantas linhas virão; <c>null</c> = só se sabe no <c>fim</c>.</param>
+/// <param name="Comparacao">o segundo período; <c>null</c> na apuração normal. Com ele, os outros campos são os do período principal.</param>
+public sealed record CabecalhoDaApuracao(
     IReadOnlyList<ColunaDto> Colunas,
-    IReadOnlyList<object?[]> Linhas,
-    IReadOnlyList<object?> Rodape,
     decimal? PercentualDespesas,
     DateOnly? EstoqueApuradoEm,
     ApuracaoRentabilidadeDto FiltroAplicado,
     BaseDto Base,
-    ComparacaoDto? Comparacao = null);
+    int? Total = null,
+    CabecalhoDoComparado? Comparacao = null);
 
-/// <summary>
-/// O segundo período do comparativo (ESPECIFICACAO_COMPARATIVO §4.3). Só as métricas, na ordem das colunas do resultado: a linha
-/// <c>i</c> daqui é a do mesmo agrupamento da linha <c>i</c> de lá.
-/// </summary>
-public sealed record ComparacaoDto(
-    IReadOnlyList<object?[]> Linhas,
-    IReadOnlyList<object?> Rodape,
-    decimal? PercentualDespesas,
-    DateOnly? EstoqueApuradoEm);
+/// <summary>O segundo período do comparativo, no <c>cabecalho</c>: o %Desp e a data do estoque dele.</summary>
+public sealed record CabecalhoDoComparado(decimal? PercentualDespesas, DateOnly? EstoqueApuradoEm);
+
+/// <summary>O que vem no pacote <c>linhas</c>: um bloco delas, na ordem do banco.</summary>
+/// <param name="Linhas">arrays alinhados às colunas do <c>cabecalho</c> — repetir os nomes em milhares de linhas dobraria o tráfego.
+/// Número como número, com a precisão do Oracle (até 28 dígitos); data como texto ISO; nulo como <c>null</c>. No comparativo, as que só
+/// existem no outro período vêm no fim, com zero nas métricas.</param>
+/// <param name="Comparado">as métricas do segundo período, uma por linha e na mesma ordem (ESPECIFICACAO_COMPARATIVO §4.3); <c>null</c> na
+/// apuração normal.</param>
+public sealed record LinhasDaApuracao(IReadOnlyList<object?[]> Linhas, IReadOnlyList<LinhaPronta>? Comparado = null);
+
+/// <summary>O que vem no pacote <c>fim</c>: sem ele, ou com outra quantidade, a tela joga fora o que chegou.</summary>
+/// <param name="Quantidade">quantas linhas foram mandadas.</param>
+/// <param name="Rodape">um valor por coluna (<see cref="RodapeDaRentabilidade"/>); <c>null</c> nas de agrupamento.</param>
+/// <param name="RodapeDoComparado">o do segundo período, só com as métricas; <c>null</c> na apuração normal.</param>
+public sealed record FimDaApuracao(int Quantidade, IReadOnlyList<object?> Rodape, IReadOnlyList<object?>? RodapeDoComparado = null);
 
 /// <summary>O que vem no pacote <c>inicio</c>: a base da sessão e o momento, no horário de Brasília.</summary>
 public sealed record InicioDaApuracao(BaseDto Base, DateTimeOffset Inicio);
@@ -86,14 +89,17 @@ public sealed record AguardeDaApuracao(int Segundos);
 public sealed record FalhaDaApuracao(string Mensagem);
 
 /// <summary>
-/// Um pacote do fluxo NDJSON da apuração (ESPECIFICACAO §4.1): <c>inicio</c>, <c>aguarde</c> a cada 15 s, e <c>resultado</c> ou
-/// <c>falha</c> no fim. Em JSON: <c>{"tipo":"aguarde","dados":{"segundos":15}}</c>. Cancelado, o fluxo termina sem nenhum dos dois.
+/// Um pacote do fluxo NDJSON da apuração (ESPECIFICACAO_MUITAS_LINHAS §4.2): <c>inicio</c>; <c>cabecalho</c>; <c>linhas</c>, tantas vezes
+/// quantos forem os blocos; e <c>fim</c>. O <c>aguarde</c> sai quando 15 s passam sem outro pacote, e a <c>falha</c>, em qualquer ponto,
+/// encerra. Em JSON: <c>{"tipo":"aguarde","dados":{"segundos":15}}</c>. Cancelado, o fluxo termina sem <c>fim</c> nem <c>falha</c>.
 /// </summary>
 public sealed record PacoteDaApuracao(string Tipo, object? Dados = null)
 {
     public const string TipoInicio = "inicio";
     public const string TipoAguarde = "aguarde";
-    public const string TipoResultado = "resultado";
+    public const string TipoCabecalho = "cabecalho";
+    public const string TipoLinhas = "linhas";
+    public const string TipoFim = "fim";
     public const string TipoFalha = "falha";
 
     public static PacoteDaApuracao Inicio(BaseDto baseDaSessao, DateTimeOffset momento) =>
@@ -101,7 +107,11 @@ public sealed record PacoteDaApuracao(string Tipo, object? Dados = null)
 
     public static PacoteDaApuracao Aguarde(int segundos) => new(TipoAguarde, new AguardeDaApuracao(segundos));
 
-    public static PacoteDaApuracao Resultado(ResultadoRentabilidadeDto resultado) => new(TipoResultado, resultado);
+    public static PacoteDaApuracao Cabecalho(CabecalhoDaApuracao cabecalho) => new(TipoCabecalho, cabecalho);
+
+    public static PacoteDaApuracao Linhas(LinhasDaApuracao bloco) => new(TipoLinhas, bloco);
+
+    public static PacoteDaApuracao Fim(FimDaApuracao fim) => new(TipoFim, fim);
 
     public static PacoteDaApuracao Falha(string mensagem) => new(TipoFalha, new FalhaDaApuracao(mensagem));
 }

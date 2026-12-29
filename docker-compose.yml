@@ -21,8 +21,6 @@ services:
       Rentabilidade__PercentualEmParalelo: ${RENTABILIDADE_PERCENTUAL_EM_PARALELO:-true}
       Rentabilidade__PeriodosEmParalelo: ${RENTABILIDADE_PERIODOS_EM_PARALELO:-false}
       Rentabilidade__MesesParaParalelizar: ${RENTABILIDADE_MESES_PARA_PARALELIZAR:-3}
-      # O teto de linhas de uma apuração (docs/plataforma/DEPLOY_DOCKER.md).
-      Rentabilidade__LimiteDeLinhas: ${RENTABILIDADE_LIMITE_DE_LINHAS:-100000}
       # As colunas calculadas da Rentabilidade, por base. Ligadas, GRAVAM na TAB_GER_FORMULA, a
       # mesma tabela da 9815. O padrão daqui ganha do appsettings.json: mude os dois juntos.
       Bases__Epoca__ColunasCalculadas: ${COLUNAS_CALCULADAS_EPOCA:-false}

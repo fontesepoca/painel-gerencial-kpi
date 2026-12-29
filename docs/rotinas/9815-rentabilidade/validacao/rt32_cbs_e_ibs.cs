@@ -123,14 +123,13 @@ Console.WriteLine("\nC — as colunas");
 // ── D. Na apuração inteira ─────────────────────────────────────────────────────────────────
 Console.WriteLine("\nD — o serviço");
 {
-    async Task<(ResultadoRentabilidadeDto R, RepositorioFalso Repo)> Apurar(bool regra, bool emParalelo, PeriodoDto? comparacao = null)
+    async Task<(ResultadoInteiro R, RepositorioFalso Repo)> Apurar(bool regra, bool emParalelo, PeriodoDto? comparacao = null)
     {
         var repo = new RepositorioFalso();
         var servico = new RentabilidadeService(repo, new BaseFalsa(regra), new RelogioFalso(), NullLogger<RentabilidadeService>.Instance,
-            new OpcoesDaRentabilidade { PercentualEmParalelo = emParalelo, LimiteDeLinhas = 1000 }, new OpcoesDeParalelismo());
-        PacoteDaApuracao? ultimo = null;
-        await foreach (var p in servico.ApurarAsync(r01 with { Comparacao = comparacao }, new SessaoDaRentabilidade(9316, ["7"]))) ultimo = p;
-        return ((ResultadoRentabilidadeDto)ultimo!.Dados!, repo);
+            new OpcoesDaRentabilidade { PercentualEmParalelo = emParalelo }, new OpcoesDeParalelismo());
+        var pacotes = await servico.ApurarAsync(r01 with { Comparacao = comparacao }, new SessaoDaRentabilidade(9316, ["7"])).ToListAsync();
+        return (ResultadoInteiro.De(pacotes)!, repo);
     }
     foreach (var emParalelo in new[] { false, true })
     {
@@ -242,11 +241,10 @@ sealed class RepositorioFalso : IRentabilidadeRepository
 {
     public List<string> Apuracoes { get; } = [];
     public Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken ct) => Task.FromResult<decimal?>(33.516m);
-    public Task<IReadOnlyList<object?[]>> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken ct)
+    public IAsyncEnumerable<object?[]> ApurarAsync(string sql, IReadOnlyList<Coluna> colunas, CancellationToken ct)
     {
         lock (Apuracoes) Apuracoes.Add(sql);
-        return Task.FromResult<IReadOnlyList<object?[]>>(
-            [.. new[] { 10m, 20m }.Select(v => colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)$"L{v}" : v).ToArray())]);
+        return new[] { 10m, 20m }.Select(v => colunas.Select(c => c.Tipo == TipoDeColuna.Texto ? (object?)$"L{v}" : v).ToArray()).ToAsyncEnumerable();
     }
     public Task<IReadOnlyList<AcessoRentabilidade>> ObterAcessosAsync(int matricula, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<AcessoRentabilidade>>([.. new[] { 10, 15, 17, 20, 21, 22, 48 }.Select(c => new AcessoRentabilidade { CodControle = c, Acesso = "S" })]);
