@@ -84,8 +84,9 @@ export async function escreverPlanilha(
 
 async function* xmlDaFolha(folha: Folha, estilos: Estilos, aoFecharBloco: (linhas: number) => Promise<void>): AsyncGenerator<string> {
   const { colunas, linhas: presas } = folha.congelar;
+  const divisoes = colunas > 0 ? `xSplit="${colunas}" ySplit="${presas}"` : `ySplit="${presas}"`;
   yield `${XML}<worksheet xmlns="${PRINCIPAL}"><sheetViews><sheetView workbookViewId="0">` +
-    `<pane xSplit="${colunas}" ySplit="${presas}" topLeftCell="${letras(colunas)}${presas + 1}" activePane="bottomRight" state="frozen"/>` +
+    `<pane ${divisoes} topLeftCell="${letras(colunas)}${presas + 1}" activePane="${colunas > 0 ? "bottomRight" : "bottomLeft"}" state="frozen"/>` +
     `</sheetView></sheetViews><cols>` +
     folha.larguras.map((l, i) => `<col min="${i + 1}" max="${i + 1}" width="${l}" customWidth="1"/>`).join("") +
     `</cols><sheetData>`;

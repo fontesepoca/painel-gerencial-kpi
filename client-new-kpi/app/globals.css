@@ -2334,8 +2334,13 @@ html[data-tema="claro"] .cartao-login {
   max-height: 94vh;
 }
 
-.dialogo-de-edicao.altura-fixa > header,
-.dialogo-de-edicao.altura-fixa > footer {
+/* A lista comprida aproveita a janela do mesmo jeito, mas com a altura do conteúdo. */
+.dialogo-de-edicao.altura-justa {
+  max-height: 94vh;
+}
+
+.dialogo-de-edicao:is(.altura-fixa, .altura-justa) > header,
+.dialogo-de-edicao:is(.altura-fixa, .altura-justa) > footer {
   padding-block: 0.625rem;
 }
 
@@ -2346,14 +2351,18 @@ html[data-tema="claro"] .cartao-login {
     max-height: 98vh;
   }
 
-  .dialogo-de-edicao.altura-fixa > header,
-  .dialogo-de-edicao.altura-fixa > footer {
+  .dialogo-de-edicao.altura-justa {
+    max-height: 98vh;
+  }
+
+  .dialogo-de-edicao:is(.altura-fixa, .altura-justa) > header,
+  .dialogo-de-edicao:is(.altura-fixa, .altura-justa) > footer {
     padding-block: 0.375rem;
   }
 }
 
 @media (max-width: 1439px) {
-  .dialogo-de-edicao.altura-fixa {
+  .dialogo-de-edicao:is(.altura-fixa, .altura-justa) {
     width: min(var(--largura-do-modal), 98vw);
     max-width: 98vw;
   }
@@ -2364,7 +2373,7 @@ html[data-tema="claro"] .cartao-login {
     height: 94svh;
   }
 
-  .dialogo-de-edicao.altura-fixa > * {
+  .dialogo-de-edicao:is(.altura-fixa, .altura-justa) > * {
     padding-inline: 0.75rem;
   }
 }
@@ -2754,4 +2763,28 @@ html[data-tema="claro"] .cartao-login {
 .tabela-expandida ~ .espera-da-apuracao {
   position: fixed;
   z-index: 60;
+}
+
+/* ── A escolha das colunas do Excel (`ModalDaExportacao`) ──
+   Tantas filas quantas couberem, lidas de cima para baixo, na ordem da planilha. */
+.colunas-da-planilha {
+  columns: 12em;
+  column-gap: 1.5rem;
+  font-size: var(--fs-base);
+}
+
+.colunas-da-planilha > * {
+  break-inside: avoid;
+}
+
+/* Na comparação de períodos, uma métrica por linha: as três colunas dela, lado a lado. */
+@media (min-width: 768px) {
+  .colunas-da-planilha.da-comparacao {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .abre-metrica {
+    grid-column-start: 1;
+  }
 }

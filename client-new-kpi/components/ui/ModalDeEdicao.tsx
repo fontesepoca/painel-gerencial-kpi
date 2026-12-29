@@ -13,8 +13,7 @@ import { cn } from "@/lib/cn";
  * dimensões, o Aplicar não pode sumir para o fim dela.
  *
  * - **Aplicar** grava (`onAplicar`); **Cancelar**, o × e o `Esc` descartam (`onCancelar`).
- * - **Com `rodape` próprio não há rascunho**: cada ação do modal já grava, o rodapé é o de quem chama, e o × e o
- *   `Esc` só fecham.
+ * - **Com `rodape` próprio não há rascunho a aplicar**: o rodapé é o de quem chama, e o × e o `Esc` só fecham.
  * - **Clique no fundo não fecha**, como no detalhamento da DRE: um clique fora dado sem querer
  *   jogaria fora o que a pessoa marcou. Restam as saídas deliberadas.
  * - Ao abrir, o foco vai a `focoInicial` (senão o navegador o dá ao primeiro controle, que é o
@@ -32,7 +31,7 @@ export function ModalDeEdicao({
   onCancelar,
   onAplicar,
   rodape,
-  alturaFixa = false,
+  altura,
   children,
 }: {
   aberto: boolean;
@@ -49,8 +48,11 @@ export function ModalDeEdicao({
   onAplicar?: () => void;
   /** No lugar do Cancelar e do Aplicar. */
   rodape?: React.ReactNode;
-  /** Para o conteúdo que muda de tamanho a cada passo: a altura não pula, e usa quase a janela toda. */
-  alturaFixa?: boolean;
+  /**
+   * Para aproveitar quase a janela toda, com cabeçalho e rodapé mais baixos. `fixa`: o conteúdo muda de tamanho a cada passo, e a altura não
+   * pula. `justa`: a altura do conteúdo, para a lista comprida rolar o menos possível.
+   */
+  altura?: "fixa" | "justa";
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -77,7 +79,7 @@ export function ModalDeEdicao({
         e.preventDefault();
         onCancelar();
       }}
-      className={cn("dialogo-de-edicao", alturaFixa && "altura-fixa")}
+      className={cn("dialogo-de-edicao", altura && `altura-${altura}`)}
       style={{ "--largura-do-modal": largura } as React.CSSProperties}
     >
       {aberto && (

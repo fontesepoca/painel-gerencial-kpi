@@ -21,6 +21,7 @@ import { escreverPlanilha } from "../../../../client-new-kpi/lib/planilha.ts";
 import { comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import {
   avisoDePlanilhaGrande,
+  colunasDaPlanilha,
   folhasDaRentabilidade,
   gerarPlanilha as planilhaDe,
   nomeDoArquivo,
@@ -229,13 +230,10 @@ eq(
   ok((await cabecalhoCom({ filtros: { rca: "5" } }, { ga: "3" })).includes("Filtros: RCA 5"), "trava que não valeu (GA com RCA) continua fora");
 }
 
-// ── a ordem da tela e as colunas visíveis ─────────────────────────────────────────────────
-const porNome = await abrir(
-  await gerarPlanilha(resultado, ["RCA", "QDE"], emitido, { ...contexto, ordem: { chave: "RCA", direcao: "asc" } }),
-);
+// ── a ordem da tela ───────────────────────────────────────────────────────────────────────
+const porNome = await abrir(await gerarPlanilha(resultado, null, emitido, { ...contexto, ordem: { chave: "RCA", direcao: "asc" } }));
 const t2 = linhaDe(porNome, "Rank");
-eq(valores(porNome, t2, 4), ["Rank", "RCA", "QDE Fat.", null], "só as visíveis, na ordem da tela");
-eq([1, 2, 3].map((i) => porNome.getCell(t2 + i, 2).value), ["=1+1", "ABEL", "WAGNER"], "na ordem escolhida na grade");
+eq([1, 2, 3].map((i) => porNome.getCell(t2 + i, 3).value), ["=1+1", "ABEL", "WAGNER"], "na ordem escolhida na grade");
 ok(cabecalhoDe(porNome).includes("Ordem: RCA, crescente"), "diz a ordem");
 {
   // Só as linhas em exibição: é o que o filtro pelo título da coluna vai mudar.
@@ -314,6 +312,51 @@ eq(f58.rowCount, linhaDe(f58, "Rank") + corpo.length + 1, "todas as linhas e o r
   eq(valores(semRl, linhaDe(semRl, "Rank") + 1, 6), [1, 12, "=1+1", null, null, null], "sem número nos dois períodos: vazias");
 }
 
+// ── as colunas que a pessoa desmarcou ─────────────────────────────────────────────────────
+const RANK = colunasDaPlanilha([])[0].coluna.chave;
+/** A planilha sem as colunas `fora`: os títulos, as linhas até o total, e a aba. */
+const semAs = async (fora, r = resultado, metricas = null) => {
+  const f = await abrir(await gerarPlanilha(r, metricas, emitido, { ...contexto, fora: new Set(fora) }));
+  const topo = f.views[0].ySplit;
+  const quantas = f.getRow(topo).cellCount;
+  return { f, titulos: valores(f, topo, quantas), linhas: Array.from({ length: f.rowCount - topo }, (_, i) => valores(f, topo + 1 + i, quantas)) };
+};
+{
+  // A lista do modal é o cabeçalho da planilha: as mesmas colunas, na mesma ordem.
+  const daGrade = [
+    { ...texto("CODFORNEC"), rotulo: "Cód." }, { ...texto("FORNECEDOR"), rotulo: "Fornecedor" },
+    { ...texto("CODPROD"), rotulo: "Cód." }, { ...texto("PRODUTO"), rotulo: "Produto" }, colunas[2], colunas[3],
+  ];
+  const lista = (fora) => colunasDaPlanilha(daGrade, new Set(fora)).map((c) => [c.nome, c.marcada]);
+  eq(lista([]), ["Rank", "Cód. Fornecedor", "Fornecedor", "Cód. Produto", "Produto", "Receita Líq.", "% P. RL"].map((nome) => [nome, true]),
+    "todas marcadas, na ordem da grade, e cada código diz de quem é");
+  eq(lista(["CODFORNEC", "RECEITA_LIQUIDA", "NAO_EXISTE"]).filter(([, marcada]) => !marcada), [["Cód. Fornecedor", false], ["Receita Líq.", false]], "a desmarcada continua na lista");
+  const titulos = (fora) => colunasDaPlanilha(daGrade, new Set(fora)).filter((c) => c.marcada).map((c) => c.titulo);
+  eq(titulos([]), ["Rank", "Cód.", "Fornecedor", "Cód.", "Produto", "Receita Líq.", "% P. RL"], "na planilha, os títulos da grade");
+  eq(titulos(["PRODUTO"]), ["Rank", "Cód.", "Fornecedor", "Cód. Produto", "Receita Líq.", "% P. RL"], "o código sem o nome ao lado diz de quem é");
+}
+{
+  const { f, titulos, linhas } = await semAs(["Perc_Part", "CODRCA"]);
+  eq(titulos, ["Rank", "RCA", "Receita Líq.", "QDE Fat."], "as desmarcadas não vão");
+  eq(linhas, [[1, "=1+1", 3000, null], [2, "WAGNER", 1500.5, 10], [3, "ABEL", -200.25, 0], ["Total", null, 4300.25, 10]], "cada valor continua embaixo do seu título, até o total");
+  eq([1, 2, 3, 4].map((c) => f.getColumn(c).width), [7, 10, 15, 11], "e com a sua largura");
+  eq([f.getCell(f.rowCount, 3).numFmt, f.views[0].xSplit], ["#,##0.00;(#,##0.00)", 2], "o formato, e o que fica congelado");
+}
+{
+  const { f, titulos, linhas } = await semAs([RANK]);
+  eq([titulos, linhas[0], linhas.at(-1)], [["CODRCA", "RCA", "Receita Líq.", "% P. RL", "QDE Fat."], [12, "=1+1", 3000, 56.4875, null], ["Total", null, 4300.25, 100, 10]],
+    "sem o Rank, a palavra Total vai para a primeira coluna de texto");
+  eq(f.views[0].xSplit, 2, "… e congelam só os agrupamentos");
+}
+{
+  const { f, titulos, linhas } = await semAs([RANK, "CODRCA", "RCA", "RECEITA_LIQUIDA"]);
+  eq([titulos, linhas], [["% P. RL", "QDE Fat."], [[56.4875, null], [50.0125, 10], [-6.5, 0], [100, 10]]], "só números: a linha do total vai sem a palavra, e a ordem ainda é a da grade");
+  eq([f.views[0].state, f.views[0].xSplit ?? 0], ["frozen", 0], "nada congelado à esquerda");
+  eq(f.getCell(1, 1).value, "Rentabilidade (rotina 9815)", "o cabeçalho do pedido continua");
+  const cab = Array.from({ length: f.views[0].ySplit - 1 }, (_, i) => f.getCell(i + 1, 1).value);
+  ok(cab.includes("Ordem: Receita Líq., do maior para o menor"), "… e diz a ordem, mesmo sem a coluna dela");
+}
+
 // ── o gravador: a mesma planilha pelo ExcelJS, célula a célula ──────────────────────────────
 /** Tudo o que um leitor vê de uma aba: valor, formato, fonte, alinhamento, borda, larguras e painel. */
 function noExcelJS(folha) {
@@ -338,6 +381,12 @@ const noSheetJS = (bytes) => {
     return [nome, Object.fromEntries(celulas.map(([k, c]) => [k, [c.t, c.v, c.z, c.w]]))];
   });
 };
+/** O congelamento como está escrito no arquivo: os leitores não dizem qual painel fica ativo, e o Excel exige que ele exista. */
+const painelNoXml = (bytes) => {
+  const aba = SheetJS.read(Buffer.from(bytes), { bookFiles: true }).files["xl/worksheets/sheet1.xml"].content;
+  const pane = Buffer.from(aba).toString("utf8").match(/<pane ([^>]*)\/>/)[1];
+  return Object.fromEntries([...pane.matchAll(/(\w+)="([^"]*)"/g)].map(([, nome, valor]) => [nome, valor]));
+};
 const comoMatriz = (folhas) => folhas.map((f) => ({ ...f, matriz: [...f.linhas].map((l) => [...l]) }));
 async function iguais(args, oque) {
   const antiga = await (await peloExcelJS(comoMatriz(folhasDaRentabilidade(...args)))).arrayBuffer();
@@ -346,6 +395,7 @@ async function iguais(args, oque) {
   ok(Object.keys(a.celulas).length > 15, `${oque}: há o que comparar`);
   eq(b, a, `${oque}: igual à do ExcelJS, lida por ele`);
   eq(noSheetJS(nova), noSheetJS(antiga), `${oque}: igual, lida pelo SheetJS`);
+  eq(painelNoXml(nova), painelNoXml(antiga), `${oque}: o mesmo congelamento`);
 }
 const dificeis = {
   ...resultado,
@@ -366,6 +416,13 @@ await iguais(daTela(dificeis, null, emitido, contexto), "nomes e números difíc
 await iguais(daTela(comparada, ["RECEITA_LIQUIDA", "Perc_Part"], emitido, contexto), "a comparação");
 await iguais(daTela(outro, null, emitido, contexto), "data e %ICMS");
 await iguais(daTela({ ...resultado, linhas: [] }, null, emitido, contexto), "sem linhas");
+await iguais(daTela(resultado, null, emitido, { ...contexto, fora: new Set([RANK, "CODRCA", "RCA"]) }), "sem o Rank e sem os agrupamentos");
+{
+  // Na comparação, cada uma das três colunas de uma métrica se tira sozinha.
+  const { titulos, linhas } = await semAs(["RECEITA_LIQUIDA|variacao", "Perc_Part"], comparada, ["RECEITA_LIQUIDA", "Perc_Part"]);
+  eq(titulos, ["Rank", "CODRCA", "RCA", "Receita Líq. nov/2026", "Receita Líq. out/2026", "% P. RL out/2026", "% P. RL var. p.p."], "na comparação, só a coluna desmarcada sai");
+  eq(linhas[0], [1, 12, "=1+1", 3000, 2000, 60, 56.4875 - 60], "… e a variação ainda é contra o período que saiu");
+}
 {
   const colunasDaConta = ["RECEITA_LIQUIDA", "QDE"].map((chave) => ({ chave, rotulo: chave, precisaDeCusto: false }));
   const porCaixa = {
@@ -376,6 +433,7 @@ await iguais(daTela({ ...resultado, linhas: [] }, null, emitido, contexto), "sem
   eq(comConta.colunas.at(-1).rotulo, "Por caixa", "a conta está na grade");
   const emExibicao = linhasEmExibicao(tabelaDaGrade(comConta, null), null);
   await iguais([comConta, null, emitido, { ...contexto, emExibicao }], "com uma coluna calculada");
+  eq(colunasDaPlanilha(comConta.colunas, new Set(["CALC_41"])).slice(-2).map((c) => [c.nome, c.marcada]), [["QDE Fat.", true], ["Por caixa", false]], "a conta também se tira");
 }
 {
   // O que o XML não aceita faria o Excel acusar arquivo corrompido: sai do texto.

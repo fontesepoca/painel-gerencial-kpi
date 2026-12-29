@@ -14,7 +14,7 @@ import {
 } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao } from "@/lib/rentabilidade/pedido";
 import { dataBr, nomeCurtoDoPeriodo, periodo } from "@/lib/rentabilidade/resumo";
-import { tabelaDaGrade, type TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
+import { tabelaDaGrade, type ColunaDaTabela, type TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
 import type {
   CelulaRentabilidade,
   ColunaRentabilidade,
@@ -43,6 +43,8 @@ export interface ContextoDaExportacao {
   emExibicao: Uint32Array;
   /** As métricas marcadas na comparação de períodos; `null` = as do padrão. */
   metricas?: readonly string[] | null;
+  /** As colunas que a pessoa desmarcou para esta planilha (as chaves de `colunasDaPlanilha`). */
+  fora?: ReadonlySet<string>;
 }
 
 /** Quantas linhas o Excel aceita numa aba. */
@@ -163,41 +165,72 @@ const DIVISORIA = { peso: "fina", cor: "#808080" } as const;
 const TITULO: EstiloSimples = { negrito: true, tamanho: 11, alinhar: "centro", borda: { baixo: DIVISORIA } };
 const RODAPE: EstiloSimples = { negrito: true, tamanho: 11, borda: { cima: DIVISORIA } };
 
+/** O Rank, que a planilha tem e o resultado não. */
+const RANK: ColunaDaTabela = { chave: "#rank", rotulo: "Rank", tipo: "texto", casas: 0 };
+
+/** O título que a API dá à coluna do código, seguida sempre da do nome. */
+const CODIGO = "Cód.";
+
+export interface ColunaDaPlanilha {
+  coluna: ColunaDaTabela;
+  /** Onde ela está em `tabela.colunas`; `null`: é o Rank. */
+  indice: number | null;
+  /** O nome na lista de escolha. O código diz de quem é ("Cód. Cliente"): pode haver mais de um. */
+  nome: string;
+  /** O título na planilha: o da grade. Só o código que perdeu a coluna do nome diz de quem é. */
+  titulo: string;
+  marcada: boolean;
+}
+
+/** As colunas da grade como vão para a planilha, com o Rank na frente. As de `fora` continuam na lista, desmarcadas. */
+export function colunasDaPlanilha(colunas: readonly ColunaDaTabela[], fora: ReadonlySet<string> = new Set()): ColunaDaPlanilha[] {
+  return [RANK, ...colunas].map((coluna, i, todas) => {
+    const doNome = coluna.rotulo === CODIGO ? todas[i + 1] : undefined;
+    const nome = doNome ? `${CODIGO} ${doNome.rotulo}` : coluna.rotulo;
+    return {
+      coluna,
+      indice: i === 0 ? null : i - 1,
+      nome,
+      titulo: doNome && fora.has(doNome.chave) ? nome : coluna.rotulo,
+      marcada: !fora.has(coluna.chave),
+    };
+  });
+}
+
 /** Até quantos caracteres de largura as colunas congeladas podem somar, para sobrar tela. */
 const LARGURA_CONGELADA = 90;
 
 /**
- * A planilha do resultado, aba por aba, com as linhas montadas só quando o gravador as pede. `colunasVisiveis` são as chaves das colunas à vista: num
- * período só, todas (a tela não esconde nenhuma); na comparação, as métricas marcadas, com os
- * agrupamentos sempre. A ordem delas é a do resultado, como na grade.
+ * A planilha do resultado, aba por aba, com as linhas montadas só quando o gravador as pede. As colunas são as da grade, na ordem dela, menos
+ * as que a pessoa desmarcou (`contexto.fora`). `metricas` são as marcadas na comparação; num período só não contam.
  *
  * Passando de `linhasPorAba`, o resto continua em outras, com os títulos repetidos e o Rank em sequência; o total fica no fim da
  * última.
  */
 export function folhasDaRentabilidade(
   resultado: ResultadoRentabilidade,
-  colunasVisiveis: readonly string[] | null,
+  metricas: readonly string[] | null,
   emitidoEm: Date,
   contexto: ContextoDaExportacao,
   linhasPorAba = LINHAS_POR_ABA,
 ): Folha[] {
-  const tabela = tabelaDaGrade(resultado, colunasVisiveis);
-  // Na comparação a tabela já saiu só com as marcadas.
-  const visiveis = tabela.grupos === null && colunasVisiveis ? new Set(colunasVisiveis) : null;
-  const colunas = tabela.colunas.flatMap((coluna, indice) =>
-    visiveis === null || visiveis.has(coluna.chave) ? [{ coluna, indice }] : [],
-  );
+  const tabela = tabelaDaGrade(resultado, metricas);
+  const colunas = colunasDaPlanilha(tabela.colunas, contexto.fora).filter((c) => c.marcada);
 
   const { emExibicao } = contexto;
-  const titulos: CelulaSimples[] = [{ v: "Rank", s: TITULO }, ...colunas.map(({ coluna }) => ({ v: coluna.rotulo, s: TITULO }))];
-  const linhaDoRank = (posicao: number): CelulaSimples[] => [
-    { v: posicao + 1, z: "0" },
-    ...colunas.map(({ coluna, indice }) => celula(tabela.linhas.colunas[indice]!.valor(emExibicao[posicao]!), coluna)),
-  ];
-  const rodape: CelulaSimples[] = [
-    { v: "Total", s: RODAPE },
-    ...colunas.map(({ coluna, indice }) => ({ ...celula(tabela.rodape[indice] ?? null, coluna), s: RODAPE })),
-  ];
+  const titulos = colunas.map(({ titulo }): CelulaSimples => ({ v: titulo, s: TITULO }));
+  const linhaDaGrade = (posicao: number): CelulaSimples[] =>
+    colunas.map(({ coluna, indice }) =>
+      indice === null
+        ? { v: posicao + 1, z: "0" }
+        : celula(tabela.linhas.colunas[indice]!.valor(emExibicao[posicao]!), coluna),
+    );
+  // A palavra vai na primeira coluna de texto: o Rank ou, sem ele, um agrupamento. Só com números, a linha vai sem ela.
+  const doTotal = colunas.findIndex(({ coluna }) => coluna.tipo === "texto");
+  const rodape = colunas.map(({ coluna, indice }, i): CelulaSimples => ({
+    ...(i === doTotal || indice === null ? { v: "Total" } : celula(tabela.rodape[indice] ?? null, coluna)),
+    s: RODAPE,
+  }));
   const topo: CelulaSimples[][] = [
     ...cabecalho(resultado, tabela, contexto, emitidoEm).map((v, i): CelulaSimples[] => [
       { v, ...(i === 0 ? { s: { negrito: true, tamanho: 14 } } : {}) },
@@ -207,18 +240,16 @@ export function folhasDaRentabilidade(
 
   // Larguras pelo texto mais comprido (o mesmo cálculo da grade) ou pelo título; a folga é do
   // Excel, que mede em dígitos da fonte padrão e corta o negrito do rodapé sem ela.
-  const larguras = [
-    Math.max("Total".length, String(emExibicao.length).length) + 2,
+  const larguras = colunas.map(({ coluna, indice, titulo }) => {
+    if (indice === null) return Math.max("Total".length, String(emExibicao.length).length) + 2;
+    const texto = larguraEmCaracteres(tabela.linhas, indice, coluna, tabela.rodape[indice] ?? null);
     // Piso de 10: abaixo disso a seta do filtro do Excel cobre o título.
-    ...colunas.map(({ coluna, indice }) => {
-      const texto = larguraEmCaracteres(tabela.linhas, indice, coluna, tabela.rodape[indice] ?? null);
-      return Math.max(10, coluna.rotulo.length + 3, texto + 3);
-    }),
-  ];
+    return Math.max(10, titulo.length + 3, texto + 3);
+  });
 
   // Congela até os títulos e, à esquerda, o Rank e os agrupamentos (nomes e códigos) que couberem.
-  let presas = 1;
-  let soma = larguras[0]!;
+  let presas = 0;
+  let soma = 0;
   for (const { coluna } of colunas) {
     soma += larguras[presas]!;
     if (coluna.tipo !== "texto" || soma > LARGURA_CONGELADA) break;
@@ -229,7 +260,7 @@ export function folhasDaRentabilidade(
   const quantas = emExibicao.length + 1;
   function* linhasDaAba(acima: CelulaSimples[][], inicio: number, fim: number) {
     yield* acima;
-    for (let i = inicio; i < fim; i++) yield i < emExibicao.length ? linhaDoRank(i) : rodape;
+    for (let i = inicio; i < fim; i++) yield i < emExibicao.length ? linhaDaGrade(i) : rodape;
   }
 
   const folhas: Folha[] = [];
@@ -257,13 +288,13 @@ export interface AndamentoDaPlanilha {
 /** A planilha do resultado, em memória. Os quatro primeiros são os de `folhasDaRentabilidade`. */
 export function gerarPlanilha(
   resultado: ResultadoRentabilidade,
-  colunasVisiveis: readonly string[] | null,
+  metricas: readonly string[] | null,
   emitidoEm: Date,
   contexto: ContextoDaExportacao,
   { signal, aoAvancar }: AndamentoDaPlanilha = {},
 ): Promise<Blob> {
   const quantas = contexto.emExibicao.length + 1;
-  return escreverPlanilha(folhasDaRentabilidade(resultado, colunasVisiveis, emitidoEm, contexto), {
+  return escreverPlanilha(folhasDaRentabilidade(resultado, metricas, emitidoEm, contexto), {
     signal,
     // As linhas de cima (o cabeçalho e os títulos) também contam: no fim passariam de 1.
     aoEscrever: (linhas) => aoAvancar?.(Math.min(1, linhas / quantas)),
@@ -287,6 +318,5 @@ export async function exportarRentabilidade(
   contexto: ContextoDaExportacao,
   andamento: AndamentoDaPlanilha,
 ): Promise<void> {
-  const visiveis = resultado.comparacao ? (contexto.metricas ?? null) : null;
-  baixar(await gerarPlanilha(resultado, visiveis, new Date(), contexto, andamento), nomeDoArquivo(resultado));
+  baixar(await gerarPlanilha(resultado, contexto.metricas ?? null, new Date(), contexto, andamento), nomeDoArquivo(resultado));
 }

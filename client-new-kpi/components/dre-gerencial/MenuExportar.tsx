@@ -225,7 +225,7 @@ function IconePdf() {
 }
 
 /** Grade de células, sem moldura de folha — planilha. */
-function IconePlanilha() {
+export function IconePlanilha() {
   return (
     <svg
       aria-hidden

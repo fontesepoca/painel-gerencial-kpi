@@ -2,8 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
+import { ModalDaExportacao } from "@/app/rentabilidade/ModalDaExportacao";
+import { SemSegundoClique } from "@/app/rentabilidade/pecasDaJanela";
 import { cn } from "@/lib/cn";
 import { avisoDePlanilhaGrande, exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
+import type { ColunaDaTabela } from "@/lib/rentabilidade/tabelaDaGrade";
 import type { ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /** Antes disso o progresso não aparece: numa planilha pequena ele só piscaria. */
@@ -21,10 +24,10 @@ function proximaPintura(): Promise<void> {
 }
 
 /**
- * O Exportar da barra, no desenho do da DRE, mas direto: aqui só há o Excel (a grade virtual não
- * se imprime), e um menu de um item só seria um clique a mais. Exporta o que está na tela — o
- * resultado exibido, na ordem da grade —, por isso fica desabilitado enquanto apura (a grade é a
- * anterior) e sem linhas. A falha ao gerar fica escrita ao lado, como na DRE.
+ * O Exportar da barra, no desenho do da DRE, mas sem o menu de formatos: aqui só há o Excel (a grade
+ * virtual não se imprime). Ele abre a escolha das colunas, e a planilha é o que está na tela — o
+ * resultado exibido, na ordem da grade —, menos as desmarcadas; por isso fica desabilitado enquanto
+ * apura (a grade é a anterior) e sem linhas. A falha ao gerar fica escrita ao lado, como na DRE.
  *
  * A planilha demorada troca o botão pelo progresso, com o Cancelar; a grande de verdade avisa o que
  * esperar.
@@ -34,13 +37,20 @@ function proximaPintura(): Promise<void> {
  */
 export function BotaoExportar({
   resultado,
+  colunas,
   contexto,
   apurando,
 }: {
   resultado: ResultadoRentabilidade;
+  /** As da grade, na ordem dela: são as que a pessoa escolhe. */
+  colunas: readonly ColunaDaTabela[];
   contexto: ContextoDaExportacao;
   apurando: boolean;
 }) {
+  /** As colunas desmarcadas; `null`: a escolha está fechada. Ela abre sempre com todas marcadas, e vale para uma planilha só. */
+  const [fora, setFora] = useState<ReadonlySet<string> | null>(null);
+  /** Quando a escolha abriu, para o segundo de um duplo clique no Exportar não desmarcar uma coluna. */
+  const abriu = useRef(0);
   const [gerando, setGerando] = useState(false);
   /** Quanto já foi escrito, em %; `null` enquanto ainda não vale a pena mostrar. */
   const [progresso, setProgresso] = useState<number | null>(null);
@@ -63,7 +73,7 @@ export function BotaoExportar({
     if (jaTeveProgresso.current && (ativo === null || ativo === document.body)) botao.current?.focus({ preventScroll: true });
   }, [comProgresso]);
 
-  const exportar = async () => {
+  const exportar = async (desmarcadas: ReadonlySet<string>) => {
     if (emCurso.current) return;
     const controle = new AbortController();
     emCurso.current = controle;
@@ -74,7 +84,7 @@ export function BotaoExportar({
     try {
       // O "Gerando…" tem de ser pintado antes: as larguras e o primeiro bloco ocupam a linha principal.
       await proximaPintura();
-      await exportarRentabilidade(resultado, contexto, {
+      await exportarRentabilidade(resultado, { ...contexto, fora: desmarcadas }, {
         signal: controle.signal,
         aoAvancar: (parte) => {
           if (performance.now() - inicio >= ESPERA_DO_PROGRESSO_MS) setProgresso(Math.floor(100 * parte));
@@ -113,7 +123,12 @@ export function BotaoExportar({
         <button
           ref={botao}
           type="button"
-          onClick={desabilitado ? undefined : () => void exportar()}
+          onClick={(e) => {
+            if (desabilitado) return;
+            abriu.current = e.timeStamp;
+            setFora(new Set());
+          }}
+          aria-haspopup="dialog"
           aria-disabled={desabilitado}
           aria-busy={gerando}
           title={
@@ -121,7 +136,7 @@ export function BotaoExportar({
               ? "Espere a apuração terminar para exportar."
               : semLinhas
                 ? "Não há linhas para exportar."
-                : "Baixar em Excel (.xlsx) o que está na tela, na ordem da grade"
+                : "Escolher as colunas e baixar em Excel (.xlsx) o que está na tela"
           }
           className={cn(
             "flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
@@ -141,6 +156,20 @@ export function BotaoExportar({
           Não foi possível exportar: {falha.mensagem}
         </p>
       )}
+      <SemSegundoClique desde={abriu}>
+        <ModalDaExportacao
+          colunas={colunas}
+          linhas={contexto.emExibicao.length}
+          fora={fora}
+          onMudar={setFora}
+          onCancelar={() => setFora(null)}
+          onExportar={(desmarcadas) => {
+            setFora(null);
+            void exportar(desmarcadas);
+          }}
+          devolverFocoA={botao}
+        />
+      </SemSegundoClique>
     </div>
   );
 }

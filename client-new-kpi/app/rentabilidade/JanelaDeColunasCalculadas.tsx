@@ -20,7 +20,7 @@ import { ModalDeEdicao } from "@/components/ui/ModalDeEdicao";
 import { ContaArmada } from "@/app/rentabilidade/ContaArmada";
 import { EditorDeFormula } from "@/app/rentabilidade/EditorDeFormula";
 import { Icone, Pastilha } from "@/app/rentabilidade/IconesDaConta";
-import { Botao, CampoDoNome, FOCO, LinhaDeExemplo, Pergunta, SoNaWeb, UltimaLinha } from "@/app/rentabilidade/pecasDaJanela";
+import { Botao, CampoDoNome, FOCO, LinhaDeExemplo, Pergunta, SemSegundoClique, SoNaWeb, UltimaLinha } from "@/app/rentabilidade/pecasDaJanela";
 import type { ColunaCalculada, ColunasCalculadas, ItemDaConta, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -31,12 +31,6 @@ import type { ColunaCalculada, ColunasCalculadas, ItemDaConta, ResultadoRentabil
  */
 
 type Tela = "lista" | "conta" | "formula";
-
-/**
- * Por quanto tempo, em ms, uma tela nova não aceita o mouse. Quem dá duplo clique em tudo escolheria, com o segundo, o que surgiu no
- * mesmo lugar: um valor ou uma operação que não pediu.
- */
-const DUPLO_CLIQUE = 500;
 
 const mensagemDe = (e: unknown): string => (e instanceof Error ? e.message : "Não foi possível gravar.");
 
@@ -162,13 +156,6 @@ export function JanelaDeColunasCalculadas({
       mudar(valor);
     };
 
-  /** `detail` é 0 no teclado e no leitor de tela, que não dão duplo clique. No `mousedown`, evita que ele leve o foco e marque o texto. */
-  const semOSegundoClique = (e: React.MouseEvent) => {
-    if (e.detail === 0 || e.timeStamp - refApareceu.current > DUPLO_CLIQUE) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-
   const linhaDeExemplo = (
     <LinhaDeExemplo
       linha={exemplo(resultado, indice, [], dados)?.linha}
@@ -178,7 +165,7 @@ export function JanelaDeColunasCalculadas({
   );
 
   return (
-    <div className="contents" onMouseDownCapture={semOSegundoClique} onClickCapture={semOSegundoClique}>
+    <SemSegundoClique desde={refApareceu}>
       <ModalDeEdicao
         aberto={aberta}
         titulo="Colunas calculadas"
@@ -188,7 +175,7 @@ export function JanelaDeColunasCalculadas({
           </span>
         }
         largura="calc(var(--fs-base) * 80)"
-        alturaFixa
+        altura="fixa"
         devolverFocoA={devolverFocoA}
         onCancelar={fechar}
         rodape={
@@ -312,7 +299,7 @@ export function JanelaDeColunasCalculadas({
           )}
         </div>
       </ModalDeEdicao>
-    </div>
+    </SemSegundoClique>
   );
 }
 

@@ -5,8 +5,8 @@ import { MAXIMO_DO_NOME } from "@/lib/rentabilidade/editorDaConta";
 import type { ItemDaConta } from "@/types/rentabilidade";
 
 /**
- * As peças da janela das colunas calculadas. Quem a usa pode ter pouca vista e pouca prática: todo alvo tem ao menos 48 px de altura, e
- * nenhum texto é menor que o da tabela (`--fs-base`).
+ * As peças das janelas das colunas calculadas e do Exportar. Quem as usa pode ter pouca vista e pouca prática: todo alvo tem ao menos 48 px
+ * de altura, e nenhum texto é menor que o da tabela (`--fs-base`).
  */
 
 export const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
@@ -40,6 +40,27 @@ export function Botao({
       {icone && <Icone nome={icone} />}
       {children}
     </button>
+  );
+}
+
+/**
+ * Por quanto tempo, em ms, o que acabou de surgir não aceita o mouse. Quem dá duplo clique em tudo escolheria, com o segundo, o que apareceu
+ * no mesmo lugar, sem ter pedido.
+ */
+const DUPLO_CLIQUE = 500;
+
+/** Em volta de uma janela, descarta o segundo clique. `desde` é a hora (`performance.now`) em que a tela da vez surgiu. */
+export function SemSegundoClique({ desde, children }: { desde: React.RefObject<number>; children: React.ReactNode }) {
+  /** `detail` é 0 no teclado e no leitor de tela, que não dão duplo clique. No `mousedown`, evita que ele leve o foco e marque o texto. */
+  const descartar = (e: React.MouseEvent) => {
+    if (e.detail === 0 || e.timeStamp - desde.current > DUPLO_CLIQUE) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return (
+    <div className="contents" onMouseDownCapture={descartar} onClickCapture={descartar}>
+      {children}
+    </div>
   );
 }
 

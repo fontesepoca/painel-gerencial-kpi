@@ -197,7 +197,9 @@ por 22 ms.
 - **Um caminho só**, para planilha pequena ou grande. A DRE continua no ExcelJS.
 - **Progresso** no lugar do botão: "Gerando a planilha… 60%", com Cancelar.
 - **Acima de 100.000 linhas**, um aviso ao lado do progresso: "São 480.000 linhas: pode demorar, e o arquivo será
-  grande." É só um aviso, sem pergunta. No protótipo, 300 mil linhas deram um arquivo de 76 MB.
+  grande." É só um aviso, sem pergunta. No protótipo, 300 mil linhas deram um arquivo de 76 MB. Ele aparece também antes de
+  começar, na escolha das colunas ([ESPECIFICACAO.md](ESPECIFICACAO.md) §6.5), com "Com menos colunas, é mais rápido."
+  Medido com 268 mil linhas inventadas: 33 colunas, 11,7 s e 64 MB; 10 colunas, 3,5 s e 21 MB.
 - **Acima de 1.048.576 linhas**, o limite do Excel por aba, o resto continua em outras abas ("Rentabilidade 2",
   "Rentabilidade 3"), com os títulos repetidos e o Rank em sequência. O total fica na última.
 

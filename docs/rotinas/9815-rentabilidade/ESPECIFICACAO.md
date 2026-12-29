@@ -394,6 +394,15 @@ agrupamentos, filtros (e o aviso do Exclusivo sem fornecedor cadastrado, §6.1),
 nenhuma, "no padrão"), %Despesas, data do estoque (os dois só quando há), ordem e emissão. Nome
 `rentabilidade_<agrupamento>_<periodo>.xlsx`.
 
+**A escolha das colunas** (pedido do Gabriel em 29/12/2026). O Exportar abre uma janela com as colunas da planilha, na ordem da grade e com o
+Rank na frente, **todas marcadas**: a desmarcada não vai. Vale só para aquela planilha; na vez seguinte todas voltam marcadas. Há Marcar todas e
+Desmarcar todas, e sem nenhuma marcada a janela não exporta e diz por quê. Na comparação de períodos, cada métrica fica numa linha, e as três
+colunas dela (os dois períodos e a variação) se desmarcam uma a uma. Sem uma coluna:
+
+- o código que perdeu a coluna do nome diz de quem é no título ("Cód. Cliente");
+- a palavra Total vai na primeira coluna de texto que sobrou, ou em nenhuma, se só restaram números;
+- o cabeçalho do pedido **não muda**: continua com o %Despesas e com a ordem, mesmo sem as colunas de que eles falam.
+
 ## 7. Testes e homologação
 
 | Camada | Como | Contra |

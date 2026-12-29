@@ -482,6 +482,7 @@ function AreaDoResultado({
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={completo}
+            colunas={tabela.colunas}
             contexto={{ opcoes, ordem, emExibicao, metricas: escolha }}
             apurando={apurando}
           />
