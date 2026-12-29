@@ -3,6 +3,8 @@
  * Sem banco e sem rede. Guarda principal: toda coluna que o papel imprime tem a sua explicação no
  * gabarito, e o gabarito não fala de campo que o papel não tem mais (o Furo). Também confere a
  * linguagem (nada de nome de tabela do banco), a busca e os números do exemplo (65118/7, sp75).
+ * Desde 29/12/2026 (seção 10) confere também o que muda sem a coluna mudar: os nomes que a grade usa, lidos do
+ * catálogo dela, e os exemplos do Fut e do GROSS dep., refeitos com as contas do simulador.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp78_tabela_gabarito.mjs
@@ -87,7 +89,7 @@ if (g) {
 
   // ── 2. E nada além do papel ──
   ok(!campos.has("Furo"), "o Furo saiu do papel e não está no gabarito");
-  const extras = new Set([...MESES, "Fil", "TOTAL", "— (motivo)"]); // Fil fica na linha dos grupos
+  const extras = new Set([...MESES, "Fil", "TOTAL", "— (motivo)", "Anotações", "-"]); // Fil fica na linha dos grupos
   for (const c of CAMPOS_DO_GABARITO.filter((c) => c.aba === "colunas")) {
     ok(rotulos.includes(c.campo) || extras.has(c.campo), `"${c.campo}" da aba Colunas existe no papel`);
   }
@@ -205,6 +207,79 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
     for (const tom of c.tons ?? []) ok(css.toLowerCase().includes(tom.toLowerCase()), `o tom ${tom} (${c.cor}) é o do papel`);
     ok((c.cor === "sem cor") === ((c.tons ?? []).length === 0), `"${c.cor}": amostra só quando há cor`);
   }
+}
+
+// ── 10. O que muda sem a coluna mudar (Gabriel, 29/12/2026: "verifique se a tabela gabarito está atualizada") ──
+if (g) {
+  const { COLUNAS_DA_GRADE } = await import("@/lib/colunasDaGrade.ts");
+  const { calcular } = await import("@/lib/simuladorPreco.ts");
+  const { calcularReforma, diferencas, TEXTO_ICMS_SOBRE_CBS } = await import("@/lib/precoReforma.ts");
+  const campo = (nome, linha) => g.CAMPOS_DO_GABARITO.find((c) => c.campo === nome && (linha === undefined || c.linha === linha));
+  const texto = (nome, linha) => campo(nome, linha)?.explicacao ?? "";
+  const doCampo = (nome, aba) => g.CAMPOS_DO_GABARITO.filter((c) => c.campo === nome && c.aba === aba);
+  const acha = (busca) => g.buscarCampos(busca).map((c) => c.campo);
+
+  // O papel e a grade dão nomes diferentes ao mesmo número: o gabarito diz os dois, e a busca acha pelo da grade.
+  // O nome sai do catálogo da grade: trocou lá, este teste cobra o texto daqui.
+  for (const [doPapel, id] of [["Cobe", "cobertura"], ["Cobe.R", "coberturaRitmo"], ["Fin", "precoAntes"], ["Bonif", "qtdBonificada"], ["Alíquota Efetiva", "aliquotaEfetiva"], ["NET dep.", "net"], ["GROSS dep.", "precoSugerido"]]) {
+    const rotulo = COLUNAS_DA_GRADE.find((c) => c.id === id)?.rotulo ?? "(sumiu da grade)";
+    ok(texto(doPapel).includes(rotulo), `${doPapel}: diz o nome da grade, "${rotulo}"`, texto(doPapel));
+    ok(acha(rotulo).includes(doPapel), `a busca por "${rotulo}" acha ${doPapel}`, JSON.stringify(acha(rotulo)));
+  }
+  const caixaDaGrade = COLUNAS_DA_GRADE.find((c) => c.id === "qtUnitCx")?.rotulo ?? "(sumiu da grade)";
+  ok(texto("Cx").includes(caixaDaGrade) && /cadastro/.test(texto("Cx")), "Cx: a do cadastro, mesmo com a Qt unid. cx trocada na tela", texto("Cx"));
+  ok(/extra\?\.qtUnitCx|x\?\.qtUnitCx/.test(bloco), "  e o papel lê mesmo a do cadastro");
+  ok(/em revisão/i.test(texto("Palet")), "Palet: em revisão, como a grade avisa", texto("Palet"));
+
+  // A compra e a reforma.
+  const qdeDaCompra = doCampo("Qde", "colunas").find((c) => /Compra/.test(c.significado))?.explicacao ?? "";
+  ok(/unidades/.test(qdeDaCompra) && /caixas, camadas ou paletes/.test(qdeDaCompra), "Qde da Compra: sempre em unidades", qdeDaCompra);
+  for (const imposto of ["CBS", "IBS", "ICMS", "PIS", "COFINS", "ST"]) ok(new RegExp(`\\b${imposto}\\b`).test(texto("NET dep.")), `NET dep.: sem ${imposto}`, texto("NET dep."));
+  for (const imposto of ["CBS", "IBS", "ICMS", "PIS", "COFINS", "ST"]) ok(new RegExp(`\\b${imposto}\\b`).test(texto("GROSS dep.")), `GROSS dep.: com ${imposto}`, texto("GROSS dep."));
+  for (const c of ["Dif %", "Dif R$"]) ok(/GROSS dep\. − Fin/.test(texto(c)), `${c}: GROSS dep. − Fin`, texto(c));
+  ok(/sem o ST/.test(`${campo("Fut")?.significado} ${texto("Fut")}`), "Fut: sem o ST");
+  for (const c of ["CBS+IBS R$"]) ok(/da venda/.test(texto(c)) && /crédito da compra/.test(texto(c)), `${c}: o da venda, e não o crédito da compra`, texto(c));
+  // CBS e IBS numa coluna só (Gabriel, 29/12/2026): a soma, já com a redução; e quem procura por um dos dois a acha.
+  ok(/redução/.test(texto("Alíquota Efetiva")) && /CBS/.test(texto("Alíquota Efetiva")) && /IBS/.test(texto("Alíquota Efetiva")), "Alíquota Efetiva: CBS + IBS, já com a redução", texto("Alíquota Efetiva"));
+  for (const b of ["CBS %", "IBS %"]) ok(acha(b).includes("Alíquota Efetiva"), `a busca por "${b}" acha a Alíquota Efetiva`, JSON.stringify(acha(b)));
+  for (const b of ["CBS R$", "IBS R$"]) ok(acha(b).includes("CBS+IBS R$"), `a busca por "${b}" acha o valor somado`, JSON.stringify(acha(b)));
+
+  // O que o papel imprime fora das colunas.
+  const cabecalho = ler("client-new-kpi/components/simulador-preco/relatorio/CabecalhoDoRelatorio.tsx");
+  const doCabecalho = g.CAMPOS_DO_GABARITO.filter((c) => c.aba === "cabecalho").map((c) => `${c.campo} ${c.explicacao}`).join("\n");
+  ok(cabecalho.includes("{cenario.icms}"), "o cabeçalho da folha imprime a conta da Reforma usada");
+  for (const t of Object.values(TEXTO_ICMS_SOBRE_CBS)) ok(doCabecalho.includes(t), `o gabarito explica "${t}"`);
+  ok(acha("icms sobre").length > 0, "a busca acha o ICMS sobre a CBS");
+  ok(bloco.includes("Anotações:") && campo("Anotações") !== undefined && acha("anota").includes("Anotações"), "as caixas de Anotações têm a sua linha");
+  ok(bloco.includes("rpc-traco") && campo("-") !== undefined && acha("traço").includes("-") && /zero/i.test(texto("-")), "o traço no lugar do zero tem a sua linha");
+
+  // O Resumo Impostos: a 1ª PIS/COF é a tributação, e os percentuais não saem nos totais.
+  const resumo = (nome) => doCampo(nome, "resumo")[0]?.explicacao ?? "";
+  ok(/Resumo Impostos/.test(resumo("PIS/COFINS")) && /D\/C/.test(resumo("PIS/COF")), "PIS/COF: a do começo da linha é a tributação, a do mês é o valor", resumo("PIS/COF"));
+  for (const c of ["%LB", "%ST", "%P/C"]) ok(/em branco/i.test(resumo(c)), `${c}: em branco nos totais do Resumo Impostos`, resumo(c));
+
+  // Os exemplos, refeitos com as contas do simulador: custo 7,00, margem 20%, ICMS 10%, ST 1,00, CBS 0,9% e IBS 0,1%.
+  const contaDe = (nome) => g.CONTAS_DO_GABARITO.find((c) => c.nome === nome);
+  const zero = { percIpi: 0, percIcmsEnt: 0, percBaseRedEnt: 0, perPis: 0, perCofins: 0, percFreteFob: 0, percCbs: 0 };
+  const percentuais = { ...zero, margem: 20, percIcmsSaid: 10 };
+  const linha = calcular(7, percentuais, 1);
+  const semReducao = (nominal) => ({ aliquota: nominal, reducao: 0 });
+  const r = calcularReforma({
+    linha, percentuais, st: 1, campos: {}, simplesNacional: "S", creditoSimples: 0, cst: "000",
+    aliquota: { cbs: semReducao(0.9), ibsUf: semReducao(0.1), ibsMun: semReducao(0) },
+    cenario: { cbs: 0.9, ibsUf: 0.1, ibsMun: 0, fatorIcmsSt: 1, pisCofinsAtivo: true },
+  });
+  const br = (v, casas) => (v ?? Number.NaN).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  eq([linha.prFuturo, linha.prFinal], [10, 11], "a conta do Fut e do Fin do exemplo");
+  eq([r.custoLiquido, r.baseSaida, r.icmsSaida, r.cbs, r.ibs, r.precoNovo], [7, 9, 1, 0.081, 0.009, 11.09], "a conta do NET dep. e do GROSS dep. do exemplo");
+  const dif = diferencas(r.precoNovo, linha.prFinal);
+  const exFut = contaDe("Fut e Fin")?.exemplo ?? "";
+  // O nome da conta não quebra linha no painel: comprido, espremia as outras três colunas (visto na tela).
+  for (const c of g.CONTAS_DO_GABARITO) ok(c.nome.length <= 12, `conta "${c.nome}": nome curto, até 12 letras`);
+  const exGross = contaDe("GROSS dep.")?.exemplo ?? "";
+  for (const v of [br(linha.prFuturo, 2), br(linha.prFinal, 2)]) ok(exFut.includes(v), `o exemplo do Fut e Fin traz ${v}`, exFut);
+  for (const v of [br(r.baseSaida, 2), br(r.cbs, 4), br(r.ibs, 4), br(r.precoNovo, 2), br(dif.reais, 2), br(dif.pct, 2)]) ok(exGross.includes(v), `o exemplo do GROSS dep. traz ${v}`, exGross);
+  ok(/verba/.test(contaDe("Fut e Fin")?.porque ?? "") && /bonificação/.test(contaDe("Fut e Fin")?.porque ?? ""), "diz que a verba e a bonificação não mudam o Fut");
 }
 
 console.log(`sp78: ${conferencias - falhas}/${conferencias} conferências OK`);

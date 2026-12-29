@@ -55,7 +55,8 @@ Nas tabelas abaixo, **"da grade"** e **"da 9815"** dizem qual é qual.
 **Para o comprador (17/12/2026).** Este documento é a versão técnica. A mesma explicação, sem nome de
 tabela, está no simulador: **⋯ ▸ Tabela gabarito**, com busca por campo. O texto mora em
 `client-new-kpi/lib/gabaritoDoRelatorio.ts`, e a sp78 garante que toda coluna que o papel imprime tem a
-sua linha lá. Coluna nova no papel: explicar aqui e no gabarito. O **Imprimir** do painel abre o gabarito
+sua linha lá. Coluna nova no papel: explicar aqui e no gabarito. Desde 29/12/2026 ela confere também os nomes que a
+grade usa e refaz os exemplos do Fut e do GROSS dep. com as contas do simulador. O **Imprimir** do painel abre o gabarito
 inteiro em `/simulador-preco/gabarito`: folhas A4 em pé, preto no branco, com a amostra de cada cor do
 papel (os tons são os do `globals.css`, e a sp78 confere).
 
@@ -73,6 +74,7 @@ papel (os tons são os do `globals.css`, e a sp78 confere).
 | Pz Pgto | Prazo de pagamento | A descrição do plano de pagamento padrão do fornecedor (`PCFORNEC.CODPARCELA` → `PCPARCELASC.DESCRICAO`). |
 | Frete ☐ CIF ☐ FOB | Tipo de frete: custo, seguro e frete (CIF) ou livre a bordo (FOB) | Duas caixas em branco, para marcar à mão na negociação. |
 | Cenário da reforma | Cenário da Reforma Tributária | O cenário escolhido no simulador (por exemplo, 2026 Oficial RFB). Vale para toda a faixa Reforma da folha. |
+| Com / Sem ICMS sobre a CBS | Qual conta da Reforma foi usada | No fim da linha do cenário (`TEXTO_ICMS_SOBRE_CBS`). "Com ICMS sobre a CBS (lei MG)": a CBS entra na base do ICMS e do ST. "Sem": não entra. Cada cenário tem a sua marca no quadro Parâmetros; no de 2026 sai sempre "Sem", porque a lei começa em 2027. |
 | Região | Região de preço | A região de preço da consulta. Uma só quando todas as filiais usam a mesma; senão, por filial ("F7: 1 · F27: 83"). |
 
 ## 2. O título de cada produto
@@ -82,8 +84,8 @@ papel (os tons são os do `globals.css`, e a sp78 confere).
 | (código e descrição) | Código e descrição do produto | Em destaque, no começo do bloco do produto. |
 | PesoBr | Peso bruto | Peso bruto da unidade, em quilos (`PCPRODUT.PESOBRUTO`). Da 9815. |
 | Repos | Tempo de reposição | Dias que o fornecedor leva para repor (`PCPRODUT.TEMREPOS`). Da 9815. |
-| Cx | Unidades por caixa | Quantas unidades vêm na caixa de compra (`PCPRODUT.QTUNITCX`). Da 9815. |
-| Palet | Caixas por palete | Total de caixas num palete (`PCPRODFILIAL.QTTOTPAL`). Da 9815. |
+| Cx | Unidades por caixa | Quantas unidades vêm na caixa de compra (`PCPRODUT.QTUNITCX`). É a do cadastro, mesmo com a Qt unid. cx trocada na tela. Da 9815. |
+| Palet | Caixas por palete | Normalmente, o total de caixas num palete (`PCPRODFILIAL.QTTOTPAL`). **Em revisão** (28/12/2026): em alguns produtos não é igual a lastro × altura. Da 9815. |
 | Alt | Altura do palete | Quantas camadas o palete tem (`PCPRODFILIAL.ALTURAPAL`). Da 9815. |
 | Las | Lastro do palete | Quantas caixas cabem numa camada (`PCPRODFILIAL.LASTROPAL`). Da 9815. |
 | Pick | Capacidade do picking | Quanto cabe no endereço de separação. Filial com WMS: a soma das capacidades em `PCPRODUTPICKING`; sem WMS: `PCPRODUT.CAPACIDADEPICKING`. Da 9815. |
@@ -100,6 +102,9 @@ não 26: Cla, a Verba em R$ e o GROSS dep. desceram para a linha 2, que estava v
 letra crescer. No mesmo dia entrou uma coluna nova, a do P.Revista e P.Oferta. Ela usa a folga das outras: o Ult.Pr de
 1.000,00 para cima, o Fut, o Fin e o Preço negociado de 100,00 para cima e a Verba R$ de 10,00 para cima saem um
 pouco menores.
+
+Desde 29/12/2026 (Gabriel) são 23: a CBS e o IBS, que tinham uma coluna cada, viraram uma só, a **Alíquota Efetiva**. Ela
+ficou com a largura das duas, e as outras colunas não mudaram. O valor de cada imposto continua na grade.
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
@@ -120,34 +125,32 @@ pouco menores.
 | **G. Mês** (linha 2) | Giro do mês | Média vendida por mês nos três meses fechados: (mês −1 + mês −2 + mês −3) ÷ 3. Da grade. Igual à da 9815, sem o filtro de comprador ([DIVERGENCIAS.md nº 16](DIVERGENCIAS.md#16-a-venda-do-mês-vem-do-data-mart-como-na-9815--15122026-refeita-em-17122026)). |
 | **(mês −3)** | Quantidade vendida três meses atrás | Por exemplo "Set". Venda líquida, do data mart. Da grade. |
 | **Res** (linha 1) | Estoque reservado | Quantidade reservada (`PCEST.QTRESERV`). Da grade. |
-| **Cobe.R** (linha 2) | Cobertura no ritmo do mês | Disp ÷ (venda até ontem ÷ dias úteis passados × dias úteis do mês), em meses ("4,3 m"). "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Fica no lugar do Furo, que na 9815 dá sempre 0 ([DIVERGENCIAS.md nº 19](DIVERGENCIAS.md#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026)). Conta do simulador; ver a seção 6. |
+| **Cobe.R** (linha 2) | Cobertura no ritmo do mês | Disp ÷ (venda até ontem ÷ dias úteis passados × dias úteis do mês), em meses ("4,3 m"). "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Fica no lugar do Furo, que na 9815 dá sempre 0 ([DIVERGENCIAS.md nº 19](DIVERGENCIAS.md#19-o-furo-sai-do-papel-e-a-cobertura-no-ritmo-entra-no-lugar--17122026)). Conta do simulador, a **Cobertura ritmo** da grade; ver a seção 6. |
 | **Disp** (linha 1) | Estoque disponível | Estoque gerencial − reservado − bloqueado (`PCEST`). Pode ser negativo. Da grade. |
 | **Avar** (linha 2) | Avaria | Quantidade avariada / indenizada (`PCEST.QTINDENIZ`). Da 9815. |
-| **Cobe** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro dos 3 meses fechados: Disp ÷ G. Mês, em meses ("6,5 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (não existe na 9815); ver a seção 6. A cobertura no ritmo fica na Cobe.R. |
+| **Cobe** (linha 1) | Cobertura de estoque | Quantos meses o disponível dura no giro dos 3 meses fechados: Disp ÷ G. Mês, em meses ("6,5 m"). "s/giro" = tem estoque e não vendeu nada nos três meses. Conta do simulador (não existe na 9815), a **Cobertura 3 m fechados** da grade; ver a seção 6. A cobertura no ritmo fica na Cobe.R. |
 | **Venc** (linha 2) | Estoque vencido | Unidades com validade vencida nos endereços do WMS (`PCESTENDERECO`, validade dos últimos 10 anos). Da 9815. |
 | **PV** (linha 1) | Preço de venda | Preço de venda 1 da tabela de preço da região da filial (`PCTABPR.PVENDA1`). Da 9815. |
 | **MC** (linha 2) | Margem de contribuição | (1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero. Da 9815. |
 | **P.Revista** (linha 1) | Preço revista | O preço revista da tabela de preço da região da filial (`PCTABPR.PRECOREVISTA`), com 2 casas, como o PV. Sem cadastro, "-". Da grade (Gabriel, 23/12/2026). |
 | **P.Oferta** (linha 2) | Preço oferta | A oferta que vale hoje para o produto na filial e na região dela (`PCPRECOPROM.PRECOFIXO`), com 2 casas. Com mais de uma, a de **maior** preço. Sem oferta nessa região, "-". Da grade. A regra está no [DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 24. |
-| **Fut** (linha 1) | Preço futuro simulado | O preço de venda que o simulador calcula: custo calculado ÷ índice, com as edições da tela. Da grade. |
-| **Fin** (linha 2) | Preço final simulado | O preço futuro mais o ST. Da grade. |
+| **Fut** (linha 1) | Preço futuro simulado, sem o ST | O preço de venda antes da reforma: custo calculado ÷ índice, com o custo e os percentuais da tela (`calcular`, em `lib/simuladorPreco.ts`). A verba e a bonificação não entram. Conta da grade, que mostra só o Fin. |
+| **Fin** (linha 2) | Preço final simulado, com o ST | O Fut mais o ST de saída (`PCTABPR.VLST`, ou o digitado no quadro). É o **Preço antes reforma** da grade. |
 | **%IPI** (linha 1) | Percentual do IPI | Alíquota do IPI na entrada. Da grade. |
 | **%ST** (linha 2) | Percentual da substituição tributária de entrada | (1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (`PCEST`): o % embaixo da ST entrada da grade. Até 23/12/2026 era o `PERCST` do cadastro, como na 9815 ([DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 23). |
 | **%IVA** (linha 1) | Percentual do IVA (margem de valor agregado) | O IVA do ST da última entrada (`PCEST`). Da grade. |
 | **ST ult ent** (linha 2) | Valor da substituição tributária de entrada | O ST em R$ por unidade: a coluna **ST entrada** da grade (Gabriel, 23/12/2026). Sem edição, `VLULTPCOMPRA × %ST`; com o NET digitado, o ST desse NET. Já está dentro do custo de compra. Não é o ST de saída, que soma no Fin. Não é o `PCEST.VLSTULTENT`. |
-| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade que o comprador digitou na tela. Com "-" quando não há (Gabriel, 21/12/2026). |
-| **Bonif** (linha 2, Compra) | Quantidade bonificada | A bonificação digitada, se houver. |
+| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes (28/12/2026). Com "-" quando não há (Gabriel, 21/12/2026). |
+| **Bonif** (linha 2, Compra) | Unidades bonificadas | A bonificação digitada, se houver. Na grade é a coluna **Un. bonificadas** (até 29/12/2026, Qtd. bonificada). |
 | **Preço** (Compra) | Custo de compra negociado | O custo de compra digitado na grade (o NET, sem ST). |
 | **%** (linha 1, Verba) | Verba em percentual | A verba % digitada. |
 | **R$** (linha 2, Verba) | Verba em reais por unidade | A verba fixa digitada, em R$ por unidade. |
-| **CBS %** (linha 1) | Percentual da Contribuição sobre Bens e Serviços | A alíquota efetiva da CBS no cenário da reforma. Da grade (calculadora da Receita). |
-| **CBS R$** (linha 2) | Valor da Contribuição sobre Bens e Serviços | A CBS em reais por unidade. Da grade. |
-| **IBS %** (linha 1) | Percentual do Imposto sobre Bens e Serviços | A alíquota efetiva do IBS no cenário. Da grade. |
-| **IBS R$** (linha 2) | Valor do Imposto sobre Bens e Serviços | O IBS em reais por unidade. Da grade. |
-| **NET dep.** (linha 1) | Preço líquido depois da reforma | A base de saída depois da reforma, sem a CBS e o IBS. Da grade. |
-| **GROSS dep.** (linha 2) | Preço bruto depois da reforma | O preço novo depois da reforma, com a CBS e o IBS. Da grade. |
-| **Dif %** (linha 1) | Diferença percentual | (Preço depois da reforma − preço antes) ÷ preço antes. Da grade. |
-| **Dif R$** (linha 2) | Diferença em reais | Preço depois da reforma − preço antes. Da grade. |
+| **Alíquota Efetiva** (linha 1) | CBS e IBS somados, em % | A alíquota da CBS (Contribuição sobre Bens e Serviços) mais a do IBS (Imposto sobre Bens e Serviços), já com a redução, no cenário da reforma (`aliquotaEfetiva`, em `lib/reformaDaLinha.ts`). É a **Alíquota efetiva** da grade. |
+| **CBS+IBS R$** (linha 2) | CBS e IBS somados, em reais | A CBS e o IBS da venda, em reais por unidade (`valorDaCbsEDoIbs`). Não é o crédito da compra (a aba Custo da grade). |
+| **NET dep.** (linha 1) | Preço líquido depois da reforma | A base de saída: custo líquido + margem, sem os impostos da venda (CBS, IBS, ICMS, PIS, COFINS e ST). É o **NET depois reforma** da grade. |
+| **GROSS dep.** (linha 2) | Preço bruto depois da reforma | O preço novo, com todos os impostos da venda: NET dep. + ICMS + PIS + COFINS + CBS + IBS + ST. É o **Preço sugerido sistema** da grade (Gabriel, 29/12/2026). |
+| **Dif %** (linha 1) | Diferença percentual | (GROSS dep. − Fin) ÷ Fin. Da grade. |
+| **Dif R$** (linha 2) | Diferença em reais | GROSS dep. − Fin. Da grade. |
 | **— (motivo)** | Por que a reforma não foi calculada | Quando a linha não tem cálculo, as colunas da Reforma dão lugar a um motivo curto: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora, Inconsistência. |
 
 ## 4. A linha TOTAL
@@ -239,7 +242,7 @@ Nov 2.988) ÷ 3 = 1.752.
 O mês atual fica de fora porque ainda está pela metade. Se entrasse, puxaria a média para baixo e faria o
 estoque parecer durar mais.
 
-**Cobertura (Cobe).** Disp ÷ G. Mês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
+**Cobertura (Cobertura 3 m fechados na grade, Cobe no papel).** Disp ÷ G. Mês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
 11.355 ÷ 1.752 = **6,5 meses**.
 É a medida estável, que não oscila com um dia bom ou ruim. Com a fonte antiga, o mesmo produto mostrava 6,7.
 
@@ -248,7 +251,7 @@ estoque parecer durar mais.
 Conta dias úteis, não corridos, para o fim de semana não derrubar a projeção. Só aparece a partir do 5º
 dia útil, para dois dias bons no começo do mês não dispararem a conta.
 
-**Cobertura no ritmo (Cobe ritmo na grade, Cobe.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
+**Cobertura no ritmo (Cobertura ritmo na grade, Cobe.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
 vendendo como está. 11.355 ÷ 2.667 = **4,3 meses**.
 Mostra o "agora" que a média esconde. Aqui, o produto vende acima da média, e o estoque acaba antes do que
 a Cobe sugere.
@@ -275,7 +278,7 @@ Depois do último produto de cada fornecedor, o papel traz o resumo da 9815 (spe
 | **RESUMO FATURAMENTO** | por filial, o mês atual e os três anteriores: RL(Fat) sem CKT, CMV, %LB, Peso, RL/Kg e %CKT | data mart da pré-compra |
 | **RESUMO DE VERBAS / ESTOQUE** | verbas vencidas e a vencer, estoque a custo e a preço de venda, e os meses de estoque em R$ e em quantidade | data mart da pré-compra; o disponível e a venda em unidades, como a Cobe |
 | **RESUMO ESTOQUE** | o estoque por filial × ICMS (ST ou D/C) × PIS/COFINS (D/C ou RETIDO), com o subtotal da filial e o TOTAL FORNECEDOR => | estoque e preço da região da sessão |
-| **RESUMO IMPOSTOS** | por filial × tipo de operação × PIS/COFINS, o mês atual e os dois anteriores: Faturado, CMV, %LB, ST, %ST, PIS/COF e %P/C | faturamento menos devoluções |
+| **RESUMO IMPOSTOS** | por filial × tipo de operação × PIS/COFINS, o mês atual e os dois anteriores: Faturado, CMV, %LB, ST, %ST, PIS/COF e %P/C (os percentuais ficam em branco nos subtotais e no total). A PIS/COF do começo da linha é a tributação (D/C ou RETIDO); a de cada mês, o valor do PIS | faturamento menos devoluções |
 
 - **O fornecedor inteiro (R1):** os quatro blocos de baixo olham todos os produtos do fornecedor nas
   filiais da consulta, não só os produtos impressos. Só a linha TOTAL FORNECEDOR segue o filtro.

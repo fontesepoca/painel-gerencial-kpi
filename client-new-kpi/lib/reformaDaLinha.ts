@@ -153,8 +153,16 @@ export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): Reforma
  * soma pela metade pareceria a alíquota inteira. Arredonda na 10ª casa só para tirar a sujeira da vírgula binária.
  */
 export function aliquotaEfetiva(r: Pick<ResultadoReforma, "efetivaCbs" | "efetivaIbs">): number | null {
-  return r.efetivaCbs === null || r.efetivaIbs === null ? null : Number((r.efetivaCbs + r.efetivaIbs).toFixed(10));
+  return somaDosDois(r.efetivaCbs, r.efetivaIbs);
 }
+
+/** A CBS e o IBS da venda somados, em R$ por unidade: o valor da alíquota efetiva no papel (Gabriel, 29/12/2026). */
+export function valorDaCbsEDoIbs(r: Pick<ResultadoReforma, "cbs" | "ibs">): number | null {
+  return somaDosDois(r.cbs, r.ibs);
+}
+
+const somaDosDois = (cbs: number | null, ibs: number | null): number | null =>
+  cbs === null || ibs === null ? null : Number((cbs + ibs).toFixed(10));
 
 /** A dica do Preço sugerido sistema, na grade e no quadro do produto (Gabriel, 29/12/2026: dizer que é o GROSS). */
 export const DICA_DO_PRECO_SUGERIDO =

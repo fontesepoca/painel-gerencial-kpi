@@ -63,17 +63,17 @@ for (const campo of ["precoRevista", "precoOferta"]) {
 const { COLUNAS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco").map((c) => [c.id, c.rotulo, c.posicao]),
-  [["st", "ST", 62], ["precoAntes", "Preço antes reforma", 63], ["precoSugerido", "Preço sugerido sistema", 64], ["precoRevista", "Preço revista", 65], ["precoOferta", "Preço oferta", 66]], "as cinco colunas do grupo Preço (o sugerido desde 29/12/2026)");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, 63, "o grupo Preço encolhido continua no Preço antes reforma");
+  [["st", "ST", 62], ["precoAntes", "Preço antes reforma", 63], ["precoOferta", "Preço oferta", 64], ["precoRevista", "Preço revista", 65], ["precoSugerido", "Preço sugerido sistema", 66]], "as cinco colunas do grupo Preço (o sugerido por último, desde 29/12/2026)");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, "ultima", "o grupo Preço encolhido fica com o Preço sugerido sistema, a última (Gabriel, 29/12/2026)");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("</thead>"));
-const titulos = ["Preço antes\n", "Preço\n              <br />\n              revista", "Preço\n              <br />\n              oferta"].map((t) => cabecalho.indexOf(t));
+const titulos = ["Preço antes\n", "Preço\n              <br />\n              oferta", "Preço\n              <br />\n              revista"].map((t) => cabecalho.indexOf(t));
 ok(titulos[0] > 0 && titulos[1] > titulos[0] && titulos[2] > titulos[1], "no cabeçalho, na mesma ordem", JSON.stringify(titulos));
 ok(/title="[^"]*maior preço[^"]*"/i.test(cabecalho), "a dica diz que, com mais de uma oferta, vale o maior preço");
 // A mesma filial pode ter oferta em outra região (sp100, 28/12/2026: a F12 tem mais de 12 mil, nenhuma na região 1)
 ok(/title="[^"]*Zero: sem oferta nessa região\."/.test(cabecalho), "a dica diz que o zero é da região, não da filial inteira");
 const { default: fsGabarito } = await import("node:fs");
 ok(/"Preço oferta", "[^\n]*quando não há oferta nessa região\."/.test(fsGabarito.readFileSync("client-new-kpi/lib/gabaritoDoRelatorio.ts", "utf8")), "o gabarito do papel diz o mesmo");
-const celulas = [tabela.indexOf("<CelulasReforma reforma={reforma} />"), tabela.indexOf("numero(prFinal)"), tabela.indexOf("numero(p.precoRevista ?? null)"), tabela.indexOf("numero(p.precoOferta ?? null)")];
+const celulas = [tabela.indexOf("<CelulasReforma reforma={reforma} />"), tabela.indexOf("numero(prFinal)"), tabela.indexOf("numero(p.precoOferta ?? null)"), tabela.indexOf("numero(p.precoRevista ?? null)")];
 ok(celulas.every((c, i) => c > 0 && (i === 0 || c > celulas[i - 1])), "as células, na mesma ordem, depois da Reforma", JSON.stringify(celulas));
 ok(/\{vazias\(9\)\}\s*\{vazias\(5, TD_FUNDO_PRECO\)\}/.test(tabela), "na linha TOTAL, depois das 9 da Reforma, as 5 do Preço vazias: preço não se soma");
 ok(!/data-campo="preco(Revista|Oferta)"/.test(tabela), "só leitura: fora do Tab e das setas");

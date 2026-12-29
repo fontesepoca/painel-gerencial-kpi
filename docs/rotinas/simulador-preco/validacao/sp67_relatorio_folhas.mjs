@@ -35,7 +35,7 @@ async function importar(caminho) {
 
 const rel = await importar("@/lib/relatorioPreCompra.ts");
 const { linhaCalculada } = await import("@/lib/simuladorPreco.ts");
-const { reformaDaLinha, chaveRtcDoProduto } = await import("@/lib/reformaDaLinha.ts");
+const { reformaDaLinha, chaveRtcDoProduto, aliquotaEfetiva } = await import("@/lib/reformaDaLinha.ts");
 const { percentuaisEfetivos, stEfetivo } = await import("@/lib/simuladorPreco.ts");
 
 if (rel) {
@@ -107,9 +107,12 @@ if (rel) {
   if (esperado.caso === "calculado") {
     const r = esperado.resultado;
     eq(comAjuste.reforma, {
-      cbsPct: r.efetivaCbs, ibsPct: r.efetivaIbs, cbs: r.cbs, ibs: r.ibs, net: r.baseSaida, gross: r.precoNovo,
+      aliquotaEfetiva: aliquotaEfetiva(r), cbsIbs: Number((r.cbs + r.ibs).toFixed(10)), net: r.baseSaida, gross: r.precoNovo,
       difValor: esperado.difReais, difPct: esperado.difPct,
     }, "Reforma calculada: os mesmos números da grade");
+    // UMA COLUNA SÓ (Gabriel, 29/12/2026): CBS e IBS somados. O cenário do teste é o de 2027: 11,2% e 0,1%.
+    eq(comAjuste.reforma.aliquotaEfetiva, 11.3, "Alíquota Efetiva: 11,2 + 0,1 = 11,3%");
+    ok(comAjuste.reforma.cbsIbs > 0 && Math.abs(comAjuste.reforma.cbsIbs - comAjuste.reforma.net * 0.113) < 1e-4, "CBS+IBS R$: 11,3% do NET dep.", comAjuste.reforma.cbsIbs);
   }
   // A ST DE ENTRADA NO PAPEL (Gabriel, 23/12/2026): o valor e o % são os da coluna "ST entrada" da grade.
   {
@@ -384,11 +387,13 @@ if (rel) {
     // 23/12/2026 (spec 2026-12-23-simulador-papel-cor-por-filial): eram 26. Cla, Verba R$ e GROSS dep.
     // desceram para a linha 2, que estava vazia: é a largura que levou a letra de 8pt a 9pt.
     // 24 no mesmo dia: a dos preços revista e oferta, com a largura vinda da folga das outras.
-    eq([LARGURAS_MM?.length, ETAPAS_DAS_COLUNAS?.length], [24, 24], "24 colunas, cada uma com a sua etapa");
+    // 23 desde 29/12/2026 (Gabriel): CBS e IBS viraram uma, a Alíquota Efetiva, com a largura das duas.
+    eq([LARGURAS_MM?.length, ETAPAS_DAS_COLUNAS?.length], [23, 23], "23 colunas, cada uma com a sua etapa");
     // O maior conteúdo COMUM de cada coluna, medido na Geist a 9pt no navegador com o fornecedor 234 (147
     // produtos, 6 filiais; mm, negrito onde a célula pode sair colorida ou digitada). A coluna tem de
     // caber ele entre os fios (0,2mm; 0,4 no Fut, que tem o fio grosso dos dois lados). O raro, maior que
     // isto, diminui (escalaNoPapel, abaixo).
+    const ALIQUOTA_EFETIVA_MM = 18.61 + 0.5; // 6,75pt em negrito, medido no navegador em 29/12/2026, com respiro
     const MAIOR = [
       7.4, 15.1, 10.17, // Fil "123" · ICMS "ST-ME/PR" · Ult.Pr "999,99" (de 1.000 para cima, diminui)
       14.48, 12.07, // Data "10/10/26" · Qde "123.456"
@@ -396,7 +401,7 @@ if (rel) {
       12.87, 10.39, 10.17 + 0.5, 10.73 + 0.15, // (o PV com respiro: a MC "100,00" não encosta na P.Oferta) Disp "164.110" no TOTAL · Cobe "18,4 m" · PV "100,00" · o rótulo "P.Revista"
       12.87 + 0.2, 8.26, 11.03 + 0.4, // Fut "99,9999" (de 100 para cima, diminui) · %IPI "99,99" · o rótulo "ST ult ent" (23/12/2026), com respiro do %ST ao lado
       10.85, 12.87, 10.85, // Qde "12.345" · Preço "12,3456" · Verba R$ "9,1234" (maiores que isso diminuem)
-      10.17 + 0.7, 10.17 + 0.7, 13.99, 15.19, // (com respiro: "0,0704" e "0,0078" colados pareciam um número só) CBS R$ e IBS R$ "0,0704" · o rótulo "GROSS dep." · Dif "−0,3604%"
+      ALIQUOTA_EFETIVA_MM, 13.99, 15.19, // o rótulo "Alíquota Efetiva" numa linha só · o rótulo "GROSS dep." · Dif "−0,3604%"
     ];
     const apertadas = (LARGURAS_MM ?? []).flatMap((mm, i) => (mm < MAIOR[i] + 0.2 - 1e-9 ? [i] : []));
     eq(apertadas, [], "a 9pt, toda coluna cabe o seu maior conteúdo comum");
@@ -411,9 +416,9 @@ if (rel) {
         ["−0,3604%", true, 15.19], ["114,7487", true, 14.89], ["60.903,62", true, 15.64], ["TRIB-E18%/S18%", false, 26.16], ["ST-E12%/S12%", false, 23], ["ST-ME/PR", false, 15.1]];
       eq(medidos.filter(([t, n, mm]) => Math.abs(larguraNoPapel(t, n) - mm) > mm * 0.05).map(([t]) => t), [], "a largura calculada fica a menos de 5% da medida");
       const cabe = (t, n, mm, c) => mm * escalaNoPapel(t, c, n) <= LARGURAS_MM[c] - 0.2;
-      ok([["TRIB-E18%/S18%", false, 26.16, 1], ["ST-E12%/S12%", false, 23, 1], ["60.903,62", true, 15.64, 7], ["177,0 m", true, 12.41, 11], ["−0,3604%", true, 15.19, 23], ["164.110", true, 12.87, 5], ["1.234,56", false, 12.71, 2], ["123,4567", true, 14.89, 18], ["12,3456", true, 12.87, 19], ["114,7487", true, 14.89, 14]]
+      ok([["TRIB-E18%/S18%", false, 26.16, 1], ["ST-E12%/S12%", false, 23, 1], ["60.903,62", true, 15.64, 7], ["177,0 m", true, 12.41, 11], ["−0,3604%", true, 15.19, 22], ["164.110", true, 12.87, 5], ["1.234,56", false, 12.71, 2], ["123,4567", true, 14.89, 18], ["12,3456", true, 12.87, 19], ["114,7487", true, 14.89, 14]]
         .every((x) => cabe(...x)), "os maiores textos reais do 234 cabem na sua coluna, sem cortar");
-      eq([["12.345", 5], ["19,83", 15], ["1.526,33", 7], ["105,8672", 22], ["10/10/26", 3], ["706,10", 13], ["999,99", 2]].map(([t, c]) => escalaNoPapel(t, c, false)), [1, 1, 1, 1, 1, 1, 1], "o que cabe fica no tamanho normal");
+      eq([["12.345", 5], ["19,83", 15], ["1.526,33", 7], ["105,8672", 21], ["10/10/26", 3], ["706,10", 13], ["999,99", 2]].map(([t, c]) => escalaNoPapel(t, c, false)), [1, 1, 1, 1, 1, 1, 1], "o que cabe fica no tamanho normal");
       ok(escalaNoPapel("TRIB-E18%/S18%", 1, false) >= 0.55, "e nada fica menor que 55% (5pt)");
       eq(escalaNoPapel("X".repeat(80), 1, false), 0.55, "o piso: 55%");
       eq(escalaNoPapel("", 1, false), 1, "célula vazia: normal");
@@ -426,8 +431,8 @@ if (rel) {
     ok(linhasDeNumero.every((l) => !/<td className=/.test(l)), "todo número do papel sai pela célula que diminui (Cel)");
     // Cada Cel diz a sua coluna: na ordem, sem pular nem repetir.
     const colunasDa = (l) => [...l.matchAll(/<(?:Cel|CelulaDaCobertura|CelulaDoRitmo)\b[^>]*?\bc=\{(\d+)\}|<td( \/)?>/g)].map((m) => (m[1] === undefined ? null : Number(m[1])));
-    eq(linhasDeNumero.slice(0, 2).map((l) => colunasDa(l).map((c, i) => (c === null ? i + 1 : c)).join()), Array(2).fill(Array.from({ length: 23 }, (_, i) => i + 1).join()),
-      "as células da filial apontam para as colunas 1 a 23, em ordem");
+    eq(linhasDeNumero.slice(0, 2).map((l) => colunasDa(l).map((c, i) => (c === null ? i + 1 : c)).join()), Array(2).fill(Array.from({ length: 22 }, (_, i) => i + 1).join()),
+      "as células da filial apontam para as colunas 1 a 22, em ordem");
     eq(linhasDeNumero.slice(2).map((l) => colunasDa(l).map((c, i) => (c === null ? 5 + i : c)).join()), Array(2).fill("5,6,7,8,9,10,11,17"),
       "as do TOTAL, para as colunas 5 a 11 e a 17");
     const soma = Math.round((LARGURAS_MM ?? []).reduce((a, b) => a + b, 0) * 10) / 10;
@@ -437,7 +442,7 @@ if (rel) {
     eq(faixa("simulado"), [14], "Simulado: Fut/Fin");
     eq(faixa("tributacao"), [15, 16], "Tributação: %IPI/%ST e %IVA");
     eq(faixa("negociacao"), [17, 18, 19], "Negociação: Compra e Verba");
-    eq(faixa("reforma"), [20, 21, 22, 23], "Reforma: CBS, IBS, NET/GROSS e Dif");
+    eq(faixa("reforma"), [20, 21, 22], "Reforma: Alíquota Efetiva, NET/GROSS e Dif");
     // Gabriel, 15/12/2026: "Atual" e os três anteriores pelo NOME do mês da emissão.
     eq(rotulosDosMeses?.(new Date(2026, 11, 15)), ["Atual", "Nov", "Out", "Set"], "dezembro: Atual · Nov · Out · Set");
     eq(rotulosDosMeses?.(new Date(2027, 0, 5)), ["Atual", "Dez", "Nov", "Out"], "janeiro volta ao ano anterior");
@@ -522,15 +527,17 @@ if (rel) {
     const corte = f.indexOf("rpc-rotulos rpc-r2");
     return n === 1 ? f.slice(0, corte) : f.slice(corte);
   };
-  for (const [cima, baixo] of [["Ult.Pr", "Cla"], ["%", "R$"], ["NET dep.", "GROSS dep."]]) {
+  for (const [cima, baixo] of [["Ult.Pr", "Cla"], ["%", "R$"], ["Alíquota Efetiva", "CBS+IBS R$"], ["NET dep.", "GROSS dep."]]) {
     ok(rotulosDaLinha(1).includes(`>${cima}</th>`) && rotulosDaLinha(2).includes(`>${baixo}</th>`), `${cima} na linha 1 e ${baixo} embaixo`);
   }
-  // Toda linha do papel fecha as 24 colunas, contando as mescladas (senão as colunas escorregam).
+  ok(!/>(?:CBS|IBS) (?:%|R\$)<\/th>/.test(bloco), "não há mais coluna só da CBS nem só do IBS");
+  // Toda linha do papel fecha as 23 colunas, contando as mescladas (senão as colunas escorregam).
   const colunasDe = (inicio, fim) => {
     const t = bloco.slice(bloco.indexOf(inicio), bloco.indexOf(fim, bloco.indexOf(inicio)));
     return [...t.matchAll(/<th\b([^>]*?)\/?>/g)].reduce((s, m) => s + Number((m[1].match(/colSpan=\{(\d+)\}/) ?? [0, 1])[1]), 0);
   };
-  eq(colunasDe('<tr className="rpc-grupos">', "</thead>"), 24, "a faixa dos grupos fecha 24 colunas");
+  eq(colunasDe('<tr className="rpc-grupos">', "</thead>"), 23, "a faixa dos grupos fecha 23 colunas");
+  ok(/<td colSpan=\{3\} rowSpan=\{4\} className="rpc-reforma rpc-motivo">/.test(bloco), "sem Reforma, o motivo ocupa as 3 colunas dela");
   ok(css.includes("white-space: normal") && css.includes(".rpc-colunas th"), "o título da coluna quebra linha em vez de cortar");
 }
 
@@ -609,7 +616,8 @@ if (rel) {
     eq(titulos(r2T), ["T.P.Pend", "T.Tr:", "T.G.Mês", "", "Cobe.R", "T.Avar", "T.Venc", "T.Bonif"], "linha 2: o T. em cada soma, a T.Bonif no fim");
     ok(!/>T\./.test(rot), "os títulos das filiais continuam sem o T.: não são soma");
     ok(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/.test(r1T), "Anotações dos preços de venda até Tributação, nas 4 linhas do TOTAL");
-    ok(/<td colSpan=\{6\} rowSpan=\{4\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/.test(r1T), "Anotações do Preço da Compra ao fim da Reforma, nas 4 linhas");
+    eq((r1T.match(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">/g) ?? []).length, 2, "as duas caixas, de 5 colunas cada");
+    ok(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/.test(r1T), "Anotações do Preço da Compra ao fim da Reforma, nas 4 linhas");
     ok(/<RotulosDoTotal linha=\{1\} meses=\{meses\}>\s*<td colSpan=\{5\} rowSpan=\{4\} className="rpc-total-rotulo">\{rotulo\}<\/td>/.test(total), "o TOTAL ocupa 5 colunas e as 4 linhas");
     const t1 = (total.match(/<tr className="rpc-total rpc-l1">[\s\S]*?<\/tr>/) ?? [""])[0];
     const t2 = (total.match(/<tr className="rpc-total rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];

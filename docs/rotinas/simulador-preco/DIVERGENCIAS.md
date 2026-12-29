@@ -404,7 +404,7 @@ de estoque máximo.
 (spec `2026-12-18-simulador-resumo-do-fornecedor-design.md`, R2):
 - **Meses R$:** o `Meses_Est` da 9815, igual, com 1 casa: estoque a preço de venda ÷ média do
   faturamento **com CKT** dos 3 meses fechados (ver nº 22).
-- **Meses Qtd:** disponível ÷ (venda dos 3 meses fechados ÷ 3), a conta da Cobe da grade, somada sobre
+- **Meses Qtd:** disponível ÷ (venda dos 3 meses fechados ÷ 3), a conta da Cobertura da grade, somada sobre
   todos os produtos do fornecedor na filial. O disponível vem do `PCEST`; a venda, do data mart
   `TAB_GER_DM_FAT_PROD`, com as condições de venda 1, 3, 5, 6 e 8. No total, Σ disponível ÷ (Σ venda ÷ 3).
 - Sem venda nos 3 meses fechados: "s/venda", como a Cobe.

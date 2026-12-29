@@ -1220,7 +1220,9 @@ html[data-leitura="ampliada"] .selecao-vazia {
    verde escuro: aqui cada célula desenha o seu, em branco a 35%, junto do divisor da coluna
    (o mesmo box-shadow do .col-interna). As linhas de alvo do arrastar repetem o traço azul. */
 .tabela-rolagem tbody td.col-gross-reforma {
-  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 rgb(255 255 255 / 0.35);
+  /* Também para a regra de `cssDasColunas`, que vence esta quando a coluna fica sozinha no grupo recolhido. */
+  --linha-da-celula: rgb(255 255 255 / 0.35);
+  box-shadow: inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 var(--linha-da-celula);
 }
 .tabela-rolagem tbody tr.alvo-acima > td.col-gross-reforma {
   box-shadow: inset 0 2px 0 0 var(--primary), inset 1px 0 0 var(--divisor-coluna), inset 0 -1px 0 rgb(255 255 255 / 0.35);
@@ -2230,12 +2232,20 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
    ela vale nos dois, com os MESMOS tons do ampliado — várias filiais do mesmo produto em linhas
-   seguidas pedem a separação. Só a `.tabela-simulador`: o DRE continua como está. */
+   seguidas pedem a separação. Só a `.tabela-simulador`: o DRE continua como está.
+   NO CLARO, O TOM DO DRE (Gabriel, 29/12/2026: "utilize a mesma paleta do DRE"): o cinza-azulado das linhas de
+   total de lá (`--surface-2`), e não os 3% de tinta, que sobre o branco quase não se veem. Nas duas leituras; vem
+   depois da regra de cima, que tem o mesmo peso. */
 html[data-leitura="padrao"] .tabela-simulador {
   --zebra: rgb(255 255 255 / 0.022);
 }
-html[data-tema="claro"][data-leitura="padrao"] .tabela-simulador {
-  --zebra: rgb(15 23 42 / 0.03);
+html[data-tema="claro"] .tabela-simulador {
+  --zebra: var(--surface-2);
+}
+/* A linha Total: o fundo na LINHA, para as colunas coloridas (Compra, Entrada, Custo, Saída, Preço) comporem sobre ele.
+   Sem isto elas comporiam sobre o branco, e o Total sairia mais claro que a linha escura de cima. */
+html[data-tema="claro"] .tabela-simulador tbody tr.linha-de-total {
+  background-color: var(--surface-2);
 }
 
 .tabela-rolagem .tabela-simulador thead tr:nth-child(2) th:nth-child(n + 37):nth-child(-n + 42) {

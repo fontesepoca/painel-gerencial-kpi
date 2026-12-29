@@ -85,8 +85,8 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 28 && c.posicao <= 31).map((c) =>
 eq(GRUPOS_DA_GRADE.slice(3).map((g) => [g.id, g.primeira, g.ultima]),
   [["compra", 20, 36], ["entrada", 37, 42], ["custo", 43, 46], ["saida", 47, 52], ["reforma", 53, 61], ["preco", 62, 66]], "os grupos depois da Compra andam duas casas");
 eq(GRUPOS_RECOLHIVEIS.slice(3).map((g) => [g.id, g.primeira, g.colunas, g.fica]),
-  [["compra", 20, 17, "primeira"], ["entrada", 37, 6, "ultima"], ["custo", 43, 4, "ultima"], ["saida", 47, 6, "ultima"], ["reforma", 53, 9, 58], ["preco", 62, 5, 63]], "encolhidos, fica uma coluna de cada (Reforma e Preço mudaram em 29/12/2026, sp110)");
-eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 58)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 63)?.id], ["aliquotaEfetiva", "precoAntes"], "a 58 é a Alíquota efetiva, e a 63, o Preço antes reforma");
+  [["compra", 20, 17, "primeira"], ["entrada", 37, 6, "ultima"], ["custo", 43, 4, "ultima"], ["saida", 47, 6, "ultima"], ["reforma", 53, 9, 58], ["preco", 62, 5, "ultima"]], "encolhidos, fica uma coluna de cada (Reforma e Preço mudaram em 29/12/2026, sp110)");
+eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 58)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 66)?.id], ["aliquotaEfetiva", "precoSugerido"], "a 58 é a Alíquota efetiva, e a 66, a última, o Preço sugerido sistema");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
@@ -110,6 +110,17 @@ const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.ts
 ok(!/foraDoTab/.test(celulas.slice(celulas.indexOf("export function CelulaDaEmbalagem"))), "P9: os campos novos ficam no Tab e nas setas");
 ok(/porEmbalagem === null/.test(celulas) && /cadastro desta filial/.test(celulas), "P6: sem cadastro, — e o motivo na dica");
 ok(!/(local|session)Storage/.test(celulas + ler("client-new-kpi/lib/caixasNegociadas.ts")), "nada guardado no navegador");
+
+// ── "Un. bonificadas" (Gabriel, 29/12/2026; era Qtd. bonificada): o mesmo nome na grade, no painel de colunas e no quadro ──
+{
+  const ler = (f) => readFileSync("client-new-kpi/" + f, "utf8").replace(/\r\n/g, "\n");
+  const grade = ler("components/simulador-preco/TabelaSimulador.tsx");
+  const quadro = ler("components/simulador-preco/QuadroSimulacao.tsx");
+  ok(/>\s*Un\.\s*<br \/>\s*bonificadas\s*<\/th>/.test(grade), "o título da grade é Un. bonificadas");
+  ok(/qtdBonificada: "Unidades bonificadas"/.test(grade), "e o campo diz o mesmo a quem usa leitor de tela");
+  ok(quadro.includes('{ campo: "qtdBonificada", rotulo: "Un. bonificadas" }'), "o quadro do produto usa o mesmo nome");
+  ok(![grade, quadro, ler("lib/colunasDaGrade.ts")].some((t) => /["`>][^"`\n]*qtd\. bonificada[^"`\n]*["`<]/i.test(t.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""))), "o nome antigo não sobrou em nenhum texto da tela");
+}
 
 // ── "un epc", em minúsculo, embaixo do título Qtd. negociada (Gabriel, 29/12/2026): na grade e no pré-pedido ──
 const embaixo = /negociada\s*<span className="block [^"]*normal-case[^"]*">un epc<\/span>\s*<\/th>/g;

@@ -423,7 +423,7 @@ Pedido do Gabriel: além da bonificação e da verba **por produto**, a negocia�
   negociadas; verba fixa = total ÷ Σ negociadas (a mesma por unidade em todos). Exemplo: 100, 100
   e 50 negociadas, 30 un e R$ 500 → 12, 12 e 6 un e R$ 2,00/un. Fracionado vale (simulação); a
   parte é guardada com 10 casas e a tela mostra 3.
-- **Nos dois sentidos:** total preenchido → a "Qtd. bonificada" / "Verba fixa (R$/un)" de cada
+- **Nos dois sentidos:** total preenchido → a "Un. bonificadas" / "Verba fixa (R$/un)" de cada
   produto fica bloqueada, com a parte dele (e a dica diz que apagar o total devolve o valor
   digitado no produto); total vazio → cada produto é digitado à mão, e o campo do total mostra a
   **soma** como dica (Σ bonificadas; Σ verba fixa × negociada). Os dois totais são independentes.
@@ -522,14 +522,14 @@ Spec `docs/superpowers/specs/2026-12-02-simulador-quadro-simplificado-design.md`
 ### Compra editável na grade (02/12/2026)
 
 Spec `docs/superpowers/specs/2026-12-02-simulador-compra-editavel-na-grade-design.md`. O grupo Compra da
-grade ganhou **Qtd. negociada**, **Qtd. bonificada** e **Verba (R$/un)** editáveis (os mesmos campos
+grade ganhou **Qtd. negociada**, **Un. bonificadas** (até 29/12/2026, "Qtd. bonificada") e **Verba (R$/un)** editáveis (os mesmos campos
 da Reforma do quadro, `ajuste.reforma`). A qtd. negociada grava a família do fornecedor junto; com
 total da negociação, a bonificada e a verba ficam bloqueadas com a parte do produto. A verba em %, a
 base NET/GROSS e o "gera crédito" ficam no quadro. As faixas de cor andaram 3 colunas (15–20,
 21–23, 24–29). Conta: `lib/edicaoDaCompra.ts`; teste: sp30.
 
 **Teclado (Gabriel, 02/12/2026):** o Tab anda só pelos campos de digitação — Custo → Qtd. negociada →
-Qtd. bonificada → Verba → Custo da linha de baixo (Shift+Tab volta). O ↺ e o título do produto
+Un. bonificadas → Verba → Custo da linha de baixo (Shift+Tab volta). O ↺ e o título do produto
 saíram do Tab (`tabIndex=-1`; continuam no mouse). **F2** num campo da linha abre o quadro do
 produto. O Enter no custo segue pulando de custo em custo.
 
@@ -551,7 +551,8 @@ do **Produto** também encolhe: fica código, fornecedor e filial, e o nome vai 
 
 Pedido do Gabriel. **Nenhuma conta mudou**: só nome, lugar e o que aparece na abertura.
 
-- **O GROSS depois reforma virou "Preço sugerido sistema"** e foi para a aba **Preço**, ao lado do Preço antes reforma.
+- **O GROSS depois reforma virou "Preço sugerido sistema"** e foi para a aba **Preço**. É a **última coluna da
+  grade**, com o Preço revista à esquerda: ST, Preço antes reforma, Preço oferta, Preço revista, Preço sugerido sistema.
   É o mesmo número (`precoNovo`), com o mesmo verde e o aviso "Verba > custo".
 - **A Reforma vem antes do Preço:** Reforma 53–61, Preço 62–66.
 - **Coluna nova na Reforma, "Alíquota efetiva"** = CBS % + IBS %, as duas já com a redução da Receita para o produto
@@ -563,10 +564,17 @@ Pedido do Gabriel. **Nenhuma conta mudou**: só nome, lugar e o que aparece na a
   ar), e a espera da Receita aparece na própria célula do preço.
 - **No quadro do produto o nome também é "Preço sugerido sistema"** (a lista ao lado da cascata). Na grade e no quadro a
   dica começa com "É o GROSS depois reforma" (`DICA_DO_PRECO_SUGERIDO`), para quem conhecia o nome antigo.
-- **O que não mudou:** a aba Preço recolhida continua no Preço antes reforma; Dif. (R$) e Dif. (%) continuam na Reforma; no
+- **A aba Preço recolhida fica com o Preço sugerido sistema** (antes era o Preço antes reforma).
+- **O que não mudou:** Dif. (R$) e Dif. (%) continuam na Reforma; no
   Relatório Pré-Compra o nome é o de antes ("GROSS dep.").
 
 Teste: sp110.
+
+### Linhas alternadas no tema claro (29/12/2026)
+
+Pedido do Gabriel: a mesma paleta do DRE. No claro, a linha escura da grade é o cinza-azulado das linhas de total do DRE
+(`--surface-2`, #F1F5F9), nas duas leituras. Antes eram 3% de tinta, o tom das linhas comuns do DRE, que quase não se vê.
+A linha Total usa o mesmo fundo também sob as colunas coloridas. O tema escuro e o DRE não mudaram. Teste: sp111.
 
 ### Menu "Filtros" (02/12/2026)
 
@@ -668,7 +676,7 @@ continua com 2px, mas na cor dos textos de apoio (`--text-muted`), mais escura q
 ### Verba % e base da verba na grade (03/12/2026)
 
 Spec `docs/superpowers/specs/2026-12-03-simulador-verba-percentual-na-grade-design.md`. O grupo Compra ganhou
-"Verba %" e "Base verba" (NET/GROSS), entre a Qtd. bonificada e a Verba (R$/un), nos mesmos campos do
+"Verba %" e "Base verba" (NET/GROSS), entre a Un. bonificadas e a Verba (R$/un), nos mesmos campos do
 quadro do produto. A base não tem padrão: com verba % e sem base, a célula fica vermelha e a linha fica
 sem preço novo. A verba total da negociação continua só no quadro e trava só a verba fixa. As colunas
 depois da Compra andaram 2 posições (Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37, Reforma
@@ -889,7 +897,7 @@ Pedido do Gabriel: "as setas do teclado precisam navegar entre os inputs que o t
 
 - custo de compra;
 - qtd. negociada;
-- qtd. bonificada;
+- un. bonificadas;
 - verba %;
 - base da verba;
 - verba (R$/un).
@@ -1768,8 +1776,8 @@ linhas da primeira página da Colgate contra uma conta à parte. Nenhuma diferen
 
 ## Preço revista e Preço oferta na grade (23/12/2026)
 
-O grupo Preço termina com duas colunas só leitura (Gabriel, 23/12/2026), depois do Preço antes reforma, para comparar
-com o preço simulado ao lado:
+O grupo Preço tem duas colunas só leitura (Gabriel, 23/12/2026), entre o Preço antes reforma e o Preço sugerido sistema,
+para comparar com os dois. Desde 29/12/2026 a oferta vem antes, e o revista fica ao lado do sugerido:
 
 - **Preço revista:** `PCTABPR.PRECOREVISTA`, na região escolhida para a filial da linha.
 - **Preço oferta:** `PCPRECOPROM.PRECOFIXO` da oferta que vale hoje, na mesma região e filial. Com mais de uma, a de
@@ -1777,7 +1785,7 @@ com o preço simulado ao lado:
 - **Sem valor, zero** (NVL). Na oferta, o zero é daquela região: a filial pode ter oferta em outra.
   Produto novo: "—". Na linha Total ficam vazias: preço não se soma.
 - **Nenhuma conta usa os dois.** No papel são a P.Revista e a P.Oferta, com 2 casas, como o PV ao lado.
-- **Encolhido,** o grupo Preço continua no Preço antes reforma.
+- **Encolhido,** o grupo Preço fica com o Preço sugerido sistema (29/12/2026; antes, com o Preço antes reforma).
 - **O SQL:** dois `OUTER APPLY` por fora da página na `ConsultaPaginada`, com um bind novo (`:paresPreco`). A `PCPRECOPROM`
   tem 26 milhões de linhas; a busca usa o índice por produto, região e vigência (sp98). A `Consulta` (sp5) não muda.
 

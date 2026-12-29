@@ -13,9 +13,9 @@ export type GrupoRecolhivel = "identificacao" | "estoque" | "vendas" | "compra" 
 
 /**
  * `fica`: a coluna que sobra com o grupo encolhido — a PRIMEIRA na Identificação (a Curva ABC) e na
- * Compra (o custo de compra); na Entrada, no Custo e na Saída, a ÚLTIMA (o Totalizador e o CMV); nos outros, a
- * POSIÇÃO: o Estoque disp., o mês corrente das Vendas, a Alíquota efetiva da Reforma e o Preço antes reforma. `primeira` é a posição
- * (nth-child) — as mesmas de `GRUPOS_DA_GRADE` e das faixas do globals.css.
+ * Compra (o custo de compra); na Entrada, no Custo, na Saída e no Preço, a ÚLTIMA (o Totalizador, o CMV e o Preço
+ * sugerido sistema); nos outros, a POSIÇÃO: o Estoque disp., o mês corrente das Vendas e a Alíquota efetiva da Reforma.
+ * `primeira` é a posição (nth-child) — as mesmas de `GRUPOS_DA_GRADE` e das faixas do globals.css.
  */
 export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   id: GrupoRecolhivel;
@@ -54,9 +54,9 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // meio do grupo: Situação RFB, CBS %, CBS, IBS %, IBS, Alíquota efetiva, NET, Dif. R$ e Dif. %. Antes ficava o
   // GROSS depois reforma, que hoje é o Preço sugerido sistema, na aba Preço.
   { id: "reforma", primeira: 53, colunas: 9, fica: 58 },
-  // 5 desde 29/12/2026: ST, Preço antes reforma, Preço sugerido sistema, Preço revista e Preço oferta. Quem fica
-  // continua sendo o Preço antes reforma.
-  { id: "preco", primeira: 62, colunas: 5, fica: 63 },
+  // 5 desde 29/12/2026: ST, Preço antes reforma, Preço oferta, Preço revista e Preço sugerido sistema. Encolhido, fica
+  // o sugerido, a última (Gabriel, 29/12/2026; antes era o Preço antes reforma).
+  { id: "preco", primeira: 62, colunas: 5, fica: "ultima" },
 ];
 
 /**

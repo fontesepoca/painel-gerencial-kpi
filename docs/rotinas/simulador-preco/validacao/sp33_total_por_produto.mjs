@@ -42,7 +42,7 @@ eq(t.qtEstGer, 250, "estoque gerencial: 100 + 150");
 eq(t.estoqueDisponivel, 240, "estoque disponível: 90 + 150");
 eq(t.qtVendMes, 576, "vendas do mês corrente: 456 + 120");
 eq(t.qtdComprada, 150, "Qtd. negociada: 100 + 50");
-eq(t.qtdBonificada, 15, "Qtd. bonificada: 10 + 5");
+eq(t.qtdBonificada, 15, "Un. bonificadas: 10 + 5");
 
 // ── 3. Nulos: um nulo conta zero; a coluna toda nula fica nula (em branco na tela) ──
 const n = somarFiliais([filial({ qtEstGer: 30 }), filial({ qtEstGer: null })]);

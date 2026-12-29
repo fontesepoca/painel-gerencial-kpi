@@ -51,7 +51,7 @@ export function rotulosDosMeses(emissao: Date): string[] {
 export const MARGEM_LATERAL_MM = 6;
 
 /**
- * As 24 colunas da folha, em milímetros (A4 deitada: 297 − 2 × 6 de margem = 285; somam 284,8, porque
+ * As 23 colunas da folha, em milímetros (A4 deitada: 297 − 2 × 6 de margem = 285; somam 284,8, porque
  * passar da folha, mesmo por um fio, faz o Chrome encolher a página inteira). Larguras fixas
  * e iguais em todas as tabelas da folha, para as colunas dos produtos alinharem entre si. Cada uma
  * cabe o seu maior conteúdo comum a 9pt (medido na Geist com o fornecedor 234, 23/12/2026) entre os
@@ -61,6 +61,9 @@ export const MARGEM_LATERAL_MM = 6;
  * para a linha 2 da coluna vizinha, que estava vazia: nada saiu do papel e a letra foi de 8 a 9pt. A 24ª (os
  * preços revista e oferta, 23/12/2026) usa a folga das outras: o Ult.Pr de 1.000 para cima, o Fut, o Fin e o Preço
  * negociado de 100 para cima e a Verba R$ de 10 para cima, que são raros, saem um pouco menores.
+ *
+ * 23 desde 29/12/2026 (Gabriel): a CBS e o IBS viraram uma coluna, a Alíquota Efetiva. Ela ficou com a largura das
+ * duas (11,1 + 11,1), que é o que o título pede para sair numa linha só; as outras colunas não mudaram.
  */
 export const LARGURAS_MM = [
   7.6, 15.3, 10.4, // Fil · ICMS/%CKT · Ult.Pr/Cla
@@ -70,7 +73,7 @@ export const LARGURAS_MM = [
   10.9, 11.1, 14.1, // PV/MC · P.Revista/P.Oferta (o rótulo tem 10,7mm) · Fut/Fin
   8.5, 11.7, // %IPI/%ST · %IVA/ST ult ent (o rótulo tem 11mm)
   11.1, 13.1, 11.1, // Qde/Bonif · Preço · Verba %/R$
-  11.1, 11.1, 14.2, 15.4, // CBS · IBS · NET dep./GROSS dep. · Dif
+  22.2, 14.2, 15.4, // Alíquota Efetiva/CBS+IBS R$ · NET dep./GROSS dep. · Dif
 ];
 
 /** A letra dos números do produto, em pt: a mesma do `.relatorio-pre-compra` no `globals.css`. */
@@ -153,5 +156,5 @@ export const ETAPAS_DAS_COLUNAS: EtapaDoPapel[] = [
   "simulado",
   "tributacao", "tributacao",
   "negociacao", "negociacao", "negociacao",
-  "reforma", "reforma", "reforma", "reforma",
+  "reforma", "reforma", "reforma",
 ];
