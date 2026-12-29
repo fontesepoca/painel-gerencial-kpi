@@ -23,9 +23,9 @@ const CHAVE_PADRAO = "RECEITA_LIQUIDA";
 /** Uma instância só: `localeCompare` cria um colador a cada chamada, e são milhares. */
 const COLADOR = new Intl.Collator("pt-BR", { numeric: true });
 
-const vazio = (v: CelulaRentabilidade | undefined): boolean => v === null || v === undefined || v === "";
+export const vazio = (v: CelulaRentabilidade | undefined): boolean => v === null || v === undefined || v === "";
 
-function comparar(a: string | number, b: string | number): number {
+export function comparar(a: string | number, b: string | number): number {
   if (typeof a === "number" && typeof b === "number") return a - b;
   // Texto em pt-BR, com os números dentro dele comparados como número: `Á` fica junto de `A`, e
   // as datas ISO ("2026-11-05" < "2026-11-30") e os códigos que vierem como texto ordenam certo.
