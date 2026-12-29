@@ -10,7 +10,7 @@ import {
   somar,
   subtrair,
 } from "@/lib/decimalExato";
-import { CASAS_DO_CALCULO, type LinhaCalculada, type PercentuaisDaLinha } from "@/lib/simuladorPreco";
+import { CASAS_DO_CALCULO, calcular, type LinhaCalculada, type PercentuaisDaLinha } from "@/lib/simuladorPreco";
 import type {
   AliquotaRtc,
   CamposDaReforma,
@@ -76,6 +76,12 @@ export interface EntradaReforma {
   linha: LinhaCalculada;
   /** Os percentuais efetivos da linha (os do SQL com os trocados por cima). */
   percentuais: PercentuaisDaLinha;
+  /**
+   * O que a nota do fornecedor traz e o custo não separa (spec 2026-12-28-simulador-base-do-credito-cbs-ibs): o NET
+   * sem o ST de entrada e a alíquota do ICMS próprio dele, a externa do ST (`PERCALIQEXT`). Ausente (testes
+   * antigos) = sem ST: o NET é o custo.
+   */
+  nota?: { net: number; percIcmsDoSt: number | null | undefined };
   /** O ST efetivo da linha, em R$. */
   st: number;
   campos: CamposDaReforma;
@@ -109,8 +115,16 @@ export interface ResultadoReforma {
   /** (R) */
   creditoIcms: number;
   creditoPisCofins: number;
-  /** (V) */
+  /** (V) O Totalizador da Entrada: o custo depois dos créditos de hoje, COM o ST e o IPI, que são pagos. */
   baseEntrada: number;
+  /**
+   * A base do crédito de CBS e IBS: o valor sobre o qual o fornecedor os destaca na nota (Ian Barbosa,
+   * 28/12/2026: "o credito é o mesmo valor destacado na nota do fornecedor"; LC 214/2025, art. 12, § 2º, e 47). Até
+   * 28/12/2026 era a (V), como na planilha v3, com o ST e o IPI dentro.
+   */
+  baseCredito: number;
+  /** A {@link baseCredito} aberta, no cenário e com a bonificação já rateada: net − icms − pisCofins + frete. */
+  notaDoFornecedor: { net: number; percIcms: number; icms: number; pisCofins: number; frete: number };
   /** A base do IPI dentro da (V): o preço médio, ou o NET digitado rateado do mesmo jeito (D19). */
   baseIpi: number;
   /** O IPI em R$ dentro da (V): {@link baseIpi} × IPI%. */
@@ -329,6 +343,23 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const comFrete = vezes(precoMedio, mais(UM, pct(deNumero(pc.percFreteFob))));
   const baseEntrada = menos(menos(mais(comFrete, ipiMedio), creditoIcms), creditoPisCofins);
 
+  // A base do crédito de CBS e IBS: a nota do fornecedor, sem o ST e o IPI e sem o ICMS, o PIS e a COFINS dela.
+  // É a mesma conta do `calcular`, só que sobre o NET, e com o ICMS que o fornecedor DESTACA: quando a linha não
+  // tem crédito de ICMS (produto com ST), ele é a alíquota externa do ST. Só as compradas contam: a bonificação não
+  // tem CBS nem IBS na nota (D16), mesmo quando gera crédito de ICMS. O frete FOB fica, com o documento próprio dele.
+  const percIcmsDaNota = linha.percIcmCusto !== 0 || simples ? linha.percIcmCusto : (e.nota?.percIcmsDoSt ?? 0);
+  const net = e.nota?.net ?? linha.vlUltPCompra;
+  const contaDaNota = calcular(net, { ...pc, percIcmsEnt: percIcmsDaNota, percBaseRedEnt: 0 }, 0);
+  const fatorComprada = comQuantidade ? dividido(comprada, quantidade) : UM;
+  const netDaNota = vezes(deNumero(net), fatorComprada);
+  const icmsDaNota = simples ? NADA : vezes(vezes(deNumero(contaDaNota.vlIcmsEnt), fatorIcmsSt), fatorComprada);
+  const pisCofinsDaNota = vezes(
+    vezes(mais(deNumero(contaDaNota.vlPisEnt), deNumero(contaDaNota.vlCofinsEnt)), pisCofinsAtivo),
+    fatorComprada,
+  );
+  const freteDaCompra = menos(comFrete, precoMedio);
+  const baseCredito = mais(menos(menos(netDaNota, icmsDaNota), pisCofinsDaNota), freteDaCompra);
+
   // (AI) Índice: 1 − margem − ICMS saída × fator − (PIS + COFINS) × ativo. Sem a CBS: ela vai por fora.
   const tributosSaida = mais(
     vezes(deNumero(pc.percIcmsSaid), fatorIcmsSt),
@@ -366,6 +397,14 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     creditoIcms: exibir(creditoIcms),
     creditoPisCofins: exibir(creditoPisCofins),
     baseEntrada: exibir(baseEntrada),
+    baseCredito: exibir(baseCredito),
+    notaDoFornecedor: {
+      net: exibir(netDaNota),
+      percIcms: simples ? 0 : paraNumero(multiplicar(de(percIcmsDaNota), de(cenario.fatorIcmsSt))),
+      icms: exibir(icmsDaNota),
+      pisCofins: exibir(pisCofinsDaNota),
+      frete: exibir(freteDaCompra),
+    },
     baseIpi: exibir(baseDoIpi),
     ipi: exibir(ipiMedio),
     indice: exibir(indice),
@@ -385,10 +424,11 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const aliqCbs = pct(fr(efetivaCbs));
   const aliqIbs = pct(fr(efetivaIbs));
 
-  // (W) e (X) Créditos de CBS e IBS: V × efetiva, se o CST gera crédito; × % do Simples se "S".
+  // (W) e (X) Créditos de CBS e IBS: a base da nota × efetiva, se o CST gera crédito; × % do Simples se "S".
+  // Na planilha v3 a base é a (V); mudou em 28/12/2026 (ver `baseCredito`).
   const fatorCredito = !cst.geraCredito ? NADA : simples ? pct(deNumero(e.creditoSimples)) : UM;
-  const creditoCbs = vezes(vezes(baseEntrada, aliqCbs), fatorCredito);
-  const creditoIbs = vezes(vezes(baseEntrada, aliqIbs), fatorCredito);
+  const creditoCbs = vezes(vezes(baseCredito, aliqCbs), fatorCredito);
+  const creditoIbs = vezes(vezes(baseCredito, aliqIbs), fatorCredito);
 
   // (Y) Custo NET: V − W − X.
   const custoNet = menos(menos(baseEntrada, creditoCbs), creditoIbs);

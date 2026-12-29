@@ -85,9 +85,9 @@ ok(/motivoParaNaoEntrar\(e\.campos, reforma, e\.caixa\)/.test(daTela), "a linha 
 // ── 9. A coluna: à esquerda da Qtd. negociada (C1), com o Total (C9) ──
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
-eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 27 && c.posicao <= 29).map((c) => [c.id, c.rotulo, c.grupo]),
-  [["alturaPal", "Altura", "compra"], ["caixasNegociadas", "Caixas negociadas", "compra"], ["qtdNegociada", "Qtd. negociada", "compra"]], "posições 27 a 29");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 15, fica: "primeira" }, "encolhida, a Compra continua só com o custo de compra");
+eq(COLUNAS_DA_GRADE.filter((c) => [27, 28, 31].includes(c.posicao)).map((c) => [c.id, c.rotulo, c.grupo]),
+  [["alturaPal", "Altura", "compra"], ["caixasNegociadas", "Caixas negociadas", "compra"], ["qtdNegociada", "Qtd. negociada", "compra"]], "posições 27, 28 e 31 (na 29 e na 30, as Camadas e os Paletes, sp109)");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 17, fica: "primeira" }, "encolhida, a Compra continua só com o custo de compra");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
@@ -97,14 +97,14 @@ const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.ts
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const ordem = ["Altura\n", "Caixas\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(ordem.every((p, i) => p > (ordem[i - 1] ?? 0)), "no cabeçalho, na mesma ordem", texto(ordem));
-const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ["<CelulaDaCaixa", '(["qtTotPal", "lastroPal", "alturaPal"] as const)', 'campo="caixas"', 'campo="qtdComprada"', '(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
+const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ["<CelulaDaCaixa", '(["qtTotPal", "lastroPal", "alturaPal"] as const)', '["caixas", 1]', "<CelulaDaQuantidade", '(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
 ok(cCaixa > 0 && cPalete > cCaixa && cCaixas > cPalete && cUnidades > cCaixas && cBonif > cUnidades, "as células na ordem do cabeçalho", texto([cCaixa, cPalete, cCaixas, cUnidades, cBonif]));
 ok(/soma\(caixasDasUnidades\(t\.qtdComprada, caixa\)/.test(tabela), "C9: o Total mostra as caixas, unidades somadas ÷ caixa");
 const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.tsx");
 ok(/tabIndex=\{foraDoTab \? -1 : undefined\}/.test(celulas), "o campo sabe ficar fora do Tab");
-const soDaCaixa = celulas.slice(celulas.indexOf("export function CelulaDaCaixa"), celulas.indexOf("export function CelulaDaQuantidade"));
+const soDaCaixa = celulas.slice(celulas.indexOf("export function CelulaDaCaixa"), celulas.indexOf("type Medida"));
 ok(/\n      foraDoTab\n/.test(soDaCaixa) && !/campo=/.test(soDaCaixa), "C16: a Qt unid. cx fica fora do Tab e das setas");
-ok(!/foraDoTab/.test(celulas.slice(celulas.indexOf("export function CelulaDaQuantidade"))), "C16: as caixas e as unidades ficam no Tab");
+ok(!/foraDoTab/.test(celulas.slice(celulas.indexOf("export function CelulaDaEmbalagem"))), "C16: as caixas e as unidades ficam no Tab");
 ok(/Cadastro: /.test(celulas), "C15: a dica mostra a caixa do cadastro");
 
 // ── 10. A página: um estado só, na memória, que se limpa com os outros (C3, C18) ──

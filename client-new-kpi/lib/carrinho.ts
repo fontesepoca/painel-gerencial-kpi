@@ -82,6 +82,12 @@ export interface ItemDoCarrinho {
   pisUnit?: number;
   cofinsUnit?: number;
   /**
+   * A base da CBS e do IBS na nota do fornecedor, em R$ por unidade COMPRADA (spec
+   * 2026-12-28-simulador-base-do-credito-cbs-ibs): sem ST, IPI, ICMS, PIS e COFINS. Opcional: um item de antes de
+   * 28/12/2026 não a tem, e o termo dele continua com a base de quando entrou (B7, {@link baseDeQuandoEntrou}).
+   */
+  baseCreditoUnit?: number;
+  /**
    * A verba chegou ao custo ou passou dele quando o item entrou (04/12/2026): o custo líquido foi ao
    * piso de R$ 0,01. O carrinho avisa; o termo, que vai para o fornecedor, não. Opcional: os itens
    * de antes não o têm.
@@ -237,7 +243,15 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
       qtdBonificada: n0(c?.qtdBonificada),
       bonifGeraCredito: c?.bonifGeraCredito ?? false,
     }),
+    baseCreditoUnit: porUnidadeComprada(n0(r.baseCredito), n0(c?.qtdComprada), n0(c?.qtdBonificada)),
   };
+}
+
+/** De R$ por unidade média (com a bonificação rateada) para R$ por unidade COMPRADA: × total ÷ comprada. */
+function porUnidadeComprada(valor: number, qtdComprada: number, qtdBonificada: number): number {
+  if (qtdBonificada <= 0 || qtdComprada <= 0) return valor;
+  const qc = de(qtdComprada);
+  return paraNumero(dividirArredondando(multiplicar(de(valor), somar(qc, de(qtdBonificada))), qc, CASAS));
 }
 
 /**
@@ -511,9 +525,18 @@ type ItemParaImpostos = Pick<
   ItemDoCarrinho,
   "qtdComprada" | "custoCompra" | "percIpi" | "percFreteFob" | "vlIpi" | "vlSt" | "efetivaCbs" | "efetivaIbsUf" | "efetivaIbsMun"
 > &
-  Partial<Pick<ItemDoCarrinho, "icmsUnit" | "pisUnit" | "cofinsUnit">>;
+  Partial<Pick<ItemDoCarrinho, "icmsUnit" | "pisUnit" | "cofinsUnit" | "baseCreditoUnit">>;
 
 const numero = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * A base da CBS e do IBS de um item que entrou no carrinho até 28/12/2026, sem a `baseCreditoUnit`: preço × (1 +
+ * IPI% + frete%) − ICMS − PIS − COFINS. O item é congelado: guarda os números de quando entrou (B7).
+ */
+function baseDeQuandoEntrou(i: ItemParaImpostos, icmsUn: Decimal, pisUn: Decimal, cofinsUn: Decimal): Decimal {
+  const acrescimos = porCento(somar(de(n0(i.percIpi)), de(n0(i.percFreteFob))));
+  return subtrair(subtrair(subtrair(multiplicar(de(n0(i.custoCompra)), somar(de(1), acrescimos)), icmsUn), pisUn), cofinsUn);
+}
 
 /**
  * OS IMPOSTOS DO TERMO, DECOMPOSTOS (Gabriel, 04/12/2026; sp38): todos os da NF-e, só das unidades
@@ -521,8 +544,8 @@ const numero = (v: unknown): v is number => typeof v === "number" && Number.isFi
  *
  * - ST e IPI: os R$ por unidade de hoje, como no total a pagar.
  * - ICMS, PIS e COFINS: os da nota no cenário ({@link impostosDaNota}).
- * - CBS e IBS: a alíquota efetiva do cenário sobre a mesma base de entrada do simulador (`precoReforma.ts`,
- *   V), por unidade comprada: preço × (1 + IPI% + frete%) − ICMS − PIS − COFINS.
+ * - CBS e IBS: a alíquota efetiva do cenário sobre a base da nota que o simulador usou no crédito
+ *   (`baseCredito`, `precoReforma.ts`), guardada no item.
  */
 export function impostosDoTermo(itens: readonly ItemParaImpostos[]): ImpostosDoTermo {
   let st = ZERO;
@@ -548,9 +571,7 @@ export function impostosDoTermo(itens: readonly ItemParaImpostos[]): ImpostosDoT
     icms = somar(icms, multiplicar(qc, icmsUn));
     pis = somar(pis, multiplicar(qc, pisUn));
     cofins = somar(cofins, multiplicar(qc, cofinsUn));
-    const acrescimos = porCento(somar(de(n0(i.percIpi)), de(n0(i.percFreteFob))));
-    const baseUn = subtrair(subtrair(subtrair(multiplicar(de(n0(i.custoCompra)), somar(de(1), acrescimos)), icmsUn), pisUn), cofinsUn);
-    const base = multiplicar(qc, baseUn);
+    const base = multiplicar(qc, numero(i.baseCreditoUnit) ? de(i.baseCreditoUnit) : baseDeQuandoEntrou(i, icmsUn, pisUn, cofinsUn));
     cbs = somar(cbs, multiplicar(base, porCento(de(n0(i.efetivaCbs)))));
     ibsUf = somar(ibsUf, multiplicar(base, porCento(de(n0(i.efetivaIbsUf)))));
     ibsMun = somar(ibsMun, multiplicar(base, porCento(de(n0(i.efetivaIbsMun)))));
@@ -594,7 +615,7 @@ const CAMPOS_NUMERICOS = [
   "efetivaIbsUf", "efetivaIbsMun", "custoNet", "creditoUnit",
 ] as const;
 /** Numéricos que um item de antes pode não ter; quando há, têm de ser número. */
-const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem"] as const;
+const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem", "baseCreditoUnit"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
 /** A forma mínima de um item guardado: o que as telas leem sem conferir. */

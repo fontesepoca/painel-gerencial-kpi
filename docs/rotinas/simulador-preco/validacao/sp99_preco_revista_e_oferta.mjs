@@ -63,8 +63,8 @@ for (const campo of ["precoRevista", "precoOferta"]) {
 const { COLUNAS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco").map((c) => [c.id, c.rotulo, c.posicao]),
-  [["st", "ST", 51], ["precoAntes", "Preço antes reforma", 52], ["precoRevista", "Preço revista", 53], ["precoOferta", "Preço oferta", 54]], "as quatro colunas do grupo Preço");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, 52, "o grupo Preço encolhido continua no Preço antes reforma");
+  [["st", "ST", 53], ["precoAntes", "Preço antes reforma", 54], ["precoRevista", "Preço revista", 55], ["precoOferta", "Preço oferta", 56]], "as quatro colunas do grupo Preço");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, 54, "o grupo Preço encolhido continua no Preço antes reforma");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const titulos = ["Preço antes\n", "Preço\n              <br />\n              revista", "Preço\n              <br />\n              oferta"].map((t) => cabecalho.indexOf(t));
 ok(titulos[0] > 0 && titulos[1] > titulos[0] && titulos[2] > titulos[1], "no cabeçalho, na mesma ordem, antes da Reforma", JSON.stringify(titulos));

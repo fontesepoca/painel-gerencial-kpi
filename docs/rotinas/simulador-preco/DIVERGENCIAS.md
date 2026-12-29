@@ -498,7 +498,9 @@ que troque a caixa pela tela.
 
 **O simulador:** a Qtd. negociada só aceita múltiplo da caixa, na grade e no quadro do produto, e a nova coluna Caixas
 negociadas faz a conversão. A Qt unid. cx pode ser trocada só na tela: as unidades ficam, e as caixas são recalculadas, como a
-9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar.
+9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar. A quantidade também
+pode ser digitada em camadas (× lastro) ou em paletes (× `QTTOTPAL`), pelo cadastro da filial. O uso do `QTTOTPAL` como caixas por palete
+está **em revisão**.
 
 **Por que fica assim:** decisão do Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24". A troca na
 tela atende o vendedor que informa uma caixa nova antes de o cadastro mudar.
@@ -532,3 +534,32 @@ Entrada) e entraram o IBS e a Verba.
 continuam medidas contra ele. Por isso CMV + ST deixou de dar o Preço antes reforma. O GROSS depois reforma, o carrinho, o
 pré-pedido e os impressos já usavam a conta certa para cada um e ficaram iguais. **Produto novo** continua com a conta de antes da
 Reforma nos três grupos, como o quadro dele.
+
+## 27. Crédito de CBS e IBS sem o ST e o IPI — 28/12/2026
+
+**O SQL original e a planilha v3:** calculam o crédito sobre o custo com o ST de entrada e o IPI dentro, tirando só o ICMS, o PIS e a
+COFINS de que há crédito.
+
+**O simulador:** calcula sobre a base da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS. Em produto com ST, sai também o ICMS do
+próprio fornecedor, pela alíquota externa do ST. O ST e o IPI continuam no custo.
+
+**Por que fica assim:** Ian Barbosa, 28/12/2026, pelo Gabriel: "o credito é o mesmo valor destacado na nota do fornecedor". O
+crédito a mais deixava o custo e o preço de venda menores do que deveriam ser.
+
+**Efeito nos números**, no 65118 F25 sem negociação, cenário 2026, base de homologação:
+
+| | Antes | Agora |
+|---|---|---|
+| Base do crédito | 6,1999 | 3,9457 |
+| Crédito de CBS + IBS | 0,0248 | 0,0158 |
+| GROSS depois reforma | 9,0672 | 9,0781 |
+
+Em 410 linhas da Colgate e da Reckitt (F7 e F25), antes de implementar:
+
+| Linhas | 2026 | 2027 | 2033 |
+|---|---|---|---|
+| 216 com ST de entrada | média +0,17%, máx. +0,42% | média +2,05%, máx. +5,25% | média +4,62%, máx. +12,80% |
+| 6 só com IPI | +0,06% | +0,64% | +1,72% |
+| 188 sem ST e sem IPI | não mudam | não mudam | não mudam |
+
+**O que não mudou:** o Totalizador da Entrada, o Preço antes reforma e o produto novo.

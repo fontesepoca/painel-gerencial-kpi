@@ -35,10 +35,10 @@ eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["identificacao", "estoque", "vendas", "
   "os nove grupos, na ordem: todos menos o Produto");
 // O 🛒 da linha entrou no fim da Compra (03/12/2026): tudo depois dela andou 1 posição. O NET (sem ST)
 // e o ST entrada entraram depois do custo (10/12/2026, spec 2026-12-10): tudo depois andou mais 2.
-eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 5], [12, 8], [20, 15], [35, 6], [41, 4], [45, 6], [51, 4], [55, 9]],
-  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–11, Vendas 12–19, Compra 20–34, Entrada 35–40, Custo 41–44 (4 desde 28/12/2026: IBS e verba no lugar da Base CBS), Saída 45–50, Preço 51–54, Reforma 55–63");
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 52, 61],
-  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com o GROSS (61, desde o Custo de 4 colunas, 28/12/2026); os outros com a última");
+eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 5], [12, 8], [20, 17], [37, 6], [43, 4], [47, 6], [53, 4], [57, 9]],
+  "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–11, Vendas 12–19, Compra 20–36 (17 desde 28/12/2026: camadas e paletes), Entrada 37–42, Custo 43–46 (4 desde 28/12/2026: IBS e verba no lugar da Base CBS), Saída 47–52, Preço 53–56, Reforma 57–65");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 54, 63],
+  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com o GROSS (63, desde as Camadas e os Paletes negociados, 28/12/2026); os outros com a última");
 // O "+/−" de todos, ao lado do botão de colunas (Gabriel, 03/12/2026): tudo aberto → encolhe todos;
 // qualquer um encolhido → abre todos.
 eq([...alternarTodos(new Set())].sort(), GRUPOS_RECOLHIVEIS.map((g) => g.id).sort(), "tudo aberto: encolhe os nove");

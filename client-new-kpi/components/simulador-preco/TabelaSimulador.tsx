@@ -4,8 +4,8 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoReforma, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
-import { CelulaDaCaixa, CelulaDaQuantidade } from "@/components/simulador-preco/CelulasDaCaixa";
-import { caixaQueVale, caixasDasUnidades, type CaixasTrocadas } from "@/lib/caixasNegociadas";
+import { CelulaDaCaixa, CelulaDaEmbalagem, CelulaDaQuantidade } from "@/components/simulador-preco/CelulasDaCaixa";
+import { caixaQueVale, caixasDasUnidades, caixasDoPalete, paleteNaoConfere, type CaixasTrocadas } from "@/lib/caixasNegociadas";
 import { formatarPercentualLivre, formatarPercentualLivre3, formatarValor4 } from "@/lib/formato";
 import {
   calcular,
@@ -607,35 +607,60 @@ export function TabelaSimulador({
               <br />
               cx
             </th>
-            {/* O palete do cadastro da filial (Gabriel, 28/12/2026), só leitura: o "Palet", o "Las" e o "Alt" do papel. */}
+            {/* O palete do cadastro da filial (Gabriel, 28/12/2026), só leitura: o "Palet", o "Las" e o "Alt" do papel.
+                O QTTOTPAL está EM REVISÃO: é "normalmente" a quantidade de caixas por palete. */}
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_COMPRA}
-              title="Caixas num palete (lastro × altura), do cadastro do produto na filial (PCPRODFILIAL.QTTOTPAL). Pode mudar de uma filial para outra."
+              title="EM REVISÃO: normalmente é a quantidade de caixas por palete, do cadastro do produto na filial (PCPRODFILIAL.QTTOTPAL). Em âmbar, as linhas em que não é igual a lastro × altura. Pode mudar de uma filial para outra."
             >
               Cx por
               <br />
               palete
+              <EmRevisao />
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_COMPRA}
-              title="Caixas em cada camada do palete, do cadastro do produto na filial (PCPRODFILIAL.LASTROPAL)."
+              title="Quantas caixas vão em cada camada do palete, do cadastro do produto na filial (PCPRODFILIAL.LASTROPAL)."
             >
               Lastro
+              <span className="block font-normal normal-case tracking-normal">cx por camada</span>
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_COMPRA}
-              title="Camadas do palete, do cadastro do produto na filial (PCPRODFILIAL.ALTURAPAL)."
+              title="Quantas camadas tem o palete, do cadastro do produto na filial (PCPRODFILIAL.ALTURAPAL)."
             >
               Altura
+              <span className="block font-normal normal-case tracking-normal">camadas</span>
             </th>
             {/* A mesma quantidade em caixas (Gabriel, 28/12/2026): digitar um lado preenche o outro. */}
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As caixas pagas na negociação. Preenche a Qtd. negociada: caixas × Qt unid. cx.">
               Caixas
               <br />
               negociadas
+            </th>
+            {/* E em camadas e paletes (Gabriel, 28/12/2026), como na planilha de pedidos: digita-se em um campo, e os
+                outros acompanham. */}
+            <th
+              className={cn(TH, "col-interna text-center")}
+              style={TH_FUNDO_COMPRA}
+              title="Quantas camadas (a altura) foram pagas na negociação. Preenche a Qtd. negociada: camadas × Lastro × Qt unid. cx."
+            >
+              Camadas
+              <br />
+              negociadas
+            </th>
+            <th
+              className={cn(TH, "col-interna text-center")}
+              style={TH_FUNDO_COMPRA}
+              title="EM REVISÃO. Os paletes pagos na negociação. Preenche a Qtd. negociada: paletes × Cx por palete × Qt unid. cx."
+            >
+              Paletes
+              <br />
+              negociados
+              <EmRevisao />
             </th>
             {/* Editáveis como no quadro do produto (Gabriel, 02/12/2026): os mesmos campos da Reforma. */}
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades pagas na negociação, em caixas fechadas. Sem quantidades: sem rateio da bonificação.">
@@ -923,6 +948,9 @@ const Linha = memo(function Linha({
   const trocado = (campo: CampoPercentual) => ajuste?.percentuais?.[campo] !== undefined;
   // A caixa da conta (28/12/2026): a trocada na tela, senão a do cadastro.
   const caixa = caixaQueVale(p.qtUnitCx, caixaTrocada);
+  // Quantas caixas há numa camada e num palete nesta filial.
+  const porEmbalagem = caixasDoPalete(p);
+  const lastroVezesAltura = paleteNaoConfere(p);
 
   // A nossa conta, com o preço, os percentuais e o ST que valem na linha. É a entrada do preço
   // novo SEMPRE (spec RTC, seção 3: "as edições de hoje valem para o preço novo") e, desde 28/12/2026,
@@ -1232,27 +1260,38 @@ const Linha = memo(function Linha({
       )}
       {/* ── O palete do cadastro da filial, só leitura (Gabriel, 28/12/2026) ── */}
       {(["qtTotPal", "lastroPal", "alturaPal"] as const).map((campo) => (
-        <td key={campo} className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
+        <td
+          key={campo}
+          className={cn(TD_NUM, "col-interna", campo === "qtTotPal" && lastroVezesAltura !== null ? "text-[var(--warning)]" : "text-[var(--text-secondary)]")}
+          style={TD_FUNDO_COMPRA}
+          title={campo === "qtTotPal" && lastroVezesAltura !== null ? `A revisar: lastro × altura dá ${quantidade(lastroVezesAltura)} caixas.` : undefined}
+        >
           {quantidade(p[campo] ?? null) || "—"}
         </td>
       ))}
-      {/* As Caixas negociadas e a Qtd. negociada (28/12/2026): dois jeitos de digitar a mesma quantidade, que se
-          guarda em unidades. Só fecha caixa inteira. Produto novo: vazio. */}
+      {/* As Caixas, as Camadas e os Paletes negociados e a Qtd. negociada (28/12/2026): quatro jeitos de digitar a
+          mesma quantidade, que se guarda em unidades. Só fecha caixa inteira. Produto novo: vazio. */}
+      {([
+        ["caixas", 1],
+        ["camadas", porEmbalagem.camadas],
+        ["paletes", porEmbalagem.paletes],
+      ] as const).map(([medida, caixas]) => (
+        <td key={medida} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
+          {!novo && (
+            <CelulaDaEmbalagem
+              medida={medida}
+              porEmbalagem={caixas}
+              codProd={p.codProd}
+              unidades={ajuste?.reforma?.qtdComprada ?? null}
+              caixa={caixa}
+              onGravar={(valor) => onCampoDaCompra?.(chave, "qtdComprada", valor, familiaDoProduto(p))}
+            />
+          )}
+        </td>
+      ))}
       <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
         {!novo && (
           <CelulaDaQuantidade
-            campo="caixas"
-            codProd={p.codProd}
-            unidades={ajuste?.reforma?.qtdComprada ?? null}
-            caixa={caixa}
-            onGravar={(valor) => onCampoDaCompra?.(chave, "qtdComprada", valor, familiaDoProduto(p))}
-          />
-        )}
-      </td>
-      <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
-        {!novo && (
-          <CelulaDaQuantidade
-            campo="qtdComprada"
             codProd={p.codProd}
             unidades={ajuste?.reforma?.qtdComprada ?? null}
             caixa={caixa}
@@ -1361,13 +1400,13 @@ const Linha = memo(function Linha({
       <CelulaDaParcela
         parcela={custo?.cbs}
         semNumero={semNumero}
-        titulo={novo ? undefined : dicaDoCredito(entrada?.total, custo?.aproveitado)}
+        titulo={novo ? undefined : dicaDoCredito(custo?.base, custo?.aproveitado)}
         bloco
       />
       <CelulaDaParcela
         parcela={custo?.ibs}
         semNumero={novo ? "Produto novo: sem a conta da Reforma." : semNumero}
-        titulo={dicaDoCredito(entrada?.total, custo?.aproveitado)}
+        titulo={dicaDoCredito(custo?.base, custo?.aproveitado)}
       />
       <CelulaDaParcela
         parcela={custo?.verba}
@@ -1761,8 +1800,8 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (15): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
-          caixas, negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
+      {/* Compra (17): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
+          caixas; camadas e paletes vazios; negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {/* O custo médio (18/12/2026): por filial, sem soma. */}
       {vazia(false, TD_FUNDO_COMPRA)}
@@ -1776,6 +1815,9 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {/* As caixas do produto (28/12/2026): as unidades somadas ÷ a caixa. */}
       {soma(caixasDasUnidades(t.qtdComprada, caixa), false, TD_FUNDO_COMPRA)}
+      {/* Camadas e paletes (28/12/2026): cada filial monta o seu, e a soma não teria um tamanho só. */}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {soma(t.qtdComprada, false, TD_FUNDO_COMPRA)}
       {soma(t.qtdBonificada, false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
@@ -1855,6 +1897,11 @@ function irParaOutroPreco(atual: HTMLInputElement, passo: 1 | -1) {
   destino.scrollIntoView({ block: "nearest" });
 }
 
+/** A marca de coluna em revisão, embaixo do título (Gabriel, 28/12/2026: o QTTOTPAL). */
+function EmRevisao() {
+  return <span className="block font-normal tracking-normal whitespace-nowrap text-[var(--warning)] normal-case">em revisão</span>;
+}
+
 function numero(valor: number | null): string {
   return valor === null ? "—" : formatarValor4(valor);
 }
@@ -1926,7 +1973,7 @@ function dicaDoCredito(base: number | null | undefined, aproveitado: number | nu
       : aproveitado === 0
         ? " · o CST não gera crédito"
         : ` · fornecedor do Simples: ${formatarPercentualLivre(aproveitado)}% do crédito`;
-  return `Base do crédito: ${numero(base)}, o Totalizador da Entrada${parte}`;
+  return `Base do crédito: ${numero(base)}, o valor da nota do fornecedor sem ST, IPI, ICMS, PIS e COFINS${parte}`;
 }
 
 /** A dica da verba: a parte em %, com a base, e a parte em R$. */

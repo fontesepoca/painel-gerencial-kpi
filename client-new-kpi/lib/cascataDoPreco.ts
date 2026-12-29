@@ -354,11 +354,45 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     id: "custoSemIcms",
     sinal: "=",
     rotulo: r.creditoPisCofins !== 0 ? "Custo sem ICMS, PIS e COFINS" : "Custo sem ICMS",
-    descricao: "O custo depois dos créditos dos impostos de hoje. É a base dos créditos de CBS e IBS.",
+    descricao: "O custo depois dos créditos dos impostos de hoje. O ST de entrada e o IPI continuam nele, porque são pagos.",
     base: null,
     taxas: [],
     valor: r.baseEntrada,
   });
+
+  // A base do crédito de CBS e IBS é a da nota do fornecedor (28/12/2026). Sem ST, sem IPI e sem bonificação que
+  // gera crédito ela É o subtotal acima, e a linha não aparece. Quando difere, vem à vista, informativa como a do ST
+  // de entrada: a base de toda linha tem de ser um valor de cima (07/12/2026).
+  const nota = r.notaDoFornecedor;
+  const baseEhOSubtotal = Math.abs(r.baseCredito - r.baseEntrada) < 1e-9;
+  const tributosDaNota = nota.pisCofins !== 0 ? "ST, IPI, ICMS, PIS e COFINS" : "ST, IPI e ICMS";
+  if (!baseEhOSubtotal) {
+    custo({
+      id: "baseNota",
+      sinal: "",
+      rotulo: "Base da nota do fornecedor",
+      nota: `sem ${tributosDaNota}`,
+      descricao:
+        "O valor sobre o qual o fornecedor destaca a CBS e o IBS na nota, sem o ST, o IPI, o ICMS, o PIS e a COFINS. O crédito é o valor destacado. Só informativo: não soma na conta.",
+      base: null,
+      taxas: [],
+      valor: r.baseCredito,
+      conta: [
+        `${reais(nota.net)} do NET`,
+        ` − ${reais(nota.icms)} de ICMS`,
+        nota.pisCofins !== 0 ? ` − ${reais(nota.pisCofins)} de PIS e COFINS` : "",
+        nota.frete !== 0 ? ` + ${reais(nota.frete)} de frete` : "",
+        ` = ${reais(r.baseCredito)}`,
+      ].join(""),
+      passos: [
+        `NET, o custo sem o ST e sem o IPI${temBonificacao ? ", rateado com a bonificação" : ""} = ${reais(nota.net)}`,
+        simples ? "Fornecedor do Simples: sem ICMS destacado." : `− ICMS do fornecedor na nota (${pct(nota.percIcms)}) = ${reais(nota.icms)}`,
+        ...(nota.pisCofins !== 0 ? [`− PIS e COFINS da nota = ${reais(nota.pisCofins)}`] : []),
+        ...(nota.frete !== 0 ? [`+ frete FOB = ${reais(nota.frete)}`] : []),
+        `Base da nota = ${reais(r.baseCredito)}`,
+      ],
+    });
+  }
 
   const credCbs = n(r.creditoCbs);
   const credIbs = n(r.creditoIbs);
@@ -387,9 +421,11 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     descricao: cst.geraCredito
       ? "A CBS e o IBS da compra (os impostos novos da Reforma) voltam como crédito."
       : "O CST do produto não gera crédito de CBS e IBS.",
-    base: r.baseEntrada,
-    baseRotulo: r.creditoPisCofins !== 0 ? "custo sem ICMS, PIS e COFINS" : "custo sem ICMS",
-    baseDica: "O subtotal acima: a CBS e o IBS não incidem sobre o ICMS, o PIS e a COFINS.",
+    base: r.baseCredito,
+    baseRotulo: !baseEhOSubtotal ? "base da nota" : r.creditoPisCofins !== 0 ? "custo sem ICMS, PIS e COFINS" : "custo sem ICMS",
+    baseDica: baseEhOSubtotal
+      ? "O subtotal acima: a CBS e o IBS não incidem sobre o ICMS, o PIS e a COFINS."
+      : "A linha acima: o valor sobre o qual o fornecedor destaca a CBS e o IBS na nota.",
     taxas: cst.geraCredito
       ? [
           {
@@ -406,9 +442,9 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
     valor: -(credCbs + credIbs),
     passos: cst.geraCredito
       ? [
-          `CBS: ${reais(r.baseEntrada)} × ${pct(n(r.efetivaCbs))} = ${reais(credCbs)}`,
-          `IBS estadual: ${reais(r.baseEntrada)} × ${pct(n(efUf))} = ${reais(credIbsUf)}`,
-          `IBS municipal: ${reais(r.baseEntrada)} × ${pct(n(efMun))} = ${reais(credIbs - credIbsUf)}`,
+          `CBS: ${reais(r.baseCredito)} × ${pct(n(r.efetivaCbs))} = ${reais(credCbs)}`,
+          `IBS estadual: ${reais(r.baseCredito)} × ${pct(n(efUf))} = ${reais(credIbsUf)}`,
+          `IBS municipal: ${reais(r.baseCredito)} × ${pct(n(efMun))} = ${reais(credIbs - credIbsUf)}`,
           ...(taxaDoSimples.length > 0 ? [`(Simples: × ${pct(n(reforma.creditoSimples))} em cada um)`] : []),
         ]
       : undefined,

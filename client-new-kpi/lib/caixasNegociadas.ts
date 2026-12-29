@@ -1,4 +1,4 @@
-import { de, dividirArredondando, paraNumero } from "@/lib/decimalExato";
+import { de, dividirArredondando, multiplicar, paraNumero } from "@/lib/decimalExato";
 import { lerPreco } from "@/lib/simuladorPreco";
 
 /**
@@ -10,6 +10,10 @@ import { lerPreco } from "@/lib/simuladorPreco";
  * caixa não muda as unidades (C4): se deixam de fechar, a linha avisa e não entra no carrinho (C6).
  *
  * Em SQL: `MOD(qtd, caixa) = 0`. Teste: sp105.
+ *
+ * CAMADAS E PALETES (spec 2026-12-28-simulador-camadas-e-paletes-design, pela planilha de pedidos da P&G: "digite em um
+ * campo", caixas, camadas ou paletes): são a mesma quantidade noutra embalagem. Cada uma vale tantas caixas; a caixa, 1.
+ * Teste: sp109.
  */
 
 /** As caixas trocadas na tela, por código do produto. Ausente = a do cadastro. */
@@ -36,9 +40,49 @@ export function fechaCaixa(unidades: number, caixa: number): boolean {
   return !repartir(unidades, caixa).sobra;
 }
 
-/** As caixas de uma quantidade, com até 2 casas quando não fecha. Sem quantidade, sem caixas. */
+/**
+ * Quantas embalagens (caixas, camadas ou paletes) há numa quantidade, com até 2 casas quando não fecha. São 4 quando 2
+ * dariam um número redondo que não é: 431 caixas num palete de 432 são 0,9977, e não 1. Sem quantidade, vazio.
+ */
+export function embalagensDasUnidades(unidades: number | null, caixasPorEmbalagem: number, caixa: number): number | null {
+  if (unidades === null) return null;
+  const embalagem = caixasPorEmbalagem * caixa;
+  const comCasas = (casas: number) => paraNumero(dividirArredondando(de(unidades), de(embalagem), casas));
+  const curto = comCasas(2);
+  return Number.isInteger(curto) && !fechaCaixa(unidades, embalagem) ? comCasas(4) : curto;
+}
+
+/** As caixas de uma quantidade. */
 export function caixasDasUnidades(unidades: number | null, caixa: number): number | null {
-  return unidades === null ? null : paraNumero(dividirArredondando(de(unidades), de(caixa), 2));
+  return embalagensDasUnidades(unidades, 1, caixa);
+}
+
+/**
+ * O palete do cadastro da filial (PCPRODFILIAL), nas palavras do Gabriel (28/12/2026): o LASTRO é a quantidade de caixas em
+ * cada camada; a ALTURA é a quantidade de camadas; o QTTOTPAL é, NORMALMENTE, a quantidade de caixas por palete.
+ */
+interface Palete {
+  lastroPal: number | null;
+  alturaPal: number | null;
+  qtTotPal: number | null;
+}
+const positivo = (v: number | null) => (v !== null && v > 0 ? v : null);
+const lastroVezesAltura = (p: Palete) => positivo((p.lastroPal ?? 0) * (p.alturaPal ?? 0));
+
+/**
+ * Quantas caixas há numa camada (o lastro) e num palete (o QTTOTPAL; sem ele, lastro × altura). Nulo = a filial não tem o
+ * cadastro, e não há como converter.
+ *
+ * EM REVISÃO: "normalmente" não é sempre. Falta confirmar se o QTTOTPAL é a quantidade de caixas em todos os produtos.
+ */
+export function caixasDoPalete(p: Palete): { camadas: number | null; paletes: number | null } {
+  return { camadas: positivo(p.lastroPal), paletes: positivo(p.qtTotPal) ?? lastroVezesAltura(p) };
+}
+
+/** Lastro × altura, quando o QTTOTPAL diz outra coisa: são as linhas a revisar. Nulo = confere, ou falta um dos três. */
+export function paleteNaoConfere(p: Palete): number | null {
+  const conta = lastroVezesAltura(p);
+  return conta === null || positivo(p.qtTotPal) === null || conta === p.qtTotPal ? null : conta;
 }
 
 /** "24 ou 48": os múltiplos de baixo e de cima. Abaixo de uma caixa, só o de cima. Sem ponto de milhar: é o que se digita. */
@@ -68,11 +112,20 @@ export function lerUnidades(texto: string, caixa: number): number | null {
   return v === null || Number.isNaN(v) || fechaCaixa(v, caixa) ? v : Number.NaN;
 }
 
-/** O campo Caixas negociadas: devolve as UNIDADES (caixas × caixa). Só caixa inteira. */
-export function lerCaixasNegociadas(texto: string, caixa: number): number | null {
+/**
+ * Os campos Caixas, Camadas e Paletes: devolve as UNIDADES. Aceita fração se der caixa inteira: 1,5 palete de 52 são 78
+ * caixas; meia camada de 13, não. A conta é exata: 1,1 × 10 no JavaScript daria 11,000000000000002.
+ */
+export function lerEmbalagens(texto: string, caixasPorEmbalagem: number, caixa: number): number | null {
   const v = lerQuantidade(texto);
   if (v === null || Number.isNaN(v)) return v;
-  return Number.isInteger(v) ? v * caixa : Number.NaN;
+  const caixas = paraNumero(multiplicar(de(v), de(caixasPorEmbalagem)));
+  return Number.isInteger(caixas) ? caixas * caixa : Number.NaN;
+}
+
+/** O campo Caixas negociadas: só caixa inteira. */
+export function lerCaixasNegociadas(texto: string, caixa: number): number | null {
+  return lerEmbalagens(texto, 1, caixa);
 }
 
 /** O campo Qt unid. cx: inteiro de 1 para cima. Vazio = volta ao cadastro. */
