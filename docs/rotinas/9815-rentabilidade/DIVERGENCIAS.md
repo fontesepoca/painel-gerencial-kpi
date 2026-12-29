@@ -18,7 +18,7 @@ inclusive nos pontos que parecem defeito.
 | [7](#7-pedidos-que-a-9815-não-apura-são-recusados-antes-de-consultar) | Pedidos que a 9815 não apura são recusados antes de consultar, com a razão em português | nenhum número: na rotina o pedido termina em erro do Oracle | **aprovada** com a especificação em 21/12/2026; o caso do SÓ DEVOLUÇÃO, confirmado em 23/12/2026 |
 | [8](#8-comparativa-com-datas-livres-variação-e-total) | A COMPARATIVA compara dois períodos de datas livres, com variação, total e gráfico, e cada período tem o seu %Despesas | nas métricas, nenhum além do nº 5; no %Despesas, a 9815 mostrou o de novembro (33,516) para outubro e novembro juntos | **decidida** em 23/12/2026 |
 | [9](#9-colunas-calculadas-com-total-e-sem-erro-na-divisão-por-zero) | As colunas calculadas ("Col Calculada") aceitam contagem dentro da conta, têm total no rodapé e mostram "—" na divisão por zero; a conta com custo não aparece sem o acesso 15 | nenhum nas contagens e nas contas que a 9815 consegue apurar | **decidida** em 28/12/2026 |
-| [10](#10-cbs-e-ibs-descontados-da-receita-líquida) | A CBS e o IBS saem da Receita Líquida e do Lucro Bruto, como o ST, e ganham as colunas "CBS Líq." e "IBS Líq." Só na Época | filial 7, novembro/2026: −290.719,01 na Receita Líquida (−0,9%) e no Lucro Bruto (−3,9%) | **decidida** e medida em 28/12/2026 |
+| [10](#10-cbs-e-ibs-descontados-da-receita-líquida) | A CBS e o IBS saem da Receita Líquida e do Lucro Bruto, como o ST, e ganham as colunas "CBS Líq." e "IBS Líq.", nas duas bases | Época, filial 7, novembro/2026: −290.719,01 na Receita Líquida (−0,9%) e no Lucro Bruto (−3,9%). Minas Rural, filial 10: −3.343,96 (−0,5% e −1,6%) | **decidida** e medida em 28/12/2026; no Minas Rural, em 29/12/2026 |
 
 ---
 
@@ -181,7 +181,17 @@ pessoa informou.
 
 **Homologação:** cada período da web é conferido, célula a célula e no total, contra a apuração LINEAR
 dele. Contra a comparativa da 9815 conferem 14 das 18 métricas; LB, %LB, %MKP e % Part divergem pelo
-nº 5. O script é o [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs).
+nº 5. O script é o [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs). **Conferido em 29/12/2026**, na filial 7, com
+a CBS e o IBS desligados (nº 10):
+
+| Comparação | Contra a linear | Contra a 9815 |
+|---|---|---|
+| novembro × outubro, por RCA | iguais: 275 e 273 linhas | iguais ao R51: 286 RCAs em cada mês |
+| novembro × outubro, por Produto | iguais: 5.508 e 5.537 linhas, com o estoque | não há exportação |
+| 3º × 2º trimestre, por RCA | não apurada | 3º trimestre igual ao R53 |
+
+A exportação do R53 tem 326 RCAs, e 29 deles só venderam no 4º trimestre: vêm zerados na banda do 3º e não precisam existir na
+web. O 2º trimestre não tem referência na 9815.
 
 ## 9. Colunas calculadas com total e sem erro na divisão por zero
 
@@ -248,14 +258,26 @@ Devolvidos a CBS e o IBS de cada linha, a Receita Líq. e o Lucro Bruto são os 
 colunas que não dependem delas não mudaram. A soma direta dos itens da `PCMOV` (vendas, bonificações e devoluções) dá os
 mesmos valores, a menos de 1 real.
 
+**No Minas Rural, medido em 29/12/2026**, no cenário do [R59](MEDICOES.md#r59--cenário-base-no-minas-rural-sem-monitor) (filial 10,
+novembro/2026, por RCA):
+
+| | 9815 | Web | Diferença |
+|---|---|---|---|
+| CBS Líq. | não tem | 3.031,88 | |
+| IBS Líq. | não tem | 312,08 | |
+| Receita Líq. | 705.996,77 | 702.652,81 | −3.343,96 |
+| Lucro Bruto | 202.830,42 | 199.486,46 | −3.343,96 |
+
+Devolvidos os dois, os **19 RCAs** e o total são os da 9815, e as outras colunas não mudaram.
+
 **Colunas calculadas.** A conta que usa CBS ou IBS fica "só na web" (`CODROTINA = -9815`): a 9815 não tem as colunas,
 e ligada lá a derrubaria. A que usa Receita Líq. continua nas duas telas, com **números diferentes** em cada uma. Quem
 soma o ST de volta (`RECEITA_LIQUIDA + VLST_LIQ`, até 70 pessoas) passa a ver a receita sem a CBS e o IBS.
 
-**A chave.** `Bases:<Id>:Regras:DescontaCbsIbs`: ligada na Época e desligada no Minas Rural. Lá a `PCMOV` e a
+**A chave.** `Bases:<Id>:Regras:DescontaCbsIbs`: ligada nas duas bases. No Minas Rural a `PCMOV` e a
 `PCPEDI` têm as colunas, e as notas trazem os dois, por unidade (consulta de 28/12/2026: a mediana da CBS vai de 0,36% a
-0,80% do preço, conforme a filial). Os pedidos de lá também não os têm (nenhum dos 35.764 itens de novembro), e o aviso da Venda vale igual. Falta
-medir com o `rt33` (R59) e o Gabriel decidir ligar. Desligada, o SQL é o da 9815, letra por letra
+0,80% do preço, conforme a filial). Os pedidos de lá também não os têm (nenhum dos 35.764 itens de novembro), e o aviso da Venda vale igual. O
+Gabriel mandou ligar lá em 29/12/2026, depois do `rt33` (R59). Desligada, o SQL é o da 9815, letra por letra
 ([rt32](validacao/rt32_cbs_e_ibs.cs) e os golden tests). **Para comparar com a 9815** (`rt14` e `rt27`), a API tem de
 subir com ela desligada; os scripts avisam.
 

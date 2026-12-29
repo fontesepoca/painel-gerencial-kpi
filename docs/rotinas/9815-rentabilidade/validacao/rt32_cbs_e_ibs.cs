@@ -170,7 +170,7 @@ Console.WriteLine("\nF — a configuração");
 {
     Afirmar(!new RegrasDaBase().DescontaCbsIbs, "a regra nasce desligada");
     var config = new ConfigurationBuilder().AddJsonFile(Path.GetFullPath("api-new-kpi/appsettings.json")).Build();
-    Afirmar(config["Bases:Epoca:Regras:DescontaCbsIbs"] == "True" && config["Bases:MinasRural:Regras:DescontaCbsIbs"] == "False", "ligada na Época, desligada no Minas Rural",
+    Afirmar(config["Bases:Epoca:Regras:DescontaCbsIbs"] == "True" && config["Bases:MinasRural:Regras:DescontaCbsIbs"] == "True", "ligada na Época e no Minas Rural",
         $"({config["Bases:Epoca:Regras:DescontaCbsIbs"] ?? "falta"}, {config["Bases:MinasRural:Regras:DescontaCbsIbs"] ?? "falta"})");
 }
 

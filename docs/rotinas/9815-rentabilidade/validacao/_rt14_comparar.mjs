@@ -117,9 +117,10 @@ export function lerTsv(texto) {
  */
 export function descontoQueA9815NaoFaz(colunas) {
   if (!colunas.some((c) => c.chave === "VLCBS_LIQ")) return null;
+  const base = (process.env.KPI_BASE ?? "").toLowerCase() === "minasrural" ? "MinasRural" : "Epoca";
   return `Esta API desconta a CBS e o IBS da Receita Líquida, o que a 9815 não faz (DIVERGENCIAS nº 10): os números não se comparam.
 Suba a API com a regra desligada, só nesse terminal, e rode de novo:
-  $env:Bases__Epoca__Regras__DescontaCbsIbs = "false"
+  $env:Bases__${base}__Regras__DescontaCbsIbs = "false"
   dotnet run --urls http://localhost:5207`;
 }
 

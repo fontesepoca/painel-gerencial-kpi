@@ -307,6 +307,12 @@ const col = (res, rotulo) => res.colunas.findIndex((c) => c.rotulo === rotulo);
 
 // ── 3b. a base que desconta a CBS e o IBS não se compara com a 9815 (DIVERGENCIAS nº 10) ──
 confere(descontoQueA9815NaoFaz([...catalogo, { chave: "VLCBS_LIQ" }])?.includes("DescontaCbsIbs"), "com a CBS na grade: avisa, e diz a chave a desligar");
+{
+  const antes = process.env.KPI_BASE;
+  const chaveDe = (base) => { if (base) process.env.KPI_BASE = base; else delete process.env.KPI_BASE; return descontoQueA9815NaoFaz([{ chave: "VLCBS_LIQ" }]).match(/Bases__(\w+?)__/)?.[1]; };
+  confere(chaveDe(null) === "Epoca" && chaveDe("MinasRural") === "MinasRural", "e a chave é a da base em teste: Época sem KPI_BASE, Minas Rural com ela");
+  if (antes === undefined) delete process.env.KPI_BASE; else process.env.KPI_BASE = antes;
+}
 igual(descontoQueA9815NaoFaz(catalogo), null, "sem ela, compara");
 
 // ── 4. o monitor ──

@@ -134,7 +134,7 @@ precaução".
 | `FiliaisForaDaPermissao` | `NOT IN (2, 99)` no `PCLIB` | 2 e 99 | nenhuma, por ora |
 | `DepartamentoForaDoEstoque` | **ligada** na Rentabilidade: `codepto <> N` no estoque, sem FCont | 16 | 14 |
 | `FornecedoresForaDoEstoque` | **ligada** na Rentabilidade: `CODFORNEC <> 3478` (pallet) no estoque, só na Época | 3478 | nenhum |
-| `DescontaCbsIbs` | não existe na 9815: pedido do Gabriel em 28/12/2026 ([Rentabilidade, nº 10](../rotinas/9815-rentabilidade/DIVERGENCIAS.md#10-cbs-e-ibs-descontados-da-receita-líquida)) | sim | não: as notas de lá trazem os dois; falta medir e decidir ligar |
+| `DescontaCbsIbs` | não existe na 9815: pedido do Gabriel em 28/12/2026 ([Rentabilidade, nº 10](../rotinas/9815-rentabilidade/DIVERGENCIAS.md#10-cbs-e-ibs-descontados-da-receita-líquida)) | sim | sim, desde 29/12/2026: as notas de lá trazem os dois, e o `rt33` bateu com a 9815 (R59) |
 
 As duas do estoque já estão no `appsettings.json` com os valores da tabela, nas duas bases. **Decisão do
 Gabriel, em 23/12/2026:** no Minas Rural elas ficam ligadas, e a validação é comparar os valores da web com

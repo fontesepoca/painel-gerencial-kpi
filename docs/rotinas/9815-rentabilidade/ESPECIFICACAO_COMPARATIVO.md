@@ -2,7 +2,7 @@
 
 > **Estado:** aprovada pelo Gabriel em 23/12/2026 e implementada pelo
 > [PLANO_COMPARATIVO.md](PLANO_COMPARATIVO.md), que diz o que ele decidiu onde esta especificação não
-> fixou. Falta a conferência com o banco (§7, `rt27`).
+> fixou. Conferida com o banco em 29/12/2026 (§7, `rt27`): tudo igual. Falta medir o §4.4 (`rt24`).
 > Completa a [ESPECIFICACAO.md](ESPECIFICACAO.md) (fatia 1, a apuração linear): o que não está dito
 > aqui segue o que está lá. As medições da comparativa da 9815 são R51 a R54
 > ([MEDICOES.md](MEDICOES.md)).

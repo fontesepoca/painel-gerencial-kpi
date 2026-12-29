@@ -205,6 +205,21 @@ para afirmar é que nenhuma passada com contagem saiu mais lenta que o aquecimen
 duas medidas a diferença ficou entre 10 e 15 s, para o mesmo lado, e abaixo da variação do banco. Só paga esse tempo quem tem uma
 contagem ligada, e a 9815 faz a mesma contagem para a mesma pessoa.
 
+### A comparação de dois períodos (29/12/2026)
+
+Do [rt27](validacao/rt27_comparativo_contra_linear_e_9815.mjs), na Época, filial 7, com um período depois do outro
+(`PeriodosEmParalelo: false`). Uma passada de cada, sem ordem espelhada: serve de ordem de grandeza.
+
+| Comparação | Comparativo (s) | Linear do principal (s) | Linear do comparado (s) |
+|---|---:|---:|---:|
+| novembro × outubro, por RCA | 194,5 | 82,8 | 84,5 |
+| novembro × outubro, por Produto | 201,1 | 79,0 | 92,6 |
+| 3º × 2º trimestre, por RCA | 226,7 | — | — |
+
+A comparação custa as duas lineares e mais 16% a 17%. Ela rodou sempre antes das lineares, que podem ter aproveitado o cache do banco;
+por isso essa diferença não é uma perda provada do comparativo. O ganho de rodar os dois juntos é a medida do
+[rt24](validacao/rt24_sequencia_ou_junto.mjs), ainda por fazer.
+
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele

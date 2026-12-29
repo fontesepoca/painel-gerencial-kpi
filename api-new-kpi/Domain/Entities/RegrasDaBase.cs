@@ -104,8 +104,8 @@ public sealed class RegrasDaBase
 
     /// <summary>
     /// A Rentabilidade desconta a CBS e o IBS da Receita Líquida e do Lucro Bruto, como faz com o ST, e mostra as colunas "CBS Líq." e
-    /// "IBS Líq.". A 9815 não faz isso: foi pedido pelo Gabriel em 28/12/2026. Época: sim. Minas Rural: não, até ser medido
-    /// lá com o rt33. Ver <c>docs/rotinas/9815-rentabilidade/DIVERGENCIAS.md</c>, nº 10.
+    /// "IBS Líq.". A 9815 não faz isso: foi pedido pelo Gabriel em 28/12/2026. Época e Minas Rural: sim, cada uma
+    /// conferida com o rt33. Ver <c>docs/rotinas/9815-rentabilidade/DIVERGENCIAS.md</c>, nº 10.
     /// </summary>
     public bool DescontaCbsIbs { get; set; }
 
