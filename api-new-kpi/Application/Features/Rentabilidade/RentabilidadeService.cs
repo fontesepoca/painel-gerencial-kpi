@@ -161,8 +161,25 @@ public sealed class RentabilidadeService
         }
         finally
         {
-            parada.Cancel();
+            Cancelar(parada);
             await leitura;
+        }
+    }
+
+    /// <summary>
+    /// Cancela a consulta sem deixar passar um erro do cancelamento: o do ODP.NET pode lançar, se a conexão já caiu. Num temporizador
+    /// esse erro não teria quem o tratasse, e o .NET encerra o processo. No log, só o tipo: a mensagem pode citar o host.
+    /// </summary>
+    private void Cancelar(CancellationTokenSource consulta)
+    {
+        try
+        {
+            consulta.Cancel();
+        }
+        catch (AggregateException e)
+        {
+            _log.LogWarning("Rentabilidade: o cancelamento da consulta falhou ({Erros})",
+                string.Join(", ", e.Flatten().InnerExceptions.Select(x => x.GetType().Name)));
         }
     }
 
@@ -194,7 +211,8 @@ public sealed class RentabilidadeService
         CancellationToken cancellationToken)
     {
         using var limite = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limite.CancelAfter(TempoLimite);
+        // Um temporizador nosso, e não o CancelAfter: ver o Cancelar.
+        await using var prazo = new Timer(_ => Cancelar(limite), null, TempoLimite, Timeout.InfiniteTimeSpan);
         try
         {
             // 1. O que o pedido recusa por si só não chega ao banco. Sem o acesso 20 o De não recusa o estoque — essa

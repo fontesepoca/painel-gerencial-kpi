@@ -233,6 +233,15 @@ Console.WriteLine("E — parar no meio");
     var acabou = await Task.WhenAny(desistiu, Task.Delay(5_000)) == desistiu;
     Afirmar(acabou && banco.Fechadas is ["11"] && log.Entradas.Count == 0, "quem lê desiste: a leitura para e a consulta fecha", $"({banco.Lidas} linhas lidas)");
 
+    // O Cancel do ODP.NET pode lançar, se a conexão já caiu. O fluxo continua só acabando depois de a consulta fechar.
+    (banco, log) = (new BancoFalso { Novembro = (0, 100_000), CancelarFalha = true, DemoraParaFechar = TimeSpan.FromMilliseconds(300) }, new LogFalso());
+    erro = null;
+    try { await foreach (var p in Apurar(banco, log)) if (p.Tipo == "linhas") break; }
+    catch (Exception e) { erro = e; }
+    Afirmar(erro is null && banco.Fechadas is ["11"], "quem lê desiste e o cancelamento falha: a consulta fecha antes de o fluxo acabar", erro?.GetType().Name ?? $"fechadas: {banco.Fechadas.Count}");
+    Afirmar(log.Entradas is [{ Nivel: LogLevel.Warning, Excecao: null }] && log.Entradas[0].Texto.Contains("InvalidOperationException") && !log.Entradas[0].Texto.Contains("ORA-50001"),
+        "  um aviso no log, só com o tipo do erro", log.Entradas.FirstOrDefault().Texto ?? "");
+
     // Com os dois juntos, novembro abre e fica esperando outubro inteiro.
     (banco, log) = (new BancoFalso { Novembro = (0, 5_000), Outubro = (0, 5_000), AntesDaLinha = Quebra("10", 100, espera: 100) }, new LogFalso());
     (pacotes, _) = await Ler(Apurar(banco, log, comparar: true, juntos: true));
@@ -276,6 +285,16 @@ Console.WriteLine("F — o ritmo");
         Afirmar(log.Entradas is [{ Nivel: LogLevel.Warning }] && banco.Fechadas is ["11"], "  um aviso no log, e a consulta fechada");
     }
 
+    // No tempo limite o cancelamento roda num temporizador: um erro sem dono ali encerra a API inteira, e este teste junto.
+    {
+        var log = new LogFalso();
+        banco = new BancoFalso { Novembro = (0, 9_000), CancelarFalha = true, AntesDaLinha = (_, i, ct) => i == 3_000 ? Task.Delay(Timeout.Infinite, ct) : Task.CompletedTask };
+        (pacotes, var erro) = await Ler(Apurar(banco, log, limiteMs: 300));
+        Afirmar(erro is null && Tipos(pacotes) == "inicio,cabecalho,linhas,falha" && Mensagem(pacotes).Contains("tempo limite") && banco.Fechadas is ["11"],
+            "o tempo limite, e o cancelamento falha: a API continua de pé, e a tela recebe a falha", Tipos(pacotes));
+        Afirmar(log.Entradas.Count == 2 && log.Entradas.All(e => e.Nivel == LogLevel.Warning), "  dois avisos no log: o tempo limite e o cancelamento");
+    }
+
     // Quem envia fica preso além do tempo limite, com a fila cheia: a falha espera a vez dela.
     var demorou = false;
     (pacotes, _) = await Ler(Apurar(new BancoFalso { Novembro = (0, 100_000) }, limiteMs: 300), async p => { if (p.Tipo == "linhas" && !demorou) { demorou = true; await Task.Delay(600); } });
@@ -307,6 +326,10 @@ sealed class BancoFalso : IRentabilidadeRepository
     /// <summary>O que acontece antes de cada linha sair: uma pausa, um erro. Recebe o período e a posição da linha.</summary>
     public Func<string, int, CancellationToken, Task>? AntesDaLinha { get; init; }
 
+    /// <summary>O cancelamento da consulta lança, como o do ODP.NET com a conexão já caída.</summary>
+    public bool CancelarFalha { get; init; }
+    public TimeSpan DemoraParaFechar { get; init; }
+
     private readonly int[] _lidas = new int[2];
     private readonly List<string> _fechadas = [];
     public IReadOnlyList<Coluna> Colunas { get; private set; } = [];
@@ -331,6 +354,7 @@ sealed class BancoFalso : IRentabilidadeRepository
         Colunas = colunas;
         var periodo = PeriodoDe(sql);
         var (de, quantas) = periodo == "11" ? Novembro : Outubro;
+        using var cancelamento = CancelarFalha ? ct.Register(() => throw new InvalidOperationException("ORA-50001")) : default;
         try
         {
             for (var i = 0; i < quantas; i++)
@@ -341,7 +365,11 @@ sealed class BancoFalso : IRentabilidadeRepository
                 yield return Linha(periodo, de + i);
             }
         }
-        finally { lock (_fechadas) _fechadas.Add(periodo); }
+        finally
+        {
+            await Task.Delay(DemoraParaFechar, CancellationToken.None);
+            lock (_fechadas) _fechadas.Add(periodo);
+        }
     }
 
     public Task<decimal?> ObterPercentualDespesasAsync(string sql, CancellationToken ct) => Task.FromResult<decimal?>(PeriodoDe(sql) == "11" ? 33.516m : 31.2m);
