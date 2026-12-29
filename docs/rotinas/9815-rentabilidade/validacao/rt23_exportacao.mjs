@@ -26,6 +26,7 @@ import {
   nomeDoArquivo,
 } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
 import { linhasEmExibicao, tabelaDaGrade } from "../../../../client-new-kpi/lib/rentabilidade/tabelaDaGrade.ts";
+import { ZipAosPoucos } from "../../../../client-new-kpi/lib/zipAosPoucos.ts";
 import { guardado } from "./_linhas.mjs";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -400,6 +401,19 @@ await iguais(daTela({ ...resultado, linhas: [] }, null, emitido, contexto), "sem
     p += 46 + Buffer.byteLength(nome);
   }
   eq(nomes[0], "[Content_Types].xml", "o primeiro arquivo é o que diz o que são os outros");
+
+  // Os tamanhos do formato têm 4 bytes. Acima disso eles dariam a volta, e o arquivo sairia corrompido sem ninguém avisar.
+  const grandeDemais = { message: "o arquivo passou de 4 GB. Exporte menos colunas ou um período menor." };
+  let pedidos = 0;
+  const pedacos = function* () { for (let i = 0; i < 10; i++) { pedidos++; yield "a".repeat(400); } };
+  await assert.rejects(new ZipAosPoucos(1_000).arquivo("x", pedacos()), grandeDemais, "o conteúdo passa do máximo: erro, e não um arquivo corrompido");
+  eq(pedidos, 3, "… assim que passa, sem escrever o resto");
+  const aosPoucos = new ZipAosPoucos(1_000);
+  // Um texto que quase não comprime: cinco arquivos de 300 bytes, cada um abaixo do máximo.
+  let semente = 1;
+  const semRepeticao = () => Array.from({ length: 300 }, () => String.fromCharCode(33 + ((semente = (semente * 16807) % 2147483647) % 90))).join("");
+  await assert.rejects((async () => { for (let n = 0; n < 5; n++) await aosPoucos.arquivo("x" + n, [semRepeticao()]); })(), grandeDemais, "a soma dos arquivos passa: também");
+  await new ZipAosPoucos(1_000).arquivo("x", ["a".repeat(1_000)]);
 }
 
 // ── mais linhas do que cabem numa aba ─────────────────────────────────────────────────────

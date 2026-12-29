@@ -90,17 +90,21 @@ export function BotaoExportar({
   };
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    <div className="flex min-w-0 flex-col items-end gap-1">
       {comProgresso ? (
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[length:var(--fs-apoio)] text-[var(--text-primary)]">
-          <span role="progressbar" aria-label="Gerando a planilha" aria-valuenow={progresso} className="tabular">
-            Gerando a planilha… {progresso}%
-          </span>
+        // Duas linhas, a altura dos indicadores ao lado: a barra não cresce, e a grade não desce no meio da exportação.
+        <div className="flex items-center justify-end gap-x-3 text-[length:var(--fs-apoio)] leading-tight text-[var(--text-primary)]">
+          <div className="flex min-w-0 flex-col items-end text-right">
+            <span role="progressbar" aria-label="Gerando a planilha" aria-valuenow={progresso} className="tabular">
+              Gerando a planilha… {progresso}%
+            </span>
+            {aviso && <span className="text-[var(--text-secondary)]">{aviso}</span>}
+          </div>
           <button
             ref={botao}
             type="button"
             onClick={() => emCurso.current?.abort()}
-            className="cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-strong)] px-2.5 py-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            className="shrink-0 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-strong)] px-2.5 py-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
           >
             Cancelar
           </button>
@@ -132,7 +136,6 @@ export function BotaoExportar({
           {gerando ? "Gerando…" : "Exportar"}
         </button>
       )}
-      {comProgresso && aviso && <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">{aviso}</p>}
       {falha?.de === resultado && (
         <p role="alert" className="text-[length:var(--fs-apoio)] text-[var(--negative)]">
           Não foi possível exportar: {falha.mensagem}
