@@ -23,6 +23,10 @@ services:
       Rentabilidade__MesesParaParalelizar: ${RENTABILIDADE_MESES_PARA_PARALELIZAR:-3}
       # O teto de linhas de uma apuração (docs/plataforma/DEPLOY_DOCKER.md).
       Rentabilidade__LimiteDeLinhas: ${RENTABILIDADE_LIMITE_DE_LINHAS:-100000}
+      # As colunas calculadas da Rentabilidade, por base. Ligadas, GRAVAM na TAB_GER_FORMULA, a
+      # mesma tabela da 9815. O padrão daqui ganha do appsettings.json: mude os dois juntos.
+      Bases__Epoca__ColunasCalculadas: ${COLUNAS_CALCULADAS_EPOCA:-false}
+      Bases__MinasRural__ColunasCalculadas: ${COLUNAS_CALCULADAS_MINAS_RURAL:-false}
       # SEM VALOR PADRÃO, de propósito: uma chave de assinatura com fallback no compose
       # seria uma chave versionada, e qualquer um que lesse o repositório poderia forjar um
       # token. O `:?` faz o `docker compose up` parar com a mensagem em vez de subir com ela.

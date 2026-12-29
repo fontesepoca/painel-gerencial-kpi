@@ -257,7 +257,8 @@ lá → só então ligar regras. Nenhuma consulta é editada.
   duas bases: a tela não mostra nada e a API não consulta. Na Época, liga depois do
   [rt30](../rotinas/9815-rentabilidade/validacao/rt30_contagem_contra_9815.mjs) `--tempo`. No Minas Rural,
   só depois de conferir que a `TAB_GER_FORMULA` existe lá, com a mesma chave e o mesmo conjunto de
-  caracteres, e que o usuário da API pode ler e gravar nela.
+  caracteres, e que o usuário da API pode ler e gravar nela. No Docker, cada base tem a sua variável no
+  `.env` ([DEPLOY_DOCKER.md](DEPLOY_DOCKER.md)).
 - **Dados de ambiente local.** Quem desenvolve precisa da `OracleMinasRural` no
   `appsettings.Development.json`, com o `EDI`; o `appsettings.example.json` ganha a chave.
 

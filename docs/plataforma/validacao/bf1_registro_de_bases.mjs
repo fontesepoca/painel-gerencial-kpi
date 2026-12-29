@@ -121,6 +121,16 @@ const CONEXAO = "User Id=u;Password=p;Data Source=//127.0.0.1:1/x";
   for (const chave of Object.keys(config.ConnectionStrings ?? {})) {
     ok(compose.includes(`ConnectionStrings__${chave}:`), `docker-compose.yml repassa ConnectionStrings__${chave}`);
   }
+
+  // 6. As colunas calculadas se ligam pelo .env, base a base. O padrão do compose GANHA do appsettings.json, então os
+  //    dois têm de dizer o mesmo: ligar só lá não ligaria nada no Docker.
+  const exemplo = fs.readFileSync(".env.docker.example", "utf8");
+  for (const [id, base] of Object.entries(config.Bases)) {
+    const [, variavel, padrao] = compose.match(new RegExp(`^ +Bases__${id}__ColunasCalculadas: \\$\\{([A-Z_]+):-(true|false)\\}`, "m")) ?? [];
+    ok(variavel, `docker-compose.yml repassa Bases__${id}__ColunasCalculadas`);
+    ok(padrao === String(base.ColunasCalculadas), `o padrão de ${variavel} no compose (${padrao}) é o do appsettings.json (${base.ColunasCalculadas})`);
+    ok(new RegExp(`^${variavel}=${padrao}\\r?$`, "m").test(exemplo), `.env.docker.example traz ${variavel}=${padrao}`);
+  }
 }
 
 console.log(`bf1 — ${n} conferências, todas passaram.`);

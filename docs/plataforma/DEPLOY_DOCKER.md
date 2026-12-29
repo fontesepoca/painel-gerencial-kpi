@@ -58,6 +58,12 @@ Opcionais, com padrão já definido — só mexa se precisar:
   pode ter. Passou disso, ela para e a tela diz o que fazer (agrupar por menos campos, ou reduzir o
   período ou as filiais); nunca sai resultado cortado. Protege a memória da API e do navegador. `0`
   desliga; negativo impede a API de subir.
+- `COLUNAS_CALCULADAS_EPOCA` e `COLUNAS_CALCULADAS_MINAS_RURAL` (padrão `false`): mostram as colunas
+  calculadas da Rentabilidade naquela base. **Ligadas, gravam na `TAB_GER_FORMULA`, a mesma tabela da
+  9815**: num servidor de teste que use o banco de produção, o que se cria ou apaga na web muda na 9815
+  também. O usuário do Oracle tem de poder ler e gravar nela. No Minas Rural, confira antes se a tabela
+  existe ([BIFURCACAO_DE_BASES.md](./BIFURCACAO_DE_BASES.md)). O padrão do compose ganha do
+  `appsettings.json`: para ligar em definitivo, mude os dois (o `bf1` confere).
 
 ## Subir
 
@@ -168,7 +174,7 @@ derrubar o front.
 Para conferir o que a API está usando de verdade:
 
 ```bash
-docker compose exec api printenv | grep -E 'Oracle__|Compressao__'
+docker compose exec api printenv | grep -E 'Oracle__|Compressao__|Rentabilidade__|Bases__'
 ```
 
 Uma variável que não aparece aí não está valendo, e o container está rodando com o padrão
