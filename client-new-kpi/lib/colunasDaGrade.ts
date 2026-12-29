@@ -45,13 +45,14 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // Custo com 4 desde 28/12/2026 (saiu a Base CBS, entraram o IBS e a verba): tudo depois dele andou mais 1.
   { id: "custo", titulo: "Custo", primeira: 43, ultima: 46 },
   { id: "saida", titulo: "Saída", primeira: 47, ultima: 52 },
-  // Preço com 4 desde 23/12/2026 (revista e oferta, depois do Preço antes reforma): a Reforma andou mais 2.
-  { id: "preco", titulo: "Preço", primeira: 53, ultima: 56 },
-  // Reforma com 9 desde 14/12/2026 (a CBS % e o IBS %, a alíquota efetiva da linha; Gabriel).
-  { id: "reforma", titulo: "Reforma", primeira: 57, ultima: 65 },
+  // A Reforma antes do Preço desde 29/12/2026 (Gabriel). 9 colunas: saiu o GROSS, que é o Preço sugerido sistema na
+  // aba Preço, e entrou a Alíquota efetiva.
+  { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
+  // Preço com 5 desde 29/12/2026 (o Preço sugerido sistema, ao lado do Preço antes reforma).
+  { id: "preco", titulo: "Preço", primeira: 62, ultima: 66 },
 ];
 
-/** As 64 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 65 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -121,23 +122,34 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["saida", "cofinsSaida", "COFINS"],
     ["saida", "indice", "Índice"],
     ["saida", "cmv", "CMV"],
-    ["preco", "st", "ST"],
-    ["preco", "precoAntes", "Preço antes reforma"],
-    // Só leitura (Gabriel, 23/12/2026): no fim do grupo, para comparar com o preço simulado ao lado.
-    ["preco", "precoRevista", "Preço revista"],
-    ["preco", "precoOferta", "Preço oferta"],
     ["reforma", "situacaoRfb", "Situação RFB"],
     // A alíquota efetiva antes do valor de cada tributo (Gabriel, 14/12/2026).
     ["reforma", "cbsPct", "CBS %"],
     ["reforma", "cbsReforma", "CBS (R$)"],
     ["reforma", "ibsPct", "IBS %"],
     ["reforma", "ibs", "IBS (R$)"],
+    // A soma das duas alíquotas (Gabriel, 29/12/2026): é a que fica com a Reforma encolhida.
+    ["reforma", "aliquotaEfetiva", "Alíquota efetiva"],
     ["reforma", "net", "NET depois reforma"],
-    ["reforma", "gross", "GROSS depois reforma"],
     ["reforma", "difValor", "Dif. (R$)"],
     ["reforma", "difPct", "Dif. (%)"],
+    ["preco", "st", "ST"],
+    ["preco", "precoAntes", "Preço antes reforma"],
+    // Era o GROSS depois reforma, na Reforma (Gabriel, 29/12/2026): o mesmo número, ao lado do preço de hoje.
+    ["preco", "precoSugerido", "Preço sugerido sistema"],
+    // Só leitura (Gabriel, 23/12/2026): no fim do grupo, para comparar com os dois preços ao lado.
+    ["preco", "precoRevista", "Preço revista"],
+    ["preco", "precoOferta", "Preço oferta"],
   ] as const
 ).map(([grupo, id, rotulo], i) => ({ id, rotulo, grupo, posicao: i + 2 }));
+
+/** As que já vêm desmarcadas no painel quando a tela abre (Gabriel, 29/12/2026). */
+export const OCULTAS_NO_INICIO: readonly string[] = ["situacaoRfb"];
+
+/** Quantas a PESSOA escondeu: o aviso do botão de colunas não conta as que já vêm assim. */
+export function escondidasPelaPessoa(ocultas: ReadonlySet<string>): number {
+  return [...ocultas].filter((id) => !OCULTAS_NO_INICIO.includes(id)).length;
+}
 
 /** As posições escondidas: as desmarcadas no painel e, de cada grupo encolhido, todas menos a que fica. */
 export function posicoesEscondidas(

@@ -2,13 +2,14 @@
 
 import { cn } from "@/lib/cn";
 import { formatarPercentual, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
-import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
-import { AVISO_VERBA_PASSA_DO_CUSTO, MOTIVO_SEM_PRECO } from "@/lib/precoReforma";
+import { motivoSemConta } from "@/lib/impostosDaLinha";
+import { AVISO_REGIME, DICA_DO_PRECO_SUGERIDO, MENSAGEM_INDISPONIVEL, aliquotaEfetiva, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
 
 /**
- * As 6 colunas da Reforma na grade do simulador (spec 2026-11-27-simulador-calculadora-rtc,
- * seção 3, "Na grade"): "Situação RFB", "CBS (R$)", "IBS (R$)", "Preço novo", "Dif. (R$)" e
- * "Dif. (%)". O cálculo é da `reformaDaLinha` (feito uma vez por linha, na `Linha`); aqui é só o
+ * As 9 colunas da Reforma na grade do simulador (spec 2026-11-27-simulador-calculadora-rtc,
+ * seção 3, "Na grade") e o Preço sugerido sistema, que saiu dela para a aba Preço em 29/12/2026 (era o
+ * "GROSS depois reforma"; o número é o mesmo). O cálculo é da `reformaDaLinha` (feito uma vez por linha, na `Linha`); aqui é só o
  * desenho de cada caso da tabela "Caso da linha".
  *
  * Mesmas classes de célula da `TabelaSimulador` (`col-bloco` abre o grupo, `col-interna` separa).
@@ -29,7 +30,7 @@ const TH_NUM = cn(TH, "text-center");
 const TD = "px-[var(--celula-x)] py-[var(--celula-y)] align-top";
 const TD_NUM = cn(TD, "tabular text-right whitespace-nowrap");
 
-/** A segunda linha do cabeçalho: os nomes das 7 colunas (NET entrou em 01/12/2026). */
+/** A segunda linha do cabeçalho: os nomes das 9 colunas. */
 export function CabecalhoReforma() {
   return (
     <>
@@ -40,25 +41,35 @@ export function CabecalhoReforma() {
       <th className={cn(TH_NUM, "col-interna")} title="CBS por fora, sobre a base de saída, em 4 casas.">CBS (R$)</th>
       <th className={cn(TH_NUM, "col-interna")} title={`${DICA_ALIQUOTA} No IBS, a soma do estadual e do municipal.`}>IBS %</th>
       <th className={cn(TH_NUM, "col-interna")} title="IBS (UF + município) por fora, sobre a base de saída, em 4 casas.">IBS (R$)</th>
-      {/* NET e GROSS (Gabriel, 01/12/2026): NET sem tributos (custo líquido + margem = a base de
-          saída); GROSS com todos (o preço depois da reforma). Títulos em duas linhas. */}
+      {/* A soma das duas (Gabriel, 29/12/2026): é a coluna que fica com a Reforma encolhida. */}
+      <th className={cn(TH_NUM, "col-interna")} title="CBS % + IBS %, as alíquotas efetivas da linha: já com a redução da Receita para o produto.">
+        Alíquota
+        <br />
+        efetiva
+      </th>
+      {/* NET (Gabriel, 01/12/2026): sem tributos (custo líquido + margem = a base de saída). */}
       <th className={cn(TH_NUM, "col-interna")} title="NET depois da Reforma: sem tributos — custo líquido + margem (a base de saída, AK).">
         NET depois
         <br />
         reforma
       </th>
-      {/* Em verde (Gabriel, 07/12/2026): é o preço que o quadro do produto calcula ("Preço de venda"). */}
-      <th
-        className={cn(TH_NUM, "col-interna col-gross-reforma")}
-        title="GROSS depois da Reforma: com todos os tributos — preço base + CBS + IBS + ST × fator do cenário. É o preço de venda que o quadro do produto calcula."
-      >
-        GROSS depois
-        <br />
-        reforma
-      </th>
-      <th className={cn(TH_NUM, "col-interna")} title="Preço depois reforma − preço antes reforma (já com as edições da linha).">Dif. (R$)</th>
-      <th className={cn(TH_NUM, "col-interna")} title="(Preço depois reforma − preço antes reforma) ÷ preço antes reforma.">Dif. (%)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="Preço sugerido sistema − Preço antes reforma (já com as edições da linha).">Dif. (R$)</th>
+      <th className={cn(TH_NUM, "col-interna")} title="(Preço sugerido sistema − Preço antes reforma) ÷ Preço antes reforma.">Dif. (%)</th>
     </>
+  );
+}
+
+/**
+ * O título do Preço sugerido sistema, na aba Preço (Gabriel, 29/12/2026; era o "GROSS depois reforma"). Em verde
+ * (07/12/2026): é o preço que o quadro do produto calcula ("Preço de venda").
+ */
+export function CabecalhoDoPrecoSugerido() {
+  return (
+    <th className={cn(TH_NUM, "col-interna col-gross-reforma")} title={DICA_DO_PRECO_SUGERIDO}>
+      Preço sugerido
+      <br />
+      sistema
+    </th>
   );
 }
 
@@ -99,8 +110,9 @@ export function textoDiferenca(valor: number, sufixo = ""): string {
 }
 
 const TRACO = <span className="text-[var(--text-muted)]">—</span>;
+const SEM_ALIQUOTA = { efetivaCbs: null, efetivaIbs: null };
 
-/** As 7 células de uma linha. `null` = produto novo (fora do escopo): "—" em todas. */
+/** As 9 células de uma linha. `null` = produto novo (fora do escopo): "—" em todas. */
 export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) {
   const situacao = reforma === null ? TRACO : <Situacao reforma={reforma} />;
   const calc = reforma?.caso === "calculado" ? reforma : null;
@@ -133,29 +145,9 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
         {textoAliquota(r?.efetivaIbs) ?? TRACO}
       </td>
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.ibs !== null ? formatarValor4(r.ibs) : TRACO}</td>
+      <td className={cn(TD_NUM, "col-interna")} title={titulo}>{textoAliquota(aliquotaEfetiva(r ?? SEM_ALIQUOTA)) ?? TRACO}</td>
       {/* NET depois da reforma: a base de saída (AK), sem tributos (01/12/2026). */}
       <td className={cn(TD_NUM, "col-interna")} title={titulo}>{r && r.baseSaida !== null ? formatarValor4(r.baseSaida) : TRACO}</td>
-      <td className={cn(TD_NUM, "col-interna col-gross-reforma font-semibold")} title={titulo}>
-        {r && r.precoNovo !== null ? (
-          r.verbaPassaDoCusto ? (
-            // A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026): o preço sai (custo líquido no piso de
-            // R$ 0,01) e a célula avisa embaixo dele, com a explicação na dica.
-            <span className="inline-flex flex-col items-end" title={AVISO_VERBA_PASSA_DO_CUSTO}>
-              {formatarValor4(r.precoNovo)}
-              <span className="inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]">
-                <IconeAviso titulo={AVISO_VERBA_PASSA_DO_CUSTO} />
-                Verba &gt; custo
-              </span>
-            </span>
-          ) : (
-            formatarValor4(r.precoNovo)
-          )
-        ) : calc ? (
-          <span className="text-[var(--warning)]" title={`Sem preço novo: ${MOTIVO_SEM_PRECO[r?.semPrecoPor ?? "indice"]}.`}>—</span>
-        ) : (
-          TRACO
-        )}
-      </td>
       <td
         className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")}
         title={calc && calc.prFinal !== null ? `Preço final de hoje: ${formatarValor4(calc.prFinal)}` : titulo}
@@ -166,6 +158,43 @@ export function CelulasReforma({ reforma }: { reforma: ReformaDaLinha | null }) 
         {calc && calc.difPct !== null ? textoDiferenca(calc.difPct, "%") : TRACO}
       </td>
     </>
+  );
+}
+
+/**
+ * O Preço sugerido sistema de uma linha (29/12/2026), na aba Preço. A Situação RFB começa escondida: por isso a dica
+ * diz por que não há preço, e a espera da calculadora aparece aqui também. `null` = produto novo: "—".
+ */
+export function CelulaDoPrecoSugerido({ reforma }: { reforma: ReformaDaLinha | null }) {
+  const calc = reforma?.caso === "calculado" ? reforma : null;
+  const r = calc?.resultado;
+  return (
+    <td className={cn(TD_NUM, "col-interna col-gross-reforma font-semibold")} title={motivoSemConta(reforma)}>
+      {r && r.precoNovo !== null ? (
+        r.verbaPassaDoCusto ? (
+          // A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026): o preço sai (custo líquido no piso de
+          // R$ 0,01) e a célula avisa embaixo dele, com a explicação na dica.
+          <span className="inline-flex flex-col items-end" title={AVISO_VERBA_PASSA_DO_CUSTO}>
+            {formatarValor4(r.precoNovo)}
+            <span className="inline-flex items-center gap-1 text-[length:var(--fs-apoio)] font-medium text-[var(--warning)]">
+              <IconeAviso titulo={AVISO_VERBA_PASSA_DO_CUSTO} />
+              Verba &gt; custo
+            </span>
+          </span>
+        ) : (
+          formatarValor4(r.precoNovo)
+        )
+      ) : reforma?.caso === "carregando" ? (
+        // Em branco, como o texto da coluna: o azul não lê sobre o verde.
+        <span className="[--primary:#fff]">
+          <IndicadorCarregando />
+        </span>
+      ) : calc || reforma?.caso === "inconsistencia" ? (
+        <span className="text-[var(--warning)]">—</span>
+      ) : (
+        TRACO
+      )}
+    </td>
   );
 }
 

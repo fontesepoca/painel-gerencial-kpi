@@ -537,11 +537,36 @@ produto. O Enter no custo segue pulando de custo em custo.
 
 Spec `docs/superpowers/specs/2026-12-02-simulador-grupos-recolhiveis-design.md`. A setinha no título
 de **Entrada**, **Custo**, **Saída** e **Preço** encolhe o grupo até a coluna-resumo (o Totalizador;
-no Preço, o Preço final) e expande de volta. Começa tudo aberto a cada visita (nada no navegador).
+no Preço, o Preço final) e expande de volta. **Desde 29/12/2026 (Gabriel), a grade abre
+com Identificação, Estoque, Entrada, Custo, Saída e Reforma encolhidos** (`RECOLHIDOS_NO_INICIO`); Vendas, Compra e Preço abrem
+inteiros. O "+" do canto abre tudo num clique. O que a pessoa abrir continua aberto
+ao trocar de página, buscar ou consultar de novo; ao sair da tela, volta ao início (`hooks/useColunasDaGrade.ts`). Nada fica no navegador.
+A impressão da grade sai como está na tela, então também sai com eles encolhidos.
 As células escondidas continuam na página (`display:none` pela classe `recolhe-<grupo>`, no
 `globals.css`), e por isso as faixas de cor por posição não mudam; os `colSpan` que cruzam a
 tabela diminuem junto. Posições e contas: `lib/gruposRecolhiveis.ts`; teste: sp31. A coluna fixa
 do **Produto** também encolhe: fica código, fornecedor e filial, e o nome vai para a dica.
+
+### Preço sugerido na aba Preço (29/12/2026)
+
+Pedido do Gabriel. **Nenhuma conta mudou**: só nome, lugar e o que aparece na abertura.
+
+- **O GROSS depois reforma virou "Preço sugerido sistema"** e foi para a aba **Preço**, ao lado do Preço antes reforma.
+  É o mesmo número (`precoNovo`), com o mesmo verde e o aviso "Verba > custo".
+- **A Reforma vem antes do Preço:** Reforma 53–61, Preço 62–66.
+- **Coluna nova na Reforma, "Alíquota efetiva"** = CBS % + IBS %, as duas já com a redução da Receita para o produto
+  (`aliquotaEfetiva`, em `lib/reformaDaLinha.ts`). Ex.: 2026 → 0,90% + 0,10% = 1,00%. Faltando uma das duas, "—". É a
+  coluna que fica com a Reforma recolhida.
+- **A Situação RFB começa desmarcada no painel de colunas** (`OCULTAS_NO_INICIO`). O número azul do botão conta só o que
+  a pessoa escondeu, e "Todas" mostra também a Situação RFB.
+- **Sem a Situação RFB à vista, o preço "—" diz o motivo na dica** (sem cadastro RTC, inconsistência, calculadora fora do
+  ar), e a espera da Receita aparece na própria célula do preço.
+- **No quadro do produto o nome também é "Preço sugerido sistema"** (a lista ao lado da cascata). Na grade e no quadro a
+  dica começa com "É o GROSS depois reforma" (`DICA_DO_PRECO_SUGERIDO`), para quem conhecia o nome antigo.
+- **O que não mudou:** a aba Preço recolhida continua no Preço antes reforma; Dif. (R$) e Dif. (%) continuam na Reforma; no
+  Relatório Pré-Compra o nome é o de antes ("GROSS dep.").
+
+Teste: sp110.
 
 ### Menu "Filtros" (02/12/2026)
 
@@ -569,7 +594,8 @@ Filial são partes da célula fixa. A setinha dos grupos soma por cima. A regra 
 pela tela (`lib/colunasDaGrade.ts`, sp32) e substituiu as regras fixas `recolhe-<grupo>`/`oculta-*`
 do `globals.css`. O menu **Filtros** ficou só com **Curva ABC** (antes "Giro") e **Incluir fora de
 linha**; as classes A, B e C da Curva ABC são caixas de marcar, como as do painel de colunas. A
-coluna "CL. giro est." passou a **Curva ABC**. Tudo à vista a cada visita. No painel, o
+coluna "CL. giro est." passou a **Curva ABC**. Tudo à vista a cada visita, menos a Situação RFB, que desde 29/12/2026 já vem desmarcada; dentro dela, desde 29/12/2026, a coluna escondida continua
+escondida ao trocar de página, buscar ou consultar de novo. No painel, o
 título de cada grupo é maior que os itens e leva uma barra de 3px na cor cheia do grupo (tokens
 `--faixa-*-cheia` do `globals.css`, nos dois temas).
 
@@ -626,7 +652,7 @@ entre um produto e outro). As divisórias verticais não mudaram.
 
 O grupo da Curva ABC, CL. comiss., Classe Trib, CST e NCM ganhou o título "Identificação" e a
 setinha (encolhido, fica a Curva ABC); o Estoque também encolhe, até o Estoque disp., a Compra,
-até o custo de compra, e a Reforma, até o GROSS depois reforma. Todos os grupos encolhem. O botão de encolher é um
+até o custo de compra, e a Reforma, até o GROSS depois reforma (desde 29/12/2026, até a Alíquota efetiva). Todos os grupos encolhem. O botão de encolher é um
 quadradinho "−" / "+" (como o "Agrupar" do Excel), com a borda na cor do grupo — no lugar da setinha. Ao lado do botão
 de colunas, um "+/−" encolhe ou abre todos os grupos (e o nome do produto) de uma vez. Spec
 `2026-12-02-simulador-grupos-recolhiveis` (nota de 03/12).
@@ -1106,6 +1132,9 @@ termina no rodapé, e o Confirmar só existia no cabeçalho.
 - O rodapé (`RodapeDoCarrinho`) virou `RodapeDoQuadro` e aparece nos dois modos.
 
 ### GROSS depois reforma em verde (07/12/2026)
+
+**Desde 29/12/2026 a coluna se chama Preço sugerido sistema e fica na aba Preço** (ver "Preço sugerido na aba
+Preço"). O verde e a classe `col-gross-reforma` continuam.
 
 O Gabriel pediu destaque verde na coluna GROSS depois reforma, porque é o preço que o quadro do
 produto calcula (o "Preço de venda" verde do fim da cascata).
@@ -1650,6 +1679,8 @@ Depois das Caixas negociadas, duas colunas: **Camadas negociadas** e **Paletes n
 >
 > Nas três, o QTTOTPAL ainda parece contar caixas, e o lastro ou a altura é que pode estar desatualizado. É hipótese, a confirmar.
 
+- **"un epc" embaixo da Qtd. negociada**, em minúsculo, na grade e nos itens do pré-pedido (Gabriel, 29/12/2026). O nome e a conta
+  são os mesmos.
 - **As palavras:** altura é a quantidade de camadas; lastro é a quantidade de caixas em cada camada. O cabeçalho mostra as duas.
 
 - **Digitar em qualquer campo preenche os outros.** O que se guarda continua sendo só a quantidade em unidades:

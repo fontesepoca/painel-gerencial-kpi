@@ -83,10 +83,10 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 28 && c.posicao <= 31).map((c) =>
   [30, "paletesNegociados", "Paletes negociados", "compra"], [31, "qtdNegociada", "Qtd. negociada", "compra"],
 ], "posições 28 a 31, na ordem da planilha");
 eq(GRUPOS_DA_GRADE.slice(3).map((g) => [g.id, g.primeira, g.ultima]),
-  [["compra", 20, 36], ["entrada", 37, 42], ["custo", 43, 46], ["saida", 47, 52], ["preco", 53, 56], ["reforma", 57, 65]], "os grupos depois da Compra andam duas casas");
+  [["compra", 20, 36], ["entrada", 37, 42], ["custo", 43, 46], ["saida", 47, 52], ["reforma", 53, 61], ["preco", 62, 66]], "os grupos depois da Compra andam duas casas");
 eq(GRUPOS_RECOLHIVEIS.slice(3).map((g) => [g.id, g.primeira, g.colunas, g.fica]),
-  [["compra", 20, 17, "primeira"], ["entrada", 37, 6, "ultima"], ["custo", 43, 4, "ultima"], ["saida", 47, 6, "ultima"], ["preco", 53, 4, 54], ["reforma", 57, 9, 63]], "encolhidos, ficam as mesmas colunas de antes");
-eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 54)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 63)?.id], ["precoAntes", "gross"], "a 54 é o Preço antes reforma, e a 63, o GROSS");
+  [["compra", 20, 17, "primeira"], ["entrada", 37, 6, "ultima"], ["custo", 43, 4, "ultima"], ["saida", 47, 6, "ultima"], ["reforma", 53, 9, 58], ["preco", 62, 5, 63]], "encolhidos, fica uma coluna de cada (Reforma e Preço mudaram em 29/12/2026, sp110)");
+eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 58)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 63)?.id], ["aliquotaEfetiva", "precoAntes"], "a 58 é a Alíquota efetiva, e a 63, o Preço antes reforma");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
@@ -110,6 +110,11 @@ const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.ts
 ok(!/foraDoTab/.test(celulas.slice(celulas.indexOf("export function CelulaDaEmbalagem"))), "P9: os campos novos ficam no Tab e nas setas");
 ok(/porEmbalagem === null/.test(celulas) && /cadastro desta filial/.test(celulas), "P6: sem cadastro, — e o motivo na dica");
 ok(!/(local|session)Storage/.test(celulas + ler("client-new-kpi/lib/caixasNegociadas.ts")), "nada guardado no navegador");
+
+// ── "un epc", em minúsculo, embaixo do título Qtd. negociada (Gabriel, 29/12/2026): na grade e no pré-pedido ──
+const embaixo = /negociada\s*<span className="block [^"]*normal-case[^"]*">un epc<\/span>\s*<\/th>/g;
+eq(tabela.match(embaixo)?.length, 1, "na grade, só na Qtd. negociada");
+eq(ler("client-new-kpi/components/simulador-preco/ItensDoPrePedido.tsx").match(embaixo)?.length, 1, "nos itens do pré-pedido, também");
 
 console.log(`sp109: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);
