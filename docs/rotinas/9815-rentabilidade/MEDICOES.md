@@ -1612,3 +1612,28 @@ do fonte (`UBase.pas:22687`).
 
 A lista de CFOP do fonte dá os mesmos números que a de lá, embora o executável seja outro. Com isso as regras por base da
 Rentabilidade (seção 1401, departamento 14 e nenhum fornecedor fora do estoque) estão medidas contra a 9815 do Minas Rural.
+
+## A conferência da API com as exportações (rt14)
+
+**Em 29/12/2026, depois das linhas em blocos: 38 cenários batem, R11 e R18 saem como esperado e 12 divergem.** O R11 é a
+[divergência aprovada nº 4](DIVERGENCIAS.md#4-mostra-cli-esp-apenas-filtra-também-a-devolução), e o R18 é dezembro, ainda aberto. As 12
+são de dados que mudaram depois das exportações, de 17 e 18/12:
+
+| Cenário | Em 23/12 | O que mudou |
+|---|---|---|
+| R03 | divergia | o pedido 4028027307, do RCA 4028, foi faturado em 21/12 (+155,64). Depois de 23/12 saíram 404,42 do RCA 3475 |
+| R04 | divergia | o mesmo pedido deixou de ser não faturado. Depois de 23/12 saíram os 1.914,70 do RCA 5055, a linha inteira dele |
+| R02 | batia | as duas saídas depois de 23/12: juntas, dão exatamente os −2.319,12 do rodapé |
+| R19 | divergia, igual | a devolução e a bonificação da filial 12 mudaram entre 17 e 18/12: o R06, exportado no dia 18, bate |
+| R21 | divergia | a categoria de quatro clientes; em 23/12 eram dois |
+| R26, R27 e R28 | divergiam, iguais | tudo o que era do fornecedor 66 passou para o 629: receita de 3.768,87, estoque de 46.586,32 e 34 unidades |
+| R29 | divergia, igual | o comprador 183 ganhou 170,29 de receita; o total é o mesmo |
+| R32 e R33 | batiam | a praça e a rota de clientes da região de Governador Valadares; o total é o mesmo |
+| R40c | divergia | a tributação dos produtos, que continua mudando; o total é o mesmo |
+
+Fornecedor, comprador, tributação, categoria, praça e rota saem do **cadastro de hoje**, na web e na 9815. Quando ele muda, novembro
+muda junto, e a exportação fica para trás.
+
+**Não é a consulta.** O SQL que a API monta para os 53 cenários que ela aceita é idêntico, byte a byte, ao de 23/12; e o `rt05` ao
+`rt08`, que o comparam com o do monitor da 9815, passaram inteiros no mesmo dia (117 conferências). Por isso a reexportação do R28, do
+R29 e do R40c, que estava pendente, deixou de ser necessária.

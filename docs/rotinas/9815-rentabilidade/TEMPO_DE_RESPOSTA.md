@@ -313,6 +313,48 @@ deles:
 Os outros são de notas canceladas, que a consulta já deixa de fora. Dizer só a data do período perderia os itens válidos que caem fora
 dele: a consulta nova precisa buscá-los à parte.
 
+### A rodada depois das linhas em blocos (29/12/2026)
+
+O `rt14` inteiro, terminado às 16h41 ([`tempos/blocos.tsv`](validacao/tempos/blocos.tsv)), somou **2.965,2 s nos 52 cenários, contra
+1.104,9 s em 23/12**. Os 52 saíram mais lentos; nos 47 de faturamento, a mediana foi de 18,9 para 60,7 s. **Não foi o código:**
+
+- o SQL que a API monta é idêntico, byte a byte, nas duas versões, e a conexão e o comando não mudaram;
+- o `rt27` rodou no mesmo dia antes e depois da entrega, com tempos parecidos:
+
+| Comparação | Comparativo (s) | Linear do principal (s) | Linear do comparado (s) |
+|---|---:|---:|---:|
+| por RCA, antes | 194,5 | 82,8 | 84,5 |
+| por RCA, depois | 183,3 | 78,2 | 98,1 |
+| por Produto, antes | 201,1 | 79,0 | 92,6 |
+| por Produto, depois | 164,4 | 69,9 | 98,8 |
+| 3º × 2º trimestre, antes | 226,7 | — | — |
+| 3º × 2º trimestre, depois | 231,8 | — | — |
+
+**A causa é a leitura do disco**, confirmada na `V$SQL` no mesmo dia, nos oito cenários que ainda estavam lá:
+
+| Cenário | Linhas | Na API (s) | No banco (s) | À espera do disco (s) | Blocos do disco |
+|---|---:|---:|---:|---:|---:|
+| R29 | 9 | 102,9 | 102,8 | 72,5 | 132.142 |
+| R22 | 5.508 | 75,6 | 74,9 | 48,0 | 81.161 |
+| R21 | 12.977 | 71,2 | 69,2 | 40,0 | 66.502 |
+| R39a | 14 | 63,2 | 63,0 | 42,0 | 84.924 |
+| R35 | 24 | 52,1 | 51,9 | 30,3 | 64.779 |
+| R40c | 13 | 51,2 | 51,1 | 30,4 | 55.717 |
+| R45 | 199 | 28,1 | 28,0 | 11,1 | 17.697 |
+| R37b | 5.403 | 20,0 | 19,4 | 5,9 | 9.013 |
+
+- **A API e a rede somam de 0,1 a 2,0 s.** O resto é banco.
+- **O tempo acompanha os blocos lidos do disco.** Nas 12 consultas de um mês que estavam na `V$SQL`, ele é de 16,5 s mais 0,62 ms por
+  bloco (R² de 0,95). Os 16,5 s são quase o que a consulta leva com os dados em memória: de 13 a 15 s, medidos direto no banco.
+- **Repetir não ajudou.** A mesma consulta por produto rodou quatro vezes em 48 minutos, a última logo depois da terceira, e leu do
+  disco 99 mil blocos por vez, em média. De manhã, na rt35, a segunda passada de junho tinha lido 5.
+- **Nenhuma usou processos paralelos**, como se espera em um mês.
+
+Pelos tempos, a rodada de 23/12 encontrou os dados em memória; a de 29/12, não.
+
+**A 9815 passa pelo mesmo.** Em 17 e 18/12, a consulta principal dela teve mediana de 86,0 s. Nos 51 cenários que o monitor cronometrou,
+ela somou 4.589,7 s, e a web, em 29/12, 2.952,4 s: mais rápida em 49 deles.
+
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele
