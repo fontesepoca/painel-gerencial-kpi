@@ -1,9 +1,9 @@
 /**
- * rt23 — a exportação .xlsx da Rentabilidade (tarefa 23): gera a planilha e a relê com o próprio
- * ExcelJS. Cobre o cabeçalho (base, filiais, período, tipo, agrupamentos, filtros, ordem,
+ * rt23 — a exportação .xlsx da Rentabilidade: gera a planilha com o gravador próprio e a relê com o ExcelJS. Cobre o cabeçalho (base, filiais, período, tipo, agrupamentos, filtros, ordem,
  * %Despesas, estoque, emissão), a linha de títulos, os números como número com as casas da
- * coluna, a ordem da tela, o rodapé em negrito na última linha e o nome do arquivo. No fim, o
- * R58 real (7.289 linhas) para ver o tamanho e o tempo.
+ * coluna, a ordem da tela, o rodapé em negrito na última linha e o nome do arquivo. Depois, o gravador
+ * (ESPECIFICACAO_MUITAS_LINHAS §4.7): a mesma planilha pelo ExcelJS, comparada célula a célula em dois leitores, a divisão em
+ * abas, o progresso e o Cancelar. No meio, o R58 real (7.289 linhas) para ver o tamanho e o tempo.
  *
  *   node --experimental-transform-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt23_exportacao.mjs
  *
@@ -13,13 +13,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { mock } from "node:test";
 import { fileURLToPath } from "node:url";
-import { gerarPlanilha as planilhaDe, nomeDoArquivo } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
+import zlib from "node:zlib";
+import { gerarPlanilha as peloExcelJS } from "../../../../client-new-kpi/lib/excel.ts";
+import { escreverPlanilha } from "../../../../client-new-kpi/lib/planilha.ts";
+import { comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
+import {
+  avisoDePlanilhaGrande,
+  folhasDaRentabilidade,
+  gerarPlanilha as planilhaDe,
+  nomeDoArquivo,
+} from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
 import { linhasEmExibicao, tabelaDaGrade } from "../../../../client-new-kpi/lib/rentabilidade/tabelaDaGrade.ts";
 import { guardado } from "./_linhas.mjs";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
-const ExcelJS = createRequire(path.join(aqui, "../../../../client-new-kpi/package.json"))("exceljs");
+const doFront = createRequire(path.join(aqui, "../../../../client-new-kpi/package.json"));
+const ExcelJS = doFront("exceljs");
+const SheetJS = doFront("xlsx");
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -84,12 +96,13 @@ const contexto = {
 };
 const emitido = new Date(2026, 11, 22, 14, 5);
 
-/** A planilha como a tela a pede: as linhas guardadas por coluna, e as em exibição na ordem da grade (`posicoes` diz outras). */
-const gerarPlanilha = (r, colunasVisiveis, emitidoEm, ctx, posicoes = null) => {
+/** O que a tela passa à planilha: as linhas guardadas por coluna, e as em exibição na ordem da grade (`posicoes` diz outras). */
+const daTela = (r, colunasVisiveis, emitidoEm, ctx, posicoes = null) => {
   const g = guardado(r);
   const emExibicao = posicoes ?? linhasEmExibicao(tabelaDaGrade(g, colunasVisiveis), ctx.ordem);
-  return planilhaDe(g, colunasVisiveis, emitidoEm, { ...ctx, emExibicao });
+  return [g, colunasVisiveis, emitidoEm, { ...ctx, emExibicao }];
 };
+const gerarPlanilha = async (...args) => (await planilhaDe(...daTela(...args))).arrayBuffer();
 
 async function abrir(bytes) {
   const livro = new ExcelJS.Workbook();
@@ -113,7 +126,6 @@ eq(
 
 // ── a planilha, na ordem padrão (RL decrescente) ──────────────────────────────────────────
 const bytes = await gerarPlanilha(resultado, todas, emitido, contexto);
-ok(bytes instanceof ArrayBuffer, "devolve ArrayBuffer");
 const folha = await abrir(bytes);
 
 eq(
@@ -156,8 +168,7 @@ eq(folha.getCell(fim, 4).numFmt, "#,##0.00;(#,##0.00)", "rodapé com as casas");
 ok(!folha.getCell(titulos + 1, 4).font?.bold, "as linhas não são negrito");
 eq(folha.views[0].ySplit, titulos, "congela até os títulos");
 eq(folha.views[0].xSplit, 3, "congela Rank e agrupamentos");
-// A largura é o maior entre o título e o texto mais comprido, com folga de 3 e piso de 10
-// (o ExcelJS não grava a largura 9).
+// A largura é o maior entre o título e o texto mais comprido, com folga de 3 e piso de 10.
 eq(
   [1, 2, 3, 4, 5, 6].map((c) => folha.getColumn(c).width),
   [7, 10, 10, 15, 10, 11],
@@ -301,5 +312,146 @@ eq(f58.rowCount, linhaDe(f58, "Rank") + corpo.length + 1, "todas as linhas e o r
   ok(cabecalhoDe(semRl).includes("Ordem: Receita Líq. nov/2026, do maior para o menor"), "RL desmarcada: a ordem continua a dela, e o cabeçalho diz");
   eq(valores(semRl, linhaDe(semRl, "Rank") + 1, 6), [1, 12, "=1+1", null, null, null], "sem número nos dois períodos: vazias");
 }
+
+// ── o gravador: a mesma planilha pelo ExcelJS, célula a célula ──────────────────────────────
+/** Tudo o que um leitor vê de uma aba: valor, formato, fonte, alinhamento, borda, larguras e painel. */
+function noExcelJS(folha) {
+  const celulas = {};
+  folha.eachRow((linha, r) => linha.eachCell((c, i) => {
+    const fonte = c.font ?? {};
+    const borda = c.border ?? {};
+    celulas[`${r}:${i}`] = [
+      c.value, c.numFmt ?? "General", fonte.name, fonte.size, fonte.bold === true,
+      c.alignment?.horizontal ?? null, c.alignment?.vertical ?? null,
+      ["top", "bottom", "left", "right"].map((l) => (borda[l]?.style ? [borda[l].style, borda[l].color?.argb] : null)),
+    ];
+  }));
+  const larguras = Array.from({ length: folha.columnCount }, (_, i) => folha.getColumn(i + 1).width);
+  const { state, xSplit, ySplit } = folha.views[0];
+  return { nome: folha.name, linhas: folha.rowCount, celulas, larguras, painel: [state, xSplit, ySplit] };
+}
+const noSheetJS = (bytes) => {
+  const livro = SheetJS.read(Buffer.from(bytes), { cellNF: true, cellText: true });
+  return livro.SheetNames.map((nome) => {
+    const celulas = Object.entries(livro.Sheets[nome]).filter(([k]) => k[0] !== "!");
+    return [nome, Object.fromEntries(celulas.map(([k, c]) => [k, [c.t, c.v, c.z, c.w]]))];
+  });
+};
+const comoMatriz = (folhas) => folhas.map((f) => ({ ...f, matriz: [...f.linhas].map((l) => [...l]) }));
+async function iguais(args, oque) {
+  const antiga = await (await peloExcelJS(comoMatriz(folhasDaRentabilidade(...args)))).arrayBuffer();
+  const nova = await (await planilhaDe(...args)).arrayBuffer();
+  const [a, b] = [noExcelJS(await abrir(antiga)), noExcelJS(await abrir(nova))];
+  ok(Object.keys(a.celulas).length > 15, `${oque}: há o que comparar`);
+  eq(b, a, `${oque}: igual à do ExcelJS, lida por ele`);
+  eq(noSheetJS(nova), noSheetJS(antiga), `${oque}: igual, lida pelo SheetJS`);
+}
+const dificeis = {
+  ...resultado,
+  linhas: [
+    [1, "A & B <LTDA> \"X\" d'Água", 1e-7, 0.1 + 0.2, 1e15],
+    [2, "  espaços  nas pontas ", -0.005, 1 / 3, -1],
+    [3, "ação ç 日本 🚚", 1234567.891, 12.3456789, 7],
+    [4, "=SOMA(A1)", null, null, null],
+  ],
+};
+const comparada = {
+  ...resultado,
+  filtroAplicado: { ...filtroAplicado, comparacao: { inicio: "2026-10-01", fim: "2026-10-31" } },
+  comparacao: { linhas: [[1000, 40, 0], [0, 0, 4], [2000, 60, null]], rodape: [3000, 100, null], percentualDespesas: 31.2, estoqueApuradoEm: null },
+};
+await iguais(daTela(resultado, null, emitido, contexto), "um período");
+await iguais(daTela(dificeis, null, emitido, contexto), "nomes e números difíceis");
+await iguais(daTela(comparada, ["RECEITA_LIQUIDA", "Perc_Part"], emitido, contexto), "a comparação");
+await iguais(daTela(outro, null, emitido, contexto), "data e %ICMS");
+await iguais(daTela({ ...resultado, linhas: [] }, null, emitido, contexto), "sem linhas");
+{
+  const colunasDaConta = ["RECEITA_LIQUIDA", "QDE"].map((chave) => ({ chave, rotulo: chave, precisaDeCusto: false }));
+  const porCaixa = {
+    codigo: 41, nome: "Por caixa", ativa: true, soNaWeb: false, textoOriginal: null,
+    itens: [{ tipo: "coluna", valor: "RECEITA_LIQUIDA" }, { tipo: "operador", valor: "/" }, { tipo: "coluna", valor: "QDE" }],
+  };
+  const comConta = comColunasCalculadas(guardado(resultado), { disponivel: true, calculadas: [porCaixa], colunas: colunasDaConta, contagens: [] });
+  eq(comConta.colunas.at(-1).rotulo, "Por caixa", "a conta está na grade");
+  const emExibicao = linhasEmExibicao(tabelaDaGrade(comConta, null), null);
+  await iguais([comConta, null, emitido, { ...contexto, emExibicao }], "com uma coluna calculada");
+}
+{
+  // O que o XML não aceita faria o Excel acusar arquivo corrompido: sai do texto.
+  const f = await abrir(await gerarPlanilha({ ...resultado, linhas: [[1, "A\u0000B\u000bC\uffffD\ud800E", 1, 1, 1]] }, todas, emitido, contexto));
+  eq(f.getCell(linhaDe(f, "Rank") + 1, 3).value, "ABCD\ufffdE", "caractere que o XML proíbe não vai para o arquivo");
+}
+
+// ── o arquivo em si: o zip que o Excel lê ─────────────────────────────────────────────────
+{
+  const zip = Buffer.from(await (await planilhaDe(...daTela(r58, null, emitido, contexto))).arrayBuffer());
+  const fim = zip.length - 22;
+  eq(zip.readUInt32LE(fim), 0x06054b50, "termina com o índice do zip");
+  let p = zip.readUInt32LE(fim + 16);
+  const nomes = [];
+  for (let i = zip.readUInt16LE(fim + 10); i > 0; i--) {
+    eq(zip.readUInt32LE(p), 0x02014b50, "uma entrada do índice");
+    const [crc, comprimido, bruto] = [16, 20, 24].map((d) => zip.readUInt32LE(p + d));
+    const nome = zip.toString("utf8", p + 46, p + 46 + zip.readUInt16LE(p + 28));
+    const inicio = zip.readUInt32LE(p + 42) + 30 + Buffer.byteLength(nome);
+    const conteudo = zlib.inflateRawSync(zip.subarray(inicio, inicio + comprimido));
+    eq([conteudo.length, zlib.crc32(conteudo)], [bruto, crc], `${nome}: o tamanho e a soma de verificação conferem`);
+    nomes.push(nome);
+    p += 46 + Buffer.byteLength(nome);
+  }
+  eq(nomes[0], "[Content_Types].xml", "o primeiro arquivo é o que diz o que são os outros");
+}
+
+// ── mais linhas do que cabem numa aba ─────────────────────────────────────────────────────
+{
+  const muitas = { ...resultado, linhas: Array.from({ length: 50 }, (_, i) => [100 + i, `RCA ${i}`, 1000 - i, 1, i]) };
+  const abrirAbas = async (limite) => {
+    const folhas = folhasDaRentabilidade(...daTela(muitas, null, emitido, contexto), limite);
+    const livro = new ExcelJS.Workbook();
+    await livro.xlsx.load(await (await escreverPlanilha(folhas)).arrayBuffer());
+    return livro.worksheets;
+  };
+  eq((await abrirAbas(undefined)).map((f) => f.name), ["Rentabilidade"], "cabendo, uma aba só");
+  const topo = linhaDe((await abrirAbas(undefined))[0], "Rank");
+
+  const abas = await abrirAbas(30);
+  eq(abas.map((f) => f.name), ["Rentabilidade", "Rentabilidade 2", "Rentabilidade 3"], "não cabendo, o resto continua em outras");
+  ok(abas.every((f) => f.rowCount <= 30), "nenhuma passa do limite");
+  eq(abas.slice(1).map((f) => valores(f, 1, 3)), [["Rank", "CODRCA", "RCA"], ["Rank", "CODRCA", "RCA"]], "os títulos se repetem, sem o cabeçalho do pedido");
+  eq(abas.slice(1).map((f) => [f.views[0].ySplit, f.views[0].xSplit]), [[1, 3], [1, 3]], "… e ficam congelados");
+  eq(abas[1].getColumn(4).width, abas[0].getColumn(4).width, "com as mesmas larguras");
+  const ranks = abas.flatMap((f, i) => {
+    const de = i === 0 ? topo + 1 : 2;
+    return Array.from({ length: f.rowCount - de + 1 }, (_, k) => f.getCell(de + k, 1).value);
+  });
+  eq(ranks, [...Array.from({ length: 50 }, (_, i) => i + 1), "Total"], "o Rank segue de uma aba para a outra, e o total fica no fim da última");
+
+  const justas = await abrirAbas(topo + 50);
+  eq([justas.length, valores(justas[1], 2, 1)], [2, ["Total"]], "as linhas enchem a aba: o total vai para a seguinte");
+}
+
+// ── o progresso e o Cancelar ──────────────────────────────────────────────────────────────
+{
+  const partes = [];
+  // Sem temporizador nenhum: numa aba em segundo plano o navegador os atende uma vez por segundo.
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "setImmediate"] });
+  await planilhaDe(...daTela(r58, null, emitido, contexto), { aoAvancar: (parte) => partes.push(parte) });
+  mock.timers.reset();
+  eq(partes.length, 8, "7.289 linhas: um aviso a cada mil");
+  ok(partes.every((p, i) => p > (partes[i - 1] ?? 0) && p <= 1), "o progresso só sobe");
+  eq(partes.at(-1), 1, "… até o fim");
+
+  const controle = new AbortController();
+  let pedidas = 0;
+  const folha = {
+    aba: "X", larguras: [10], congelar: { colunas: 1, linhas: 1 },
+    linhas: (function* () { for (;;) { pedidas++; yield [{ v: pedidas }]; } })(),
+  };
+  const gerando = escreverPlanilha([folha], { signal: controle.signal, aoEscrever: (linhas) => linhas >= 3000 && controle.abort() });
+  await assert.rejects(gerando, { name: "AbortError" }, "cancelar interrompe a geração");
+  eq(pedidas, 3000, "… e nenhuma linha a mais é montada");
+}
+eq(avisoDePlanilhaGrande(100_000), null, "até 100 mil linhas, sem aviso");
+eq(avisoDePlanilhaGrande(480_000), "São 480.000 linhas: pode demorar, e o arquivo será grande.", "acima, o aviso");
 
 console.log(`✓ rt23 passou — ${n} conferências`);

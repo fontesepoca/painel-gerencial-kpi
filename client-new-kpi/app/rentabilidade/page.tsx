@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
 import { BarraDaCarga } from "@/app/rentabilidade/BarraDaCarga";
+import { BotaoExportar } from "@/app/rentabilidade/BotaoExportar";
 import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
 import { FiltrosRentabilidade, OPCOES_CARREGANDO } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { temPrevia, textoDaCarga, type Carga } from "@/lib/rentabilidade/carga";
 import { avisoDeContagem, comColunasCalculadas, contagensDoPedido } from "@/lib/rentabilidade/colunasCalculadas";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
-import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
+import type { ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
 import type { Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
   avisoDoExclusivo,
@@ -557,96 +557,6 @@ function IconeCalculadas() {
       <rect x="3" y="4" width="7" height="16" rx="2" />
       <path d="M17.5 5v6M14.5 8h6M14.5 15.5h6M14.5 19h6" />
     </svg>
-  );
-}
-
-/**
- * Resolve depois de o navegador pintar o que está pendente. O temporizador cobre a aba em segundo
- * plano, onde o `requestAnimationFrame` não roda.
- */
-function proximaPintura(): Promise<void> {
-  return new Promise((resolver) => {
-    requestAnimationFrame(() => setTimeout(resolver, 0));
-    setTimeout(resolver, 100);
-  });
-}
-
-/**
- * O Exportar da barra, no desenho do da DRE, mas direto: aqui só há o Excel (a grade virtual não
- * se imprime), e um menu de um item só seria um clique a mais. Exporta o que está na tela — o
- * resultado exibido, na ordem da grade —, por isso fica desabilitado enquanto apura (a grade é a
- * anterior) e sem linhas. A falha ao gerar fica escrita ao lado, como na DRE.
- *
- * `aria-disabled`, e não `disabled`, como no Limpar: ele se desabilita logo após o clique, e um
- * botão `disabled` jogaria o foco para o `<body>`. Assim o foco fica, e o `title` diz o porquê.
- */
-function BotaoExportar({
-  resultado,
-  contexto,
-  apurando,
-}: {
-  resultado: ResultadoRentabilidade;
-  contexto: ContextoDaExportacao;
-  apurando: boolean;
-}) {
-  const [gerando, setGerando] = useState(false);
-  /** A mesma marca, lida na hora: dois cliques antes do redesenho ainda veriam `gerando` falso. */
-  const emCurso = useRef(false);
-  /** A falha, presa ao resultado em que aconteceu: com outro resultado ela não vale mais. */
-  const [falha, setFalha] = useState<{ de: ResultadoRentabilidade; mensagem: string } | null>(null);
-  const semLinhas = resultado.linhas.total === 0;
-  const desabilitado = apurando || gerando || semLinhas;
-
-  const exportar = async () => {
-    if (emCurso.current) return;
-    emCurso.current = true;
-    setGerando(true);
-    setFalha(null);
-    try {
-      // O "Gerando…" tem de ser pintado antes: ordenar e montar a planilha ocupam a linha
-      // principal, e da segunda vez em diante não há `import()` no meio para ceder a vez.
-      await proximaPintura();
-      await exportarRentabilidade(resultado, contexto);
-    } catch (e) {
-      setFalha({ de: resultado, mensagem: e instanceof Error ? e.message : "erro desconhecido" });
-    } finally {
-      emCurso.current = false;
-      setGerando(false);
-    }
-  };
-
-  return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
-      <button
-        type="button"
-        onClick={desabilitado ? undefined : () => void exportar()}
-        aria-disabled={desabilitado}
-        aria-busy={gerando}
-        title={
-          apurando
-            ? "Espere a apuração terminar para exportar."
-            : semLinhas
-              ? "Não há linhas para exportar."
-              : "Baixar em Excel (.xlsx) o que está na tela, na ordem da grade"
-        }
-        className={cn(
-          "flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
-          "text-[length:var(--fs-apoio)] font-medium",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-          desabilitado
-            ? "cursor-not-allowed text-[var(--text-muted)]"
-            : "cursor-pointer text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
-        )}
-      >
-        <IconeExportar />
-        {gerando ? "Gerando…" : "Exportar"}
-      </button>
-      {falha?.de === resultado && (
-        <p role="alert" className="text-[length:var(--fs-apoio)] text-[var(--negative)]">
-          Não foi possível exportar: {falha.mensagem}
-        </p>
-      )}
-    </div>
   );
 }
 

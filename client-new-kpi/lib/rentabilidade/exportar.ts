@@ -1,4 +1,5 @@
-import { baixar, gerarPlanilha as escreverXlsx, type Celula, type Estilo, type Planilha } from "@/lib/excel";
+import { baixar } from "@/lib/excel";
+import { escreverPlanilha, type CelulaSimples, type EstiloSimples, type Folha } from "@/lib/planilha";
 import { formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
@@ -25,8 +26,8 @@ import type {
  * A exportação `.xlsx` da Rentabilidade (ESPECIFICACAO §6.5): o que está NA TELA — o resultado
  * exibido, na ordem em que a grade está, com o Rank —, o rodapé na última linha e um cabeçalho
  * que descreve o pedido que produziu aquele resultado (o `filtroAplicado`, não o que a barra de
- * filtros tem agora). O mecanismo (ExcelJS, largura, congelamento, download) é o `lib/excel.ts`
- * da DRE.
+ * filtros tem agora). Quem grava é o `lib/planilha.ts`, aos poucos; o que passa do limite do Excel
+ * continua em outras abas.
  *
  * Na comparação de períodos saem as métricas marcadas, cada uma com as três colunas da grade e **um
  * andar só de títulos** ("Receita Líq. nov/2026"): título mesclado atrapalha filtro e tabela dinâmica.
@@ -42,6 +43,18 @@ export interface ContextoDaExportacao {
   emExibicao: Uint32Array;
   /** As métricas marcadas na comparação de períodos; `null` = as do padrão. */
   metricas?: readonly string[] | null;
+}
+
+/** Quantas linhas o Excel aceita numa aba. */
+const LINHAS_POR_ABA = 1_048_576;
+
+/** Acima disto a planilha demora e o arquivo tem dezenas de MB: a tela avisa. */
+const PLANILHA_GRANDE = 100_000;
+
+/** O aviso ao lado do progresso; `null` quando a planilha não é grande. */
+export function avisoDePlanilhaGrande(linhas: number): string | null {
+  if (linhas <= PLANILHA_GRANDE) return null;
+  return `São ${linhas.toLocaleString("pt-BR")} linhas: pode demorar, e o arquivo será grande.`;
 }
 
 const DOIS = (n: number) => String(n).padStart(2, "0");
@@ -60,7 +73,7 @@ const FORMATO_DA_VARIACAO = "+#,##0.0;-#,##0.0;0.0";
  * numérico sai sem separador de milhar, o decimal (%ICMS) no formato geral, e data e nome como o
  * texto que a grade mostra.
  */
-function celula(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): Celula {
+function celula(valor: CelulaRentabilidade, coluna: ColunaRentabilidade): CelulaSimples {
   if (valor === null || valor === "") return { v: null };
   // A variação que não existe ("—" na tela) vai vazia: um traço viraria texto numa coluna de números.
   if (coluna.tipo === "variacao") return { v: Number(valor), z: FORMATO_DA_VARIACAO };
@@ -147,23 +160,27 @@ function cabecalho(
 }
 
 const DIVISORIA = { peso: "fina", cor: "#808080" } as const;
-const TITULO: Estilo = { negrito: true, tamanho: 11, alinhar: "centro", borda: { baixo: DIVISORIA } };
-const RODAPE: Estilo = { negrito: true, tamanho: 11, borda: { cima: DIVISORIA } };
+const TITULO: EstiloSimples = { negrito: true, tamanho: 11, alinhar: "centro", borda: { baixo: DIVISORIA } };
+const RODAPE: EstiloSimples = { negrito: true, tamanho: 11, borda: { cima: DIVISORIA } };
 
 /** Até quantos caracteres de largura as colunas congeladas podem somar, para sobrar tela. */
 const LARGURA_CONGELADA = 90;
 
 /**
- * A planilha do resultado, em memória. `colunasVisiveis` são as chaves das colunas à vista: num
+ * A planilha do resultado, aba por aba, com as linhas montadas só quando o gravador as pede. `colunasVisiveis` são as chaves das colunas à vista: num
  * período só, todas (a tela não esconde nenhuma); na comparação, as métricas marcadas, com os
  * agrupamentos sempre. A ordem delas é a do resultado, como na grade.
+ *
+ * Passando de `linhasPorAba`, o resto continua em outras, com os títulos repetidos e o Rank em sequência; o total fica no fim da
+ * última.
  */
-export async function gerarPlanilha(
+export function folhasDaRentabilidade(
   resultado: ResultadoRentabilidade,
   colunasVisiveis: readonly string[] | null,
   emitidoEm: Date,
   contexto: ContextoDaExportacao,
-): Promise<ArrayBuffer> {
+  linhasPorAba = LINHAS_POR_ABA,
+): Folha[] {
   const tabela = tabelaDaGrade(resultado, colunasVisiveis);
   // Na comparação a tabela já saiu só com as marcadas.
   const visiveis = tabela.grupos === null && colunasVisiveis ? new Set(colunasVisiveis) : null;
@@ -172,17 +189,17 @@ export async function gerarPlanilha(
   );
 
   const { emExibicao } = contexto;
-  const titulos: Celula[] = [{ v: "Rank", s: TITULO }, ...colunas.map(({ coluna }) => ({ v: coluna.rotulo, s: TITULO }))];
-  const corpo = Array.from(emExibicao, (linha, posicao): Celula[] => [
+  const titulos: CelulaSimples[] = [{ v: "Rank", s: TITULO }, ...colunas.map(({ coluna }) => ({ v: coluna.rotulo, s: TITULO }))];
+  const linhaDoRank = (posicao: number): CelulaSimples[] => [
     { v: posicao + 1, z: "0" },
-    ...colunas.map(({ coluna, indice }) => celula(tabela.linhas.colunas[indice]!.valor(linha), coluna)),
-  ]);
-  const rodape: Celula[] = [
+    ...colunas.map(({ coluna, indice }) => celula(tabela.linhas.colunas[indice]!.valor(emExibicao[posicao]!), coluna)),
+  ];
+  const rodape: CelulaSimples[] = [
     { v: "Total", s: RODAPE },
     ...colunas.map(({ coluna, indice }) => ({ ...celula(tabela.rodape[indice] ?? null, coluna), s: RODAPE })),
   ];
-  const topo: Celula[][] = [
-    ...cabecalho(resultado, tabela, contexto, emitidoEm).map((v, i): Celula[] => [
+  const topo: CelulaSimples[][] = [
+    ...cabecalho(resultado, tabela, contexto, emitidoEm).map((v, i): CelulaSimples[] => [
       { v, ...(i === 0 ? { s: { negrito: true, tamanho: 14 } } : {}) },
     ]),
     [],
@@ -192,7 +209,7 @@ export async function gerarPlanilha(
   // Excel, que mede em dígitos da fonte padrão e corta o negrito do rodapé sem ela.
   const larguras = [
     Math.max("Total".length, String(emExibicao.length).length) + 2,
-    // Piso de 10: o ExcelJS toma a largura 9 por "padrão" e não a grava.
+    // Piso de 10: abaixo disso a seta do filtro do Excel cobre o título.
     ...colunas.map(({ coluna, indice }) => {
       const texto = larguraEmCaracteres(tabela.linhas, indice, coluna, tabela.rodape[indice] ?? null);
       return Math.max(10, coluna.rotulo.length + 3, texto + 3);
@@ -208,13 +225,49 @@ export async function gerarPlanilha(
     presas++;
   }
 
-  const planilha: Planilha = {
-    aba: "Rentabilidade",
-    matriz: [...topo, titulos, ...corpo, rodape],
-    larguras,
-    congelar: { colunas: presas, linhas: topo.length + 1 },
-  };
-  return (await escreverXlsx([planilha])).arrayBuffer();
+  // O total é a última linha da fila, depois das em exibição.
+  const quantas = emExibicao.length + 1;
+  function* linhasDaAba(acima: CelulaSimples[][], inicio: number, fim: number) {
+    yield* acima;
+    for (let i = inicio; i < fim; i++) yield i < emExibicao.length ? linhaDoRank(i) : rodape;
+  }
+
+  const folhas: Folha[] = [];
+  for (let inicio = 0; inicio < quantas; ) {
+    const acima = folhas.length === 0 ? [...topo, titulos] : [titulos];
+    const fim = Math.min(quantas, inicio + linhasPorAba - acima.length);
+    folhas.push({
+      aba: folhas.length === 0 ? "Rentabilidade" : `Rentabilidade ${folhas.length + 1}`,
+      larguras,
+      congelar: { colunas: presas, linhas: acima.length },
+      linhas: linhasDaAba(acima, inicio, fim),
+    });
+    inicio = fim;
+  }
+  return folhas;
+}
+
+/** Como a tela acompanha e interrompe a geração. */
+export interface AndamentoDaPlanilha {
+  signal?: AbortSignal;
+  /** Quanto da planilha já foi escrito, de 0 a 1. */
+  aoAvancar?: (parte: number) => void;
+}
+
+/** A planilha do resultado, em memória. Os quatro primeiros são os de `folhasDaRentabilidade`. */
+export function gerarPlanilha(
+  resultado: ResultadoRentabilidade,
+  colunasVisiveis: readonly string[] | null,
+  emitidoEm: Date,
+  contexto: ContextoDaExportacao,
+  { signal, aoAvancar }: AndamentoDaPlanilha = {},
+): Promise<Blob> {
+  const quantas = contexto.emExibicao.length + 1;
+  return escreverPlanilha(folhasDaRentabilidade(resultado, colunasVisiveis, emitidoEm, contexto), {
+    signal,
+    // As linhas de cima (o cabeçalho e os títulos) também contam: no fim passariam de 1.
+    aoEscrever: (linhas) => aoAvancar?.(Math.min(1, linhas / quantas)),
+  });
 }
 
 /**
@@ -228,16 +281,12 @@ export function nomeDoArquivo(resultado: ResultadoRentabilidade): string {
   return `rentabilidade_${agrupamentos.join("-")}_${dia(inicio)}-${dia(fim)}${outro}.xlsx`;
 }
 
-/** Gera o arquivo do que está na tela e o baixa. */
+/** Gera o arquivo do que está na tela e o baixa. Cancelado pelo `signal`, rejeita sem baixar nada. */
 export async function exportarRentabilidade(
   resultado: ResultadoRentabilidade,
   contexto: ContextoDaExportacao,
-  emitidoEm: Date = new Date(),
+  andamento: AndamentoDaPlanilha,
 ): Promise<void> {
   const visiveis = resultado.comparacao ? (contexto.metricas ?? null) : null;
-  const bytes = await gerarPlanilha(resultado, visiveis, emitidoEm, contexto);
-  baixar(
-    new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    nomeDoArquivo(resultado),
-  );
+  baixar(await gerarPlanilha(resultado, visiveis, new Date(), contexto, andamento), nomeDoArquivo(resultado));
 }

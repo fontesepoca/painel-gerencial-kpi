@@ -273,7 +273,8 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   const abrir = async (r, metricas) => {
     const livro = new ExcelJS.Workbook();
     const emExibicao = linhasEmExibicao(tabelaDaGrade(r, metricas), null);
-    await livro.xlsx.load(await gerarPlanilha(r, metricas, new Date(2026, 11, 28, 10, 0), { opcoes, ordem: null, emExibicao }));
+    const planilha = await gerarPlanilha(r, metricas, new Date(2026, 11, 28, 10, 0), { opcoes, ordem: null, emExibicao });
+    await livro.xlsx.load(await planilha.arrayBuffer());
     const linhas = [];
     livro.worksheets[0].eachRow({ includeEmpty: true }, (l) => linhas.push(l.values.slice(1)));
     const topo = linhas.findIndex((l) => l[0] === "Rank");

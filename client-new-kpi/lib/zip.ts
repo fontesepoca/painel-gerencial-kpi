@@ -25,8 +25,9 @@ const TABELA_CRC = (() => {
   return t;
 })();
 
-function crc32(dados: Uint8Array): number {
-  let c = 0xffffffff;
+/** O CRC-32 de `dados`; com `desde`, continua o de um pedaço anterior. */
+export function crc32(dados: Uint8Array, desde = 0): number {
+  let c = desde ^ 0xffffffff;
   for (let i = 0; i < dados.length; i++) c = TABELA_CRC[(c ^ dados[i]!) & 0xff]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
