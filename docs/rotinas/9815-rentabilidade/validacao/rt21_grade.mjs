@@ -33,6 +33,7 @@ import {
   faixaDesenhada,
   janela,
   passoDasLinhas,
+  rolagemPara,
 } from "../../../../client-new-kpi/lib/rentabilidade/janela.ts";
 import { estadoInicial, reduzir } from "../../../../client-new-kpi/lib/rentabilidade/estado.ts";
 import { deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
@@ -204,7 +205,14 @@ eq(janela(24 * 100, 600, 24, 7289, 0), { inicio: 100, fim: 125 }, "folga zero");
       anterior = v;
     }
     ok(pior <= 0, `${nome}: um giro da roda não pula linha nenhuma`);
+
+    // A prévia tem 2.000 linhas e rola px a px. Quando as outras chegam, a linha do alto continua no alto.
+    for (const s of [0, 1000, 2000 * H - area]) {
+      const v = aVista(rolagemPara(s, V, FIXA, H, total));
+      ok(Math.abs(v.primeira - Math.floor(s / H)) <= 1, `${nome}: a linha do alto fica onde estava (rolagem ${s} da prévia)`);
+    }
   }
+  eq(rolagemPara(1000, V, FIXA, H, 300_000), 1000, "até o teto, a rolagem não muda");
 }
 
 // ── a altura da linha e a janela não podem girar em ciclo ──────────────────────────────────

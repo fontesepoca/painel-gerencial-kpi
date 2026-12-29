@@ -112,7 +112,7 @@ const naTela = (t, ordem = null) => emListas(t.linhas, linhasEmExibicao(t, ordem
   quase(t.rodape[4], 2.4, "rodapé: a diferença dos dois percentuais");
   quase(t.rodape[7], -11.11, "rodapé: a conta sobre os dois totais, e não a soma das variações");
   eq(t.ordemInicial, "Receita Líq. nov/2026", "a coluna da ordem inicial");
-  ok(t.origem === resultado, "a tabela sabe de que resultado saiu (a rolagem depende disso)");
+  ok(t.origem === resultado.filtroAplicado, "a tabela sabe de que apuração saiu (a rolagem depende disso)");
   eq(resultado.linhas.colunas[1].valor(2), "CAIO", "o resultado não foi reordenado");
   ok(t.linhas.colunas[5] === resultado.linhas.colunas[4], "as colunas são as do resultado, sem cópia");
 

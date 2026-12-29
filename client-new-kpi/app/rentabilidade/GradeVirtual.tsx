@@ -3,7 +3,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { SEM_VARIACAO, colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
-import { alturaDaLinha, colunasPresas, escalaDaCaixa, faixaDesenhada, passoDasLinhas, type Faixa } from "@/lib/rentabilidade/janela";
+import {
+  alturaDaLinha,
+  colunasPresas,
+  escalaDaCaixa,
+  faixaDesenhada,
+  passoDasLinhas,
+  rolagemPara,
+  type Faixa,
+} from "@/lib/rentabilidade/janela";
 import type { Linhas } from "@/lib/rentabilidade/linhas";
 import { proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import type { ColunaDaTabela, TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
@@ -37,6 +45,8 @@ import type { ColunaRentabilidade } from "@/types/rentabilidade";
  *   (`ordem` / `emExibicao`), porque o gráfico e a planilha usam as mesmas.
  * - **Na comparação de períodos** (`tabelaDaGrade`) o cabeçalho tem dois andares: a métrica em cima,
  *   os dois períodos e a variação embaixo. O resto é igual: para o corpo, são só mais colunas.
+ * - **Enquanto as linhas chegam** (`carregando`) ela mostra só as primeiras, sem total e sem ordenar: os dois
+ *   dependem de todas. No fim a rolagem fica onde estava.
  */
 
 const CELULA = "px-[var(--celula-x)] py-[var(--celula-y)] whitespace-nowrap";
@@ -82,6 +92,7 @@ export const GradeVirtual = memo(function GradeVirtual({
   emExibicao,
   ordem,
   aoMudarOrdem,
+  carregando,
 }: {
   tabela: TabelaDaGrade;
   /** As posições das linhas, na ordem em que aparecem (`linhasEmExibicao`). */
@@ -89,6 +100,8 @@ export const GradeVirtual = memo(function GradeVirtual({
   /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
   aoMudarOrdem: (ordem: Ordem) => void;
+  /** As linhas ainda estão chegando, e estas são as primeiras. */
+  carregando: boolean;
 }) {
   const { origem, colunas, linhas, rodape, grupos } = tabela;
   const total = emExibicao.length;
@@ -138,6 +151,9 @@ export const GradeVirtual = memo(function GradeVirtual({
    * Gabriel em escala 125% (ver `alturaDaLinha`). Com a altura estável, a janela é função só do
    * `scrollTop`, e a segunda chamada (a do efeito, depois do desenho) não muda nada.
    */
+  /** O cabeçalho (os dois andares) e o total, que ficam por cima do corpo. */
+  const alturaFixa = () => (cabecalho.current?.parentElement?.offsetHeight ?? 0) + (rodapeFixo.current?.offsetHeight ?? 0);
+
   const medir = useCallback(() => {
     const caixa = rolagem.current;
     if (!caixa) return;
@@ -162,9 +178,7 @@ export const GradeVirtual = memo(function GradeVirtual({
           .map((th) => th.getBoundingClientRect().width / escala)
       : [];
     const presas = colunasPresas(larguras, candidatas, caixa.clientWidth / 2);
-    // O cabeçalho (os dois andares) e o total, que ficam por cima do corpo.
-    const fixa = (cabecalho.current?.parentElement?.offsetHeight ?? 0) + (rodapeFixo.current?.offsetHeight ?? 0);
-    const nova = faixaDesenhada(caixa.scrollTop, caixa.clientHeight, fixa, altura ?? ALTURA_INICIAL, total, FOLGA);
+    const nova = faixaDesenhada(caixa.scrollTop, caixa.clientHeight, alturaFixa(), altura ?? ALTURA_INICIAL, total, FOLGA);
 
     setFaixa((f) => (f.inicio === nova.inicio && f.fim === nova.fim && f.acima === nova.acima && f.abaixo === nova.abaixo ? f : nova));
     setLefts((l) => (l.length === presas.length && l.every((x, i) => Math.abs(x - (presas[i] ?? 0)) < 0.01) ? l : presas));
@@ -178,6 +192,13 @@ export const GradeVirtual = memo(function GradeVirtual({
     caixa.scrollTop = 0;
     caixa.scrollLeft = 0;
   }, [origem]);
+
+  // As outras linhas chegaram: a que estava no alto continua no alto. A prévia rola px a px; o resultado inteiro, talvez não.
+  useLayoutEffect(() => {
+    const caixa = rolagem.current;
+    if (!caixa || caixa.scrollTop === 0) return;
+    caixa.scrollTop = rolagemPara(caixa.scrollTop, caixa.clientHeight, alturaFixa(), alturaEmUso.current ?? ALTURA_INICIAL, total);
+  }, [total]);
 
   // Depois de cada desenho, antes da pintura: a linha medida e as colunas presas nunca aparecem
   // erradas, nem no primeiro quadro.
@@ -226,7 +247,9 @@ export const GradeVirtual = memo(function GradeVirtual({
   const titulo = (c: ColunaDaGrade, p: Presa | null, rowSpan?: number) => {
     const ativa = c.indice === indiceDaOrdem;
     const { coluna } = c;
-    const dica = ativa
+    const dica = carregando
+      ? "Espere a carga terminar para ordenar."
+      : ativa
       ? `Ordenado por ${coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
       : `Ordenar por ${coluna.rotulo}`;
     return (
@@ -247,10 +270,12 @@ export const GradeVirtual = memo(function GradeVirtual({
       >
         <button
           type="button"
-          onClick={() => aoOrdenar(coluna)}
+          onClick={carregando ? undefined : () => aoOrdenar(coluna)}
+          aria-disabled={carregando}
           title={coluna.dica ? `${coluna.dica}\n${dica}` : dica}
           className={cn(
-            "inline-flex w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] uppercase transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            "inline-flex w-full items-center gap-1 rounded-[var(--radius-sm)] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
+            carregando ? "cursor-not-allowed" : "cursor-pointer hover:text-[var(--primary)]",
             c.forma === "nome" ? "justify-start" : "justify-center",
           )}
         >
@@ -275,7 +300,7 @@ export const GradeVirtual = memo(function GradeVirtual({
       aria-label="Grade da rentabilidade"
       className="tabela-rolagem grade-virtual focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]"
     >
-      <table aria-rowcount={total + andares + 1} className="w-full border-collapse text-[length:var(--fs-base)]">
+      <table aria-rowcount={carregando ? -1 : total + andares + 1} className="w-full border-collapse text-[length:var(--fs-base)]">
         <thead>
           <tr ref={cabecalho} aria-rowindex={1}>
             {/* Com dois andares, o Rank e os agrupamentos ocupam os dois; é esta linha que `medir` lê
@@ -326,6 +351,13 @@ export const GradeVirtual = memo(function GradeVirtual({
             />
           ))}
           {fim < total && <Espacador altura={faixa.abaixo} colunas={totalDeColunas} />}
+          {carregando && (
+            <tr>
+              <td colSpan={totalDeColunas} className="px-[var(--celula-x)] py-3 text-[length:var(--fs-base)] text-[var(--text-secondary)]">
+                <span className="sticky left-[var(--celula-x)]">As outras linhas aparecem quando a carga terminar.</span>
+              </td>
+            </tr>
+          )}
           {total === 0 && (
             <tr>
               <td
@@ -361,7 +393,7 @@ export const GradeVirtual = memo(function GradeVirtual({
                     classeDaPresa(p),
                   )}
                   style={estiloDaPresa(p)}
-                  title={c.coluna.dicaDoTotal}
+                  title={carregando ? "O total aparece quando a carga terminar." : c.coluna.dicaDoTotal}
                 >
                   {texto}
                   <Medida largura={c.largura} />

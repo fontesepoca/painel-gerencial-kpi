@@ -36,13 +36,17 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({
   resultado,
   emExibicao,
   limite,
+  carregando,
 }: {
   resultado: ResultadoRentabilidade;
   /** As posições das linhas à vista na grade (`linhasEmExibicao`). */
   emExibicao: Uint32Array;
   limite: number;
+  /** As linhas ainda estão chegando: o painel fica recolhido até o fim, e volta como a pessoa o deixou. */
+  carregando: boolean;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [abertoPelaPessoa, setAberto] = useState(false);
+  const aberto = abertoPelaPessoa && !carregando;
   const idCorpo = useId();
 
   // Abrir e recolher o painel não percorre as linhas de novo.
@@ -54,8 +58,13 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({
   const textos = resultado.colunas.filter((c) => c.tipo === "texto");
   const dimensao = (textos[1] ?? textos[0])?.rotulo;
   const total = emExibicao.length;
+  const porExtenso = total.toLocaleString("pt-BR");
   const quantas =
-    lista.length === 0 ? "" : lista.length < total ? `${lista.length} primeiras de ${total}` : `${total} ${total === 1 ? "linha" : "linhas"}`;
+    carregando || lista.length === 0
+      ? ""
+      : lista.length < total
+        ? `${lista.length} primeiras de ${porExtenso}`
+        : `${porExtenso} ${total === 1 ? "linha" : "linhas"}`;
 
   return (
     <div
@@ -72,13 +81,18 @@ export const GraficoDeColunas = memo(function GraficoDeColunas({
         type="button"
         aria-expanded={aberto}
         aria-controls={idCorpo}
-        onClick={() => setAberto(!aberto)}
-        className="flex w-full shrink-0 cursor-pointer flex-wrap items-baseline gap-x-2 px-4 py-2 text-left text-[length:var(--fs-apoio)] transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]"
+        onClick={carregando ? undefined : () => setAberto(!aberto)}
+        aria-disabled={carregando}
+        title={carregando ? "O gráfico aparece quando a carga terminar." : undefined}
+        className={cn(
+          "flex w-full shrink-0 flex-wrap items-baseline gap-x-2 px-4 py-2 text-left text-[length:var(--fs-apoio)] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]",
+          carregando ? "cursor-not-allowed text-[var(--text-muted)]" : "cursor-pointer hover:bg-[var(--surface-2)]",
+        )}
       >
         <span aria-hidden className="text-[var(--text-muted)]">
           {aberto ? "▼" : "▶"}
         </span>
-        <span className="font-medium text-[var(--text-primary)]">Gráfico da receita líquida</span>
+        <span className={cn("font-medium", !carregando && "text-[var(--text-primary)]")}>Gráfico da receita líquida</span>
         {quantas && (
           <span className="tabular text-[var(--text-muted)]">
             {quantas}

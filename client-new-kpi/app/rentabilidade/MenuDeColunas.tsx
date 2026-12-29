@@ -13,17 +13,20 @@ import type { ColunaRentabilidade } from "@/types/rentabilidade";
  * para trocar uma coluna costuma trocar duas, e a grade atrás já mostra o efeito.
  *
  * Lista todas as métricas que a API mandou. Marcar não consulta o banco. Ao menos uma fica: a
- * última marcada não se desmarca, e o `title` diz por quê.
+ * última marcada não se desmarca, e o `title` diz por quê. `espera` é o motivo de ele estar desligado,
+ * enquanto as linhas chegam.
  */
 export function MenuDeColunas({
   metricas,
   escolha,
   onMudar,
+  espera,
 }: {
   metricas: readonly ColunaRentabilidade[];
   /** As chaves marcadas; `null` = as do padrão. */
   escolha: Escolha;
   onMudar: (escolha: Escolha) => void;
+  espera: string | null;
 }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -54,17 +57,20 @@ export function MenuDeColunas({
     <div ref={caixa} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setAberto((a) => !a)}
+        onClick={espera ? undefined : () => setAberto((a) => !a)}
         aria-expanded={aberto}
         aria-haspopup="true"
-        title="Escolher as colunas da comparação"
+        aria-disabled={espera !== null}
+        title={espera ?? "Escolher as colunas da comparação"}
         className={cn(
-          "flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border px-2.5 py-1.5",
+          "flex items-center gap-2 rounded-[var(--radius-sm)] border px-2.5 py-1.5",
           "text-[length:var(--fs-apoio)] font-medium",
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
-          aberto
-            ? "border-[var(--primary)] text-[var(--text-primary)]"
-            : "border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+          espera
+            ? "cursor-not-allowed border-[var(--border)] text-[var(--text-muted)]"
+            : aberto
+              ? "cursor-pointer border-[var(--primary)] text-[var(--text-primary)]"
+              : "cursor-pointer border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
         )}
       >
         <IconeColunas />

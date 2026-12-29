@@ -32,8 +32,11 @@ export interface GrupoDaTabela {
 }
 
 export interface TabelaDaGrade {
-  /** O resultado de onde ela saiu: outro resultado volta a rolagem ao começo; outra coluna, não. */
-  origem: ResultadoRentabilidade;
+  /**
+   * A apuração de onde ela saiu, por identidade: outra apuração volta a rolagem ao começo; outra coluna, não, nem o resto das linhas
+   * chegando depois das primeiras.
+   */
+  origem: object;
   colunas: readonly ColunaDaTabela[];
   linhas: Linhas;
   /** A ordem das linhas antes de alguém ordenar; `null`: a da API. */
@@ -177,7 +180,7 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
   const comparacao = resultado.comparacao ?? null;
   const pedida = filtroAplicado.comparacao ?? null;
   if (comparacao === null || pedida === null) {
-    return { origem: resultado, colunas, linhas, base: null, rodape, grupos: null, ordemInicial: null };
+    return { origem: resultado.filtroAplicado, colunas, linhas, base: null, rodape, grupos: null, ordemInicial: null };
   }
 
   const principal = { inicio: filtroAplicado.inicio ?? "", fim: filtroAplicado.fim ?? "" };
@@ -234,7 +237,7 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
 
   const rl = colunas.findIndex((c) => c.chave === CHAVE_DA_RL);
   return {
-    origem: resultado,
+    origem: resultado.filtroAplicado,
     colunas: [...textos.map((t) => t.coluna), ...planas],
     linhas: { total: linhas.total, colunas: [...textos.map((t) => linhas.colunas[t.indice]!), ...doisPeriodos] },
     base: rl < 0 ? null : ordenar(linhas, rl, "desc"),

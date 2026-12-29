@@ -1,3 +1,4 @@
+import type { Carga } from "@/lib/rentabilidade/carga";
 import type { ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -12,6 +13,8 @@ import type { ResultadoRentabilidade } from "@/types/rentabilidade";
  *   (a legenda mostra "apurado em 1 min 39 s"; tarefa 21). O relógio `segundos` zera ao concluir;
  *   a duração fica. Segue o resultado como a `anterior` o segue: guardada em `duracaoAnterior`
  *   enquanto apura, devolvida ao cancelar ou falhar.
+ * - **`carga`** são as linhas que já chegaram, com a apuração ainda em curso. Não é resultado: se ela
+ *   acabar mal, some, e volta a grade anterior.
  */
 export type EstadoDaApuracao = "parado" | "apurando" | "pronto" | "falhou";
 
@@ -26,11 +29,14 @@ export interface EstadoRentabilidade {
   duracao: number | null;
   /** A `duracao` da `anterior`, enquanto apura. */
   duracaoAnterior: number | null;
+  /** `null` até as linhas começarem a chegar, e fora da apuração. */
+  carga: Carga | null;
 }
 
 export type AcaoDaApuracao =
   | { tipo: "iniciar" }
   | { tipo: "segundos"; segundos: number }
+  | { tipo: "carregar"; carga: Carga }
   | { tipo: "concluir"; resultado: ResultadoRentabilidade; duracao: number }
   | { tipo: "falhar"; erro: string }
   | { tipo: "cancelar" };
@@ -43,39 +49,31 @@ export const estadoInicial: EstadoRentabilidade = {
   erro: null,
   duracao: null,
   duracaoAnterior: null,
+  carga: null,
 };
 
 /** Quando a apuração acaba sem resultado novo, volta o que havia. */
 function restaurar(s: EstadoRentabilidade, estado: "pronto" | "parado" | "falhou", erro: string | null): EstadoRentabilidade {
-  return { estado, segundos: 0, resultado: s.anterior, anterior: null, erro, duracao: s.duracaoAnterior, duracaoAnterior: null };
+  return { ...estadoInicial, estado, resultado: s.anterior, erro, duracao: s.duracaoAnterior };
 }
 
 export function reduzir(s: EstadoRentabilidade, acao: AcaoDaApuracao): EstadoRentabilidade {
   switch (acao.tipo) {
     case "iniciar":
       return {
+        ...estadoInicial,
         estado: "apurando",
-        segundos: 0,
-        resultado: null,
         // Apurar de novo no meio de uma apuração não perde a grade que já estava guardada.
         anterior: s.estado === "apurando" ? s.anterior : s.resultado,
-        erro: null,
-        duracao: null,
         duracaoAnterior: s.estado === "apurando" ? s.duracaoAnterior : s.duracao,
       };
     case "segundos":
       return s.estado === "apurando" ? { ...s, segundos: acao.segundos } : s;
+    case "carregar":
+      return s.estado === "apurando" && s.carga?.linhas !== acao.carga.linhas ? { ...s, carga: acao.carga } : s;
     case "concluir":
       return s.estado === "apurando"
-        ? {
-            estado: "pronto",
-            segundos: 0,
-            resultado: acao.resultado,
-            anterior: null,
-            erro: null,
-            duracao: acao.duracao,
-            duracaoAnterior: null,
-          }
+        ? { ...estadoInicial, estado: "pronto", resultado: acao.resultado, duracao: acao.duracao }
         : s;
     case "falhar":
       return s.estado === "apurando" ? restaurar(s, "falhou", acao.erro) : s;

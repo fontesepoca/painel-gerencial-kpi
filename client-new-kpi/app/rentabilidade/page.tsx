@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { IconeExportar } from "@/components/dre-gerencial/MenuExportar";
 import { AvisoDeApuracao } from "@/app/rentabilidade/AvisoDeApuracao";
+import { BarraDaCarga } from "@/app/rentabilidade/BarraDaCarga";
 import { FatosDaBarra } from "@/app/rentabilidade/FatosDaBarra";
 import { FiltrosRentabilidade, OPCOES_CARREGANDO } from "@/app/rentabilidade/FiltrosRentabilidade";
 import { GradeVirtual } from "@/app/rentabilidade/GradeVirtual";
@@ -15,6 +16,7 @@ import { useColunasCalculadas, useEdicaoDasCalculadas } from "@/hooks/useColunas
 import { useColunasDoComparativo } from "@/hooks/useColunasDoComparativo";
 import { useApuracaoRentabilidade, useOpcoesRentabilidade } from "@/hooks/useRentabilidade";
 import { cn } from "@/lib/cn";
+import { temPrevia, textoDaCarga, type Carga } from "@/lib/rentabilidade/carga";
 import { avisoDeContagem, comColunasCalculadas, contagensDoPedido } from "@/lib/rentabilidade/colunasCalculadas";
 import { fatosDoResultado } from "@/lib/rentabilidade/formato";
 import { exportarRentabilidade, type ContextoDaExportacao } from "@/lib/rentabilidade/exportar";
@@ -54,6 +56,8 @@ import type {
  *   com o aviso quando os filtros já não são os que o produziram; à direita o Exportar.
  * - **Durante a apuração:** `AvisoDeApuracao`, no desenho da espera da DRE, com o relógio e o
  *   Cancelar — centralizado sobre a grade anterior esmaecida (`aria-busy`), ou no lugar dela.
+ * - **Enquanto as linhas chegam:** as primeiras já na grade, com a `BarraDaCarga` em cima, se elas forem
+ *   mesmo as primeiras da ordem em uso (`temPrevia`). Senão o aviso continua, com a contagem.
  * - **Erro** (400/403 antes do fluxo ou `falha` dentro dele): a razão fica na tela até a próxima
  *   apuração, sem toast — e a grade anterior continua utilizável.
  * - **A grade** (tarefa 21, `GradeVirtual`) logo abaixo da barra, na altura que sobra da janela.
@@ -109,8 +113,15 @@ export default function RentabilidadePage() {
   /** O aviso de pedido pesado à espera de confirmação, com o pedido que sairá. */
   const [pesado, setPesado] = useState<{ aviso: string; pedido: ApuracaoRentabilidade } | null>(null);
 
+  /** A ordem escolhida na grade. Mora aqui porque decide se as primeiras linhas a chegar já podem aparecer. */
+  const [ordem, setOrdem] = useState<Ordem | null>(null);
+
   const apurando = apuracao.estado === "apurando";
-  const exibido: ResultadoRentabilidade | null = apuracao.resultado ?? apuracao.anterior;
+  /** As linhas chegando, quando são as primeiras da grade. */
+  const previa = apuracao.carga && temPrevia(apuracao.carga.previa.colunas, ordem) ? apuracao.carga : null;
+  const exibido: ResultadoRentabilidade | null = apuracao.resultado ?? previa?.previa ?? apuracao.anterior;
+  /** Sem prévia, a contagem vai no aviso. */
+  const contagem = apuracao.carga && textoDaCarga(apuracao.carga);
 
   /**
    * O ENVIO que produziu o resultado na tela, para o aviso "os filtros mudaram". Não o
@@ -246,19 +257,23 @@ export default function RentabilidadePage() {
             semCalculadas={calculadas.isError && !calculadas.data}
             opcoes={dados}
             apurando={apurando}
+            carga={previa}
+            onCancelar={apuracao.cancelar}
+            ordem={ordem}
+            onMudarOrdem={setOrdem}
             devolvido={devolvido}
             filtrosMudaram={filtrosMudaram}
             limiteDoGrafico={pedido.limiteGrafico}
             motivo={textoDoMotivo}
           />
-          {apurando && (
+          {apurando && !previa && (
             <div className="espera-da-apuracao pointer-events-none absolute inset-0 z-40 flex items-center-safe justify-center p-4 max-md:items-start max-md:pt-16">
-              <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior />
+              <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior carga={contagem} />
             </div>
           )}
         </div>
       ) : apurando ? (
-        <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior={false} />
+        <AvisoDeApuracao segundos={apuracao.segundos} onCancelar={apuracao.cancelar} sobreAnterior={false} carga={contagem} />
       ) : (
         <Inicial motivo={textoDoMotivo} />
       )}
@@ -327,6 +342,9 @@ function Inicial({ motivo }: { motivo: React.ReactNode }) {
  * - **O corpo** é a grade (tarefa 21), na altura que sobra, e abaixo o gráfico (tarefa 22).
  *   Enquanto apura ele fica esmaecido e `aria-busy` — e continua rolando e ordenando; a barra
  *   não, porque a legenda já descreve a apuração em curso.
+ * - **Com as linhas chegando** (`carga`) o corpo são as primeiras delas, sem esmaecer, e o que depende de todas
+ *   fica desligado, com o motivo no `title`: ordenar, o total, o gráfico, o Exportar, as Colunas e as
+ *   Colunas calculadas.
  *
  * A região viva de cada aviso existe sempre (`role="status"`), e só o texto entra e sai: um elemento
  * vivo que nasce junto com o texto nem sempre é anunciado. Vazia, ela é `sr-only` (fora do
@@ -340,6 +358,10 @@ function AreaDoResultado({
   semCalculadas,
   opcoes,
   apurando,
+  carga,
+  onCancelar,
+  ordem,
+  onMudarOrdem,
   devolvido,
   filtrosMudaram,
   limiteDoGrafico,
@@ -353,6 +375,11 @@ function AreaDoResultado({
   semCalculadas: boolean;
   opcoes: OpcoesRentabilidade;
   apurando: boolean;
+  /** As linhas chegando, quando o `resultado` é a prévia delas. */
+  carga: Carga | null;
+  onCancelar: () => void;
+  ordem: Ordem | null;
+  onMudarOrdem: (ordem: Ordem | null) => void;
   /** %Despesas, estoque, linhas e duração (`fatosDoResultado`); vazio enquanto apura. */
   devolvido: { rotulo: string; valor: string }[];
   filtrosMudaram: boolean;
@@ -360,8 +387,6 @@ function AreaDoResultado({
   limiteDoGrafico: number;
   motivo: React.ReactNode;
 }) {
-  /** A ordem escolhida na grade. Mora aqui porque a exportação sai na mesma ordem. */
-  const [ordem, setOrdem] = useState<Ordem | null>(null);
   /** A grade em tela cheia, como a tabela da DRE (`.tabela-expandida`). */
   const [expandida, setExpandida] = useState(false);
   /** As métricas da comparação de períodos, lembradas por usuário. */
@@ -373,11 +398,7 @@ function AreaDoResultado({
   // `memo`. Num período só ela não depende da escolha.
   const marcadas = resultado.comparacao ? escolha : null;
   const completo = useMemo(() => comColunasCalculadas(resultado, calculadas), [resultado, calculadas]);
-  // A origem é o resultado da API: ligar uma coluna calculada não devolve a rolagem ao começo.
-  const tabela = useMemo(
-    () => ({ ...tabelaDaGrade(completo, marcadas), origem: resultado }),
-    [completo, resultado, marcadas],
-  );
+  const tabela = useMemo(() => tabelaDaGrade(completo, marcadas), [completo, marcadas]);
   // As linhas que a grade, o gráfico e a planilha usam. Ordena só quando a ordem ou o resultado mudam, nunca na rolagem.
   const emExibicao = useMemo(() => linhasEmExibicao(tabela, ordem), [tabela, ordem]);
 
@@ -387,7 +408,7 @@ function AreaDoResultado({
     const metrica = ordem?.chave.split("|")[0];
     const metricas = metricasDe(completo.colunas);
     if (metricas.some((c) => c.chave === metrica) && !metricasVisiveis(metricas, nova).includes(metrica ?? "")) {
-      setOrdem(null);
+      onMudarOrdem(null);
     }
   };
 
@@ -437,12 +458,18 @@ function AreaDoResultado({
         <div className="ml-auto flex flex-wrap items-center gap-x-6 gap-y-2">
           {devolvido.length > 0 && <FatosDaBarra titulo="O que a apuração devolveu" fatos={devolvido} discreto />}
           {resultado.comparacao && (
-            <MenuDeColunas metricas={metricasDe(completo.colunas)} escolha={escolha} onMudar={aoMudarColunas} />
+            <MenuDeColunas
+              metricas={metricasDe(completo.colunas)}
+              escolha={escolha}
+              onMudar={aoMudarColunas}
+              espera={carga && "Espere a carga terminar para escolher as colunas."}
+            />
           )}
           {calculadas?.disponivel && (
             <BotaoDaBarra
               ref={refCalculadas}
               title="Criar colunas com contagens e contas suas"
+              espera={carga && "Espere a carga terminar para criar ou mudar colunas."}
               onClick={() => {
                 onRelerCalculadas();
                 setJanelaAberta(true);
@@ -461,15 +488,17 @@ function AreaDoResultado({
         </div>
       </div>
 
+      {carga && <BarraDaCarga carga={carga} onCancelar={onCancelar} />}
+
       <div
         aria-busy={apurando}
         className={cn(
           "flex min-h-0 flex-1 flex-col transition-opacity duration-[var(--dur-normal)] max-md:flex-none",
-          apurando && "resultado-anterior",
+          apurando && !carga && "resultado-anterior",
         )}
       >
-        <GradeVirtual tabela={tabela} emExibicao={emExibicao} ordem={ordem} aoMudarOrdem={setOrdem} />
-        <GraficoDeColunas resultado={resultado} emExibicao={emExibicao} limite={limiteDoGrafico} />
+        <GradeVirtual tabela={tabela} emExibicao={emExibicao} ordem={ordem} aoMudarOrdem={onMudarOrdem} carregando={carga !== null} />
+        <GraficoDeColunas resultado={resultado} emExibicao={emExibicao} limite={limiteDoGrafico} carregando={carga !== null} />
       </div>
 
       {calculadas?.disponivel && (
@@ -491,15 +520,21 @@ function AreaDoResultado({
   );
 }
 
-/** O botão da barra do resultado, no desenho da Tela cheia. */
-function BotaoDaBarra(props: React.ComponentProps<"button">) {
+/** O botão da barra do resultado, no desenho da Tela cheia. `espera` é o motivo de ele estar desligado. */
+function BotaoDaBarra({ espera, title, onClick, ...props }: React.ComponentProps<"button"> & { espera: string | null }) {
   return (
     <button
       type="button"
       {...props}
+      title={espera ?? title}
+      onClick={espera ? undefined : onClick}
+      aria-disabled={espera !== null}
       className={cn(
-        "flex shrink-0 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
-        "text-[length:var(--fs-apoio)] font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+        "flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] px-2.5 py-1.5",
+        "text-[length:var(--fs-apoio)] font-medium",
+        espera
+          ? "cursor-not-allowed text-[var(--text-muted)]"
+          : "cursor-pointer text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]",
       )}
     />

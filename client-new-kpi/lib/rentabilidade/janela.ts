@@ -47,6 +47,13 @@ export interface Faixa {
   abaixo: number;
 }
 
+/** O que não cabe na tabela (`sobra`) e até onde ela rola. */
+function limites(alturaVisivel: number, alturaFixa: number, alturaLinha: number, total: number) {
+  const lista = total * alturaLinha;
+  const corpo = Math.min(lista, ALTURA_MAXIMA);
+  return { corpo, sobra: lista - corpo, rolagemMaxima: corpo - (alturaVisivel - alturaFixa) };
+}
+
 /**
  * O que a grade desenha com a rolagem em `scrollTop`. Até `ALTURA_MAXIMA` (umas 566 mil linhas, ou 380 mil na leitura
  * ampliada), é a `janela` com um espaçador do tamanho exato das linhas que faltam de cada lado.
@@ -67,10 +74,7 @@ export function faixaDesenhada(
   total: number,
   folga = 10,
 ): Faixa {
-  const lista = total * alturaLinha;
-  const corpo = Math.min(lista, ALTURA_MAXIMA);
-  const sobra = lista - corpo;
-  const rolagemMaxima = corpo - (alturaVisivel - alturaFixa);
+  const { corpo, sobra, rolagemMaxima } = limites(alturaVisivel, alturaFixa, alturaLinha, total);
   const salto = sobra > 0 ? sobra * Math.min(1, Math.max(0, scrollTop) / rolagemMaxima) : 0;
 
   const vista = janela(scrollTop + salto, alturaVisivel, alturaLinha, total, folga);
@@ -81,6 +85,21 @@ export function faixaDesenhada(
   const fim = Math.min(vista.fim, Math.ceil((corpo + salto) / alturaLinha));
   const acima = Math.max(0, inicio * alturaLinha - salto);
   return { inicio, fim, acima, abaixo: Math.max(0, corpo - acima - (fim - inicio) * alturaLinha) };
+}
+
+/**
+ * A rolagem que deixa no alto a linha que fica a `naLista` px do começo da lista. Até `ALTURA_MAXIMA` é o próprio número. É o que
+ * mantém a linha no lugar quando a prévia, que rola px a px, dá lugar ao resultado inteiro.
+ */
+export function rolagemPara(
+  naLista: number,
+  alturaVisivel: number,
+  alturaFixa: number,
+  alturaLinha: number,
+  total: number,
+): number {
+  const { sobra, rolagemMaxima } = limites(alturaVisivel, alturaFixa, alturaLinha, total);
+  return sobra > 0 ? (naLista * rolagemMaxima) / (rolagemMaxima + sobra) : naLista;
 }
 
 /**

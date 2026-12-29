@@ -15,15 +15,20 @@ import { cn } from "@/lib/cn";
  * `sobreAnterior`: o cartão flutua, centralizado, sobre a grade anterior esmaecida (que continua
  * montada, com a ordem e a rolagem de quem a usava). Sem grade anterior, ocupa o lugar do
  * resultado, como na DRE.
+ *
+ * `carga`: quantas linhas já chegaram, quando elas não dão uma prévia da grade (`temPrevia`). Entra no
+ * lugar da explicação, que é sobre a espera pelo banco.
  */
 export function AvisoDeApuracao({
   segundos,
   onCancelar,
   sobreAnterior,
+  carga,
 }: {
   segundos: number;
   onCancelar: () => void;
   sobreAnterior: boolean;
+  carga: string | null;
 }) {
   const mm = Math.floor(segundos / 60);
   const ss = `${segundos % 60}`.padStart(2, "0");
@@ -61,8 +66,11 @@ export function AvisoDeApuracao({
       </div>
 
       <p className="mx-auto mt-5 max-w-md text-[length:var(--fs-apoio)] leading-relaxed text-[var(--text-muted)]">
-        A consulta percorre o período inteiro no banco e não reporta progresso — por isso o relógio, e
-        não uma porcentagem.
+        {carga === null ? (
+          "A consulta percorre o período inteiro no banco e não reporta progresso — por isso o relógio, e não uma porcentagem."
+        ) : (
+          <span className="tabular text-[length:var(--fs-base)] text-[var(--text-primary)]">{carga}.</span>
+        )}
         {sobreAnterior ? " Cancelar interrompe a consulta e devolve a grade anterior." : " Cancelar interrompe a consulta."}
       </p>
 

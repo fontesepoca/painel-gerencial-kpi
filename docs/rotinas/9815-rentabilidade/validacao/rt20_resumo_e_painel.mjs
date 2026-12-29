@@ -724,7 +724,8 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
   const espera = /^\.tabela-expandida ~ \.espera-da-apuracao \{([^}]*)\}/m.exec(css)?.[1];
   ok(espera !== undefined && /position:\s*fixed/.test(espera), "na tela cheia, a espera é fixa na janela");
   ok(z(espera) > z(cheia), "… e fica por cima da grade");
-  ok(/<AreaDoResultado[\s\S]*?\/>\s*\{apurando && \(\s*<div className="espera-da-apuracao /.test(pagina), "a espera é irmã da área do resultado, depois dela");
+  ok(/<AreaDoResultado[\s\S]*?\/>\s*\{apurando && !previa && \(\s*<div className="espera-da-apuracao /.test(pagina),
+    "a espera é irmã da área do resultado, depois dela, e sai quando a prévia entra");
 }
 
 // ── 20c: a lista da lupa dentro do modal ─────────────────────────────────────────────────

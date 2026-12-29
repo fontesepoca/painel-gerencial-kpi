@@ -1,15 +1,18 @@
 /**
  * rt38 — as linhas na tela, sem navegador e sem API (ESPECIFICACAO_MUITAS_LINHAS §4): como o navegador as guarda, as ordena e
- * as junta à medida que chegam.
+ * as junta à medida que chegam, e o que ele mostra enquanto isso.
  *
  *   node --experimental-transform-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt38_linhas_na_tela.mjs
  *
  * Nunca chama a API nem o Oracle.
  */
 import assert from "node:assert/strict";
+import { mock } from "node:test";
 import v8 from "node:v8";
 import vm from "node:vm";
+import { acompanhar, temPrevia, textoDaCarga } from "../../../../client-new-kpi/lib/rentabilidade/carga.ts";
 import { comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
+import { estadoInicial, reduzir } from "../../../../client-new-kpi/lib/rentabilidade/estado.ts";
 import { ErroDaApuracao, resultadoDoFluxo } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 import { LinhasChegando, colunaDeNumeros, deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
 import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
@@ -159,6 +162,58 @@ const VALOR = col("RECEITA_LIQUIDA", "valor");
   await falhas([cabecalho, b1, b2], /interrompida antes do fim/, "a conexão caiu no meio", new TypeError("network error"));
   await falhas([cabecalho, b1, { tipo: "falha", dados: { mensagem: "A base não respondeu." } }], /^A base não respondeu\.$/, "falha depois de um bloco");
   await falhas([{ tipo: "resultado", dados: escrito }], /encerrada antes do fim/, "o servidor ainda é o de antes: não mostra nada pela metade");
+}
+
+// ── O que a tela diz durante a carga ───────────────────────────────────────────────────────
+{
+  eq(textoDaCarga({ linhas: 120_000, total: null }), "120.000 linhas carregadas", "sem o total: só a quantidade");
+  eq(textoDaCarga({ linhas: 120_000, total: 480_000 }), "120.000 de 480.000 linhas (25%)", "com o total: a porcentagem");
+  eq(textoDaCarga({ linhas: 479_999, total: 480_000 }), "479.999 de 480.000 linhas (99%)", "100% só no fim");
+  eq(textoDaCarga({ linhas: 490_000, total: 480_000 }), "490.000 linhas carregadas", "vieram mais do que se contou: sem porcentagem");
+}
+{
+  const colunas = [CODIGO, NOME, VALOR];
+  const ordem = (chave, direcao) => ({ chave, direcao });
+  eq(temPrevia(colunas, null), true, "a ordem com que a grade abre: há prévia");
+  eq(temPrevia(colunas, ordem("RECEITA_LIQUIDA", "desc")), true, "… também quando a pessoa a escolheu");
+  eq(temPrevia(colunas, ordem("RECEITA_LIQUIDA", "asc")), false, "do menor para o maior: as primeiras a chegar seriam as últimas da grade");
+  eq(temPrevia(colunas, ordem("RCA", "asc")), false, "por outra coluna: não há");
+  eq(temPrevia(colunas, ordem("CALC_41", "desc")), false, "por uma coluna calculada: não há");
+  eq(temPrevia([col("DATA", "texto", 0), ...colunas], null), false, "agrupado por Data, o banco manda pela data: não há");
+}
+{
+  // A contagem anda quatro vezes por segundo, seja qual for o ritmo dos blocos, e só depois de meio segundo.
+  mock.timers.enable({ apis: ["setInterval"] });
+  const chegando = { quantas: 2000, cabecalho: { total: null }, previa: () => ({ linhas: "as primeiras" }) };
+  const vistas = [];
+  const parar = acompanhar(chegando, (carga) => vistas.push(carga));
+  mock.timers.tick(499);
+  eq(vistas, [], "a carga que dura menos de meio segundo não mostra nada");
+  chegando.quantas = 90_000;
+  mock.timers.tick(1);
+  eq(vistas.map((c) => c.linhas), [90_000], "passou de meio segundo: a contagem de agora");
+  for (let i = 0; i < 100; i++) {
+    chegando.quantas += 2000;
+    mock.timers.tick(10);
+  }
+  eq(vistas.length, 5, "cem blocos em um segundo: quatro mudanças");
+  ok(vistas.every((c) => c.previa === vistas[0].previa), "a prévia é a mesma: a grade não se redesenha");
+  parar();
+  mock.timers.tick(5000);
+  eq(vistas.length, 5, "terminou: parou");
+  mock.timers.reset();
+}
+{
+  const previa = { linhas: "as primeiras" };
+  const carga = { linhas: 90_000, total: null, previa };
+  let s = reduzir(estadoInicial, { tipo: "carregar", carga });
+  eq(s, estadoInicial, "carga fora de apuração não muda nada");
+  s = reduzir(reduzir(estadoInicial, { tipo: "iniciar" }), { tipo: "carregar", carga });
+  eq([s.estado, s.resultado, s.carga], ["apurando", null, carga], "a carga aparece com a apuração em curso, e não é o resultado");
+  ok(reduzir(s, { tipo: "carregar", carga: { ...carga } }) === s, "a mesma contagem não redesenha a página");
+  eq(reduzir(s, { tipo: "carregar", carga: { ...carga, linhas: 92_000 } }).carga.linhas, 92_000, "a contagem anda");
+  for (const acao of [{ tipo: "concluir", resultado: {}, duracao: 1 }, { tipo: "falhar", erro: "x" }, { tipo: "cancelar" }, { tipo: "iniciar" }])
+    eq(reduzir(s, acao).carga, null, `${acao.tipo}: a prévia sai da tela`);
 }
 
 // ── A memória ──────────────────────────────────────────────────────────────────────────────

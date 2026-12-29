@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { chaveDeBuscaRentabilidade, chaveDeOpcoesRentabilidade } from "@/lib/chavesPorBase";
+import { acompanhar } from "@/lib/rentabilidade/carga";
 import { apurar as abrirApuracao, daMesmaBase, ErroDaApuracao, resultadoDoFluxo } from "@/lib/rentabilidade/fluxo";
 import { estadoInicial, reduzir } from "@/lib/rentabilidade/estado";
 import { useSessao } from "@/hooks/useSessao";
@@ -68,7 +69,8 @@ export function useBuscaRentabilidade(dimensao: string | null, termo: string) {
  * volta a ser a grade anterior, se havia. Em `"apurando"`, `resultado` é `null` e `anterior`
  * guarda a grade que estava na tela, para a tela esmaecê-la. `segundos` conta a partir do
  * início da apuração (o clique), a cada segundo, e zera ao concluir; `duracao` (ms, do clique ao
- * resultado) é a do `resultado` — volta com ele ao cancelar ou falhar.
+ * resultado) é a do `resultado` — volta com ele ao cancelar ou falhar. `carga` são as linhas que já
+ * chegaram, com a apuração ainda em curso.
  *
  * Resposta de outra base que a da sessão é falha (`daMesmaBase`), como na DRE.
  *
@@ -81,10 +83,14 @@ export function useApuracaoRentabilidade() {
   /** A apuração em curso. Quem termina depois de trocada (ou cancelada) não mexe no estado. */
   const atual = useRef<AbortController | null>(null);
   const relogio = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Para de acompanhar as linhas chegando; `null` antes do primeiro bloco. */
+  const pararCarga = useRef<(() => void) | null>(null);
 
   const pararRelogio = useCallback(() => {
     if (relogio.current !== null) clearInterval(relogio.current);
     relogio.current = null;
+    pararCarga.current?.();
+    pararCarga.current = null;
   }, []);
 
   const apurar = useCallback(
@@ -103,7 +109,12 @@ export function useApuracaoRentabilidade() {
       }, 1000);
 
       try {
-        const resultado = await resultadoDoFluxo(daMesmaBase(abrirApuracao(pedido, controle.signal), baseId), controle.signal);
+        const pacotes = daMesmaBase(abrirApuracao(pedido, controle.signal), baseId);
+        const resultado = await resultadoDoFluxo(pacotes, controle.signal, (chegando) => {
+          pararCarga.current ??= acompanhar(chegando, (carga) => {
+            if (vigente()) despachar({ tipo: "carregar", carga });
+          });
+        });
         if (!vigente() || resultado === null) return;
         // Do mesmo clique que o relógio: a legenda diz quanto a pessoa esperou.
         despachar({ tipo: "concluir", resultado, duracao: Date.now() - inicio });
@@ -149,5 +160,6 @@ export function useApuracaoRentabilidade() {
     anterior: estado.anterior,
     erro: estado.erro,
     duracao: estado.duracao,
+    carga: estado.carga,
   };
 }
