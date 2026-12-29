@@ -55,6 +55,7 @@ import { MODOS } from "../../../../client-new-kpi/lib/modosDePeriodo.ts";
 import { atalhosPeriodo } from "../../../../client-new-kpi/lib/periodos.ts";
 import { MODOS_DE_PERIODO, atalhosDaRentabilidade } from "../../../../client-new-kpi/lib/rentabilidade/periodo.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
+import { guardado } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -640,8 +641,12 @@ eq(catalogo.filter((d) => rotuloCurto(d.rotulo) !== d.rotulo).map((d) => d.chave
 
   // O aviso da análise por Venda: os pedidos não têm a CBS nem o IBS (DIVERGENCIAS nº 10).
   const dePedidos = (cbs, ibs, mudancas = {}) => ({
+    ...guardado({
     colunas: ["CODRCA", "RECEITA_LIQUIDA", "VLCBS_LIQ", "VLIBS_LIQ"].map((chave, i) => ({ chave, rotulo: chave, tipo: i === 0 ? "texto" : "valor", casas: 2 })),
-    linhas: [[1, 100, cbs, ibs]], rodape: [null, 100, cbs, ibs], filtroAplicado: { ...r01, tipoAnalise: "venda" }, comparacao: null, ...mudancas,
+    linhas: mudancas.linhas ?? [[1, 100, cbs, ibs]], rodape: [null, 100, cbs, ibs], filtroAplicado: { ...r01, tipoAnalise: "venda" },
+    }),
+    comparacao: mudancas.comparacao ?? null,
+    ...(mudancas.filtroAplicado && { filtroAplicado: mudancas.filtroAplicado }),
   });
   const semImposto = "Os pedidos ainda não têm CBS nem IBS: só as notas os descontam.";
   eq(avisoDosPedidosSemImposto(dePedidos(0, 0)), semImposto, "por Venda, com os dois zerados: avisa");

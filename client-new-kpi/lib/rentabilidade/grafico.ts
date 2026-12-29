@@ -1,6 +1,6 @@
 import { formatar } from "@/lib/rentabilidade/formato";
-import { ordenar } from "@/lib/rentabilidade/ordenacao";
-import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
+import type { ColunaGuardada, Linhas } from "@/lib/rentabilidade/linhas";
+import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
 /**
  * O gráfico de colunas da receita líquida (ESPECIFICACAO §6.4): quais barras saem, a escala do
@@ -18,8 +18,8 @@ export interface Barra {
 const CHAVE_DA_RL = "RECEITA_LIQUIDA";
 
 /**
- * As barras do gráfico: as `limite` linhas de **maior receita líquida**, em ordem decrescente —
- * seja qual for a ordem que a pessoa escolheu na grade.
+ * As barras do gráfico: as `limite` linhas de **maior receita líquida** entre as que estão em exibição
+ * (`linhasEmExibicao`), em ordem decrescente — seja qual for a ordem que a pessoa escolheu na grade.
  *
  * - `null` = **não há gráfico**: com dois ou mais agrupamentos a 9815 não o desenha
  *   (`:16521-16529`). Contam os agrupamentos do pedido, e não as colunas de texto: uma dimensão
@@ -29,39 +29,52 @@ const CHAVE_DA_RL = "RECEITA_LIQUIDA";
  * - **Na comparação de períodos** as barras são as mesmas, escolhidas pelo período principal, e cada
  *   uma leva a RL do comparado.
  */
-export function barras(resultado: ResultadoRentabilidade, limite: number): Barra[] | null {
+export function barras(resultado: ResultadoRentabilidade, limite: number, emExibicao: Uint32Array): Barra[] | null {
   const { colunas, linhas, filtroAplicado } = resultado;
   if (filtroAplicado.agrupamentos.length >= 2) return null;
 
   const rl = colunas.findIndex((c) => c.chave === CHAVE_DA_RL);
   if (rl < 0 || limite <= 0) return [];
 
-  const comValor = linhas.flatMap((l, i): CelulaRentabilidade[][] => {
-    const v = l[rl];
-    return v !== null && v !== undefined && Number.isFinite(Number(v)) ? [[Number(v), i]] : [];
-  });
   // As linhas do comparado só têm métricas: a RL está na posição dela entre elas.
-  const comparadas = resultado.comparacao?.linhas;
   const lado = colunas.slice(0, rl).filter((c) => c.tipo !== "texto").length;
-  return ordenar(comValor, 0, "desc")
-    .slice(0, limite)
-    .map(([valor, i]) => ({
-      rotulo: rotuloDa(linhas[i as number] ?? [], colunas),
-      valor: valor as number,
-      ...(comparadas ? { comparado: Number(comparadas[i as number]?.[lado] ?? 0) } : {}),
-    }));
+  const comparada = resultado.comparacao?.linhas.colunas[lado];
+  return asMaiores(linhas.colunas[rl]!, emExibicao, limite).map(({ linha, valor }) => ({
+    rotulo: rotuloDa(linhas, linha, colunas),
+    valor,
+    ...(resultado.comparacao ? { comparado: Number(comparada?.valor(linha) ?? 0) } : {}),
+  }));
+}
+
+/**
+ * As `limite` linhas de maior valor, numa passada só: ordenar meio milhão de linhas por causa de dez barras prenderia a tela. No empate
+ * vale a que a API mandou antes, e não a que está antes na grade.
+ */
+function asMaiores(coluna: ColunaGuardada, emExibicao: Uint32Array, limite: number): { linha: number; valor: number }[] {
+  const maiores: { linha: number; valor: number }[] = [];
+  for (const linha of emExibicao) {
+    const celula = coluna.valor(linha);
+    const valor = Number(celula);
+    if (celula === null || !Number.isFinite(valor)) continue;
+    let lugar = maiores.length;
+    for (let m = maiores[lugar - 1]; m && (m.valor < valor || (m.valor === valor && m.linha > linha)); m = maiores[lugar - 1]) lugar--;
+    if (lugar >= limite) continue;
+    maiores.splice(lugar, 0, { linha, valor });
+    if (maiores.length > limite) maiores.pop();
+  }
+  return maiores;
 }
 
 /**
  * A descrição da dimensão: numa dimensão com código e descrição (RCA = CODRCA + RCA), a segunda
  * coluna de texto; numa de uma coluna só (UF, Data, %ICMS), ela mesma. Sem descrição, o código.
  */
-function rotuloDa(linha: readonly CelulaRentabilidade[], colunas: readonly ColunaRentabilidade[]): string {
+function rotuloDa(linhas: Linhas, linha: number, colunas: readonly ColunaRentabilidade[]): string {
   // As colunas de agrupamento são as de texto, e a API as manda primeiro, código antes do nome.
   const [codigo, descricao] = colunas.flatMap((coluna, i) => (coluna.tipo === "texto" ? [{ coluna, i }] : []));
   for (const c of [descricao, codigo]) {
     if (!c) continue;
-    const texto = formatar(linha[c.i] ?? null, c.coluna).trim();
+    const texto = formatar(linhas.colunas[c.i]?.valor(linha) ?? null, c.coluna).trim();
     if (texto !== "") return texto;
   }
   // Sem coluna de agrupamento há uma linha só, a do total.

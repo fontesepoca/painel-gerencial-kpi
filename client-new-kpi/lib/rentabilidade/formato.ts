@@ -1,4 +1,5 @@
 import { formatarDuracao } from "@/lib/formato";
+import type { Linhas } from "@/lib/rentabilidade/linhas";
 import { dataBr } from "@/lib/rentabilidade/resumo";
 import type { CelulaRentabilidade, ColunaRentabilidade, ComparacaoDoResultado } from "@/types/rentabilidade";
 
@@ -90,60 +91,30 @@ export const MAXIMO_DO_TEXTO = 40;
  * largura tirada de TODAS as linhas a coluna mudaria de largura a cada rolagem. É também a que faz
  * o rodapé caber: a 9815 corta o 15.113.796,59 do R58 em "5.113.796,59".
  *
- * Nas colunas numéricas não formata as 7 mil linhas: o texto mais comprido é o do maior valor
+ * Nas colunas numéricas não formata todas as linhas: o texto mais comprido é o do maior valor
  * absoluto (mais dígitos, mais caracteres), e o dos negativos ganha os parênteses — então bastam
- * o maior positivo e o maior negativo. O `rt21` confere contra o texto de todas as linhas do R58.
- * Nas de texto, o comprimento de cada uma, até `MAXIMO_DO_TEXTO`.
+ * o maior e o menor, que a coluna guarda enquanto as linhas chegam (`amostra`). O `rt21` confere
+ * contra o texto de todas as linhas do R58. Nas de texto, o comprimento de cada texto diferente, até
+ * `MAXIMO_DO_TEXTO`.
  */
 export function larguraEmCaracteres(
-  linhas: readonly (readonly CelulaRentabilidade[])[],
+  linhas: Linhas,
   indice: number,
   coluna: ColunaRentabilidade,
   rodape: CelulaRentabilidade,
 ): number {
   let maior = formatar(rodape, coluna).length;
-
-  if (coluna.tipo === "texto") {
-    for (const linha of linhas) {
-      const v = linha[indice] ?? null;
-      if (v !== null) maior = Math.max(maior, formatar(v, coluna).length);
-      if (maior >= MAXIMO_DO_TEXTO) return MAXIMO_DO_TEXTO;
-    }
-    return Math.min(maior, MAXIMO_DO_TEXTO);
-  }
-
-  let positivo: number | null = null;
-  let negativo: number | null = null;
-  for (const linha of linhas) {
-    const v = linha[indice] ?? null;
-    if (v === null) continue;
-    const numero = typeof v === "number" ? v : Number(v);
-    if (!Number.isFinite(numero)) {
-      maior = Math.max(maior, String(v).length);
-    } else if (numero < 0) {
-      if (negativo === null || numero < negativo) negativo = numero;
-    } else if (positivo === null || numero > positivo) {
-      positivo = numero;
-    }
-  }
-  if (positivo !== null) maior = Math.max(maior, formatar(positivo, coluna).length);
-  if (negativo !== null) maior = Math.max(maior, formatar(negativo, coluna).length);
-  return maior;
+  for (const v of linhas.colunas[indice]?.amostra() ?? []) maior = Math.max(maior, formatar(v, coluna).length);
+  return coluna.tipo === "texto" ? Math.min(maior, MAXIMO_DO_TEXTO) : maior;
 }
 
 /**
  * A coluna de agrupamento é de códigos (só números ou dígitos): sai na fonte dos números,
  * alinhada à direita como na grade Delphi. Com um nome que seja, é coluna de nomes.
  */
-export function colunaDeCodigos(linhas: readonly (readonly CelulaRentabilidade[])[], indice: number): boolean {
-  let algum = false;
-  for (const linha of linhas) {
-    const v = linha[indice] ?? null;
-    if (v === null) continue;
-    if (typeof v === "string" && !/^\d+$/.test(v)) return false;
-    algum = true;
-  }
-  return algum;
+export function colunaDeCodigos(linhas: Linhas, indice: number): boolean {
+  const amostra = linhas.colunas[indice]?.amostra() ?? [];
+  return amostra.length > 0 && amostra.every((v) => typeof v === "number" || /^\d+$/.test(v ?? ""));
 }
 
 const INTEIRO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });

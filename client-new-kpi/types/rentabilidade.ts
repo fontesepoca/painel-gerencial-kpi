@@ -1,3 +1,5 @@
+import type { Linhas } from "@/lib/rentabilidade/linhas";
+
 /**
  * Os tipos da Rentabilidade (9815): espelham os DTOs de
  * `api-new-kpi/Application/Features/Rentabilidade/Dtos/RentabilidadeDtos.cs`. Se um mudar, o
@@ -73,12 +75,12 @@ export interface ColunaRentabilidade {
 export type CelulaRentabilidade = string | number | null;
 
 /**
- * O pacote `resultado`. `linhas` são arrays alinhados a `colunas`; `rodape` tem um valor por
+ * O resultado de uma apuração. As `linhas` ficam guardadas por coluna, na ordem de `colunas`; `rodape` tem um valor por
  * coluna (`null` nas de agrupamento).
  */
 export interface ResultadoRentabilidade {
   colunas: ColunaRentabilidade[];
-  linhas: CelulaRentabilidade[][];
+  linhas: Linhas;
   rodape: CelulaRentabilidade[];
   /** Já arredondado a 3 casas; `null` sem o acesso 17. */
   percentualDespesas: number | null;
@@ -91,11 +93,11 @@ export interface ResultadoRentabilidade {
 }
 
 /**
- * O segundo período do resultado (`ComparacaoDto`): só as métricas, na ordem delas em `colunas`. A
- * linha `i` é a mesma linha `i` de `linhas`, no outro período.
+ * O segundo período do resultado: só as métricas, na ordem delas em `colunas`. A linha `i` é a mesma linha `i` de `linhas`, no
+ * outro período.
  */
 export interface ComparacaoDoResultado {
-  linhas: CelulaRentabilidade[][];
+  linhas: Linhas;
   rodape: CelulaRentabilidade[];
   percentualDespesas: number | null;
   estoqueApuradoEm: string | null;

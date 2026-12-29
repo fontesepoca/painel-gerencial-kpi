@@ -14,7 +14,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { barras, escalaDoEixo, abreviar } from "../../../../client-new-kpi/lib/rentabilidade/grafico.ts";
+import { abreviar, barras as barrasDas, escalaDoEixo } from "../../../../client-new-kpi/lib/rentabilidade/grafico.ts";
+import { emListas, guardado } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -29,15 +30,19 @@ const ok = (cond, oque) => {
 const texto = (chave) => ({ chave, rotulo: chave, tipo: "texto", casas: 0 });
 const RL = { chave: "RECEITA_LIQUIDA", rotulo: "Receita Líq.", tipo: "valor", casas: 2 };
 const RB = { chave: "RECEITA_BRUTA", rotulo: "Receita Bruta", tipo: "valor", casas: 2 };
-const resultado = (agrupamentos, colunas, linhas) => ({
-  colunas,
-  linhas,
-  rodape: colunas.map(() => null),
-  percentualDespesas: null,
-  estoqueApuradoEm: null,
-  filtroAplicado: { agrupamentos, limiteGrafico: 10 },
-  base: { id: "epoca", rotulo: "Época" },
-});
+const resultado = (agrupamentos, colunas, linhas, comparacao = null) =>
+  guardado({
+    colunas,
+    linhas,
+    rodape: colunas.map(() => null),
+    percentualDespesas: null,
+    estoqueApuradoEm: null,
+    filtroAplicado: { agrupamentos, limiteGrafico: 10 },
+    base: { id: "epoca", rotulo: "Época" },
+    comparacao,
+  });
+/** As barras com todas as linhas em exibição; `posicoes` diz outras. */
+const barras = (r, limite, posicoes = Uint32Array.from({ length: r.linhas.total }, (_, l) => l)) => barrasDas(r, limite, posicoes);
 
 // ── um agrupamento: R01 real, 275 RCAs, limite 10 ──────────────────────────────────────────
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -65,14 +70,21 @@ const esperadas = dados
   .slice(0, 10);
 eq(dez.map((b) => b.valor), esperadas, "as 10 maiores RL das 275");
 eq(dez[0], { rotulo: "WAGNER LUIZ PACHECO- DIST.CAPITAL", valor: 3624679.879413 }, "rótulo é a descrição, não o código");
-eq(linhas[0][1], dados[274][iNome], "as linhas do resultado não foram reordenadas");
+eq(emListas(r01.linhas), linhas, "as linhas do resultado não foram reordenadas");
+{
+  // A ordem da grade não escolhe as barras; as linhas em exibição, sim (o filtro pelo título da coluna vem depois, e só as encurta).
+  const aoContrario = Uint32Array.from({ length: 275 }, (_, l) => 274 - l);
+  eq(barras(r01, 10, aoContrario), dez, "outra ordem na grade: as mesmas dez");
+  const semAsDez = aoContrario.filter((l) => !dez.some((b) => b.valor === r01.linhas.colunas[3].valor(l)));
+  eq(barras(r01, 1, semAsDez)[0].valor, dados.map((c) => Number(c[iRl])).sort((a, b) => b - a)[10], "sem as dez maiores à vista: a 11ª");
+  const empate = resultado(["rca"], [texto("RCA"), RL], [["A", 5], ["B", 7], ["C", 5], ["D", 5]]);
+  eq(barras(empate, 3, Uint32Array.of(3, 2, 1, 0)).map((b) => b.rotulo), ["B", "A", "C"], "no empate, a que a API mandou antes, seja qual for a ordem da grade");
+}
 
 // ── a comparação de períodos: duas colunas por item ─────────────────────────────────────────
 {
-  const comparada = {
-    ...resultado(["rca"], [texto("CODRCA"), texto("RCA"), RB, RL], [[1, "ANA", 9, 50], [2, "BIA", 9, 70], [3, "CAIO", 9, 0], [4, "DUDA", 9, -5]]),
-    comparacao: { linhas: [[8, 60], [8, 0], [8, 900], [8, 7]], rodape: [32, 967], percentualDespesas: null, estoqueApuradoEm: null },
-  };
+  const comparada = resultado(["rca"], [texto("CODRCA"), texto("RCA"), RB, RL], [[1, "ANA", 9, 50], [2, "BIA", 9, 70], [3, "CAIO", 9, 0], [4, "DUDA", 9, -5]],
+    { linhas: [[8, 60], [8, 0], [8, 900], [8, 7]], rodape: [32, 967], percentualDespesas: null, estoqueApuradoEm: null });
   eq(barras(comparada, 3), [
     { rotulo: "BIA", valor: 70, comparado: 0 },
     { rotulo: "ANA", valor: 50, comparado: 60 },

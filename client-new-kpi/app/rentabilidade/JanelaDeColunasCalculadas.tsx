@@ -82,7 +82,7 @@ export function JanelaDeColunasCalculadas({
 
   // A que estava sendo mudada pode ter sido excluída na 9815: a conta montada vira uma nova.
   const emEdicao = dados.calculadas.find((c) => c.codigo === editando) ?? null;
-  const indice = resultado.linhas.length === 0 ? 0 : linha % resultado.linhas.length;
+  const indice = resultado.linhas.total === 0 ? 0 : linha % resultado.linhas.total;
   const naFormula = tela === "formula";
   const itens = naFormula ? itensDoRascunho(rascunho) : itensDosPassos(fita.passos);
   const lida = interpretar(itens, dados);
@@ -172,7 +172,7 @@ export function JanelaDeColunasCalculadas({
   const linhaDeExemplo = (
     <LinhaDeExemplo
       linha={exemplo(resultado, indice, [], dados)?.linha}
-      varias={resultado.linhas.length > 1}
+      varias={resultado.linhas.total > 1}
       onOutra={() => setLinha(indice + 1)}
     />
   );

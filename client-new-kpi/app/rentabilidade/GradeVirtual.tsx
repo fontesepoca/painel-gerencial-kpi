@@ -4,9 +4,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { cn } from "@/lib/cn";
 import { SEM_VARIACAO, colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
 import { alturaDaLinha, colunasPresas, escalaDaCaixa, janela, passoDasLinhas } from "@/lib/rentabilidade/janela";
-import { ordenar, proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
+import type { Linhas } from "@/lib/rentabilidade/linhas";
+import { proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import type { ColunaDaTabela, TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
-import type { CelulaRentabilidade, ColunaRentabilidade } from "@/types/rentabilidade";
+import type { ColunaRentabilidade } from "@/types/rentabilidade";
 
 /**
  * A grade da Rentabilidade (ESPECIFICACAO §6.3), no desenho da tabela da DRE (`TabelaDre`): as
@@ -30,8 +31,8 @@ import type { CelulaRentabilidade, ColunaRentabilidade } from "@/types/rentabili
  * - **Cabeçalho e rodapé** fixos (`sticky`); o Rank e as colunas de agrupamento presas na rolagem
  *   lateral até a metade da largura (`colunasPresas`).
  * - **Ordem:** a da 9815 (RL decrescente) ao abrir; o clique no cabeçalho alterna a direção. O
- *   Rank é a posição na ordem atual. A escolha mora em quem usa a grade (`ordem` / `aoMudarOrdem`),
- *   porque a exportação sai na mesma ordem.
+ *   Rank é a posição na ordem atual. A escolha e as linhas em exibição moram em quem usa a grade
+ *   (`ordem` / `emExibicao`), porque o gráfico e a planilha usam as mesmas.
  * - **Na comparação de períodos** (`tabelaDaGrade`) o cabeçalho tem dois andares: a métrica em cima,
  *   os dois períodos e a variação embaixo. O resto é igual: para o corpo, são só mais colunas.
  */
@@ -76,16 +77,19 @@ interface Presa {
  */
 export const GradeVirtual = memo(function GradeVirtual({
   tabela,
+  emExibicao,
   ordem,
   aoMudarOrdem,
 }: {
   tabela: TabelaDaGrade;
+  /** As posições das linhas, na ordem em que aparecem (`linhasEmExibicao`). */
+  emExibicao: Uint32Array;
   /** A ordem escolhida pelo clique; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
   aoMudarOrdem: (ordem: Ordem) => void;
 }) {
   const { origem, colunas, linhas, rodape, grupos } = tabela;
-  const total = linhas.length;
+  const total = emExibicao.length;
   const andares = grupos === null ? 1 : 2;
 
   const rolagem = useRef<HTMLDivElement>(null);
@@ -95,11 +99,6 @@ export const GradeVirtual = memo(function GradeVirtual({
   const efetiva = resolverOrdem(ordem, colunas);
   const indiceDaOrdem = efetiva?.indice ?? -1;
   const direcao: Direcao = efetiva?.direcao ?? "desc";
-  // Ordenar 7 mil linhas só quando a ordem ou o resultado mudam — nunca na rolagem.
-  const ordenadas = useMemo(() => {
-    const e = resolverOrdem(ordem, colunas);
-    return e ? ordenar(linhas, e.indice, e.direcao) : linhas;
-  }, [ordem, colunas, linhas]);
 
   const grade = useMemo<ColunaDaGrade[]>(
     () =>
@@ -221,7 +220,7 @@ export const GradeVirtual = memo(function GradeVirtual({
 
   const inicio = Math.min(faixa.inicio, total);
   const fim = Math.min(Math.max(faixa.fim, inicio), total);
-  const visiveis = ordenadas.slice(inicio, fim);
+  const visiveis = Array.from(emExibicao.subarray(inicio, fim));
   const altura = alturaLinha ?? ALTURA_INICIAL;
   const totalDeColunas = grade.length + 1;
 
@@ -321,6 +320,7 @@ export const GradeVirtual = memo(function GradeVirtual({
               key={inicio + k}
               posicao={inicio + k}
               indiceAria={inicio + k + andares + 1}
+              linhas={linhas}
               linha={linha}
               grade={grade}
               presaDoRank={presaDoRank}
@@ -384,6 +384,7 @@ export const GradeVirtual = memo(function GradeVirtual({
 const LinhaDaGrade = memo(function LinhaDaGrade({
   posicao,
   indiceAria,
+  linhas,
   linha,
   grade,
   presaDoRank,
@@ -392,7 +393,9 @@ const LinhaDaGrade = memo(function LinhaDaGrade({
   posicao: number;
   /** A linha da tabela, contando o cabeçalho. */
   indiceAria: number;
-  linha: readonly CelulaRentabilidade[];
+  linhas: Linhas;
+  /** A linha, entre todas as do resultado. */
+  linha: number;
   grade: ColunaDaGrade[];
   presaDoRank: Presa | null;
   presas: (Presa | null)[];
@@ -416,7 +419,7 @@ const LinhaDaGrade = memo(function LinhaDaGrade({
       </td>
       {grade.map((c, j) => {
         const p = presas[j] ?? null;
-        const texto = formatar(linha[c.indice] ?? null, c.coluna);
+        const texto = formatar(linhas.colunas[c.indice]?.valor(linha) ?? null, c.coluna);
         if (c.forma === "nome") {
           return (
             <td key={c.coluna.chave} className={cn(CELULA, "text-[var(--text-primary)]", classeDaPresa(p))} style={estiloDaPresa(p)}>

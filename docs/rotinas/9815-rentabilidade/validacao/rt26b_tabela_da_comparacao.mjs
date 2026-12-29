@@ -14,12 +14,14 @@ import { criarLojaDasColunas, lerColunas } from "../../../../client-new-kpi/lib/
 import {
   METRICAS_INICIAIS,
   alternarMetrica,
+  linhasEmExibicao,
   metricasForaDoPadrao,
   metricasVisiveis,
   tabelaDaGrade,
   variacao,
 } from "../../../../client-new-kpi/lib/rentabilidade/tabelaDaGrade.ts";
-import { ordenar, resolverOrdem } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
+import { resolverOrdem } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
+import { emListas, guardado } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -62,7 +64,7 @@ const colunas = [
   col("RECEITA_LIQUIDA", "Receita Líq.", "valor"),
   col("QDE", "QDE Fat.", "quantidade", 0),
 ];
-const resultado = {
+const resultado = guardado({
   colunas,
   linhas: [
     [1, "ANA", 200, 10, 100, 5],
@@ -81,7 +83,9 @@ const resultado = {
     percentualDespesas: null,
     estoqueApuradoEm: null,
   },
-};
+});
+/** As linhas como a grade as mostra: na ordem escolhida ou, sem escolha, na inicial. */
+const naTela = (t, ordem = null) => emListas(t.linhas, linhasEmExibicao(t, ordem));
 {
   const t = tabelaDaGrade(resultado, ["RECEITA_LIQUIDA", "Perc_Desc"]);
   eq(t.colunas.map((c) => c.chave), [
@@ -98,7 +102,7 @@ const resultado = {
   eq(t.colunas.map((c) => c.abreGrupo === true), [false, false, true, false, false, true, false, false], "só a primeira do grupo leva a divisória forte");
   eq(t.colunas[5].dica, "01/11 a 30/11/2026", "as datas completas, para o title");
   eq(t.grupos, [{ chave: "Perc_Desc", rotulo: "% Desc.", colunas: 3 }, { chave: "RECEITA_LIQUIDA", rotulo: "Receita Líq.", colunas: 3 }], "o andar de cima");
-  eq(t.linhas, [
+  eq(naTela(t), [
     [1, "ANA", 10, 12, -2, 100, 80, 25],
     [2, "BIA", 5, 0, 5, 80, 0, null],
     [4, "DUDA", 0, 2, -2, 0, 60, -100],
@@ -109,31 +113,36 @@ const resultado = {
   quase(t.rodape[7], -11.11, "rodapé: a conta sobre os dois totais, e não a soma das variações");
   eq(t.ordemInicial, "Receita Líq. nov/2026", "a coluna da ordem inicial");
   ok(t.origem === resultado, "a tabela sabe de que resultado saiu (a rolagem depende disso)");
-  eq(resultado.linhas[2][1], "CAIO", "o resultado não foi reordenado");
+  eq(resultado.linhas.colunas[1].valor(2), "CAIO", "o resultado não foi reordenado");
+  ok(t.linhas.colunas[5] === resultado.linhas.colunas[4], "as colunas são as do resultado, sem cópia");
 
   const semRl = tabelaDaGrade(resultado, ["QDE"]);
-  eq(semRl.linhas.map((l) => l[1]), ["ANA", "BIA", "DUDA", "CAIO"], "RL desmarcada: a ordem inicial continua a dela");
+  eq(naTela(semRl).map((l) => l[1]), ["ANA", "BIA", "DUDA", "CAIO"], "RL desmarcada: a ordem inicial continua a dela");
   eq(semRl.rodape.slice(2), [null, null, ""], "rodapé vazio nos dois períodos: a variação também");
   eq(resolverOrdem(null, semRl.colunas), null, "… e nenhuma coluna aparece como a ordenada");
 
-  const porVariacao = resolverOrdem({ chave: "RECEITA_LIQUIDA|variacao", direcao: "asc" }, t.colunas);
-  eq(ordenar(t.linhas, porVariacao.indice, "asc").map((l) => l[1]), ["CAIO", "DUDA", "ANA", "BIA"], "pela variação, crescente: a vazia no fim");
-  eq(ordenar(t.linhas, porVariacao.indice, "desc").map((l) => l[1]), ["ANA", "DUDA", "CAIO", "BIA"], "… e decrescente: também no fim");
+  const pela = (chave, direcao) => naTela(t, { chave, direcao }).map((l) => l[1]);
+  eq(pela("RECEITA_LIQUIDA|variacao", "asc"), ["CAIO", "DUDA", "ANA", "BIA"], "pela variação, crescente: a vazia no fim");
+  eq(pela("RECEITA_LIQUIDA|variacao", "desc"), ["ANA", "DUDA", "CAIO", "BIA"], "… e decrescente: também no fim");
+  eq(pela("Perc_Desc", "asc"), ["DUDA", "CAIO", "BIA", "ANA"], "no empate (DUDA e CAIO têm 0), a ordem inicial, e não a da API");
 }
 {
   // Um período sem movimento nenhum: a filial ainda não existia, ou as datas são de antes do sistema.
-  const so = { ...resultado, comparacao: { ...resultado.comparacao, linhas: resultado.linhas.map(() => [0, 0, 0, 0]), rodape: [0, 0, 0, 0] } };
+  const so = guardado({ ...resultado, linhas: emListas(resultado.linhas), comparacao: { ...resultado.comparacao, linhas: Array(4).fill([0, 0, 0, 0]), rodape: [0, 0, 0, 0] } });
   const t = tabelaDaGrade(so, ["RECEITA_LIQUIDA", "Perc_Desc"]);
-  eq(t.linhas[0], [1, "ANA", 10, 0, 10, 100, 0, null], "o comparado inteiro zerado: sem variação nos valores, e a diferença nos percentuais");
+  eq(naTela(t)[0], [1, "ANA", 10, 0, 10, 100, 0, null], "o comparado inteiro zerado: sem variação nos valores, e a diferença nos percentuais");
   eq(t.rodape.slice(2), [8.4, 0, 8.4, 160, 0, null], "… e o mesmo no total");
-  const nada = tabelaDaGrade({ ...so, linhas: [], comparacao: { ...so.comparacao, linhas: [] } }, null);
-  eq([nada.linhas.length, nada.colunas.length], [0, 2 + 3 * 3], "nenhuma linha nos dois: as colunas continuam");
+  const nada = tabelaDaGrade(guardado({ ...so, linhas: [], comparacao: { ...so.comparacao, linhas: [] } }), null);
+  eq([nada.linhas.total, linhasEmExibicao(nada, null).length, nada.colunas.length], [0, 0, 2 + 3 * 3], "nenhuma linha nos dois: as colunas continuam");
 }
 {
   const linear = { ...resultado, comparacao: null, filtroAplicado: pedido };
   const t = tabelaDaGrade(linear, ["QDE"]);
   ok(t.colunas === linear.colunas && t.linhas === linear.linhas && t.rodape === linear.rodape, "período único: a própria apuração, sem cópia e sem olhar a escolha");
   eq([t.grupos, t.ordemInicial], [null, null], "… com um andar de cabeçalho só");
+  eq(naTela(t).map((l) => l[1]), ["ANA", "BIA", "DUDA", "CAIO"], "… pela Receita Líq., da maior para a menor");
+  const semNenhuma = tabelaDaGrade(guardado({ ...linear, colunas: colunas.slice(0, 2), linhas: [[1, "ANA"], [2, "BIA"]], rodape: [null, null] }), null);
+  eq([...linhasEmExibicao(semNenhuma, null)], [0, 1], "sem a Receita Líq., a ordem da API");
   const { comparacao: _fora, ...antigo } = linear;
   eq(tabelaDaGrade(antigo, null).grupos, null, "resultado sem o campo: período único");
   eq(resolverOrdem({ chave: "RECEITA_LIQUIDA|variacao", direcao: "asc" }, t.colunas), { indice: 4, direcao: "desc" },

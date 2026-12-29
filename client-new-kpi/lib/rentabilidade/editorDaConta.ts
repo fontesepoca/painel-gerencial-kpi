@@ -169,8 +169,8 @@ export function exemplo(
   itens: readonly ItemDaConta[],
   catalogo: CatalogoDaConta,
 ): Exemplo | null {
-  const linha = resultado.linhas[indice];
-  if (linha === undefined) return null;
+  if (indice >= resultado.linhas.total) return null;
+  const celula = (coluna: number) => resultado.linhas.colunas[coluna]?.valor(indice) ?? null;
   const posicaoDe = (item: ItemDaConta) =>
     resultado.colunas.findIndex((c) => c.chave === (item.tipo === "contagem" ? `CONT_${item.valor}` : item.valor));
   const naConta = (item: ItemDaConta) => item.tipo === "coluna" || item.tipo === "contagem";
@@ -178,7 +178,7 @@ export function exemplo(
   const partes = itens.map((item) => {
     if (!naConta(item)) return "";
     const i = posicaoDe(item);
-    return i < 0 ? null : formatar(linha[i] ?? null, resultado.colunas[i]!);
+    return i < 0 ? null : formatar(celula(i), resultado.colunas[i]!);
   });
   const lida = interpretar(itens, catalogo);
   const falta = itens.some((item) => naConta(item) && posicaoDe(item) < 0);
@@ -188,12 +188,12 @@ export function exemplo(
       ? null
       : formatar(
           calcular(lida.arvore, (item) => {
-            const v = linha[posicaoDe(item)] ?? null;
+            const v = celula(posicaoDe(item));
             return v === null ? null : Number(v);
           }),
           { chave: "", rotulo: "", tipo: "calculada", casas: soContagem ? 0 : 2 },
         );
-  const nome = resultado.colunas.flatMap((c, i) => (c.tipo === "texto" && linha[i] !== null ? [formatar(linha[i]!, c)] : []));
+  const nome = resultado.colunas.flatMap((c, i) => (c.tipo === "texto" && celula(i) !== null ? [formatar(celula(i), c)] : []));
   return { linha: nome.join(" · "), partes, total };
 }
 

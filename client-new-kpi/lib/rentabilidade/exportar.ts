@@ -1,6 +1,6 @@
 import { baixar, gerarPlanilha as escreverXlsx, type Celula, type Estilo, type Planilha } from "@/lib/excel";
 import { formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
-import { ordenar, resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
+import { resolverOrdem, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import {
   avisoDoExclusivo,
   avisoDosPedidosSemImposto,
@@ -36,8 +36,10 @@ import type {
 export interface ContextoDaExportacao {
   /** Os rótulos das dimensões, os filtros travados e o padrão das Opções (`/opcoes`). */
   opcoes: Pick<OpcoesRentabilidade, "dimensoes" | "filiais" | "acessos" | "padroes">;
-  /** A ordem escolhida na grade; `null` = a padrão (RL decrescente). */
+  /** A ordem escolhida na grade, para o cabeçalho a dizer; `null` = a padrão (RL decrescente). */
   ordem: Ordem | null;
+  /** As linhas em exibição, na ordem delas (`linhasEmExibicao`). */
+  emExibicao: Uint32Array;
   /** As métricas marcadas na comparação de períodos; `null` = as do padrão. */
   metricas?: readonly string[] | null;
 }
@@ -169,14 +171,11 @@ export async function gerarPlanilha(
     visiveis === null || visiveis.has(coluna.chave) ? [{ coluna, indice }] : [],
   );
 
-  // A mesma ordenação da grade, sobre as linhas inteiras (a coluna da ordem pode estar escondida).
-  const ordem = resolverOrdem(contexto.ordem, tabela.colunas);
-  const linhas = ordem ? ordenar(tabela.linhas, ordem.indice, ordem.direcao) : tabela.linhas;
-
+  const { emExibicao } = contexto;
   const titulos: Celula[] = [{ v: "Rank", s: TITULO }, ...colunas.map(({ coluna }) => ({ v: coluna.rotulo, s: TITULO }))];
-  const corpo = linhas.map((linha, posicao): Celula[] => [
+  const corpo = Array.from(emExibicao, (linha, posicao): Celula[] => [
     { v: posicao + 1, z: "0" },
-    ...colunas.map(({ coluna, indice }) => celula(linha[indice] ?? null, coluna)),
+    ...colunas.map(({ coluna, indice }) => celula(tabela.linhas.colunas[indice]!.valor(linha), coluna)),
   ]);
   const rodape: Celula[] = [
     { v: "Total", s: RODAPE },
@@ -192,7 +191,7 @@ export async function gerarPlanilha(
   // Larguras pelo texto mais comprido (o mesmo cálculo da grade) ou pelo título; a folga é do
   // Excel, que mede em dígitos da fonte padrão e corta o negrito do rodapé sem ela.
   const larguras = [
-    Math.max("Total".length, String(linhas.length).length) + 2,
+    Math.max("Total".length, String(emExibicao.length).length) + 2,
     // Piso de 10: o ExcelJS toma a largura 9 por "padrão" e não a grava.
     ...colunas.map(({ coluna, indice }) => {
       const texto = larguraEmCaracteres(tabela.linhas, indice, coluna, tabela.rodape[indice] ?? null);

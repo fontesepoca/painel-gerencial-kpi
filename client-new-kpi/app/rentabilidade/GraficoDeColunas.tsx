@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatar } from "@/lib/rentabilidade/formato";
 import { abreviar, barras, escalaDoEixo, type Barra } from "@/lib/rentabilidade/grafico";
@@ -9,7 +9,7 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
 
 /**
  * O gráfico de colunas da receita líquida (ESPECIFICACAO §6.4): um painel recolhível abaixo da
- * grade, com as N primeiras pela RL decrescente. O N é o "Colunas no gráfico" de agora, e não o do
+ * grade, com as N primeiras das linhas em exibição pela RL decrescente. O N é o "Colunas no gráfico" de agora, e não o do
  * pedido que produziu o resultado: mudá-lo redesenha, sem apurar de novo. Com dois ou mais
  * agrupamentos o painel não existe, como na 9815.
  *
@@ -34,22 +34,26 @@ import type { ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentab
  */
 export const GraficoDeColunas = memo(function GraficoDeColunas({
   resultado,
+  emExibicao,
   limite,
 }: {
   resultado: ResultadoRentabilidade;
+  /** As posições das linhas à vista na grade (`linhasEmExibicao`). */
+  emExibicao: Uint32Array;
   limite: number;
 }) {
   const [aberto, setAberto] = useState(false);
   const idCorpo = useId();
 
-  const lista = barras(resultado, limite);
+  // Abrir e recolher o painel não percorre as linhas de novo.
+  const lista = useMemo(() => barras(resultado, limite, emExibicao), [resultado, limite, emExibicao]);
   const colunaDaRl = resultado.colunas.find((c) => c.chave === "RECEITA_LIQUIDA");
   if (lista === null) return null;
 
   // A coluna que dá o rótulo: a descrição da dimensão, ou a única (como em `barras`).
   const textos = resultado.colunas.filter((c) => c.tipo === "texto");
   const dimensao = (textos[1] ?? textos[0])?.rotulo;
-  const total = resultado.linhas.length;
+  const total = emExibicao.length;
   const quantas =
     lista.length === 0 ? "" : lista.length < total ? `${lista.length} primeiras de ${total}` : `${total} ${total === 1 ? "linha" : "linhas"}`;
 

@@ -30,7 +30,13 @@ import {
   reconciliarTravas,
 } from "@/lib/rentabilidade/painel";
 import { pedidoPadrao, pedidoPesado } from "@/lib/rentabilidade/pedido";
-import { esquecerCalculada, metricasDe, metricasVisiveis, tabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
+import {
+  esquecerCalculada,
+  linhasEmExibicao,
+  metricasDe,
+  metricasVisiveis,
+  tabelaDaGrade,
+} from "@/lib/rentabilidade/tabelaDaGrade";
 import type { Escolha } from "@/lib/rentabilidade/colunasDoComparativo";
 import type {
   ApuracaoRentabilidade,
@@ -180,7 +186,7 @@ export default function RentabilidadePage() {
   // resultado na tela (volta com ele ao cancelar ou falhar).
   const devolvido =
     !apurando && exibido
-      ? fatosDoResultado(exibido.linhas.length, apuracao.duracao, exibido.percentualDespesas, exibido.estoqueApuradoEm, exibido.comparacao)
+      ? fatosDoResultado(exibido.linhas.total, apuracao.duracao, exibido.percentualDespesas, exibido.estoqueApuradoEm, exibido.comparacao)
       : [];
   // O envio que a tela representa: o em curso, ou o que produziu o resultado na tela.
   const referencia = apurando ? enviado : envioDoExibido;
@@ -372,6 +378,8 @@ function AreaDoResultado({
     () => ({ ...tabelaDaGrade(completo, marcadas), origem: resultado }),
     [completo, resultado, marcadas],
   );
+  // As linhas que a grade, o gráfico e a planilha usam. Ordena só quando a ordem ou o resultado mudam, nunca na rolagem.
+  const emExibicao = useMemo(() => linhasEmExibicao(tabela, ordem), [tabela, ordem]);
 
   const aoMudarColunas = (nova: Escolha) => {
     mudarEscolha(nova);
@@ -447,7 +455,7 @@ function AreaDoResultado({
           <BotaoExpandir expandida={expandida} onAlternar={() => setExpandida((e) => !e)} oQue="a grade" />
           <BotaoExportar
             resultado={completo}
-            contexto={{ opcoes, ordem, metricas: escolha }}
+            contexto={{ opcoes, ordem, emExibicao, metricas: escolha }}
             apurando={apurando}
           />
         </div>
@@ -460,8 +468,8 @@ function AreaDoResultado({
           apurando && "resultado-anterior",
         )}
       >
-        <GradeVirtual tabela={tabela} ordem={ordem} aoMudarOrdem={setOrdem} />
-        <GraficoDeColunas resultado={resultado} limite={limiteDoGrafico} />
+        <GradeVirtual tabela={tabela} emExibicao={emExibicao} ordem={ordem} aoMudarOrdem={setOrdem} />
+        <GraficoDeColunas resultado={resultado} emExibicao={emExibicao} limite={limiteDoGrafico} />
       </div>
 
       {calculadas?.disponivel && (
@@ -551,7 +559,7 @@ function BotaoExportar({
   const emCurso = useRef(false);
   /** A falha, presa ao resultado em que aconteceu: com outro resultado ela não vale mais. */
   const [falha, setFalha] = useState<{ de: ResultadoRentabilidade; mensagem: string } | null>(null);
-  const semLinhas = resultado.linhas.length === 0;
+  const semLinhas = resultado.linhas.total === 0;
   const desabilitado = apurando || gerando || semLinhas;
 
   const exportar = async () => {

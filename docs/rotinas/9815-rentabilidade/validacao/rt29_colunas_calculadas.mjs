@@ -57,12 +57,14 @@ import {
   sobraDoCampo,
 } from "../../../../client-new-kpi/lib/rentabilidade/editorDaConta.ts";
 import { gravacoesDasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/gravacoesDasCalculadas.ts";
+import { emListas, guardado } from "./_linhas.mjs";
 import { gerarPlanilha } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
 import { formatar } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
 import {
   alternarMetrica,
   esquecerCalculada,
+  linhasEmExibicao,
   metricasForaDoPadrao,
   metricasVisiveis,
   tabelaDaGrade,
@@ -164,7 +166,7 @@ const pedido = {
   deduzirDevolucao: true, ckt: false, tiposCliente: ["F", "J"], tiposVenda: [1], agrupamentos: ["rca"], filtros: {}, limiteGrafico: 10,
   fornecedorExclusivo: false, comparacao: null,
 };
-const resultado = {
+const emLista = {
   colunas: [
     col("RCA", "RCA", "texto", 0), col("RECEITA_LIQUIDA", "Receita Líq.", "valor"), col("LB", "Lucro Bruto", "valor"),
     col("pesobruto", "Peso Br.", "quantidade"), col("CONT_CODCLI", "Clientes", "quantidade", 0),
@@ -173,6 +175,7 @@ const resultado = {
   rodape: [null, 3624649.88, 106, 10, null],
   percentualDespesas: null, estoqueApuradoEm: null, filtroAplicado: pedido, base: { id: "Epoca", rotulo: "Época Distribuição" }, comparacao: null,
 };
+const resultado = guardado(emLista);
 {
   const r = comColunasCalculadas(resultado, dados(
     calculada(10, "Clientes ", "#CODCLI"),
@@ -186,23 +189,25 @@ const resultado = {
   eq(r.colunas.map((c) => c.chave), ["RCA", "RECEITA_LIQUIDA", "LB", "pesobruto", "CALC_10", "CALC_11", "CALC_12"], "no fim, na ordem do código, sem a CONT_");
   eq(r.colunas.slice(4).map((c) => [c.rotulo, c.tipo, c.casas]), [["Clientes", "quantidade", 0], ["Venda/cliente", "calculada", 2], ["Receita Líq. ÷ Peso Br.", "calculada", 2]],
     "contagem sem casas, conta com duas, e o NOVOCAMPO com a própria conta");
-  eq(r.linhas[0].slice(4).map((v, i) => formatar(v, r.colunas[4 + i])), ["91", "39.831,65", "362.467,99"], "a primeira linha do R56: 39.831,65 por cliente");
-  eq(r.linhas[1].slice(4).map((v, i) => formatar(v, r.colunas[4 + i])), ["0", "—", "—"], "divisão por zero");
+  const linhas = emListas(r.linhas);
+  eq(linhas[0].slice(4).map((v, i) => formatar(v, r.colunas[4 + i])), ["91", "39.831,65", "362.467,99"], "a primeira linha do R56: 39.831,65 por cliente");
+  eq(linhas[1].slice(4).map((v, i) => formatar(v, r.colunas[4 + i])), ["0", "—", "—"], "divisão por zero");
   eq(r.rodape.slice(4), ["", "", 362464.988], "o total refaz a conta; o que usa contagem fica vazio");
   eq(r.rodape.slice(4).map((v, i) => formatar(v, r.colunas[4 + i])), ["", "", "362.464,99"], "e aparece vazio, não como traço");
   ok(r.colunas[4].dicaDoTotal.startsWith("Sem total") && r.colunas[5].dicaDoTotal && !r.colunas[6].dicaDoTotal, "a razão do total vazio");
   eq(r.colunas[5].dica, "Venda/cliente = Receita Líq. ÷ Clientes", "a conta no title");
-  eq(ordenar(r.linhas, 5, "asc").map((l) => l[0]), ["ANA", "BIA"], "o vazio fica no fim da ordenação");
-  eq(resultado.linhas[0].length, 5, "o resultado da API não é alterado");
+  eq([...ordenar(r.linhas, 5, "asc")], [0, 1], "o vazio fica no fim da ordenação");
+  eq(resultado.linhas.colunas.length, 5, "o resultado da API não é alterado");
+  ok(r.linhas.colunas[1] === resultado.linhas.colunas[1], "e as colunas dele não são copiadas");
 
-  const semCusto = { ...resultado, colunas: resultado.colunas.filter((c) => c.chave !== "LB"), linhas: resultado.linhas.map((l) => l.toSpliced(2, 1)), rodape: resultado.rodape.toSpliced(2, 1) };
+  const semCusto = guardado({ ...emLista, colunas: emLista.colunas.filter((c) => c.chave !== "LB"), linhas: emLista.linhas.map((l) => l.toSpliced(2, 1)), rodape: emLista.rodape.toSpliced(2, 1) });
   eq(comColunasCalculadas(semCusto, dados(calculada(1, "A", "LB * 2"), calculada(2, "B", "RECEITA_LIQUIDA * 2"))).colunas.map((c) => c.chave),
     ["RCA", "RECEITA_LIQUIDA", "pesobruto", "CALC_2"], "a conta com custo não aparece para quem não vê o custo");
 
-  const semContagem = { ...resultado, colunas: resultado.colunas.slice(0, 4), linhas: resultado.linhas.map((l) => l.slice(0, 4)), rodape: resultado.rodape.slice(0, 4) };
+  const semContagem = guardado({ ...emLista, colunas: emLista.colunas.slice(0, 4), linhas: emLista.linhas.map((l) => l.slice(0, 4)), rodape: emLista.rodape.slice(0, 4) });
   ok(comColunasCalculadas(semContagem, dados()) === semContagem && comColunasCalculadas(semContagem, undefined) === semContagem, "sem coluna calculada, o mesmo objeto");
   eq(comColunasCalculadas(resultado, undefined).colunas.length, 4, "a contagem não aparece crua se a lista falhar");
-  eq(comColunasCalculadas({ ...resultado, linhas: [], rodape: [null, 0, 0, 0, null] }, dados(calculada(1, "x", "LB / pesobruto"))).rodape.at(-1), null, "sem linhas");
+  eq(comColunasCalculadas(guardado({ ...emLista, linhas: [], rodape: [null, 0, 0, 0, null] }), dados(calculada(1, "x", "LB / pesobruto"))).rodape.at(-1), null, "sem linhas");
 
   eq(avisoDeContagem(resultado, dados(calculada(1, "Clientes", "#CODCLI"))), null, "tudo contado: sem aviso");
   eq(avisoDeContagem(resultado, dados(calculada(1, "Mix", "#CODPROD"), calculada(2, "NOVOCAMPO", "#NUMPED / #CODCLI"), calculada(3, "x", "#NUMPED", { ativa: false }))),
@@ -222,23 +227,23 @@ eq(nomeDaColuna(calculada(1, "novocampo", null), catalogo), "SUM(QT*PUNIT)", "a 
 }
 
 // ── Na comparação de períodos ────────────────────────────────────────────────
-const comparado = {
-  ...resultado,
+const comparado = guardado({
+  ...emLista,
   filtroAplicado: { ...pedido, comparacao: { inicio: "2026-10-01", fim: "2026-10-31" } },
   // Só as métricas, como a API manda.
   comparacao: { linhas: [[1000, 50, 5, 10], [0, 0, 0, 0]], rodape: [1000, 50, 5, null], percentualDespesas: null, estoqueApuradoEm: null },
-};
+});
 const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/cliente", "RECEITA_LIQUIDA / #CODCLI"));
 {
   const r = comColunasCalculadas(comparado, lista);
-  eq(r.comparacao.linhas, [[1000, 50, 5, 10, 100], [0, 0, 0, 0, null]], "o outro período, sem a CONT_ e com as contas dele");
+  eq(emListas(r.comparacao.linhas), [[1000, 50, 5, 10, 100], [0, 0, 0, 0, null]], "o outro período, sem a CONT_ e com as contas dele");
   eq(r.comparacao.rodape, [1000, 50, 5, "", ""], "e o rodapé");
   const t = tabelaDaGrade(r, ["LB"]);
   eq(t.grupos.map((g) => [g.rotulo, g.dica]), [["Lucro Bruto", undefined], ["Clientes", "Contagem sem repetir: Clientes"], ["Venda/cliente", "Venda/cliente = Receita Líq. ÷ Clientes"]], "as calculadas entram mesmo com uma escolha guardada");
-  const ana = t.linhas[0].slice(4);
+  const [ana, bia] = emListas(t.linhas).map((l) => l.slice(4));
   eq(ana.map((v, i) => formatar(v, t.colunas[4 + i])), ["91", "10", "+810,0", "39.831,65", "100,00", "+39.731,6"], "os dois períodos e a variação em %");
   eq(t.rodape.slice(4), ["", "", "", "", "", ""], "sem total nos três");
-  eq(t.linhas[1].slice(7).map((v, i) => formatar(v, t.colunas[7 + i])), ["—", "—", ""], "sem número não há variação");
+  eq(bia.slice(3).map((v, i) => formatar(v, t.colunas[7 + i])), ["—", "—", ""], "sem número não há variação");
 }
 {
   const metricas = comColunasCalculadas(comparado, lista).colunas.slice(1);
@@ -267,7 +272,8 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   };
   const abrir = async (r, metricas) => {
     const livro = new ExcelJS.Workbook();
-    await livro.xlsx.load(await gerarPlanilha(r, metricas, new Date(2026, 11, 28, 10, 0), { opcoes, ordem: null }));
+    const emExibicao = linhasEmExibicao(tabelaDaGrade(r, metricas), null);
+    await livro.xlsx.load(await gerarPlanilha(r, metricas, new Date(2026, 11, 28, 10, 0), { opcoes, ordem: null, emExibicao }));
     const linhas = [];
     livro.worksheets[0].eachRow({ includeEmpty: true }, (l) => linhas.push(l.values.slice(1)));
     const topo = linhas.findIndex((l) => l[0] === "Rank");
@@ -346,7 +352,7 @@ const lista = dados(calculada(10, "Clientes", "#CODCLI"), calculada(11, "Venda/c
   eq(partes("RECEITA_LIQUIDA / #CODPROD"), { linha: "ANA", partes: ["3.624.679,88", "", null], total: null }, "contagem não apurada");
   eq(partes("RECEITA_LIQUIDA /").total, null, "conta incompleta");
   eq(partes("#CODCLI").total, "91", "contagem sozinha sem casas");
-  eq(exemplo({ ...resultado, linhas: [] }, 0, itens("LB"), catalogo), null, "sem linhas");
+  eq(exemplo(guardado({ ...emLista, linhas: [] }), 0, itens("LB"), catalogo), null, "sem linhas");
 
   const lista = dados(calculada(5, "a", "LB"), calculada(9, "b", "QDE"));
   eq(comMudanca(lista, 5, { ativa: false }).calculadas.map((c) => c.ativa), [false, true], "ligar e desligar na hora");

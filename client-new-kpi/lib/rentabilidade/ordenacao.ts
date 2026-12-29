@@ -1,3 +1,4 @@
+import type { Linhas } from "@/lib/rentabilidade/linhas";
 import type { CelulaRentabilidade, ColunaRentabilidade } from "@/types/rentabilidade";
 
 /**
@@ -32,9 +33,16 @@ export function comparar(a: string | number, b: string | number): number {
   return COLADOR.compare(String(a), String(b));
 }
 
+/** As posições de todas as linhas, na ordem em que a API as mandou. */
+export function todasAsLinhas(total: number): Uint32Array {
+  const posicoes = new Uint32Array(total);
+  for (let l = 0; l < total; l++) posicoes[l] = l;
+  return posicoes;
+}
+
 /**
- * As linhas na ordem da coluna `indice`, sem alterar a entrada (devolve outra lista, com as
- * mesmas linhas).
+ * As posições das linhas na ordem da coluna `indice`: ordenar não copia nem move linha nenhuma. `base` é a ordem em que elas estavam
+ * (na comparação de períodos, a que a tela monta); sem ela, a da API.
  *
  * - **Estável:** empate mantém a ordem em que as linhas estavam — a da 9815. Sem isso, ordenar
  *   pela própria RL embaralharia os empates, e a grade discordaria da 9815 sem razão.
@@ -42,23 +50,21 @@ export function comparar(a: string | number, b: string | number): number {
  *   no topo de uma ordem crescente ela só esconderia os valores.
  * - Número compara como número; texto, em pt-BR.
  */
-export function ordenar<L extends readonly CelulaRentabilidade[]>(
-  linhas: readonly L[],
-  indice: number,
-  direcao: Direcao,
-): L[] {
+export function ordenar(linhas: Linhas, indice: number, direcao: Direcao, base: Uint32Array | null = null): Uint32Array {
+  const lugares = todasAsLinhas(linhas.total);
+  const daColuna = linhas.colunas[indice]?.chaves();
+  if (daColuna === undefined) return base ?? lugares;
+  const chaves = base === null ? daColuna : Float64Array.from(base, (l) => daColuna[l]!);
   const sinal = direcao === "asc" ? 1 : -1;
-  const posicoes = linhas.map((_, i) => i);
-  posicoes.sort((i, j) => {
-    const a = linhas[i]?.[indice];
-    const b = linhas[j]?.[indice];
-    const aVazio = vazio(a);
-    const bVazio = vazio(b);
+  lugares.sort((i, j) => {
+    const a = chaves[i]!;
+    const b = chaves[j]!;
+    const aVazio = Number.isNaN(a);
+    const bVazio = Number.isNaN(b);
     if (aVazio || bVazio) return aVazio === bVazio ? i - j : aVazio ? 1 : -1;
-    const c = comparar(a as string | number, b as string | number);
-    return c !== 0 ? sinal * c : i - j;
+    return a === b ? i - j : sinal * (a - b);
   });
-  return posicoes.map((i) => linhas[i] as L);
+  return base === null ? lugares : lugares.map((i) => base[i]!);
 }
 
 /** A ordem com que a grade abre: RL decrescente. Sem a coluna (não acontece hoje), a da API. */

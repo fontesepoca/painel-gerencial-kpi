@@ -1,4 +1,5 @@
 import { calcular, interpretar, textoDaConta, type Arvore, type CatalogoDaConta } from "@/lib/rentabilidade/conta";
+import { colunaDeNumeros, type ColunaGuardada, type Linhas } from "@/lib/rentabilidade/linhas";
 import type {
   CelulaRentabilidade,
   ColunaCalculada,
@@ -66,20 +67,20 @@ export function contagensDoPedido(dados: ColunasCalculadas | undefined, veCusto:
   return [...new Set(visiveis.flatMap((c) => camposContados(c.itens!)))];
 }
 
-/** Onde está, numa linha do resultado, o valor de cada parte de uma conta. */
+/** Em que coluna está o valor de cada parte de uma conta. */
 type Posicoes = (item: ItemDaConta) => number;
 
 const chaveDoItem = (item: ItemDaConta): string => (item.tipo === "contagem" ? CONTAGEM + item.valor : item.valor);
 
-function valorNaLinha(linha: readonly CelulaRentabilidade[], indice: number): number | null {
-  const v = linha[indice] ?? null;
-  if (v === null || v === "") return null;
+function comoNumero(v: CelulaRentabilidade | undefined): number | null {
+  if (v === null || v === undefined || v === "") return null;
   const numero = Number(v);
   return Number.isFinite(numero) ? numero : null;
 }
 
 interface Pronta {
   coluna: ColunaRentabilidade;
+  itens: readonly ItemDaConta[];
   arvore: Arvore;
   /** Usa contagem: não tem total, porque distintos não se somam. */
   semTotal: boolean;
@@ -116,11 +117,22 @@ function separar(resultado: ResultadoRentabilidade, dados: ColunasCalculadas): {
         dica: contagemSozinha ? `Contagem sem repetir: ${conta}` : `${rotulo} = ${conta}`,
         ...(contados.length > 0 ? { dicaDoTotal: SEM_TOTAL } : {}),
       },
+      itens: c.itens,
       arvore: lida.arvore,
       semTotal: contados.length > 0,
     });
   }
   return { prontas, esperando };
+}
+
+/** A conta feita em cada linha. A coluna de cada parte é achada uma vez só, e não a cada linha. */
+function colunaDaConta({ itens, arvore }: Pronta, linhas: Linhas, posicao: Posicoes): ColunaGuardada {
+  const colunaDe = new Map(itens.map((item) => [item, linhas.colunas[posicao(item)]]));
+  const resultados = new Float64Array(linhas.total);
+  for (let l = 0; l < linhas.total; l++) {
+    resultados[l] = calcular(arvore, (item) => comoNumero(colunaDe.get(item)?.valor(l))) ?? NaN;
+  }
+  return colunaDeNumeros(resultados);
 }
 
 /**
@@ -145,30 +157,28 @@ export function comColunasCalculadas(
     const mapa = new Map(chaves.map((chave, i) => [chave, i]));
     return (item) => mapa.get(chaveDoItem(item)) ?? -1;
   };
-  const naLinha = (linha: readonly CelulaRentabilidade[], posicao: Posicoes): CelulaRentabilidade[] =>
-    prontas.map((p) => calcular(p.arvore, (item) => valorNaLinha(linha, posicao(item))));
-  // No rodapé, `""` é "não há total"; `null`, a divisão por zero.
-  const noRodape = (rodape: readonly CelulaRentabilidade[], posicao: Posicoes): CelulaRentabilidade[] =>
-    prontas.map((p) => (p.semTotal ? "" : calcular(p.arvore, (item) => valorNaLinha(rodape, posicao(item)))));
-
-  const principal = posicoesEm(todas);
-  const comparada = posicoesEm(metricas);
-  const semContagens = (linha: readonly CelulaRentabilidade[]) => ficam.map((i) => linha[i] ?? null);
-  const ficamNaComparada = metricas.flatMap((chave, i) => (chave.startsWith(CONTAGEM) ? [] : [i]));
-  const semContagensNaComparada = (linha: readonly CelulaRentabilidade[]) => ficamNaComparada.map((i) => linha[i] ?? null);
+  /** As colunas e o total de um período, sem as contagens e com as calculadas no fim. */
+  const comAsContas = ({ linhas, rodape }: { linhas: Linhas; rodape: readonly CelulaRentabilidade[] }, chaves: readonly string[]) => {
+    const posicao = posicoesEm(chaves);
+    const semContagens = chaves.flatMap((chave, i) => (chave.startsWith(CONTAGEM) ? [] : [i]));
+    return {
+      linhas: {
+        total: linhas.total,
+        colunas: [...semContagens.map((i) => linhas.colunas[i]!), ...prontas.map((p) => colunaDaConta(p, linhas, posicao))],
+      },
+      rodape: [
+        ...semContagens.map((i) => rodape[i] ?? null),
+        // No rodapé, `""` é "não há total"; `null`, a divisão por zero.
+        ...prontas.map((p) => (p.semTotal ? "" : calcular(p.arvore, (item) => comoNumero(rodape[posicao(item)])))),
+      ],
+    };
+  };
 
   return {
     ...resultado,
+    ...comAsContas(resultado, todas),
     colunas: [...ficam.map((i) => resultado.colunas[i]!), ...prontas.map((p) => p.coluna)],
-    linhas: resultado.linhas.map((linha) => [...semContagens(linha), ...naLinha(linha, principal)]),
-    rodape: [...semContagens(resultado.rodape), ...noRodape(resultado.rodape, principal)],
-    comparacao: resultado.comparacao
-      ? {
-          ...resultado.comparacao,
-          linhas: resultado.comparacao.linhas.map((linha) => [...semContagensNaComparada(linha), ...naLinha(linha, comparada)]),
-          rodape: [...semContagensNaComparada(resultado.comparacao.rodape), ...noRodape(resultado.comparacao.rodape, comparada)],
-        }
-      : resultado.comparacao,
+    comparacao: resultado.comparacao ? { ...resultado.comparacao, ...comAsContas(resultado.comparacao, metricas) } : resultado.comparacao,
   };
 }
 

@@ -16,6 +16,7 @@ import path from "node:path";
 import * as XLSX from "../../../../client-new-kpi/node_modules/xlsx/xlsx.mjs";
 import { chaveDaCalculada, comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import { PEDIDO_BASE, apurar, entrar, s1 } from "./_apurar.mjs";
+import { emListas, guardado } from "./_linhas.mjs";
 
 XLSX.set_fs(fs);
 const NOVEMBRO = { ...PEDIDO_BASE, inicio: "2026-11-01", fim: "2026-11-30" };
@@ -62,9 +63,9 @@ function conferir(resultado, esperados) {
   for (const codigo of esperados.keys()) if (!vistos.has(codigo)) difs.push(`RCA ${codigo}: falta na web`);
   if (resultado.rodape[clientes] !== null || resultado.rodape[mix] !== null) difs.push("a contagem veio com total");
 
-  const comConta = comColunasCalculadas(resultado, CONTA, true);
+  const comConta = comColunasCalculadas(guardado(resultado), CONTA);
   const [conta, lucro] = [indice(comConta, chaveDaCalculada(1)), indice(comConta, "LB")];
-  for (const l of [...comConta.linhas, comConta.rodape])
+  for (const l of [...emListas(comConta.linhas), comConta.rodape])
     if (Math.abs(Number(l[conta]) - Number(l[lucro])) > 0.005) difs.push(`Receita Líq. − CMV Liq. = ${l[conta]}, e o Lucro Bruto é ${l[lucro]} (${l[rca] ?? "total"})`);
   return difs;
 }

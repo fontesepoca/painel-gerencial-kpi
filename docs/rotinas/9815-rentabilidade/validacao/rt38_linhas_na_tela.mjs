@@ -1,5 +1,5 @@
 /**
- * rt38 — as linhas na tela, sem navegador e sem API (ESPECIFICACAO_MUITAS_LINHAS §4): como o navegador as guarda.
+ * rt38 — as linhas na tela, sem navegador e sem API (ESPECIFICACAO_MUITAS_LINHAS §4): como o navegador as guarda e as ordena.
  *
  *   node --experimental-transform-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt38_linhas_na_tela.mjs
  *
@@ -8,7 +8,9 @@
 import assert from "node:assert/strict";
 import v8 from "node:v8";
 import vm from "node:vm";
+import { comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
 import { LinhasChegando, colunaDeNumeros, deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
+import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
 import { emListas } from "./_linhas.mjs";
 
 let n = 0;
@@ -77,6 +79,38 @@ const VALOR = col("RECEITA_LIQUIDA", "valor");
   eq([calculada.amostra(), colunaDeNumeros(Float64Array.of(NaN)).amostra()], [[3, -8], []], "e mede como as outras");
 }
 
+// ── A ordem é a de antes ───────────────────────────────────────────────────────────────────
+{
+  // A ordenação da lista de linhas, como era até aqui. É contra ela que a de agora se confere.
+  const COLADOR = new Intl.Collator("pt-BR", { numeric: true });
+  const vazio = (v) => v === null || v === "";
+  const comoEra = (linhas, indice, direcao, base) =>
+    [...base.keys()].sort((i, j) => {
+      const [a, b] = [linhas[base[i]][indice], linhas[base[j]][indice]];
+      if (vazio(a) || vazio(b)) return vazio(a) === vazio(b) ? i - j : vazio(a) ? 1 : -1;
+      const c = typeof a === "number" && typeof b === "number" ? a - b : COLADOR.compare(String(a), String(b));
+      return c !== 0 ? (direcao === "asc" ? c : -c) : i - j;
+    }).map((i) => base[i]);
+
+  // Sorteio repetível, com empate, vazio, acento, caixa, número negativo e código misturado.
+  let semente = 9815;
+  const sorteio = (ate) => (semente = (semente * 48271) % 2147483647) % ate;
+  const NOMES = ["ANA", "Ábaco", "abelha", "ana", "Zé 10", "ZÉ 9", "ZÉ 10", "", null, "ÇA", "ca", "2026-11-05", "2026-11-30"];
+  const CODIGOS = [10, 9, 100, "10", "9A", "100", null, -3];
+  const linhas = Array.from({ length: 3000 }, () => [
+    CODIGOS[sorteio(CODIGOS.length)], NOMES[sorteio(NOMES.length)], sorteio(9) === 0 ? null : (sorteio(400) - 200) / 8,
+  ]);
+  const guardadas = deListas([CODIGO, NOME, VALOR], linhas);
+  const daApi = Uint32Array.from(linhas.keys());
+  const outra = daApi.map((l) => (l * 1201) % 3000);
+  eq(new Set(outra).size, 3000, "a outra ordem tem todas as linhas");
+  for (const [indice, nome] of ["códigos misturados", "nomes", "valores"].entries())
+    for (const direcao of ["asc", "desc"]) {
+      eq([...ordenar(guardadas, indice, direcao)], comoEra(linhas, indice, direcao, daApi), `${nome}, ${direcao}: a mesma ordem de antes, com os empates`);
+      eq([...ordenar(guardadas, indice, direcao, outra)], comoEra(linhas, indice, direcao, outra), `… e partindo de outra ordem`);
+    }
+}
+
 // ── A memória ──────────────────────────────────────────────────────────────────────────────
 {
   v8.setFlagsFromString("--expose_gc");
@@ -102,6 +136,24 @@ const VALOR = col("RECEITA_LIQUIDA", "valor");
   eq([linhas.total, linhas.colunas[1].valor(299_999), linhas.colunas[4].valor(299_999)], [300_000, "CLIENTE 2999", 299_999 / 3], "300 mil linhas");
   console.log(`  (300 mil linhas de 31 colunas: ${megas.toFixed(0)} MB, guardadas em ${tempo.toFixed(0)} ms)`);
   ok(megas < 90, `300 mil linhas em menos de 90 MB: ${megas.toFixed(0)} MB`);
+
+  // O tempo só se registra: reprovar pelo relógio falharia à toa numa máquina ocupada.
+  const cronometro = (feito) => {
+    const t = performance.now();
+    feito();
+    return (performance.now() - t).toFixed(0);
+  };
+  const itens = (texto) => texto.split(" ").map((p) => (/^[-+*/()]$/.test(p) ? { tipo: "operador", valor: p } : { tipo: "coluna", valor: p }));
+  const catalogo = { colunas: ["V0", "V1", "V2"].map((chave) => ({ chave, rotulo: chave, precisaDeCusto: false })), contagens: [] };
+  const conta = (codigo, texto) => ({ codigo, nome: `C${codigo}`, ativa: true, soNaWeb: false, itens: itens(texto), textoOriginal: null });
+  const resultado = {
+    colunas: colunas.map((c, i) => ({ ...c, chave: i < 4 ? `T${i}` : `V${i - 4}` })), linhas, rodape: colunas.map(() => null), comparacao: null,
+  };
+  const calculadas = { disponivel: true, ...catalogo, calculadas: [conta(1, "V0 / V1"), conta(2, "( V0 - V1 - V2 ) / V1")] };
+  console.log(
+    `  (ordenar: ${cronometro(() => ordenar(linhas, 4, "asc"))} ms por um valor e ${cronometro(() => ordenar(linhas, 1, "asc"))} ms pelo nome; ` +
+      `duas colunas calculadas: ${cronometro(() => comColunasCalculadas(resultado, calculadas))} ms)`,
+  );
 }
 
 console.log(`✓ rt38 passou — ${n} conferências`);

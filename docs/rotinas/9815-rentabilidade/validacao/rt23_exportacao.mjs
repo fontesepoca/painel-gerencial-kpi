@@ -14,7 +14,9 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gerarPlanilha, nomeDoArquivo } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
+import { gerarPlanilha as planilhaDe, nomeDoArquivo } from "../../../../client-new-kpi/lib/rentabilidade/exportar.ts";
+import { linhasEmExibicao, tabelaDaGrade } from "../../../../client-new-kpi/lib/rentabilidade/tabelaDaGrade.ts";
+import { guardado } from "./_linhas.mjs";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const ExcelJS = createRequire(path.join(aqui, "../../../../client-new-kpi/package.json"))("exceljs");
@@ -81,6 +83,13 @@ const contexto = {
   ordem: null,
 };
 const emitido = new Date(2026, 11, 22, 14, 5);
+
+/** A planilha como a tela a pede: as linhas guardadas por coluna, e as em exibição na ordem da grade (`posicoes` diz outras). */
+const gerarPlanilha = (r, colunasVisiveis, emitidoEm, ctx, posicoes = null) => {
+  const g = guardado(r);
+  const emExibicao = posicoes ?? linhasEmExibicao(tabelaDaGrade(g, colunasVisiveis), ctx.ordem);
+  return planilhaDe(g, colunasVisiveis, emitidoEm, { ...ctx, emExibicao });
+};
 
 async function abrir(bytes) {
   const livro = new ExcelJS.Workbook();
@@ -216,6 +225,12 @@ const t2 = linhaDe(porNome, "Rank");
 eq(valores(porNome, t2, 4), ["Rank", "RCA", "QDE Fat.", null], "só as visíveis, na ordem da tela");
 eq([1, 2, 3].map((i) => porNome.getCell(t2 + i, 2).value), ["=1+1", "ABEL", "WAGNER"], "na ordem escolhida na grade");
 ok(cabecalhoDe(porNome).includes("Ordem: RCA, crescente"), "diz a ordem");
+{
+  // Só as linhas em exibição: é o que o filtro pelo título da coluna vai mudar.
+  const so = await abrir(await gerarPlanilha(resultado, todas, emitido, contexto, Uint32Array.of(1, 0)));
+  const topo = linhaDe(so, "Rank");
+  eq([1, 2, 3].map((i) => valores(so, topo + i, 3)), [[1, 6796, "ABEL"], [2, 6890, "WAGNER"], ["Total", null, null]], "duas das três linhas, na ordem pedida, com o Rank refeito");
+}
 
 // ── sem acesso 17, sem estoque, sem filtro; %ICMS e data; zero linhas ─────────────────────
 const outro = {

@@ -449,7 +449,7 @@ export function avisoDoExclusivo(filtro: ApuracaoRentabilidade): string | null {
  */
 export function avisoDosPedidosSemImposto({ colunas, linhas, rodape, filtroAplicado, comparacao }: ResultadoRentabilidade): string | null {
   const impostos = ["VLCBS_LIQ", "VLIBS_LIQ"].map((chave) => colunas.findIndex((c) => c.chave === chave));
-  if (filtroAplicado.tipoAnalise !== "venda" || linhas.length === 0 || impostos.includes(-1)) return null;
+  if (filtroAplicado.tipoAnalise !== "venda" || linhas.total === 0 || impostos.includes(-1)) return null;
   // O total do outro período não tem as colunas de texto.
   const textos = colunas.filter((c) => c.tipo === "texto").length;
   const semImposto =

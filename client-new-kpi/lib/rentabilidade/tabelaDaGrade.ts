@@ -1,4 +1,5 @@
-import { ordenar } from "@/lib/rentabilidade/ordenacao";
+import { colunaDeNumeros, type ColunaGuardada, type Linhas } from "@/lib/rentabilidade/linhas";
+import { ordenar, resolverOrdem, todasAsLinhas, vazio, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import { nomeCurtoDoPeriodo, periodo } from "@/lib/rentabilidade/resumo";
 import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade } from "@/types/rentabilidade";
 
@@ -9,7 +10,8 @@ import type { CelulaRentabilidade, ColunaRentabilidade, ResultadoRentabilidade }
  *
  * **As colunas saem planas**, cada uma com a sua chave (`LB`, `LB|comparado`, `LB|variacao`): é o
  * que deixa a grade virtual, a ordenação, a largura das colunas e o Excel serem os mesmos dos dois
- * modos. Só o cabeçalho sabe dos grupos. Puro, para o `rt26b` provar sem navegador.
+ * modos. Só o cabeçalho sabe dos grupos. As colunas são as do resultado, sem cópia, e a variação é
+ * calculada quando alguém pede a célula. Puro, para o `rt26b` provar sem navegador.
  */
 
 /** Na comparação, a `dica` são as datas completas do período. */
@@ -33,11 +35,13 @@ export interface TabelaDaGrade {
   /** O resultado de onde ela saiu: outro resultado volta a rolagem ao começo; outra coluna, não. */
   origem: ResultadoRentabilidade;
   colunas: readonly ColunaDaTabela[];
-  linhas: readonly (readonly CelulaRentabilidade[])[];
+  linhas: Linhas;
+  /** A ordem das linhas antes de alguém ordenar; `null`: a da API. */
+  base: Uint32Array | null;
   rodape: readonly CelulaRentabilidade[];
   /** As métricas do andar de cima; `null` na apuração de um período. */
   grupos: readonly GrupoDaTabela[] | null;
-  /** A coluna que dá a ordem das linhas quando ninguém ordenou nada; `null`: a ordem da API. */
+  /** O nome da coluna que dá a `base`; `null`: a ordem da API. */
   ordemInicial: string | null;
 }
 
@@ -127,8 +131,6 @@ export function metricasForaDoPadrao(
   return metricas.filter((c) => agora.includes(c.chave) !== padrao.includes(c.chave)).length;
 }
 
-const vazio = (v: CelulaRentabilidade): boolean => v === null || v === "";
-
 /**
  * A variação do comparado para o principal — a única conta dela no sistema:
  *
@@ -148,6 +150,20 @@ export function variacao(principal: CelulaRentabilidade, comparado: CelulaRentab
   return c === 0 ? null : ((p - c) / Math.abs(c)) * 100;
 }
 
+/** A variação de dois períodos, calculada quando alguém pede a célula: guardada, seriam mais 8 bytes por linha e métrica. */
+function colunaDaVariacao(principal: ColunaGuardada, comparado: ColunaGuardada, tipo: string, total: number): ColunaGuardada {
+  const valor = (linha: number) => variacao(principal.valor(linha), comparado.valor(linha), tipo);
+  const chaves = () => {
+    const todas = new Float64Array(total);
+    for (let l = 0; l < total; l++) {
+      const v = valor(l);
+      todas[l] = typeof v === "number" ? v : NaN;
+    }
+    return todas;
+  };
+  return { valor, chaves, amostra: () => colunaDeNumeros(chaves()).amostra() };
+}
+
 /**
  * O resultado como tabela. `marcadas` são as métricas escolhidas no botão Colunas (`null` = as do
  * padrão), e só valem na comparação.
@@ -161,7 +177,7 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
   const comparacao = resultado.comparacao ?? null;
   const pedida = filtroAplicado.comparacao ?? null;
   if (comparacao === null || pedida === null) {
-    return { origem: resultado, colunas, linhas, rodape, grupos: null, ordemInicial: null };
+    return { origem: resultado, colunas, linhas, base: null, rodape, grupos: null, ordemInicial: null };
   }
 
   const principal = { inicio: filtroAplicado.inicio ?? "", fim: filtroAplicado.fim ?? "" };
@@ -205,25 +221,24 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
     ];
   });
 
-  const tripla = (a: readonly CelulaRentabilidade[], b: readonly CelulaRentabilidade[]) =>
-    mostradas.flatMap(({ coluna, indice, lado }): CelulaRentabilidade[] => {
-      const p = a[indice] ?? null;
-      const c = b[lado] ?? null;
-      return [p, c, variacao(p, c, coluna.tipo)];
-    });
+  const doisPeriodos = mostradas.flatMap(({ coluna, indice, lado }): ColunaGuardada[] => {
+    const p = linhas.colunas[indice]!;
+    const c = comparacao.linhas.colunas[lado]!;
+    return [p, c, colunaDaVariacao(p, c, coluna.tipo, linhas.total)];
+  });
+  const totais = mostradas.flatMap(({ coluna, indice, lado }): CelulaRentabilidade[] => {
+    const p = rodape[indice] ?? null;
+    const c = comparacao.rodape[lado] ?? null;
+    return [p, c, variacao(p, c, coluna.tipo)];
+  });
 
   const rl = colunas.findIndex((c) => c.chave === CHAVE_DA_RL);
-  const ordem = linhas.map((linha, i): CelulaRentabilidade[] => [linha[rl] ?? null, i]);
-  const emOrdem = (rl < 0 ? ordem : ordenar(ordem, 0, "desc")).map(([, i]) => i as number);
-
   return {
     origem: resultado,
     colunas: [...textos.map((t) => t.coluna), ...planas],
-    linhas: emOrdem.map((i) => {
-      const linha = linhas[i] ?? [];
-      return [...textos.map((t) => linha[t.indice] ?? null), ...tripla(linha, comparacao.linhas[i] ?? [])];
-    }),
-    rodape: [...textos.map((t) => rodape[t.indice] ?? null), ...tripla(rodape, comparacao.rodape)],
+    linhas: { total: linhas.total, colunas: [...textos.map((t) => linhas.colunas[t.indice]!), ...doisPeriodos] },
+    base: rl < 0 ? null : ordenar(linhas, rl, "desc"),
+    rodape: [...textos.map((t) => rodape[t.indice] ?? null), ...totais],
     grupos: mostradas.map(({ coluna }) => ({
       chave: coluna.chave,
       rotulo: coluna.rotulo,
@@ -232,4 +247,14 @@ export function tabelaDaGrade(resultado: ResultadoRentabilidade, marcadas: reado
     })),
     ordemInicial: rl < 0 ? null : `${colunas[rl]!.rotulo} ${nome.principal}`,
   };
+}
+
+/**
+ * As linhas em exibição: as posições delas, na ordem escolhida ou, sem escolha, na que a grade abre. **A grade, o gráfico e a planilha
+ * usam sempre esta lista**, e nunca "todas as linhas": é nela que o filtro pelo título da coluna vai entrar.
+ */
+export function linhasEmExibicao(tabela: TabelaDaGrade, ordem: Ordem | null): Uint32Array {
+  const efetiva = resolverOrdem(ordem, tabela.colunas);
+  if (efetiva) return ordenar(tabela.linhas, efetiva.indice, efetiva.direcao, tabela.base);
+  return tabela.base ?? todasAsLinhas(tabela.linhas.total);
 }

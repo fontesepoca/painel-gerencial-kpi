@@ -26,6 +26,7 @@ import {
 import { ordenar, ordemPadrao, proximaOrdem, resolverOrdem } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
 import { janela, colunasPresas, alturaDaLinha, passoDasLinhas, escalaDaCaixa } from "../../../../client-new-kpi/lib/rentabilidade/janela.ts";
 import { estadoInicial, reduzir } from "../../../../client-new-kpi/lib/rentabilidade/estado.ts";
+import { deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -42,6 +43,8 @@ const VALOR = col("RECEITA_BRUTA", "valor", 2, "Receita Bruta");
 const PERC = col("Perc_Desc", "percentual", 3, "% Desc.");
 const QDE = col("QDE", "quantidade", 0, "QDE Fat.");
 const TEXTO = col("PRODUTO", "texto", 0);
+/** Linhas de uma coluna só, guardadas como a tela as guarda. */
+const daColuna = (coluna, valores) => deListas([coluna], valores.map((v) => [v]));
 
 // ── formatar ───────────────────────────────────────────────────────────────────────────────
 eq(formatar(-1234.5, VALOR), "(1.234,50)", "negativo entre parênteses, 2 casas");
@@ -66,53 +69,48 @@ eq(formatar("WAGNER LUIZ PACHECO", TEXTO), "WAGNER LUIZ PACHECO", "texto como ve
   eq([formatar(0, VAR), formatar(-0.04, VAR), formatar(0.04, VAR)], ["0,0", "0,0", "0,0"], "o que arredonda a zero sai sem sinal");
   eq(formatar(41656.66, VAR), "+41.656,7", "variação enorme: milhar");
   eq([formatar(null, VAR), formatar("", VAR)], ["—", ""], "sem variação (comparado zero) é o traço; sem número, vazia");
-  const linhasVar = [[-14.04], [null], [1234.5], [""], [3]];
-  eq(larguraEmCaracteres(linhasVar, 0, VAR, 5), "+1.234,5".length, "a largura cabe o texto mais comprido, com o sinal");
+  eq(larguraEmCaracteres(daColuna(VAR, [-14.04, null, 1234.5, "", 3]), 0, VAR, 5), "+1.234,5".length, "a largura cabe o texto mais comprido, com o sinal");
 }
 eq(formatar("2026-11-30", col("DATA", "texto", 0)), "30/11/2026", "data ISO vira dd/mm/aaaa");
 eq(formatar("2026-11-30T14:05:09", col("DATA", "texto", 0)), "30/11/2026 14:05:09", "data com hora");
 
 // ── colunaDeCodigos ────────────────────────────────────────────────────────────────────────
-eq(colunaDeCodigos([[20180], ["65148"], [null]], 0), true, "números e dígitos: códigos");
-eq(colunaDeCodigos([[20180], ["CD COLGATE"]], 0), false, "um nome basta para não ser código");
-eq(colunaDeCodigos([[null], [null]], 0), false, "coluna toda vazia: texto");
+eq(colunaDeCodigos(daColuna(TEXTO, [20180, "65148", null]), 0), true, "números e dígitos: códigos");
+eq(colunaDeCodigos(daColuna(TEXTO, [20180, 65148]), 0), true, "só números: códigos");
+eq(colunaDeCodigos(daColuna(TEXTO, [20180, "CD COLGATE"]), 0), false, "um nome basta para não ser código");
+eq(colunaDeCodigos(daColuna(TEXTO, [null, null]), 0), false, "coluna toda vazia: texto");
 
 // ── larguraEmCaracteres ────────────────────────────────────────────────────────────────────
-eq(larguraEmCaracteres([[1000], [-2500.5]], 0, VALOR, -1500.5), 10, "(2.500,50) é o mais largo");
-eq(larguraEmCaracteres([[999.996]], 0, VALOR, null), 8, "arredonda antes de contar: 1.000,00");
-eq(larguraEmCaracteres([], 0, VALOR, 0), 4, "sem linhas: o rodapé 0,00");
-eq(larguraEmCaracteres([], 0, VALOR, null), 0, "sem linhas e sem rodapé: zero");
-eq(larguraEmCaracteres([["ISQUEIRO"], ["CD COLGATE TRIPLA"], [null]], 0, TEXTO, null), 17, "texto: o mais comprido");
+eq(larguraEmCaracteres(daColuna(VALOR, [1000, -2500.5]), 0, VALOR, -1500.5), 10, "(2.500,50) é o mais largo");
+eq(larguraEmCaracteres(daColuna(VALOR, [999.996]), 0, VALOR, null), 8, "arredonda antes de contar: 1.000,00");
+eq(larguraEmCaracteres(daColuna(VALOR, []), 0, VALOR, 0), 4, "sem linhas: o rodapé 0,00");
+eq(larguraEmCaracteres(daColuna(VALOR, []), 0, VALOR, null), 0, "sem linhas e sem rodapé: zero");
+eq(larguraEmCaracteres(daColuna(TEXTO, ["ISQUEIRO", "CD COLGATE TRIPLA", null]), 0, TEXTO, null), 17, "texto: o mais comprido");
+eq(larguraEmCaracteres(daColuna(TEXTO, [12, 4.25]), 0, TEXTO, null), 4, "%ICMS: 4,25 é mais comprido que 12");
 eq(
-  larguraEmCaracteres([["X".repeat(MAXIMO_DO_TEXTO + 30)]], 0, TEXTO, null),
+  larguraEmCaracteres(daColuna(TEXTO, ["X".repeat(MAXIMO_DO_TEXTO + 30)]), 0, TEXTO, null),
   MAXIMO_DO_TEXTO,
   "texto comprido para no teto (o resto vai no title)",
 );
 
 // ── ordenar ────────────────────────────────────────────────────────────────────────────────
 {
-  const linhas = [["a", 1], ["b", 2], ["c", 1], ["d", null], ["e", 2], ["f", ""]];
-  const copia = JSON.parse(JSON.stringify(linhas));
-  const asc = ordenar(linhas, 1, "asc");
-  const desc = ordenar(linhas, 1, "desc");
-  eq(asc.map((l) => l[0]), ["a", "c", "b", "e", "d", "f"], "crescente estável; vazios no fim");
-  eq(desc.map((l) => l[0]), ["b", "e", "a", "c", "d", "f"], "decrescente estável; vazios no fim também");
-  eq(linhas, copia, "não altera a entrada");
-  ok(asc !== linhas && desc !== linhas, "devolve outra lista");
-  ok(asc[0] === linhas[0], "as linhas são as mesmas (não copia as células)");
+  // As posições das linhas, e não as linhas: a 0 é a primeira que a API mandou.
+  const linhas = daColuna(VALOR, [1, 2, 1, null, 2, null]);
+  eq([...ordenar(linhas, 0, "asc")], [0, 2, 1, 4, 3, 5], "crescente estável; vazios no fim");
+  eq([...ordenar(linhas, 0, "desc")], [1, 4, 0, 2, 3, 5], "decrescente estável; vazios no fim também");
+  const antes = Uint32Array.of(5, 4, 3, 2, 1, 0);
+  eq([...ordenar(linhas, 0, "asc", antes)], [2, 0, 4, 1, 5, 3], "partindo de outra ordem, o empate segue a dela");
+  eq([...antes], [5, 4, 3, 2, 1, 0], "… que não é alterada");
+  eq([...ordenar(linhas, 9, "asc")], [0, 1, 2, 3, 4, 5], "coluna que não existe: como estavam");
 }
-eq(ordenar([[10], [9], [100]], 0, "asc").map((l) => l[0]), [9, 10, 100], "número compara como número");
-eq(
-  ordenar([["Zebra"], ["abelha"], ["Ábaco"]], 0, "asc").map((l) => l[0]),
-  ["Ábaco", "abelha", "Zebra"],
-  "texto em pt-BR: acento e caixa não mandam o nome para o fim",
-);
-eq(
-  ordenar([["2026-11-05"], ["2026-11-30"], ["2025-12-31"]], 0, "desc").map((l) => l[0]),
-  ["2026-11-30", "2026-11-05", "2025-12-31"],
-  "data ISO ordena como data",
-);
-eq(ordenar([], 0, "asc"), [], "lista vazia");
+{
+  const emOrdem = (coluna, valores, direcao) => [...ordenar(daColuna(coluna, valores), 0, direcao)].map((l) => valores[l]);
+  eq(emOrdem(TEXTO, [10, 9, 100], "asc"), [9, 10, 100], "número compara como número");
+  eq(emOrdem(TEXTO, ["Zebra", "abelha", "Ábaco"], "asc"), ["Ábaco", "abelha", "Zebra"], "texto em pt-BR: acento e caixa não mandam o nome para o fim");
+  eq(emOrdem(TEXTO, ["2026-11-05", "2026-11-30", "2025-12-31"], "desc"), ["2026-11-30", "2026-11-05", "2025-12-31"], "data ISO ordena como data");
+  eq(emOrdem(VALOR, [], "asc"), [], "lista vazia");
+}
 
 // ── ordem padrão e o clique no cabeçalho ───────────────────────────────────────────────────
 {
@@ -313,7 +311,8 @@ eq(complementoDaLegenda(5508, null), "5.508 linhas", "duração desconhecida: s�
     if (c.chave === "PRODUTO") return bruto;
     return Number(bruto.replace(",", "."));
   };
-  const linhas = corpo.map((r) => r.slice(1).map((v, j) => celula(v, colunas[j])));
+  const emLista = corpo.map((r) => r.slice(1).map((v, j) => celula(v, colunas[j])));
+  const linhas = deListas(colunas, emLista);
   const rodape = rodapeCru.slice(1).map((v, j) => (colunas[j].tipo === "texto" ? null : celula(v, colunas[j])));
 
   const iRl = colunas.findIndex((c) => c.chave === "RECEITA_LIQUIDA");
@@ -326,8 +325,8 @@ eq(complementoDaLegenda(5508, null), "5.508 linhas", "duração desconhecida: s�
   const ordenadas = ordenar(linhas, efetiva.indice, efetiva.direcao);
   const msRl = performance.now() - t0;
   eq(efetiva, { indice: iRl, direcao: "desc" }, "R58: a padrão é a RL");
-  ok(ordenadas.every((l, i) => l === linhas[i]), "R58: RL decrescente = a ordem da 9815, linha a linha (estável)");
-  eq(ordenadas.map((l, i) => i + 1).at(-1), 7289, "R58: o Rank vai de 1 a 7.289");
+  eq(ordenadas.length, 7289, "R58: o Rank vai de 1 a 7.289");
+  ok(ordenadas.every((l, i) => l === i), "R58: RL decrescente = a ordem da 9815, linha a linha (estável)");
 
   const t1 = performance.now();
   const porNome = ordenar(linhas, colunas.findIndex((c) => c.chave === "PRODUTO"), "asc");
@@ -346,7 +345,7 @@ eq(complementoDaLegenda(5508, null), "5.508 linhas", "duração desconhecida: s�
     const c = colunas[j];
     if (c.tipo === "texto") continue;
     let maior = formatar(rodape[j], c).length;
-    for (const l of linhas) maior = Math.max(maior, formatar(l[j], c).length);
+    for (const l of emLista) maior = Math.max(maior, formatar(l[j], c).length);
     eq(larguraEmCaracteres(linhas, j, c, rodape[j]), maior, `R58: a largura de ${c.rotulo} é a do texto mais comprido`);
   }
   eq(colunaDeCodigos(linhas, iCod), true, "R58: CODPROD é coluna de códigos");
