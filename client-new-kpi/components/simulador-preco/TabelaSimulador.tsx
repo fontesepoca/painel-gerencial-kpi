@@ -471,7 +471,7 @@ export function TabelaSimulador({
             )}
             {aVista("preco") > 0 && (
               <th colSpan={aVista("preco")} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>
-                <TituloRecolhivel texto="Preço" cor="var(--positive)" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} dicas={["Expandir Preço: mostrar todas as colunas", "Encolher Preço: ficar só com o Preço antes reforma"]} />
+                <TituloRecolhivel texto="Preço" cor="var(--positive)" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} dicas={["Expandir Preço: mostrar todas as colunas", "Encolher Preço: ficar só com o Preço sugerido sistema"]} />
               </th>
             )}
           </tr>
@@ -670,9 +670,9 @@ export function TabelaSimulador({
               <span className="block font-normal normal-case tracking-normal">un epc</span>
             </th>
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades que vêm de graça. Com bonificação total na família, vem da divisão e fica bloqueada.">
-              Qtd.
+              Un.
               <br />
-              bonificada
+              bonificadas
             </th>
             {/* A verba % e a base dela (spec 2026-12-03-simulador-verba-percentual-na-grade; Gabriel,
                 03/12/2026): os mesmos campos do quadro do produto. A base só multiplica a verba %. */}
@@ -738,17 +738,7 @@ export function TabelaSimulador({
               <br />
               reforma
             </th>
-            <CabecalhoDoPrecoSugerido />
             {/* Só leitura (Gabriel, 23/12/2026), ao lado do preço simulado, para comparar. */}
-            <th
-              className={cn(TH_NUM, "col-interna")}
-              style={TH_FUNDO_PRECO}
-              title="O preço revista da tabela de preço (PCTABPR.PRECOREVISTA), na região da filial. Zero: não cadastrado."
-            >
-              Preço
-              <br />
-              revista
-            </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_PRECO}
@@ -758,6 +748,17 @@ export function TabelaSimulador({
               <br />
               oferta
             </th>
+            <th
+              className={cn(TH_NUM, "col-interna")}
+              style={TH_FUNDO_PRECO}
+              title="O preço revista da tabela de preço (PCTABPR.PRECOREVISTA), na região da filial. Zero: não cadastrado."
+            >
+              Preço
+              <br />
+              revista
+            </th>
+            {/* A última da grade, com o Preço revista à esquerda (Gabriel, 29/12/2026). */}
+            <CabecalhoDoPrecoSugerido />
           </tr>
         </thead>
         <tbody>
@@ -1302,7 +1303,7 @@ const Linha = memo(function Linha({
           />
         )}
       </td>
-      {/* Qtd. bonificada, verba %, base da verba e verba (R$/un), editáveis (Gabriel, 02/12/2026; a verba % e a
+      {/* Un. bonificadas, verba %, base da verba e verba (R$/un), editáveis (Gabriel, 02/12/2026; a verba % e a
           base desde 03/12/2026). A bonificada é livre: não precisa fechar caixa (C7). Produto novo: vazio. */}
       {(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
         <td key={campo} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
@@ -1485,14 +1486,14 @@ const Linha = memo(function Linha({
           </>
         )}
       </td>
-      <CelulaDoPrecoSugerido reforma={reforma} />
-      {/* O preço revista e a oferta de hoje, só leitura (Gabriel, 23/12/2026) */}
-      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
-        {numero(p.precoRevista ?? null)}
-      </td>
+      {/* A oferta de hoje e o preço revista, só leitura (Gabriel, 23/12/2026) */}
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
         {numero(p.precoOferta ?? null)}
       </td>
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
+        {numero(p.precoRevista ?? null)}
+      </td>
+      <CelulaDoPrecoSugerido reforma={reforma} />
     </tr>
   );
 });
@@ -1994,7 +1995,7 @@ export type { TravasDaCompra } from "@/lib/edicaoDaCompra";
 
 const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
   qtdComprada: "Quantidade negociada",
-  qtdBonificada: "Quantidade bonificada",
+  qtdBonificada: "Unidades bonificadas",
   verbaPct: "Verba em percentual",
   verbaFixa: "Verba por unidade",
 };

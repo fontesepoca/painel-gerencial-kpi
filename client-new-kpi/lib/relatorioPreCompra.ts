@@ -7,7 +7,7 @@ import type {
   ResumoDoFornecedor,
 } from "@/types/simulador-preco";
 import { linhasDoResumoEstoque, linhasDoResumoImpostos, totalDoFornecedor } from "@/lib/resumoDoFornecedor";
-import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { aliquotaEfetiva, reformaDaLinha, valorDaCbsEDoIbs, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
 import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
 import {
@@ -107,10 +107,9 @@ const ACIMA_DO_TOTAL_DO_FORNECEDOR_MM = 2;
 /** A faixa da Reforma no papel: os números, ou o motivo de não haver número. */
 export type ReformaNoPapel =
   | {
-      cbsPct: number | null;
-      ibsPct: number | null;
-      cbs: number | null;
-      ibs: number | null;
+      /** CBS % + IBS %, a mesma coluna da grade, e o valor dos dois somado (Gabriel, 29/12/2026: uma coluna só). */
+      aliquotaEfetiva: number | null;
+      cbsIbs: number | null;
       net: number | null;
       gross: number | null;
       difValor: number | null;
@@ -249,10 +248,8 @@ export function linhaDoRelatorio(
   const reforma: ReformaNoPapel =
     r.caso === "calculado"
       ? {
-          cbsPct: r.resultado.efetivaCbs,
-          ibsPct: r.resultado.efetivaIbs,
-          cbs: r.resultado.cbs,
-          ibs: r.resultado.ibs,
+          aliquotaEfetiva: aliquotaEfetiva(r.resultado),
+          cbsIbs: valorDaCbsEDoIbs(r.resultado),
           net: r.resultado.baseSaida,
           gross: r.resultado.precoNovo,
           difValor: r.difReais,

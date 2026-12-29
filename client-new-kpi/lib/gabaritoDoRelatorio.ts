@@ -4,7 +4,11 @@
  * versão técnica é o docs/rotinas/simulador-preco/RELATORIO_PRE_COMPRA.md. Os dois convivem, e a sp78
  * garante que toda coluna que o papel imprime tem a sua linha aqui (e que o Furo não volta).
  *
- * O exemplo das contas é o produto 65118 na filial 7, em produção, 17/12/2026 (sp75).
+ * O exemplo das contas é o produto 65118 na filial 7, em produção, 17/12/2026 (sp75). O do Fut e o do GROSS dep. são
+ * com números redondos, e a sp78 os refaz com as contas do simulador (29/12/2026).
+ *
+ * O campo com outro nome na grade diz os dois nomes, e o da grade vai também nos `apelidos`, para a busca. A sp78 lê os
+ * nomes do catálogo da grade: trocou lá, ela cobra a troca aqui.
  */
 
 import { TEXTO_DA_COBERTURA, TEXTO_DA_COBERTURA_NO_RITMO, TEXTO_DO_GMES, TEXTO_DO_MES } from "@/lib/coberturaDoEstoque";
@@ -29,7 +33,7 @@ export interface CampoDoGabarito {
   /** Como se lê ou como se calcula. */
   explicacao: string;
   aba: "cabecalho" | "colunas" | "resumo";
-  /** Palavras a mais que a busca acha: o papel imprime o NOME do mês ("Nov"), não "(mês −1)". */
+  /** Palavras a mais que a busca acha: o papel imprime o NOME do mês ("Nov"), não "(mês −1)"; e o nome na grade. */
   apelidos?: string;
 }
 
@@ -70,14 +74,15 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   cab("Pz Pgto", "Prazo de pagamento", "O plano de pagamento padrão do fornecedor."),
   cab("Frete", "Tipo de frete (CIF ou FOB)", "Duas caixas em branco para marcar à mão na negociação: CIF, o fornecedor paga o frete; FOB, nós pagamos."),
   cab("Cenário da reforma", "Cenário da Reforma Tributária", "O cenário escolhido no simulador, por exemplo 2026 Oficial RFB. Vale para toda a faixa Reforma da folha."),
+  cab("Com / Sem ICMS sobre a CBS", "Qual conta da Reforma foi usada", "Sai no fim da linha do cenário. \"Com ICMS sobre a CBS (lei MG)\": a CBS entra na base do ICMS e do ST. \"Sem ICMS sobre a CBS\": não entra. Cada cenário tem a sua marca no quadro Parâmetros. No de 2026 sai sempre \"Sem\": a lei começa em 2027."),
   cab("Região", "Região de preço", "A região de preço da consulta. Uma só quando todas as filiais usam a mesma; senão, uma por filial (\"F7: 1 · F27: 83\")."),
   // ── O título de cada produto ──
   cab("PesoBr", "Peso bruto", "Peso bruto da unidade, em quilos."),
   cab("Repos", "Tempo de reposição", "Quantos dias o fornecedor leva para repor."),
-  cab("Cx", "Unidades por caixa", "Quantas unidades vêm na caixa de compra."),
-  cab("Palet", "Caixas por palete", "Total de caixas num palete."),
-  cab("Alt", "Altura do palete", "Quantas camadas o palete tem."),
-  cab("Las", "Lastro do palete", "Quantas caixas cabem numa camada."),
+  cab("Cx", "Unidades por caixa", "Quantas unidades vêm na caixa de compra, do cadastro do produto. Se a Qt unid. cx for trocada na tela, aqui continua a do cadastro."),
+  cab("Palet", "Caixas por palete", "Normalmente, o total de caixas num palete. Em revisão: em alguns produtos o cadastro não é igual a Las × Alt."),
+  cab("Alt", "Altura do palete, em camadas", "Quantas camadas o palete tem."),
+  cab("Las", "Lastro do palete: caixas por camada", "Quantas caixas cabem numa camada."),
   cab("Pick", "Capacidade do picking", "Quanto cabe no endereço de separação do produto."),
   cab("Pis/Cof", "PIS e COFINS na entrada", "RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada."),
 
@@ -99,43 +104,43 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("G. Mês", 2, "Giro do mês", `${TEXTO_DO_GMES} Ver "As contas".`),
   { ...col("(mês −3)", null, "Venda de três meses atrás", `Sai com o nome do mês, por exemplo "Set". ${TEXTO_DO_MES}`), apelidos: MESES },
   col("Res", 1, "Estoque reservado", "Quantidade já reservada para pedidos de clientes."),
-  col("Cobe.R", 2, "Cobertura no ritmo do mês", `${TEXTO_DA_COBERTURA_NO_RITMO} "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Ver "As contas".`),
+  { ...col("Cobe.R", 2, "Cobertura no ritmo do mês", `${TEXTO_DA_COBERTURA_NO_RITMO} "—" = antes do 5º dia útil ou filial sem calendário; "s/vnd" = nada vendido no mês até ontem. Na grade é a Cobertura ritmo. Ver "As contas".`), apelidos: "Cobertura ritmo" },
   col("Disp", 1, "Estoque disponível", "O que dá para vender hoje: estoque − reservado − bloqueado. Pode ser negativo."),
   col("Avar", 2, "Avaria", "Quantidade avariada ou indenizada."),
-  col("Cobe", 1, "Cobertura de estoque", `${TEXTO_DA_COBERTURA} "s/giro" = tem estoque e não vendeu nada nos três meses. Ver "As contas".`),
+  { ...col("Cobe", 1, "Cobertura de estoque", `${TEXTO_DA_COBERTURA} "s/giro" = tem estoque e não vendeu nada nos três meses. Na grade é a Cobertura 3 m fechados. Ver "As contas".`), apelidos: "Cobertura 3 m fechados" },
   col("Venc", 2, "Estoque vencido", "Unidades com validade vencida nos endereços do depósito."),
   col("PV", 1, "Preço de venda", "O preço de venda da tabela da região da filial."),
   col("MC", 2, "Margem de contribuição", "(1 − C.Méd.F ÷ PV) × 100. Sai 100,00 quando o custo é zero."),
   col("P.Revista", 1, "Preço revista", "O preço revista da tabela de preço, na região da filial. O mesmo da grade. Sai \"-\" quando não está cadastrado."),
   col("P.Oferta", 2, "Preço oferta", "O preço da oferta que vale hoje para o produto, na filial e na região dela. Com mais de uma oferta, a de maior preço. Sai \"-\" quando não há oferta nessa região."),
-  col("Fut", 1, "Preço futuro simulado", "O preço de venda que o simulador calcula com o que foi digitado na tela."),
-  col("Fin", 2, "Preço final simulado", "O preço futuro mais o ST."),
+  col("Fut", 1, "Preço futuro simulado, sem o ST", "O preço de venda antes da reforma, que o simulador calcula com o custo e os percentuais da tela. A verba e a bonificação não entram nele. Ver \"As contas\"."),
+  { ...col("Fin", 2, "Preço final simulado, com o ST", "Fut + o ST de saída, da tabela de preço ou digitado no quadro. Na grade é o Preço antes reforma."), apelidos: "Preço antes reforma" },
   col("%IPI", 1, "Percentual do IPI", "A alíquota do IPI na entrada."),
   col("%ST", 2, "Percentual do ST de entrada", "O percentual do ST com o IVA e as alíquotas da última entrada: (1 + IVA) × alíquota interna − alíquota externa. O mesmo que a grade mostra embaixo da ST entrada."),
   col("%IVA", 1, "Percentual do IVA", "A margem de valor agregado do ST da última entrada."),
   col("ST ult ent", 2, "Valor do ST de entrada", "O ST em reais por unidade, com os percentuais da última entrada: a coluna ST entrada da grade. Já está dentro do custo de compra (Ult.Pr). Com um custo digitado na tela, é o ST desse custo. Não é o ST que soma no Fin."),
-  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade digitada na tela. Com \"-\" quando não há."),
-  col("Bonif", 2, "Quantidade bonificada (Compra)", "A bonificação digitada, se houver."),
+  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes. Com \"-\" quando não há."),
+  { ...col("Bonif", 2, "Unidades bonificadas (Compra)", "As unidades que vêm de graça, se houver. Na grade é a coluna Un. bonificadas."), apelidos: "Un. bonificadas Quantidade bonificada" },
   col("Preço", null, "Custo de compra negociado (Compra)", "O custo de compra digitado na grade, sem o ST."),
   col("%", 1, "Verba em percentual", "A verba % digitada."),
   col("R$", 2, "Verba em reais", "A verba fixa digitada, em reais por unidade."),
-  col("CBS %", 1, "Percentual da CBS", "A alíquota da Contribuição sobre Bens e Serviços no cenário da reforma."),
-  col("CBS R$", 2, "Valor da CBS", "A CBS em reais por unidade."),
-  col("IBS %", 1, "Percentual do IBS", "A alíquota do Imposto sobre Bens e Serviços no cenário da reforma."),
-  col("IBS R$", 2, "Valor do IBS", "O IBS em reais por unidade."),
-  col("NET dep.", 1, "Preço líquido depois da reforma", "O preço sem a CBS e o IBS, depois da reforma."),
-  col("GROSS dep.", 2, "Preço bruto depois da reforma", "O preço novo, depois da reforma, com a CBS e o IBS."),
-  col("Dif %", 1, "Diferença percentual", "(Preço depois da reforma − preço antes) ÷ preço antes. Negativa: a reforma barateia."),
-  col("Dif R$", 2, "Diferença em reais", "Preço depois da reforma − preço antes."),
+  { ...col("Alíquota Efetiva", 1, "CBS e IBS somados, em %", "A alíquota da CBS (Contribuição sobre Bens e Serviços) mais a do IBS (Imposto sobre Bens e Serviços) no cenário da reforma, já com a redução do produto. É a Alíquota efetiva da grade, que mostra também cada uma."), apelidos: "CBS % IBS %" },
+  { ...col("CBS+IBS R$", 2, "CBS e IBS somados, em reais", "A CBS e o IBS da venda, em reais por unidade. Não é o crédito da compra, que fica na aba Custo da grade."), apelidos: "CBS R$ IBS R$" },
+  { ...col("NET dep.", 1, "Preço líquido depois da reforma", "O preço sem os impostos da venda (CBS, IBS, ICMS, PIS, COFINS e ST): o custo líquido mais a margem. Na grade é o NET depois reforma. Ver \"As contas\"."), apelidos: "NET depois reforma" },
+  { ...col("GROSS dep.", 2, "Preço bruto depois da reforma", "O preço novo, com todos os impostos da venda (CBS, IBS, ICMS, PIS, COFINS e ST). Na grade é o Preço sugerido sistema. Ver \"As contas\"."), apelidos: "Preço sugerido sistema" },
+  col("Dif %", 1, "Diferença percentual", "(GROSS dep. − Fin) ÷ Fin: quanto o preço muda com a reforma. Negativa: a reforma barateia."),
+  col("Dif R$", 2, "Diferença em reais", "GROSS dep. − Fin."),
   col("— (motivo)", null, "Por que a reforma não foi calculada", "No lugar das colunas da Reforma: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora ou Inconsistência."),
   col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, G. Mês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. O título com T. é uma soma: T.Disp é a soma dos Disp. Cobe e Cobe.R não levam o T.: ver \"As contas\"."),
+  col("Anotações", null, "Espaço para escrever à mão", "Duas caixas em branco na linha TOTAL e na TOTAL FORNECEDOR, no lugar das colunas que o total não soma."),
+  col("-", null, "Traço no lugar do zero", "Nos produtos e no TOTAL, o número que seria zero sai com um traço, para achar logo o que tem número. Na Compra e na Verba, é que nada foi digitado."),
 
   // ── O resumo do fornecedor: depois do último produto de cada fornecedor ──
   res("TOTAL FORNECEDOR:", "A soma dos produtos impressos", "Logo depois do último produto: as mesmas colunas da linha TOTAL, somando todos os produtos do fornecedor que saíram no relatório. Sem Cobe e Cobe.R."),
   res("FIL", "Filial", "Em todos os blocos do resumo, uma linha por filial da consulta. O resumo olha o fornecedor INTEIRO nessas filiais, não só os produtos impressos."),
   res("RL(Fat)", "Receita líquida faturada", "Resumo Faturamento: o faturamento do fornecedor no mês, sem o checkout (CKT). Um bloco de colunas por mês: o atual e os três anteriores.", "faturamento receita"),
   res("CMV", "Custo da mercadoria vendida", "Resumo Faturamento e Resumo Impostos: o custo do que foi vendido no mês."),
-  res("%LB", "Percentual de lucro bruto", "(Faturado − CMV) ÷ Faturado. Na linha de total, o lucro bruto do fornecedor inteiro.", "margem"),
+  res("%LB", "Percentual de lucro bruto", "(Faturado − CMV) ÷ Faturado. Na linha de total do Resumo Faturamento, o lucro bruto do fornecedor inteiro. No Resumo Impostos, fica em branco nos subtotais e no total.", "margem"),
   res("Peso", "Peso vendido, em kg", "Resumo Faturamento: o peso de tudo o que foi vendido no mês."),
   res("RL/Kg", "Receita por quilo", "Resumo Faturamento: a receita do mês ÷ o peso vendido."),
   res("%CKT", "Percentual do checkout", "Resumo Faturamento: quanto o custo do checkout pesa sobre a venda do mês. Na linha de total fica em branco, como no relatório antigo."),
@@ -146,16 +151,16 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   res("Meses R$", "Meses de estoque, em reais", "Estoque a preço de venda ÷ média da venda (com checkout) dos 3 meses fechados. É o número do relatório antigo, com 1 casa. Sem venda: s/venda.", "cobertura estoque"),
   res("Meses Qtd", "Meses de estoque, em quantidade", "Disponível ÷ (venda em unidades dos 3 meses fechados ÷ 3): a mesma conta da Cobe, para o fornecedor inteiro. No total, soma o disponível e a venda de todas as filiais antes de dividir. Soma unidades de embalagens diferentes, como a linha TOTAL FORNECEDOR. Sem venda: s/venda.", "cobertura estoque"),
   res("ICMS", "Tributação de ICMS", "Resumo Estoque e Resumo Impostos: o tipo de tributação dos produtos (por exemplo, ST ou D/C). Uma linha por combinação, com o subtotal da filial embaixo."),
-  res("PIS/COFINS", "Tributação de PIS e Cofins", "Resumo Estoque: D/C quando os produtos têm débito e crédito de PIS e Cofins; RETIDO quando não."),
+  res("PIS/COFINS", "Tributação de PIS e Cofins", "Resumo Estoque: D/C quando os produtos têm débito e crédito de PIS e Cofins; RETIDO quando não. No Resumo Impostos é a coluna PIS/COF do começo da linha."),
   res("EST (Custo)", "Estoque a custo", "Resumo Estoque: o estoque daquela tributação, a custo de reposição."),
   res("EST (PVenda)", "Estoque a preço de venda", "Resumo Estoque: o estoque daquela tributação, a preço de venda."),
   res("TOTAL FORNECEDOR =>", "O total do bloco", "No fim do Resumo Estoque e do Resumo Impostos: a soma de todas as filiais."),
   res("%LB Min", "Lucro bruto mínimo", "Resumo Impostos: a margem mínima cadastrada para aquela tributação; sem cadastro, 12."),
   res("Faturado", "Valor faturado", "Resumo Impostos: o faturamento do mês naquela tributação, menos as devoluções. Um bloco por mês: o atual e os dois anteriores."),
   res("ST", "Substituição tributária", "Resumo Impostos: o ST faturado no mês."),
-  res("%ST", "Percentual do ST", "Resumo Impostos: ST ÷ Faturado."),
-  res("PIS/COF", "PIS do mês", "Resumo Impostos: apesar do nome, só o PIS do mês, sem o Cofins, como no relatório antigo; nos produtos isentos, zero."),
-  res("%P/C", "Percentual do PIS", "Resumo Impostos: PIS/COF ÷ Faturado (só o PIS, como a coluna PIS/COF)."),
+  res("%ST", "Percentual do ST", "Resumo Impostos: ST ÷ Faturado. Em branco nos subtotais e no total."),
+  res("PIS/COF", "PIS do mês", "Resumo Impostos, dentro de cada mês: apesar do nome, só o PIS do mês, sem o Cofins, como no relatório antigo; nos produtos isentos, zero. A PIS/COF do começo da linha é outra: a tributação, D/C ou RETIDO."),
+  res("%P/C", "Percentual do PIS", "Resumo Impostos: PIS/COF ÷ Faturado (só o PIS, como a coluna PIS/COF). Em branco nos subtotais e no total."),
   res("(continuação)", "Bloco partido entre folhas", "Quando o Resumo Estoque ou o Resumo Impostos não cabe numa folha, ele segue na próxima com o cabeçalho de novo. A quebra cai sempre entre filiais."),
   res("Sem movimento no período", "Bloco sem dados", "O fornecedor não teve faturamento, verba ou estoque naquele bloco nas filiais da consulta."),
 ];
@@ -209,6 +214,19 @@ export const CONTAS_DO_GABARITO: readonly ContaDoGabarito[] = [
     conta: "Cobe: soma dos Disp ÷ soma dos G. Mês. Cobe.R: soma dos Disp ÷ soma dos ritmos, só as filiais que já têm ritmo (\"—\" se nenhuma tem). Primeiro soma, depois divide. Disp negativo conta como zero nas duas coberturas (a coluna Disp do TOTAL soma o número como está).",
     exemplo: "Filiais com Disp 300 e 100, G. Mês 100 e 100: 400 ÷ 200 = 2,0 meses.",
     porque: "Não é a média das coberturas: assim uma filial pequena com 30 meses não distorce o total. Cada filial conta uma vez.",
+  },
+  {
+    // O preço antes e depois da reforma (Gabriel, 29/12/2026, ao perguntar de onde vem o Fut).
+    nome: "Fut e Fin",
+    conta: "Fut: custo da conta ÷ (1 − (margem + ICMS + PIS + COFINS + CBS da venda) ÷ 100). Fin: Fut + ST. O custo da conta é o custo de compra + IPI + frete − os créditos de ICMS, PIS, COFINS e CBS da compra.",
+    exemplo: "Com números redondos: custo da conta 7,00, margem 20% e ICMS 10%: 7,00 ÷ 0,70 = 10,00 de Fut. Com ST de 1,00, o Fin é 11,00.",
+    porque: "É o preço antes da reforma. Muda com o custo e os percentuais trocados na tela; a verba e a bonificação não mudam o Fut nem o Fin, só o GROSS dep.",
+  },
+  {
+    nome: "GROSS dep.",
+    conta: "NET dep.: custo líquido + margem. GROSS dep.: NET dep. + ICMS + PIS + COFINS + CBS + IBS + ST. O custo líquido já desconta os créditos de CBS e IBS da compra e a verba.",
+    exemplo: "No mesmo exemplo, com custo líquido 7,00: 7,00 + 2,00 de margem = 9,00 de NET dep. Mais ICMS 1,00, CBS 0,0810 (0,9%), IBS 0,0090 (0,1%) e ST 1,00: GROSS dep. 11,09. Contra o Fin: Dif +0,09, ou 0,82%.",
+    porque: "É o preço depois da reforma, o Preço sugerido sistema da grade. A CBS e o IBS são somados por fora, sobre o NET dep.; no Fut, a CBS ainda vai por dentro do preço.",
   },
   {
     // A coluna da grade (18/12/2026, spec 2026-12-18-simulador-custo-medio): o papel continua no C.Méd.F.

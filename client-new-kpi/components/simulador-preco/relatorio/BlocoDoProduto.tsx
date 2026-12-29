@@ -75,7 +75,7 @@ function CabecalhoDasColunas({ cenario }: { cenario: string }) {
         <th colSpan={2}>Tributação</th>
         <th colSpan={2}>Compra</th>
         <th>Verba</th>
-        <th colSpan={4}>Reforma · {cenario}</th>
+        <th colSpan={3}>Reforma · {cenario}</th>
       </tr>
     </thead>
   );
@@ -90,6 +90,9 @@ function CabecalhoDasColunas({ cenario }: { cenario: string }) {
  * Cla, Verba R$ e GROSS dep. ficam na linha 2 desde 23/12/2026: tinham coluna própria, e a largura
  * delas é o que deixou a letra crescer para 9pt. P.Revista e P.Oferta (Gabriel, 23/12/2026) têm coluna própria,
  * ao lado de PV e MC: os mesmos números da grade, com as 2 casas do PV.
+ *
+ * CBS e IBS numa coluna só desde 29/12/2026 (Gabriel): a Alíquota Efetiva em cima, a mesma da grade, e o valor dos
+ * dois somado embaixo.
  */
 function RotulosDasColunas({
   linha,
@@ -128,13 +131,12 @@ function RotulosDasColunas({
         <th>Preço</th>
         <th>%</th>
         {motivo !== null ? (
-          <td colSpan={4} rowSpan={4} className="rpc-reforma rpc-motivo">
+          <td colSpan={3} rowSpan={4} className="rpc-reforma rpc-motivo">
             — {motivo}
           </td>
         ) : (
           <>
-            <th className="rpc-reforma">CBS %</th>
-            <th className="rpc-reforma">IBS %</th>
+            <th className="rpc-reforma">Alíquota Efetiva</th>
             <th className="rpc-reforma">NET dep.</th>
             <th className="rpc-reforma">Dif %</th>
           </>
@@ -165,8 +167,7 @@ function RotulosDasColunas({
       <th>R$</th>
       {motivo !== null ? null : (
         <>
-          <th className="rpc-reforma">CBS R$</th>
-          <th className="rpc-reforma">IBS R$</th>
+          <th className="rpc-reforma">CBS+IBS R$</th>
           <th className="rpc-reforma">GROSS dep.</th>
           <th className="rpc-reforma">Dif R$</th>
         </>
@@ -268,10 +269,9 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
         <Cel c={19} cor={DIGITADO}>{semDado(numero(l.verba.pct, 2))}</Cel>
         {"motivo" in r ? null : (
           <>
-            <Cel c={20}>{pct(r.cbsPct)}</Cel>
-            <Cel c={21}>{pct(r.ibsPct)}</Cel>
-            <Cel c={22}>{v4(r.net)}</Cel>
-            <Cel c={23} cor={cor(sinalDaDiferenca(r.difPct))}>
+            <Cel c={20}>{pct(r.aliquotaEfetiva)}</Cel>
+            <Cel c={21}>{v4(r.net)}</Cel>
+            <Cel c={22} cor={cor(sinalDaDiferenca(r.difPct))}>
               {r.difPct === null ? "" : noPapel(ouTraco(textoDiferenca(r.difPct, "%")))}
             </Cel>
           </>
@@ -300,10 +300,9 @@ function LinhasDaFilial({ l, meses }: { l: LinhaDoRelatorio; meses: string[] }) 
         <Cel c={19} cor={DIGITADO}>{semDado(v4Texto(l.verba.valor))}</Cel>
         {"motivo" in r ? null : (
           <>
-            <Cel c={20}>{v4(r.cbs)}</Cel>
-            <Cel c={21}>{v4(r.ibs)}</Cel>
-            <Cel c={22}>{v4(r.gross)}</Cel>
-            <Cel c={23} cor={cor(sinalDaDiferenca(r.difValor))}>
+            <Cel c={20}>{v4(r.cbsIbs)}</Cel>
+            <Cel c={21}>{v4(r.gross)}</Cel>
+            <Cel c={22} cor={cor(sinalDaDiferenca(r.difValor))}>
               {r.difValor === null ? "" : noPapel(ouTraco(textoDiferenca(r.difValor)))}
             </Cel>
           </>
@@ -383,7 +382,7 @@ function RotulosDoTotal({ linha, meses, children }: { linha: 1 | 2; meses: strin
           <small>Anotações:</small>
         </td>
         <th>T.Qde</th>
-        <td colSpan={6} rowSpan={4} className="rpc-anotacoes">
+        <td colSpan={5} rowSpan={4} className="rpc-anotacoes">
           <small>Anotações:</small>
         </td>
       </tr>

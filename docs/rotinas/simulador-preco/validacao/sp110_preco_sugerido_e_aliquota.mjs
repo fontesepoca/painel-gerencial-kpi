@@ -31,7 +31,7 @@ const celulas = ler("components/simulador-preco/CelulasReforma.tsx");
 // ── 1. As abas: Reforma antes do Preço, e o preço dentro da aba Preço ──
 eq(GRUPOS_DA_GRADE.map((g) => g.titulo).slice(-3), ["Saída", "Reforma", "Preço"], "a Reforma vem antes do Preço");
 const doGrupo = (grupo) => COLUNAS_DA_GRADE.filter((c) => c.grupo === grupo).map((c) => c.rotulo);
-eq(doGrupo("preco"), ["ST", "Preço antes reforma", "Preço sugerido sistema", "Preço revista", "Preço oferta"], "o Preço sugerido ao lado do Preço antes reforma");
+eq(doGrupo("preco"), ["ST", "Preço antes reforma", "Preço oferta", "Preço revista", "Preço sugerido sistema"], "o Preço sugerido é a última coluna, com o Preço revista à esquerda (Gabriel, 29/12/2026)");
 ok(!COLUNAS_DA_GRADE.some((c) => /GROSS/.test(c.rotulo)), "o nome GROSS saiu do painel de colunas");
 ok(!doGrupo("reforma").some((r) => /Preço/.test(r)), "a Reforma ficou sem preço");
 
@@ -48,9 +48,9 @@ ok(/textoAliquota\(aliquotaEfetiva\(/.test(celulas) && /Alíquota\s*<br \/>\s*ef
 
 // ── 3. O cabeçalho e as células na mesma ordem do catálogo ──
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("</thead>"));
-const ordemDoTitulo = [">CMV</th>", "<CabecalhoReforma />", ">ST</th>", "Preço antes\n", "<CabecalhoDoPrecoSugerido />", "revista\n", "oferta\n"].map((t) => cabecalho.indexOf(t));
+const ordemDoTitulo = [">CMV</th>", "<CabecalhoReforma />", ">ST</th>", "Preço antes\n", "oferta\n", "revista\n", "<CabecalhoDoPrecoSugerido />"].map((t) => cabecalho.indexOf(t));
 ok(ordemDoTitulo.every((p, i) => p > (ordemDoTitulo[i - 1] ?? 0)), `no cabeçalho, na mesma ordem: ${ordemDoTitulo}`);
-const ordemDaCelula = ["<CelulasReforma reforma={reforma} />", "numero(prFinal)", "<CelulaDoPrecoSugerido reforma={reforma} />", "numero(p.precoRevista ?? null)"].map((t) => tabela.indexOf(t));
+const ordemDaCelula = ["<CelulasReforma reforma={reforma} />", "numero(prFinal)", "numero(p.precoOferta ?? null)", "numero(p.precoRevista ?? null)", "<CelulaDoPrecoSugerido reforma={reforma} />"].map((t) => tabela.indexOf(t));
 ok(ordemDaCelula.every((p, i) => p > (ordemDaCelula[i - 1] ?? 0)), `nas linhas, na mesma ordem: ${ordemDaCelula}`);
 const grupos = ['aVista("saida") > 0', 'aVista("reforma") > 0', 'aVista("preco") > 0'].map((t) => tabela.indexOf(t));
 ok(grupos.every((p, i) => p > (grupos[i - 1] ?? 0)), "os títulos das abas, na mesma ordem");
@@ -73,6 +73,14 @@ const faixa = ler("components/simulador-preco/FaixaNetGross.tsx");
 ok(faixa.includes('["Preço sugerido sistema", r.precoNovo, DICA_DO_PRECO_SUGERIDO]'), "o quadro usa o mesmo nome, o mesmo número e a mesma dica");
 ok(!/"GROSS depois reforma"/.test(faixa) && /rotulo === "Preço sugerido sistema"/.test(faixa), "o nome antigo saiu do quadro, e o verde continua na linha certa");
 ok(faixa.includes('["GROSS antes reforma", reforma.prFinal'), "o GROSS antes reforma continua com o nome dele");
+
+// Recolhida, a aba Preço fica com o Preço sugerido sistema (Gabriel, 29/12/2026; era o Preço antes reforma).
+const soPreco = posicoesEscondidas(new Set(), new Set(["preco"]));
+eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco" && !soPreco.has(c.posicao)).map((c) => c.id), ["precoSugerido"], "recolhida, a aba Preço mostra só o Preço sugerido sistema");
+ok(tabela.includes('"Encolher Preço: ficar só com o Preço sugerido sistema"'), "a dica do botão diz isso");
+// Sozinha, a coluna verde perde a sombra dela para a da divisória do grupo: a linha branca entre os produtos tem de vir junto.
+ok(/tbody > tr > td:nth-child\(66\) \{ box-shadow: [^;]*inset 0 -1px 0 var\(--linha-da-celula, transparent\);/.test(catalogo.cssDasColunas(soPreco)), "a divisória do grupo leva também a linha de baixo da célula");
+ok(/tbody td\.col-gross-reforma \{[^}]*--linha-da-celula: rgb\(255 255 255 \/ 0\.35\);/.test(ler("app/globals.css")), "e a coluna verde diz qual é a linha dela");
 
 // ── 4. A Situação RFB começa desmarcada no painel ──
 const inicio = catalogo.OCULTAS_NO_INICIO ?? [];

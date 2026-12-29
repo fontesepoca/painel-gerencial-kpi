@@ -1464,7 +1464,7 @@ type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
 const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; rotuloCompleto?: string; info?: string }> = [
   // "Qtd. negociada", e não "comprada" (Gabriel, 01/12/2026). O campo interno segue `qtdComprada`.
   { campo: "qtdComprada", rotulo: "Qtd. negociada", info: "As unidades pagas na negociação. Sem quantidades: sem rateio." },
-  { campo: "qtdBonificada", rotulo: "Qtd. bonificada" },
+  { campo: "qtdBonificada", rotulo: "Un. bonificadas" },
   { campo: "verbaPct", rotulo: "Verba (%)" },
   { campo: "verbaFixa", rotulo: "Verba R$/un", rotuloCompleto: "Verba fixa (R$/un)" },
 ];
@@ -1597,8 +1597,8 @@ function CamposDosTotais({
   const { extenso } = textoDaFamilia(familia, resumo, participa);
   const dicaBonificacao =
     (resumo.bonificacaoInformada
-      ? "Dividida pela qtd. negociada: total × negociada do produto ÷ soma das negociadas. Apague para informar a qtd. bonificada em cada produto."
-      : `Vazio: cada produto informa a sua qtd. bonificada, e o total é a soma (${quantidade(resumo.bonificacaoTotal)} un). Preencha para dividir pela qtd. negociada.`) +
+      ? "Dividida pela qtd. negociada: total × negociada do produto ÷ soma das negociadas. Apague para informar as unidades bonificadas em cada produto."
+      : `Vazio: cada produto informa as suas unidades bonificadas, e o total é a soma (${quantidade(resumo.bonificacaoTotal)} un). Preencha para dividir pela qtd. negociada.`) +
     ` ${extenso}`;
   const dicaVerba =
     (resumo.verbaInformada

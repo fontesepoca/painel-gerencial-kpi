@@ -25,7 +25,8 @@ encolhe o grupo, outro expande. Serve para caber mais da grade na tela sem perde
   Vendas, Compra e Preço abrem inteiros. O que a pessoa abrir continua aberto ao trocar de página, buscar ou consultar de novo
   (o estado saiu da grade e foi para a página). Continua sem guardar nada no navegador: ao sair da tela, volta ao início.
 - **Também em 29/12/2026 (Gabriel):** a Reforma passou para antes do Preço e, recolhida, fica com a **Alíquota efetiva** (CBS % +
-  IBS %). O GROSS depois reforma, que ficava, virou "Preço sugerido sistema" e foi para a aba Preço.
+  IBS %). O GROSS depois reforma, que ficava, virou "Preço sugerido sistema" e foi para a aba Preço,
+  onde é a última coluna e a que fica com o Preço recolhido.
 
 ## Abordagens
 1. **Esconder por CSS (escolhida).** As células continuam na página, escondidas com `display:none`

@@ -63,7 +63,7 @@ export interface ResumoDaFamilia {
   bonificacaoTotal: number;
   /** A verba total em R$: a informada, ou Σ verba fixa × negociada (vazia). */
   verbaTotal: number;
-  /** O total de bonificação foi informado: a "Qtd. bonificada" de cada produto fica bloqueada. */
+  /** O total de bonificação foi informado: a "Un. bonificadas" de cada produto fica bloqueada. */
   bonificacaoInformada: boolean;
   /** O total de verba foi informado: a "Verba fixa (R$/un)" de cada produto fica bloqueada. */
   verbaInformada: boolean;

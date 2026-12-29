@@ -48,7 +48,7 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // A Reforma antes do Preço desde 29/12/2026 (Gabriel). 9 colunas: saiu o GROSS, que é o Preço sugerido sistema na
   // aba Preço, e entrou a Alíquota efetiva.
   { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
-  // Preço com 5 desde 29/12/2026 (o Preço sugerido sistema, ao lado do Preço antes reforma).
+  // Preço com 5 desde 29/12/2026 (o Preço sugerido sistema, por último).
   { id: "preco", titulo: "Preço", primeira: 62, ultima: 66 },
 ];
 
@@ -97,7 +97,7 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "camadasNegociadas", "Camadas negociadas"],
     ["compra", "paletesNegociados", "Paletes negociados"],
     ["compra", "qtdNegociada", "Qtd. negociada"],
-    ["compra", "qtdBonificada", "Qtd. bonificada"],
+    ["compra", "qtdBonificada", "Un. bonificadas"], // era "Qtd. bonificada" até 29/12/2026 (Gabriel)
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).
     ["compra", "verbaPct", "Verba %"],
     ["compra", "baseVerba", "Base da verba"],
@@ -135,11 +135,12 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["reforma", "difPct", "Dif. (%)"],
     ["preco", "st", "ST"],
     ["preco", "precoAntes", "Preço antes reforma"],
-    // Era o GROSS depois reforma, na Reforma (Gabriel, 29/12/2026): o mesmo número, ao lado do preço de hoje.
-    ["preco", "precoSugerido", "Preço sugerido sistema"],
-    // Só leitura (Gabriel, 23/12/2026): no fim do grupo, para comparar com os dois preços ao lado.
-    ["preco", "precoRevista", "Preço revista"],
+    // Só leitura (Gabriel, 23/12/2026), para comparar com os preços ao lado.
     ["preco", "precoOferta", "Preço oferta"],
+    ["preco", "precoRevista", "Preço revista"],
+    // Era o GROSS depois reforma, na Reforma: o mesmo número. A última da grade, com o revista à esquerda (Gabriel,
+    // 29/12/2026).
+    ["preco", "precoSugerido", "Preço sugerido sistema"],
   ] as const
 ).map(([grupo, id, rotulo], i) => ({ id, rotulo, grupo, posicao: i + 2 }));
 
@@ -189,7 +190,8 @@ export function totalAVista(escondidas: ReadonlySet<number>): number {
  * O <style> da grade: `display:none` nas posições escondidas (cabeçalho e corpo) e, onde a primeira
  * coluna de um grupo sumiu, a divisória forte de início de bloco na primeira à vista. O prefixo
  * `.tabela-rolagem` dá especificidade acima das regras de divisória do globals.css. Por isso o título repete aqui a
- * linha de baixo de 2px do `th.col-bloco` de lá: box-shadow não soma entre regras (sp32). Vazio = nada escondido.
+ * linha de baixo de 2px do `th.col-bloco` de lá: box-shadow não soma entre regras (sp32). No corpo, `--linha-da-celula` é
+ * a linha branca da coluna verde (sp110); nas outras, nada. Vazio = nada escondido.
  */
 export function cssDasColunas(escondidas: ReadonlySet<number>): string {
   if (escondidas.size === 0) return "";
@@ -206,7 +208,7 @@ export function cssDasColunas(escondidas: ReadonlySet<number>): string {
     if (p > g.ultima) continue;
     regras.push(
       `.tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted); }`,
-      `.tabela-rolagem .tabela-simulador tbody > tr > td:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco); }`,
+      `.tabela-rolagem .tabela-simulador tbody > tr > td:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--linha-da-celula, transparent); }`,
     );
   }
   return regras.join("\n");

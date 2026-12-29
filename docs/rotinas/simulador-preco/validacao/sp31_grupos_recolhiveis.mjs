@@ -40,8 +40,8 @@ eq(GRUPOS_RECOLHIVEIS.map((g) => g.id), ["identificacao", "estoque", "vendas", "
 // e o ST entrada entraram depois do custo (10/12/2026, spec 2026-12-10): tudo depois andou mais 2.
 eq(GRUPOS_RECOLHIVEIS.map((g) => [g.primeira, g.colunas]), [[2, 5], [7, 5], [12, 8], [20, 17], [37, 6], [43, 4], [47, 6], [53, 9], [62, 5]],
   "posições (nth-child) e tamanhos: Identificação 2–6, Estoque 7–11, Vendas 12–19, Compra 20–36 (17 desde 28/12/2026: camadas e paletes), Entrada 37–42, Custo 43–46 (4 desde 28/12/2026: IBS e verba no lugar da Base CBS), Saída 47–52, Reforma 53–61, Preço 62–66 (29/12/2026)");
-eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 58, 63],
-  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com a Alíquota efetiva (58) e o Preço com o Preço antes reforma (63), desde 29/12/2026; os outros com a última");
+eq(GRUPOS_RECOLHIVEIS.map((g) => g.fica), ["primeira", 10, 15, "primeira", "ultima", "ultima", "ultima", 58, "ultima"],
+  "Identificação (Curva ABC) e Compra (custo de compra) ficam com a primeira; o Estoque com o disponível (10, desde o Próx. venc. de 28/12/2026); Vendas com o mês corrente (15); a Reforma com a Alíquota efetiva (58) desde 29/12/2026; os outros com a última (o Preço, com o Preço sugerido sistema)");
 // O "+/−" de todos, ao lado do botão de colunas (Gabriel, 03/12/2026): tudo aberto → encolhe todos;
 // qualquer um encolhido → abre todos.
 eq([...alternarTodos(new Set())].sort(), GRUPOS_RECOLHIVEIS.map((g) => g.id).sort(), "tudo aberto: encolhe os nove");

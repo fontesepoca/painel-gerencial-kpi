@@ -52,7 +52,7 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "compra").map((c) => [c.id, c.rotu
   [["custoCompra", "Custo de compra"], ["custoMedio", "Custo médio"], ["custoNet", "NET (sem ST)"], ["stEntrada", "ST entrada"], ["qtUnitCx", "Qt unid. cx"],
    ["qtTotPal", "Cx por palete"], ["lastroPal", "Lastro"], ["alturaPal", "Altura"], ["caixasNegociadas", "Caixas negociadas"],
    ["camadasNegociadas", "Camadas negociadas"], ["paletesNegociados", "Paletes negociados"], ["qtdNegociada", "Qtd. negociada"],
-   ["qtdBonificada", "Qtd. bonificada"], ["verbaPct", "Verba %"], ["baseVerba", "Base da verba"], ["verba", "Verba (R$/un)"], ["carrinho", "Carrinho (🛒)"]],
+   ["qtdBonificada", "Un. bonificadas"], ["verbaPct", "Verba %"], ["baseVerba", "Base da verba"], ["verba", "Verba (R$/un)"], ["carrinho", "Carrinho (🛒)"]],
   "Compra: o custo médio logo depois do custo (18/12/2026); o NET (sem ST) e o ST entrada depois do custo (10/12/2026); a Qt unid. cx (23/12/2026) o palete, as Caixas, as Camadas e os Paletes (28/12/2026) antes da negociada; verba % e base entre a bonificada e a verba (R$/un); o 🛒 por último");
 eq(GRUPOS_DA_GRADE.map((g) => [g.id, g.primeira, g.ultima]), [
   ["identificacao", 2, 6], ["estoque", 7, 11], ["vendas", 12, 19], ["compra", 20, 36], ["entrada", 37, 42],
@@ -109,7 +109,7 @@ const { readFileSync } = await import("node:fs");
 const globais = readFileSync("client-new-kpi/app/globals.css", "utf8");
 const sombraDoTitulo = /\.tabela-rolagem \.tabela-simulador thead tr:last-child > th\.col-bloco \{\s*box-shadow: ([^;]+);/.exec(globais)?.[1];
 ok(sombraDoTitulo?.includes("inset 0 -2px 0 var(--text-muted)"), "no globals.css, a linha do título é de 2px na cor dos textos de apoio");
-for (const [grupo, posicao] of [["estoque", 10], ["entrada", 42], ["custo", 46], ["saida", 52], ["reforma", 58], ["preco", 63]]) {
+for (const [grupo, posicao] of [["estoque", 10], ["entrada", 42], ["custo", 46], ["saida", 52], ["reforma", 58], ["preco", 66]]) {
   const css = cssDasColunas(posicoesEscondidas(nada, new Set([grupo])));
   eq(new RegExp(`th:nth-child\\(${posicao}\\) \\{ box-shadow: ([^;]+);`).exec(css)?.[1], sombraDoTitulo, `${grupo} encolhido: a mesma linha embaixo do título`);
 }
