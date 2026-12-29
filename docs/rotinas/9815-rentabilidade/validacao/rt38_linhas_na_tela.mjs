@@ -1,5 +1,6 @@
 /**
- * rt38 — as linhas na tela, sem navegador e sem API (ESPECIFICACAO_MUITAS_LINHAS §4): como o navegador as guarda e as ordena.
+ * rt38 — as linhas na tela, sem navegador e sem API (ESPECIFICACAO_MUITAS_LINHAS §4): como o navegador as guarda, as ordena e
+ * as junta à medida que chegam.
  *
  *   node --experimental-transform-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/9815-rentabilidade/validacao/rt38_linhas_na_tela.mjs
  *
@@ -9,9 +10,10 @@ import assert from "node:assert/strict";
 import v8 from "node:v8";
 import vm from "node:vm";
 import { comColunasCalculadas } from "../../../../client-new-kpi/lib/rentabilidade/colunasCalculadas.ts";
+import { ErroDaApuracao, resultadoDoFluxo } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
 import { LinhasChegando, colunaDeNumeros, deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
 import { ordenar } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
-import { emListas } from "./_linhas.mjs";
+import { comListas, emListas, pacotesDe } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -109,6 +111,54 @@ const VALOR = col("RECEITA_LIQUIDA", "valor");
       eq([...ordenar(guardadas, indice, direcao)], comoEra(linhas, indice, direcao, daApi), `${nome}, ${direcao}: a mesma ordem de antes, com os empates`);
       eq([...ordenar(guardadas, indice, direcao, outra)], comoEra(linhas, indice, direcao, outra), `… e partindo de outra ordem`);
     }
+}
+
+// ── Do fluxo ao resultado ──────────────────────────────────────────────────────────────────
+{
+  const escrito = {
+    colunas: [CODIGO, NOME, VALOR, col("LB", "valor")],
+    linhas: Array.from({ length: 5001 }, (_, i) => [i, `RCA ${i % 7}`, 5001 - i, i % 3 === 0 ? null : i / 4]),
+    rodape: [null, null, 12507501, 3125],
+    percentualDespesas: 33.516, estoqueApuradoEm: "2026-11-30", filtroAplicado: { agrupamentos: ["rca"] }, base: { id: "Epoca", rotulo: "Época" },
+    comparacao: { linhas: Array.from({ length: 5001 }, (_, i) => [i, 0]), rodape: [12502500, 0], percentualDespesas: 31.2, estoqueApuradoEm: "2026-10-31" },
+  };
+  const pacotes = pacotesDe(escrito);
+  async function* fluxo(lista, erro) {
+    yield* lista;
+    if (erro) throw erro;
+  }
+  const semFim = new AbortController().signal;
+  const rodar = (lista, erro) => resultadoDoFluxo(fluxo(lista, erro), semFim).then((r) => [r, null], (e) => [null, e]);
+
+  const chegadas = [];
+  let previa = null;
+  const r = await resultadoDoFluxo(fluxo(pacotes), semFim, (chegando) => {
+    chegadas.push([chegando.quantas, chegando.cabecalho.total]);
+    previa ??= chegando.previa();
+  });
+  eq(comListas(r), escrito, "5.001 linhas em três blocos, com o outro período: o resultado inteiro");
+  eq(chegadas, [[2000, null], [4000, null], [5001, null]], "a cada bloco, quantas já chegaram");
+  eq(
+    comListas(previa),
+    { ...escrito, linhas: escrito.linhas.slice(0, 2000), rodape: [null, null, null, null],
+      comparacao: { ...escrito.comparacao, linhas: escrito.comparacao.linhas.slice(0, 2000), rodape: [null, null] } },
+    "a prévia: as primeiras 2.000 linhas dos dois períodos, sem total",
+  );
+  ok(previa.filtroAplicado === r.filtroAplicado, "a prévia e o resultado são da mesma apuração: a rolagem não volta ao começo");
+
+  const [vazio] = await rodar(pacotesDe({ ...escrito, linhas: [], comparacao: null }));
+  eq([vazio.linhas.total, vazio.rodape, vazio.comparacao], [0, escrito.rodape, null], "nenhuma linha: o resultado existe, com o total");
+
+  const falhas = async (lista, texto, oque, erro) => {
+    const [saiu, e] = await rodar(lista, erro);
+    ok(saiu === null && e instanceof ErroDaApuracao && texto.test(e.message), `${oque}: ${e?.message}`);
+  };
+  const [cabecalho, b1, b2, b3, fim] = pacotes;
+  await falhas([cabecalho, b1, b3, fim], /incompleta: vieram 3\.001 de 5\.001 linhas/, "um bloco se perdeu");
+  await falhas([cabecalho, b1, b2], /encerrada antes do fim/, "a conexão acabou sem o fim");
+  await falhas([cabecalho, b1, b2], /interrompida antes do fim/, "a conexão caiu no meio", new TypeError("network error"));
+  await falhas([cabecalho, b1, { tipo: "falha", dados: { mensagem: "A base não respondeu." } }], /^A base não respondeu\.$/, "falha depois de um bloco");
+  await falhas([{ tipo: "resultado", dados: escrito }], /encerrada antes do fim/, "o servidor ainda é o de antes: não mostra nada pela metade");
 }
 
 // ── A memória ──────────────────────────────────────────────────────────────────────────────

@@ -198,12 +198,34 @@ export interface ItemDeBusca {
   nome: string;
 }
 
+/** O pacote `cabecalho`: o que se sabe quando a primeira linha chega do banco. */
+export interface CabecalhoDaApuracao extends Omit<ResultadoRentabilidade, "linhas" | "rodape" | "comparacao"> {
+  /** Quantas linhas vão chegar; `null` quando a API não sabe. */
+  total: number | null;
+  comparacao: Pick<ComparacaoDoResultado, "percentualDespesas" | "estoqueApuradoEm"> | null;
+}
+
+/** O pacote `linhas`: arrays alinhados às colunas e, na comparação, as métricas do outro período. */
+export interface LinhasDaApuracao {
+  linhas: CelulaRentabilidade[][];
+  comparado: CelulaRentabilidade[][] | null;
+}
+
+/** O pacote `fim`: os totais e quantas linhas a API mandou. */
+export interface FimDaApuracao {
+  quantidade: number;
+  rodape: CelulaRentabilidade[];
+  rodapeDoComparado: CelulaRentabilidade[] | null;
+}
+
 /**
- * Os pacotes do fluxo NDJSON da apuração. Cancelado, o fluxo termina sem `resultado` nem
+ * Os pacotes do fluxo NDJSON da apuração, na ordem. Cancelado, o fluxo termina sem `fim` nem
  * `falha`.
  */
 export type PacoteDaApuracao =
   | { tipo: "inicio"; dados: { base: BaseDaSessao; inicio: string } }
   | { tipo: "aguarde"; dados: { segundos: number } }
-  | { tipo: "resultado"; dados: ResultadoRentabilidade }
+  | { tipo: "cabecalho"; dados: CabecalhoDaApuracao }
+  | { tipo: "linhas"; dados: LinhasDaApuracao }
+  | { tipo: "fim"; dados: FimDaApuracao }
   | { tipo: "falha"; dados: { mensagem: string } };

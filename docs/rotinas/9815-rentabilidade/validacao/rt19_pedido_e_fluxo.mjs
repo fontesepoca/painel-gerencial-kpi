@@ -21,6 +21,7 @@ import {
   reduzir,
 } from "../../../../client-new-kpi/lib/rentabilidade/estado.ts";
 import { ApiError } from "../../../../client-new-kpi/services/apiClient.ts";
+import { comListas, pacotesDe } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -151,17 +152,17 @@ const resultado = {
   estoqueApuradoEm: null,
   filtroAplicado: pedido,
   base: { id: "Epoca", rotulo: "Época Distribuição" },
+  comparacao: null,
 };
+const [cabecalho, linhas, fim] = pacotesDe(resultado);
 const inicio = { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12-21T19:45:58-03:00" } };
 
 // Sucesso: POST no BFF, com corpo, sem cache, com o signal.
 {
-  const chamadas = falsoFetch(ndjson([inicio, { tipo: "aguarde", dados: { segundos: 15 } }, { tipo: "resultado", dados: resultado }]));
+  const chamadas = falsoFetch(ndjson([inicio, { tipo: "aguarde", dados: { segundos: 15 } }, cabecalho, linhas, fim]));
   const ctl = new AbortController();
-  const aguardes = [];
-  const r = await resultadoDoFluxo(apurar(pedido, ctl.signal), ctl.signal, (s) => aguardes.push(s));
-  eq(r, resultado, "o pacote resultado é devolvido");
-  eq(aguardes, [15], "o aguarde chega ao chamador");
+  const r = await resultadoDoFluxo(apurar(pedido, ctl.signal), ctl.signal);
+  eq(comListas(r), resultado, "os três pacotes viram o resultado");
   eq(chamadas[0].url, "/api/rentabilidade/apuracao", "POST no BFF");
   eq(chamadas[0].init.method, "POST", "método POST");
   eq(JSON.parse(chamadas[0].init.body), pedido, "o corpo é o pedido");
@@ -228,7 +229,7 @@ const inicio = { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12
   eq(erro.status, 200, "falha no fluxo: status 200");
 }
 // A base da resposta (daMesmaBase, a `exigirMesmaBase` da DRE): conferida no `inicio`, para parar
-// logo, e no `resultado`. Sem a base da sessão, ou sem a da resposta, também recusa.
+// logo, e no `cabecalho`. Sem a base da sessão, ou sem a da resposta, também recusa.
 {
   const minas = { id: "MinasRural", rotulo: "Minas Rural" };
   const rodar = async (pacotes, baseDaSessao) => {
@@ -248,31 +249,31 @@ const inicio = { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12
     }
   };
   const aguarde = { tipo: "aguarde", dados: { segundos: 15 } };
-  const pronto = { tipo: "resultado", dados: resultado };
 
-  const mesma = await rodar([inicio, aguarde, pronto], "Epoca");
-  eq([mesma.r, mesma.erro], [resultado, null], "mesma base: o resultado passa intacto");
-  eq(mesma.vistos, ["inicio", "aguarde", "resultado"], "… e todos os pacotes chegam a quem consome");
+  const mesma = await rodar([inicio, aguarde, cabecalho, linhas, fim], "Epoca");
+  eq([comListas(mesma.r), mesma.erro], [resultado, null], "mesma base: o resultado passa intacto");
+  eq(mesma.vistos, ["inicio", "aguarde", "cabecalho", "linhas", "fim"], "… e todos os pacotes chegam a quem consome");
 
-  const noInicio = await rodar([{ ...inicio, dados: { ...inicio.dados, base: minas } }, aguarde, pronto], "Epoca");
+  const noInicio = await rodar([{ ...inicio, dados: { ...inicio.dados, base: minas } }, aguarde, cabecalho], "Epoca");
   ok(noInicio.erro instanceof ErroDaApuracao, "outra base no inicio: ErroDaApuracao");
   ok(noInicio.erro.message.includes("veio de outra base (MinasRural)") && noInicio.erro.message.includes("não foram exibidos"),
     "… com a mensagem que a DRE usa");
   eq([noInicio.vistos, noInicio.cancelado], [[], true], "… sem ler mais nada, e com o fluxo solto (a API cancela a consulta)");
 
-  const noFim = await rodar([inicio, aguarde, { tipo: "resultado", dados: { ...resultado, base: minas } }], "Epoca");
-  ok(noFim.erro instanceof ErroDaApuracao && noFim.erro.message.includes("MinasRural") && noFim.r === null,
-    "outra base no resultado: os números não saem");
+  const noCabecalho = await rodar([inicio, aguarde, { tipo: "cabecalho", dados: { ...cabecalho.dados, base: minas } }, linhas, fim], "Epoca");
+  ok(noCabecalho.erro instanceof ErroDaApuracao && noCabecalho.erro.message.includes("MinasRural") && noCabecalho.r === null,
+    "outra base no cabeçalho: os números não saem");
+  eq([noCabecalho.vistos, noCabecalho.cancelado], [["inicio", "aguarde"], true], "… e nenhuma linha é lida");
 
-  const semBase = await rodar([{ tipo: "inicio", dados: { inicio: inicio.dados.inicio } }, pronto], "Epoca");
+  const semBase = await rodar([{ tipo: "inicio", dados: { inicio: inicio.dados.inicio } }, cabecalho], "Epoca");
   ok(semBase.erro instanceof ErroDaApuracao && semBase.erro.message.includes("(nenhuma)"), "resposta sem base: recusada");
-  const semSessao = await rodar([inicio, pronto], undefined);
+  const semSessao = await rodar([inicio, cabecalho], undefined);
   ok(semSessao.erro instanceof ErroDaApuracao && /base da sessão/.test(semSessao.erro.message), "sessão sem base: recusada");
 
   const recusa = await rodar([inicio, { tipo: "falha", dados: { mensagem: "Sem acesso." } }], "Epoca");
   eq(recusa.erro?.message, "Sem acesso.", "o pacote falha, que não traz base, segue com a razão dele");
 }
-// Fluxo que acaba sem resultado nem falha (e sem cancelamento): erro, não silêncio.
+// Fluxo que acaba sem `fim` nem `falha` (e sem cancelamento): erro, não silêncio.
 {
   falsoFetch(ndjson([inicio]));
   const ctl = new AbortController();
@@ -302,7 +303,7 @@ const inicio = { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12
   });
   globalThis.fetch = async () => new Response(corpo, { status: 200 });
   const ctl = new AbortController();
-  const andamento = resultadoDoFluxo(apurar(pedido, ctl.signal), ctl.signal, () => {}, () => ctl.abort());
+  const andamento = resultadoDoFluxo(apurar(pedido, ctl.signal), ctl.signal, undefined, () => ctl.abort());
   eq(await andamento, null, "cancelado no meio do fluxo: null, sem erro");
 }
 globalThis.fetch = fetchOriginal;

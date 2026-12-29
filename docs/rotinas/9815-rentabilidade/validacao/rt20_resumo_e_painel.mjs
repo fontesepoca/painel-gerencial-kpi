@@ -55,7 +55,7 @@ import { MODOS } from "../../../../client-new-kpi/lib/modosDePeriodo.ts";
 import { atalhosPeriodo } from "../../../../client-new-kpi/lib/periodos.ts";
 import { MODOS_DE_PERIODO, atalhosDaRentabilidade } from "../../../../client-new-kpi/lib/rentabilidade/periodo.ts";
 import { apurar, resultadoDoFluxo, ErroDaApuracao } from "../../../../client-new-kpi/lib/rentabilidade/fluxo.ts";
-import { guardado } from "./_linhas.mjs";
+import { comListas, guardado, pacotesDe } from "./_linhas.mjs";
 
 let n = 0;
 const eq = (achou, esperado, oque) => {
@@ -805,13 +805,13 @@ const pedido = r01;
   // Depois do cabeçalho o limite do fetch não vale mais: um fluxo que dura mais que ele, com
   // batimentos dentro do prazo, chega ao fim. Se o relógio do fetch sobrevivesse ao cabeçalho,
   // o corpo cairia junto aos 60 ms.
-  const resultado = { colunas: [], linhas: [], rodape: [], percentualDespesas: null, estoqueApuradoEm: null, filtroAplicado: pedido, base: { id: "Epoca", rotulo: "Época" } };
+  const resultado = { colunas: [], linhas: [], rodape: [], percentualDespesas: null, estoqueApuradoEm: null, filtroAplicado: pedido, base: { id: "Epoca", rotulo: "Época" }, comparacao: null };
   const pacotes = [
     { tipo: "inicio", dados: { base: resultado.base, inicio: "2026-12-22T10:00:00-03:00" } },
     { tipo: "aguarde", dados: { segundos: 15 } },
     { tipo: "aguarde", dados: { segundos: 30 } },
     { tipo: "aguarde", dados: { segundos: 45 } },
-    { tipo: "resultado", dados: resultado },
+    ...pacotesDe(resultado),
   ];
   globalThis.fetch = async (url, init) => {
     const corpo = new ReadableStream({
@@ -828,7 +828,7 @@ const pedido = r01;
   };
   const ctl = new AbortController();
   const r = await resultadoDoFluxo(apurar(pedido, ctl.signal, 60), ctl.signal);
-  eq(r, resultado, "fluxo mais longo que o limite do cabeçalho, com batimentos: chega ao resultado");
+  eq(comListas(r), resultado, "fluxo mais longo que o limite do cabeçalho, com batimentos: chega ao resultado");
 }
 globalThis.fetch = fetchOriginal;
 
