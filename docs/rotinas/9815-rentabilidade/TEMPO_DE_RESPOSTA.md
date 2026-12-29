@@ -220,6 +220,99 @@ A comparação custa as duas lineares e mais 16% a 17%. Ela rodou sempre antes d
 por isso essa diferença não é uma perda provada do comparativo. O ganho de rodar os dois juntos é a medida do
 [rt24](validacao/rt24_sequencia_ou_junto.mjs), ainda por fazer.
 
+### A consulta em partes (29/12/2026)
+
+Da [rt34](validacao/rt34_consulta_em_partes.sql): só o faturamento, filial 7, novembro/2026, por RCA. As duas passadas são a mesma
+sessão, e só a primeira linha da 1ª passada começou com os dados fora da memória.
+
+| Consulta | 1ª (s) | 2ª (s) | Valores |
+|---|---:|---:|---|
+| como é hoje, 30 tabelas | 88,3 | 14,5 | referência |
+| como é hoje, `PARALLEL(4)` | 80,0 | 51,1 | iguais |
+| em partes: fatos + três cadastros prontos | 7,0 | 7,2 | iguais |
+| em partes, `PARALLEL(4)` | 6,0 | 5,6 | iguais |
+| só os fatos, 5 tabelas | 23,2 | 5,1 | iguais |
+| só os fatos, `PARALLEL(4)` | 3,1 | 1,7 | iguais |
+
+- **Com os dados em memória**, dividir corta o tempo pela metade, com os mesmos valores.
+- **Com os dados no disco**, dividir por tabela não resolve: dos 79,3 s de execução, 43,8 s foram na `PCMOV` e 26,8 s na
+  `PCMOVCOMPLE`. Os cadastros quase não leem do disco.
+- **9,0 s ficaram fora da execução.** É a escolha do caminho entre 30 tabelas: a rt35 mediu de 7 a 9 s.
+- **A API juntar tudo não compensa:** por RCA, cliente, produto, plano, região e tipo de venda são 270.807 linhas para 276.896 itens.
+- **O caminho que faltava medir:** a `PCMOV` é particionada pela `DTMOV`, os 276.896 itens têm a mesma data da nota, e a consulta
+  das vendas não diz essa data. O Oracle faz 23.995 buscas por índice, nota por nota. A leitura pela data está na seção seguinte.
+
+### Os itens lidos pela data (29/12/2026)
+
+Da [rt35](validacao/rt35_item_pela_data.sql): só o faturamento, por RCA, com **todos os valores iguais** aos da consulta de hoje. O N1 e
+o N4 são a consulta em partes com a data do item dita e a `PCMOV` lida pelo mês, com 1 e 4 processos; o P4 procura os itens nota por
+nota. As linhas estão na ordem em que rodaram: só a primeira de cada recorte começou com os dados fora da memória.
+
+| Recorte | Consulta | Tempo (s) | Preparo (s) | Blocos do disco |
+|---|---|---:|---:|---:|
+| agosto, filial 7 (283.750 itens) | N1 | 51,3 | 2,0 | 152.965 |
+| | hoje | 97,7 | 9,3 | 135.582 |
+| | N1 | 34,1 | 1,7 | 111.217 |
+| julho, filial 7 (333.472 itens) | N4 | 14,8 | 2,3 | 157.620 |
+| | hoje | 41,4 | 7,5 | 58.531 |
+| | N4 | 8,3 | 1,6 | 42.050 |
+| junho, filial 7 (294.548 itens) | hoje | 122,8 | 7,8 | 153.191 |
+| | P4 | 14,7 | 2,0 | 79.934 |
+| | N4 | 6,2 | 1,9 | 18.008 |
+| | hoje | 13,2 | 7,0 | 5 |
+| setembro a novembro, 8 filiais (1.438.321 itens) | N4 | 77,5 | 2,0 | 788.566 |
+| | P4 | 105,3 | 2,6 | 567.260 |
+| | hoje, com o hint da API | 137,4 | 40,0 | 612.429 |
+| | N4 | 93,5 | 1,9 | 745.592 |
+
+- **Um mês, a frio:** 14,8 s contra 122,8 s. São meses diferentes, julho e junho, então a proporção é aproximada.
+- **Um mês, em memória:** de 6,2 a 8,3 s contra 13,2 s.
+- **Três meses e oito filiais:** 77,5 e 93,5 s contra 137,4 s, que rodou depois e já aproveitou o que as outras leram. A leitura pela
+  data vai direto ao disco, então repetir não a acelera.
+- **O preparo cai de 7 a 9 s para 2 s.** Com o paralelo preso às 30 tabelas, como a API manda a partir de três meses, ele leva 40 s. A API
+  o paga a cada combinação nova de filtros.
+- **O complemento tem de ser lido em todos os itens:** 18 itens de novembro têm FECP sem ter ST.
+- **A data do item é a da nota** nos 5.512.051 itens de venda de janeiro a novembro/2026 e nos 25.386 de devolução do recorte.
+
+### Quando ler pela data (29/12/2026)
+
+Da [rt36](validacao/rt36_quando_ler_pela_data.sql), filial 7, por RCA, com **todos os valores iguais**. "Oracle escolhe" é a consulta em
+partes com a data dita e sem indicação de caminho. As colunas estão na ordem em que rodaram: a de hoje veio depois e, nas quatro
+primeiras linhas, achou tudo em memória.
+
+| Caso | Itens | Oracle escolhe (s) | Hoje (s) | Pela data, 4 processos (s) | Oracle escolhe, de novo (s) |
+|---|---:|---:|---:|---:|---:|
+| um dia, 12/05 | 19.753 | 13,6 | 6,8 | 7,2 | 8,2 |
+| um dia, 29/05 | 12.006 | 7,8 | 6,4 | 5,9 | 7,2 |
+| uma semana, 06 a 10/04 | 59.617 | 21,6 | 6,9 | 6,2 | 8,3 |
+| março, o RCA com mais notas | 3.624 | 6,4 | 5,1 | 5,5 | 6,0 |
+| fevereiro, os três produtos mais vendidos | 4.224 | 10,9 | 98,0 | 12,5 | 8,1 |
+| janeiro, o maior fornecedor | 55.443 | 25,7 | 48,4 | 14,0 | 12,6 |
+
+- **Até um mês, ler pela data serve para todos os casos:** de 5,5 a 14,0 s. Empata com a de hoje nos recortes pequenos e é 3,5 vezes mais
+  rápida por fornecedor e 7,9 por produto.
+- **Deixar o Oracle escolher não compensa:** o preparo leva de 5 a 7 s, como o de hoje. Com o caminho indicado, leva de 1,6 a 3,5 s.
+- **Período longo com filtro de cliente ou RCA não foi medido.** Ler pela data custou de 2,4 a 11,2 s por mês, fora o preparo, e isso se
+  repete a cada mês do período. Procurar pelas notas custa só o que o filtro devolve, então a conta favorece as notas nesse caso.
+- **A devolução em partes ganha pouco** (3 meses, 8 filiais, 27.193 itens, valores iguais): 19,9 s a frio; a de hoje, depois, 21,2 s; em
+  partes de novo, 12,5 s.
+- **Muitas linhas não pesam no banco:** maio, 8 filiais, 503.908 itens. Por cliente e produto são 478.886 linhas, a primeira em 6,5 s e
+  a última em 12,8 s. Por RCA, antes e a frio, foram 417 linhas em 19,6 s.
+
+**A data do item nem sempre é a da nota.** Todas as notas desde 2022 têm 25.854 itens com outra data; a rt36 viu de que notas são 20.000
+deles:
+
+| Ano | Itens | Com outra data | Em notas válidas, entre os 20.000 | Diferença nas válidas |
+|---|---:|---:|---:|---|
+| 2022 | 7.616.402 | 7.358 | 108 | de −3 a 1 dia |
+| 2023 | 7.455.512 | 5.330 | 11 | −1 dia |
+| 2024 | 7.149.953 | 3.928 | 18 | 1 dia |
+| 2025 | 6.869.693 | 4.168 | 553 | de −6 a 2 dias |
+| 2026 | 6.025.739 | 5.070 | nenhum | — |
+
+Os outros são de notas canceladas, que a consulta já deixa de fora. Dizer só a data do período perderia os itens válidos que caem fora
+dele: a consulta nova precisa buscá-los à parte.
+
 ### O que não foi medido ou ficou sem explicação
 
 - **Não foi medido:** dois meses; oito filiais com o hint por tabela na consulta inteira. Outros agrupamentos já rodaram com ele
