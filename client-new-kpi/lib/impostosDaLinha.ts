@@ -182,6 +182,6 @@ export function dicasDosImpostos(rotuloDoCenario: string) {
     indice: `Índice: 1 − margem − ICMS − PIS − COFINS. A CBS e o IBS ficam fora, por cima do preço. ${no}`,
     cmv: `CMV: total do custo + margem + ICMS + PIS + COFINS, sem o ST, a CBS e o IBS. É o preço base do quadro. ${no}`,
     precoAntes:
-      "O preço de hoje, antes da Reforma e com o ST, já com as edições da linha. Fica para comparar: não sai dos grupos Entrada, Custo e Saída ao lado, que mostram a conta depois da Reforma.",
+      "O preço de hoje, antes da Reforma e com o ST, já com as edições da linha. Fica para comparar: não sai dos grupos Entrada, Custo e Saída, que mostram a conta depois da Reforma.",
   } as const;
 }

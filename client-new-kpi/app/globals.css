@@ -37,7 +37,7 @@
 
   /* ── Cores semânticas de dado ── */
   --positive: #10b981;
-  /* Fundo da coluna GROSS depois reforma, com texto branco (07/12/2026): 7,7:1 com o branco. */
+  /* Fundo da coluna Preço sugerido sistema (era GROSS depois reforma), com texto branco (07/12/2026): 7,7:1 com o branco. */
   --coluna-gross: #065f46;
   --positive-glow: rgb(16 185 129 / 0.12);
   --negative: #f43f5e;
@@ -187,7 +187,7 @@ html[data-tema="claro"] {
   /* Verde, vermelho e âmbar do escuro no branco: 2,48, 3,50 e 2,15. Estes medem
      5,42, 5,93 e 4,84 — e são a cor dos números do DRE. */
   --positive: #047857;
-  /* Fundo da coluna GROSS depois reforma, com texto branco (07/12/2026): 5,5:1 com o branco. */
+  /* Fundo da coluna Preço sugerido sistema (era GROSS depois reforma), com texto branco (07/12/2026): 5,5:1 com o branco. */
   --coluna-gross: #047857;
   --negative: #be123c;
   --warning: #b45309;
@@ -1198,7 +1198,7 @@ html[data-leitura="ampliada"] .selecao-vazia {
   background: var(--surface-1);
 }
 
-/* GROSS DEPOIS REFORMA EM VERDE (Gabriel, 07/12/2026): é o preço que o quadro do produto
+/* PREÇO SUGERIDO SISTEMA EM VERDE (Gabriel, 07/12/2026; chamava GROSS depois reforma até 29/12/2026): é o preço que o quadro do produto
    calcula — o "Preço de venda" verde do fim da cascata. Texto BRANCO e em NEGRITO (pedido do
    mesmo dia), então o fundo é um verde ESCURO e opaco, um por tema (--coluna-gross): o branco
    lê com 7,7:1 no escuro e 5,5:1 no claro (o mínimo é 4,5). Opaco também porque o cabeçalho é
@@ -2224,7 +2224,8 @@ html[data-tema="claro"] .tabela-rolagem tbody td.faixa-mes-4 { background-color:
    Desde 23/12/2026 (custo médio, G. dia e a Qt unid. cx): Compra 19–29, Entrada 30–35, Custo 36–38,
    Saída 39–44, Preço 45–48 (com a revista e a oferta), Reforma 49–57. Desde 28/12/2026 (o Próx. venc. no
    Estoque) tudo depois do Estoque anda mais 1, e com o palete na Compra (28/12/2026) mais 3 com as Caixas negociadas mais 1 e com as Camadas e
-   os Paletes mais 2: Entrada 37–42, Custo 43–46 (4 desde 28/12/2026: CBS, IBS, verba e total), Saída 47–52 (a sp97, a
+   os Paletes mais 2: Entrada 37–42, Custo 43–46 (4 desde 28/12/2026: CBS, IBS, verba e total), Saída 47–52; desde
+   29/12/2026, Reforma 53–61 e Preço 62–66, sem mexer nas três (a sp97, a
    sp102, a sp104, a sp105, a sp107 e a sp109 conferem estas faixas com o catálogo). */
 /* A ZEBRA DO SIMULADOR TAMBÉM NA LEITURA PADRÃO (Gabriel, 02/12/2026): na aplicação a faixa
    zebrada só existe no modo ampliado (`--zebra` é transparente no padrão); na grade do simulador
@@ -3047,7 +3048,7 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
     color: inherit !important;
   }
 
-  /* GROSS DEPOIS REFORMA no papel: TEXTO PRETO EM NEGRITO E BORDA VERDE nos lados, em vez do verde
+  /* PREÇO SUGERIDO SISTEMA (era GROSS depois reforma) no papel: TEXTO PRETO EM NEGRITO E BORDA VERDE nos lados, em vez do verde
      escuro com texto branco da tela (spec). A folha é de tinta: uma coluna inteira cheia de verde
      escuro gasta cartucho, e numa impressora sem cor vira cinza escuro com texto branco apagado. A
      borda verde ainda separa a coluna; em preto e branco, sai como borda cinza. O aviso "Verba >

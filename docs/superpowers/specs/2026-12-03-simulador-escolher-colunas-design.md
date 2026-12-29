@@ -31,7 +31,9 @@ comprador marca os campos que quer ver). **Tamanho:** mudança média, só tela;
   fica, por cima do que foi escolhido. Grupo com todas as colunas escondidas some (título junto);
   volta pelo painel.
 - **A divisória forte** de início de grupo vai para a primeira coluna À VISTA do grupo.
-- **A cada visita tudo volta à vista** (nada no navegador). Guardar a escolha por usuário, como a
+- **Dentro da visita, a escolha continua** ao trocar de página, buscar ou consultar de novo (Gabriel, 29/12/2026).
+- **A Situação RFB já vem desmarcada** (Gabriel, 29/12/2026). O número azul do botão não a conta: só o que a pessoa escondeu.
+- **A cada visita tudo o mais volta à vista** (nada no navegador). Guardar a escolha por usuário, como a
   9815, pediria tabela nova no servidor — fora deste trabalho.
 
 ## Abordagens

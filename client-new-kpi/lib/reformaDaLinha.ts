@@ -148,6 +148,18 @@ export function reformaDaLinha(e: EntradaDaLinha, ctx: ContextoReforma): Reforma
   };
 }
 
+/**
+ * A alíquota efetiva da linha: CBS % + IBS % (Gabriel, 29/12/2026), as mesmas das duas colunas. Nula se faltar uma: a
+ * soma pela metade pareceria a alíquota inteira. Arredonda na 10ª casa só para tirar a sujeira da vírgula binária.
+ */
+export function aliquotaEfetiva(r: Pick<ResultadoReforma, "efetivaCbs" | "efetivaIbs">): number | null {
+  return r.efetivaCbs === null || r.efetivaIbs === null ? null : Number((r.efetivaCbs + r.efetivaIbs).toFixed(10));
+}
+
+/** A dica do Preço sugerido sistema, na grade e no quadro do produto (Gabriel, 29/12/2026: dizer que é o GROSS). */
+export const DICA_DO_PRECO_SUGERIDO =
+  "É o GROSS depois reforma: o preço de venda que o sistema calcula, com todos os tributos (preço base + CBS + IBS + ST × fator do cenário). É o Preço de venda do quadro do produto.";
+
 /** D12, palavra por palavra. */
 export const AVISO_REGIME =
   "regime do fornecedor não informado no cadastro; calculado como Regime Regular";

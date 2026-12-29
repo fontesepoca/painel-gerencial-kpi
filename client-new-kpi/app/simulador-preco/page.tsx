@@ -55,6 +55,7 @@ import { AcoesDaSimulacao, CabecalhoDoResultado, CampoDeBusca, LinhaDeInformacoe
 import { cn } from "@/lib/cn";
 import { TabelaSimulador, type TravasDaCompra } from "@/components/simulador-preco/TabelaSimulador";
 import { caixaQueVale, SEM_CAIXAS, trocarCaixa, type CaixasTrocadas } from "@/lib/caixasNegociadas";
+import { useColunasDaGrade } from "@/hooks/useColunasDaGrade";
 import { gravarBaseDaVerba, gravarCampoDaCompra, travaDaCompra, type CampoDaCompra } from "@/lib/edicaoDaCompra";
 import { useSessao } from "@/hooks/useSessao";
 import { podeReduzirMargem } from "@/lib/travaDaMargem";
@@ -203,6 +204,8 @@ function Simulador() {
   /** "Fora de linha" (02/12/2026): falso = "Não", o padrão — só os produtos em linha. */
   const [foraDeLinha, setForaDeLinha] = useState(false);
   const [pagina, setPagina] = useState(1);
+  /** Os grupos abertos e as colunas escondidas (29/12/2026): aqui, porque a grade nasce de novo a cada página. */
+  const colunasDaGrade = useColunasDaGrade();
   /**
    * A TELA CHEIA (spec 2026-12-03-simulador-tela-cheia; Gabriel, 03/12/2026: "igual ao DRE"). Desde
    * o cartão do resultado (spec 2026-12-03-simulador-cartao-do-resultado) ela leva o cartão inteiro:
@@ -1246,6 +1249,7 @@ function Simulador() {
                 key={JSON.stringify(pedido)}
                 linhas={temConsulta ? linhas : []}
                 carregando={consulta.isPlaceholderData}
+                colunas={colunasDaGrade}
                 ajustes={ajustes}
                 camposReforma={camposReforma}
                 onPreco={mudarPreco}

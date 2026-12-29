@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
-import { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE, alternarColunas } from "@/lib/colunasDaGrade";
+import { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE, alternarColunas, escondidasPelaPessoa } from "@/lib/colunasDaGrade";
 
 /** A largura do painel: 90rem, ou a da tela. */
 const LARGURA = "min(90rem, 100vw - 1rem)";
@@ -41,7 +41,10 @@ export function SeletorDeColunas({
   const botao = useRef<HTMLButtonElement>(null);
   const painel = useRef<HTMLDivElement>(null);
   const aberto = posicao !== null;
-  const escondidas = ocultas.size + (nomeOculto ? 1 : 0) + (filialOculta ? 1 : 0);
+  const doProduto = (nomeOculto ? 1 : 0) + (filialOculta ? 1 : 0);
+  const escondidas = ocultas.size + doProduto;
+  // O aviso azul do botão: só o que a pessoa escondeu. A Situação RFB já vem desmarcada (29/12/2026) e não acende.
+  const avisos = escondidasPelaPessoa(ocultas) + doProduto;
 
   useEffect(() => {
     if (!aberto) return;
@@ -90,15 +93,15 @@ export function SeletorDeColunas({
         className={cn(
           "relative grid size-6 shrink-0 place-items-center rounded-[var(--radius-sm)] border",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)]",
-          escondidas > 0 || aberto
+          avisos > 0 || aberto
             ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary)]"
             : "border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
         )}
       >
         <IconeColunas className="size-4" />
-        {escondidas > 0 && (
+        {avisos > 0 && (
           <span className="tabular absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-[var(--primary)] px-1 text-[10px] leading-4 font-semibold tracking-normal text-white">
-            {escondidas}
+            {avisos}
           </span>
         )}
       </button>
@@ -194,8 +197,8 @@ const COR_DO_GRUPO: Record<(typeof GRUPOS_DA_GRADE)[number]["id"], { fundo: stri
   entrada: { fundo: "var(--faixa-verde)", barra: "var(--faixa-verde-cheia)" },
   custo: { fundo: "var(--faixa-vermelha)", barra: "var(--faixa-vermelha-cheia)" },
   saida: { fundo: "var(--faixa-azul)", barra: "var(--faixa-azul-cheia)" },
-  preco: { fundo: "var(--positive-glow)", barra: "var(--positive)" },
   reforma: { fundo: "var(--surface-3)", barra: "var(--text-muted)" },
+  preco: { fundo: "var(--positive-glow)", barra: "var(--positive)" },
 };
 const COR_NEUTRA = { fundo: "var(--surface-3)", barra: "var(--text-muted)" };
 

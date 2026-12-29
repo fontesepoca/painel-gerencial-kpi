@@ -3,11 +3,12 @@
 import { cn } from "@/lib/cn";
 import { formatarValor4 } from "@/lib/formato";
 import { netAntesDaReforma } from "@/lib/precoReforma";
-import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { DICA_DO_PRECO_SUGERIDO, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 
 /**
  * NET e GROSS, antes e depois da reforma (Gabriel, 01/12/2026): NET = sem tributos de saída (custo +
- * margem); GROSS = com todos, inclusive o ST. Saiu do `MemoriaReforma` em 02/12/2026 para os dois
+ * margem); GROSS = com todos, inclusive o ST. O GROSS depois se chama "Preço sugerido sistema" desde 29/12/2026,
+ * como na grade. Saiu do `MemoriaReforma` em 02/12/2026 para os dois
  * modos do quadro do produto usarem a mesma faixa (spec 2026-12-02-simulador-quadro-simplificado, Q6).
  * `vertical`: um valor por linha, para ficar ao lado da cascata.
  */
@@ -23,7 +24,7 @@ export function FaixaNetGross({
     ["NET antes reforma", netAntesDaReforma(reforma.linha, reforma.percentuais), "Sem ICMS, PIS, COFINS e CBS de saída: custo + margem, no preço de hoje."],
     ["GROSS antes reforma", reforma.prFinal, "O preço de hoje com todos os tributos, inclusive o ST (o PRECOFINAL)."],
     ["NET depois reforma", r.baseSaida, "Sem tributos: custo líquido + margem (a base de saída, AK)."],
-    ["GROSS depois reforma", r.precoNovo, "Com todos os tributos: preço base + CBS + IBS + ST × fator (AR)."],
+    ["Preço sugerido sistema", r.precoNovo, DICA_DO_PRECO_SUGERIDO],
   ] as const;
   return (
     <dl
@@ -34,9 +35,9 @@ export function FaixaNetGross({
       }
     >
       {itens.map(([rotulo, valor, dica]) => {
-        // O GROSS depois reforma em verde, como a coluna da grade (Gabriel, 07/12/2026): é o
+        // O Preço sugerido sistema em verde, como a coluna da grade (Gabriel, 07/12/2026): é o
         // "Preço de venda" que o quadro calcula.
-        const calculado = rotulo === "GROSS depois reforma";
+        const calculado = rotulo === "Preço sugerido sistema";
         return (
           <div
             key={rotulo}

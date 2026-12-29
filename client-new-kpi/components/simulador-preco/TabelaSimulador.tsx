@@ -3,7 +3,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
-import { CabecalhoReforma, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
+import { CabecalhoDoPrecoSugerido, CabecalhoReforma, CelulaDoPrecoSugerido, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
 import { CelulaDaCaixa, CelulaDaEmbalagem, CelulaDaQuantidade } from "@/components/simulador-preco/CelulasDaCaixa";
 import { caixaQueVale, caixasDasUnidades, caixasDoPalete, paleteNaoConfere, type CaixasTrocadas } from "@/lib/caixasNegociadas";
 import { formatarPercentualLivre, formatarPercentualLivre3, formatarValor4 } from "@/lib/formato";
@@ -27,6 +27,7 @@ import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
 import { compraDaLinha, percentualStEntrada, textoDoNet } from "@/lib/stEntrada";
 import { custoMedioDaLinha, dicaDoCustoMedio, tituloDoCustoMedio, type FonteDoCustoMedio } from "@/lib/custoMedio";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
+import type { ColunasDaTela } from "@/hooks/useColunasDaGrade";
 import { colunasAVistaDoGrupo, cssDasColunas, posicoesEscondidas, totalAVista } from "@/lib/colunasDaGrade";
 import { SeletorDeColunas } from "@/components/simulador-preco/SeletorDeColunas";
 import { coberturaDoProduto, quantidadeNaTela, somarFiliais, type ValoresDaFilial } from "@/lib/totalDoProduto";
@@ -169,6 +170,7 @@ export function TabelaSimulador({
   pagina = 1,
   reformaPorChave,
   carregando = false,
+  colunas,
   className,
 }: {
   /** Os produtos da consulta — só os da página atual (a página pagina; spec de 23/11/2026). */
@@ -236,6 +238,8 @@ export function TabelaSimulador({
   vencimentoIndisponivel?: boolean;
   /** A próxima página está a caminho e esta é a anterior, ainda na tela (React Query). */
   carregando?: boolean;
+  /** O que a pessoa abriu, recolheu ou escondeu: guardado na página, para a troca de página não desfazer. */
+  colunas: ColunasDaTela;
   className?: string;
 }) {
   // Várias filiais na página (01/12/2026): só então o grupo de cada produto ganha divisória.
@@ -288,13 +292,11 @@ export function TabelaSimulador({
     }
     return porIndice;
   }, [linhas, ajustes, travasDaCompra]);
-  // Os grupos encolhidos (Gabriel, 02/12/2026: "sanfonar"). Começa tudo aberto a cada visita: nada
-  // fica no navegador. Só a classe da tabela troca — as linhas nem re-renderizam (globals.css).
-  const [recolhidos, setRecolhidos] = useState<ReadonlySet<GrupoRecolhivel>>(() => new Set());
+  // Os grupos encolhidos (Gabriel, 02/12/2026: "sanfonar") e as colunas escondidas pelo painel do canto (03/12/2026:
+  // o botão da 9815). Moram na página desde 29/12/2026 (hooks/useColunasDaGrade.ts). A setinha soma por cima do
+  // painel; o CSS é montado aqui (lib/colunasDaGrade.ts), e as linhas nem re-renderizam.
+  const { recolhidos, setRecolhidos, produtoRecolhido, setProdutoRecolhido, ocultas, setOcultas, filialOculta, setFilialOculta } = colunas;
   const alternar = (grupo: GrupoRecolhivel) => setRecolhidos((r) => alternarGrupo(r, grupo));
-  // As colunas escondidas pelo painel do canto (Gabriel, 03/12/2026: o botão da 9815). Tudo à
-  // vista a cada visita. A setinha soma por cima; o CSS é montado aqui (lib/colunasDaGrade.ts).
-  const [ocultas, setOcultas] = useState<ReadonlySet<string>>(() => new Set());
   // Sem o 🛒 (modo Simulação, spec 2026-12-03-simulador-modo-compra-design): a coluna some pelo
   // mesmo caminho do painel de colunas, sem mexer na escolha da pessoa.
   const escondidas = useMemo(
@@ -307,8 +309,6 @@ export function TabelaSimulador({
   // A coluna fixa do produto também encolhe (02/12/2026): fica o código, o fornecedor e a filial;
   // some o nome, que vai para a dica do produto. Nenhuma coluna some: o colSpan não muda. A filial
   // também pode sair, pelo painel (03/12/2026).
-  const [produtoRecolhido, setProdutoRecolhido] = useState(false);
-  const [filialOculta, setFilialOculta] = useState(false);
   // Os títulos das vendas pelo calendário (opção A do Gabriel, 02/12/2026): Dez/26, Nov/26…
   const meses = rotulosDasVendas(new Date());
   // O contexto da Reforma de cada linha: o da chave (impressão das marcadas, 07/12/2026), o da
@@ -452,26 +452,26 @@ export function TabelaSimulador({
                 <TituloRecolhivel texto="Saída" cor="var(--faixa-azul-cheia)" recolhido={recolhidos.has("saida")} onAlternar={() => alternar("saida")} />
               </th>
             )}
-            {aVista("preco") > 0 && (
-              <th colSpan={aVista("preco")} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>
-                <TituloRecolhivel texto="Preço" cor="var(--positive)" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} />
-              </th>
-            )}
-            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): depois das outras colunas. O
+            {/* A Reforma (spec 2026-11-27-simulador-calculadora-rtc): antes do Preço desde 29/12/2026 (Gabriel). O
                 título leva o cenário: o número muda com ele. */}
             {aVista("reforma") > 0 && (
               <th colSpan={aVista("reforma")} className={cn(TH_GRUPO, "col-bloco")} style={TH_FUNDO_GRUPO}>
-                {/* Encolhe até o GROSS depois reforma (03/12/2026). Encolhida, o título fica só
+                {/* Encolhe até a Alíquota efetiva (29/12/2026; era o GROSS depois reforma). Encolhida, o título fica só
                     "Reforma": o cenário alargaria a coluna que sobra — ele segue no selo e na dica. */}
                 <TituloRecolhivel
                   texto={recolhidos.has("reforma") ? "Reforma" : `Reforma — ${rotuloDoCenario}`}
                   recolhido={recolhidos.has("reforma")}
                   onAlternar={() => alternar("reforma")}
                   dicas={[
-                    `Expandir Reforma (${rotuloDoCenario}): mostrar Situação RFB, CBS, IBS, NET e as diferenças`,
-                    "Encolher Reforma: ficar só com o GROSS depois reforma",
+                    `Expandir Reforma (${rotuloDoCenario}): mostrar CBS, IBS, NET e as diferenças`,
+                    "Encolher Reforma: ficar só com a Alíquota efetiva",
                   ]}
                 />
+              </th>
+            )}
+            {aVista("preco") > 0 && (
+              <th colSpan={aVista("preco")} className={cn(TH_GRUPO, "col-bloco text-[var(--positive)]")} style={TH_FUNDO_PRECO}>
+                <TituloRecolhivel texto="Preço" cor="var(--positive)" recolhido={recolhidos.has("preco")} onAlternar={() => alternar("preco")} dicas={["Expandir Preço: mostrar todas as colunas", "Encolher Preço: ficar só com o Preço antes reforma"]} />
               </th>
             )}
           </tr>
@@ -667,6 +667,7 @@ export function TabelaSimulador({
               Qtd.
               <br />
               negociada
+              <span className="block font-normal normal-case tracking-normal">un epc</span>
             </th>
             <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="As unidades que vêm de graça. Com bonificação total na família, vem da divisão e fica bloqueada.">
               Qtd.
@@ -728,6 +729,8 @@ export function TabelaSimulador({
             <th className={cn(TH_NUM, "col-interna")} title={dicas.indice}>Índice</th>
             {/* CMV: nome dado pelo Gabriel em 30/11/2026. */}
             <th className={cn(TH_NUM, "col-interna text-[var(--text-primary)]")} title={dicas.cmv}>CMV</th>
+            {/* A Reforma antes do Preço (Gabriel, 29/12/2026). */}
+            <CabecalhoReforma />
             <th className={cn(TH_NUM, "col-bloco")} style={TH_FUNDO_PRECO} title="O VLST da tabela de preço da região, em R$. Não depende do custo de compra.">ST</th>
             <th className={cn(TH_NUM, "col-interna")} style={TH_FUNDO_PRECO} title={dicas.precoAntes}>
               {/* Em duas linhas (30/11/2026): numa só, o título alargava a coluna inteira. */}
@@ -735,6 +738,7 @@ export function TabelaSimulador({
               <br />
               reforma
             </th>
+            <CabecalhoDoPrecoSugerido />
             {/* Só leitura (Gabriel, 23/12/2026), ao lado do preço simulado, para comparar. */}
             <th
               className={cn(TH_NUM, "col-interna")}
@@ -754,7 +758,6 @@ export function TabelaSimulador({
               <br />
               oferta
             </th>
-            <CabecalhoReforma />
           </tr>
         </thead>
         <tbody>
@@ -1439,6 +1442,9 @@ const Linha = memo(function Linha({
       {/* Totalizador da Saída (30/11/2026, opção A): o CMV, sem o ST — o preço base do quadro. */}
       <CelulaDoTotal valor={saida?.cmv} semNumero={semNumero} />
 
+      {/* ── Reforma (calculadora RTC), antes do Preço desde 29/12/2026 ── */}
+      <CelulasReforma reforma={reforma} />
+
       {/* ── Preço (SQL v2): o ST da tabela de preço e o FINAL em destaque (V1) ── */}
       <td
         // O fundo do grupo Preço também no ST (Gabriel, 30/11/2026): o grupo inteiro de uma cor.
@@ -1479,6 +1485,7 @@ const Linha = memo(function Linha({
           </>
         )}
       </td>
+      <CelulaDoPrecoSugerido reforma={reforma} />
       {/* O preço revista e a oferta de hoje, só leitura (Gabriel, 23/12/2026) */}
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
         {numero(p.precoRevista ?? null)}
@@ -1486,9 +1493,6 @@ const Linha = memo(function Linha({
       <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_PRECO}>
         {numero(p.precoOferta ?? null)}
       </td>
-
-      {/* ── Reforma (calculadora RTC) ── */}
-      <CelulasReforma reforma={reforma} />
     </tr>
   );
 });
@@ -1824,12 +1828,12 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
-      {/* Entrada (6), Custo (4: CBS, IBS, verba e total, 28/12/2026), Saída (6), Preço (4, com o revista e a oferta de 23/12/2026) e Reforma (9, com a CBS % e o IBS %): vazios */}
+      {/* Entrada (6), Custo (4: CBS, IBS, verba e total, 28/12/2026), Saída (6), Reforma (9) e Preço (5, com o sugerido de 29/12/2026): vazios */}
       {vazias(6)}
       {vazias(4)}
       {vazias(6)}
-      {vazias(4, TD_FUNDO_PRECO)}
       {vazias(9)}
+      {vazias(5, TD_FUNDO_PRECO)}
     </tr>
   );
 }

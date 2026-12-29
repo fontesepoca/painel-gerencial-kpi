@@ -183,9 +183,9 @@ for (const [nome, percentuais] of [["com tudo", pc], ["só ICMS", semImposto]])
 // ── 9. As colunas: Custo com 4 (a Base CBS saiu), e tudo depois anda uma casa (e mais duas com as Camadas e os Paletes, sp109) ──
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "custo").map((c) => [c.posicao, c.id, c.rotulo]),
   [[43, "cbs", "CBS"], [44, "ibsCredito", "IBS"], [45, "verbaAbatida", "Verba"], [46, "totalCusto", "Totalizador"]], "Custo: CBS, IBS, Verba e Totalizador");
-eq(["saida", "preco", "reforma"].map((id) => { const g = GRUPOS_DA_GRADE.find((x) => x.id === id); return [g.primeira, g.ultima]; }), [[47, 52], [53, 56], [57, 65]], "Saída, Preço e Reforma logo depois do Custo");
-eq(["custo", "saida", "preco", "reforma"].map((id) => { const g = GRUPOS_RECOLHIVEIS.find((x) => x.id === id); return [g.primeira, g.colunas, g.fica]; }),
-  [[43, 4, "ultima"], [47, 6, "ultima"], [53, 4, 54], [57, 9, 63]], "encolhidos: ficam os Totalizadores, o Preço antes reforma e o GROSS depois");
+eq(["saida", "reforma", "preco"].map((id) => { const g = GRUPOS_DA_GRADE.find((x) => x.id === id); return [g.primeira, g.ultima]; }), [[47, 52], [53, 61], [62, 66]], "Saída, Reforma e Preço logo depois do Custo");
+eq(["custo", "saida", "reforma", "preco"].map((id) => { const g = GRUPOS_RECOLHIVEIS.find((x) => x.id === id); return [g.primeira, g.colunas, g.fica]; }),
+  [[43, 4, "ultima"], [47, 6, "ultima"], [53, 9, 58], [62, 5, 63]], "encolhidos: ficam os Totalizadores, a Alíquota efetiva e o Preço antes reforma");
 const css = readFileSync("client-new-kpi/app/globals.css", "utf8");
 eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 43\):nth-child\(-n \+ 46\)/g) ?? []).length, 4, "a faixa vermelha cobre as 4 do Custo, nos dois temas");
 eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 47\):nth-child\(-n \+ 52\)/g) ?? []).length, 4, "a faixa azul cobre as 6 da Saída, nos dois temas");

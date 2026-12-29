@@ -45,7 +45,10 @@ export function ItensDoPrePedido({ itens }: { itens: ItemDaLista[] }) {
           <th className={cn(TH, "text-right", BLOCO)}>Custo de compra</th>
           <th className={cn(TH, "text-right")}>NET (sem ST)</th>
           <th className={cn(TH, "text-right")}>ST entrada</th>
-          <th className={cn(TH, "text-right")}>Qtd. negociada</th>
+          <th className={cn(TH, "text-right")}>
+            Qtd. negociada
+            <span className="block font-normal normal-case tracking-normal">un epc</span>
+          </th>
           <th className={cn(TH, "text-right", BLOCO)}>IPI</th>
           <th className={cn(TH, "text-right", BLOCO)}>Total</th>
         </tr>
