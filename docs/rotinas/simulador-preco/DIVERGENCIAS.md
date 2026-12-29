@@ -244,11 +244,19 @@ na 275.
 **A 9815:** a edição reabre a apuração da própria rotina.
 
 **O simulador:** a alteração abre o simulador com os produtos do pré-pedido e as quantidades
-gravadas, consultando os preços de hoje. NET digitado, verba, cenário e região voltam no padrão (D7),
-porque o pré-pedido não grava esses dados. Produto que não volta na consulta ou não pode entrar no
-carrinho aparece numa faixa, com o motivo (D8).
+gravadas. Verba, cenário e região voltam no padrão (D7), porque o pré-pedido não grava esses dados.
+Produto que não volta na consulta ou não pode entrar no carrinho aparece numa faixa, com o motivo (D8).
 
-**Efeito no WinThor:** o novo pré-pedido sai com o custo de hoje, como uma gravação nova.
+**O preço (Gabriel, 29/12/2026: "volte ao que o usuario escolheu"):** o NET que o comprador digitou
+**volta**; o que veio do sistema é o de hoje. O pré-pedido não grava se o NET foi digitado, então a conta
+do ST diz: no preço do sistema o ST é sobre o custo; no digitado, sobre o NET. Produto sem ST, ou que não
+bate com nenhuma das duas, volta com o gravado. Todo preço diferente do de hoje aparece numa faixa, com os
+dois valores e qual ficou. Medido em 29/12/2026: o 44268 tinha NET 20,00 no 55044 F7, e a alteração abria
+com 19,182043 sem avisar. Spec `2026-12-29-simulador-alterar-com-as-escolhas-e-termo-gravado-design.md`,
+etapa A; teste sp61, bloco 10.
+
+**Efeito no WinThor:** o novo pré-pedido sai com o preço negociado no antigo, ou com o de hoje quando
+ninguém o digitou.
 
 ---
 

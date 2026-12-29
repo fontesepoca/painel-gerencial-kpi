@@ -6,7 +6,9 @@ import { useCenariosReforma } from "@/hooks/useCenariosReforma";
 import { usePrePedido } from "@/hooks/usePrePedido";
 import { useSessao } from "@/hooks/useSessao";
 import { useAliquotasRtc, useFiliaisDoSimulador } from "@/hooks/useSimuladorPreco";
-import { alteracaoMudou, montarAlteracao, type ItemQueNaoVoltou } from "@/lib/alteracaoDoPrePedido";
+import {
+  alteracaoMudou, comPrecoGravado, montarAlteracao, precosDiferentes, type ItemQueNaoVoltou, type PrecoDiferente,
+} from "@/lib/alteracaoDoPrePedido";
 import { CARRINHO_VAZIO, adicionarItens, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
 import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
 import { CENARIOS } from "@/lib/cenariosReforma";
@@ -111,6 +113,9 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
     const regioes = consulta.data.regioes;
     const agora = new Date();
     const ajustes: AjustesPorConsulta = {};
+    const daLinha = (codProd: number, codFilial: string) => `${codFilial}|${codProd}`;
+    const gravados = new Map(p.itens.map((i) => [daLinha(i.codProd, i.codFilial.trim()), i] as const));
+    const netDeHoje = new Map<string, number>();
     const m = montarAlteracao(p.itens, (codProd, codFilial, qtd) => {
       const produto = consulta.data.produtos.find((x) => x.codProd === codProd && (x.codFilial ?? "").trim() === codFilial);
       if (!produto) return undefined;
@@ -118,7 +123,11 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
       const regiao = regioes.find((r) => r.codFilial.trim() === codFilial);
       if (!consultaDaFilial || !regiao) return undefined;
       const linha = chaveDaLinha(produto);
-      const ajuste = gravarCampoDaCompra(undefined, "qtdComprada", qtd, produto.codFornecPrinc ?? produto.codFornec);
+      const comQtd = gravarCampoDaCompra(undefined, "qtdComprada", qtd, produto.codFornecPrinc ?? produto.codFornec);
+      // O NET que o comprador negociou volta (spec 2026-12-29, etapa A); o do sistema é o de hoje.
+      const gravado = gravados.get(daLinha(codProd, codFilial));
+      const hoje = compraDaLinha(produto, undefined).net;
+      const ajuste = gravado ? comPrecoGravado(comQtd, gravado, hoje) : comQtd;
       const a = aliquotas[codFilial];
       const contexto: ContextoReforma = {
         cenario: cenarios.cenario,
@@ -148,6 +157,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
         nomeRegiao: vinculos?.find((v) => v.numRegiao === regiao.numRegiao && v.nomeRegiao)?.nomeRegiao ?? "",
         agora,
       });
+      if (r.item) netDeHoje.set(daLinha(codProd, codFilial), hoje);
       // D15: a qtd. gravada entra na grade como qtd. negociada, mesmo quando o item não pode entrar.
       ajustes[consultaDaFilial] = { ...ajustes[consultaDaFilial], [linha]: ajuste };
       return r;
@@ -155,6 +165,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
     return {
       carregado: m.itens,
       naoVoltaram: m.naoVoltaram,
+      precos: precosDiferentes(p.itens, (codProd, codFilial) => netDeHoje.get(daLinha(codProd, codFilial))),
       ajustes,
       regioes,
       carrinho: adicionarItens(CARRINHO_VAZIO, m.itens).carrinho,
@@ -212,6 +223,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
 
   const carregado: ItemDoCarrinho[] = presa?.montagem.carregado ?? [];
   const naoVoltaram: ItemQueNaoVoltou[] = presa?.montagem.naoVoltaram ?? [];
+  const precos: PrecoDiferente[] = presa?.montagem.precos ?? [];
   return {
     estado,
     prePedido: presa?.prePedido ?? p,
@@ -219,7 +231,9 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
     carrinho,
     mudarCarrinho,
     naoVoltaram,
-    /** As qtd. negociadas da grade (D15), por consulta e linha. */
+    /** Os preços do pré-pedido que não são os de hoje, e qual ficou. */
+    precos,
+    /** As qtd. negociadas e os NET que voltaram, por consulta e linha da grade (D15). */
     ajustesIniciais: presa?.montagem.ajustes ?? null,
     regioes: presa?.montagem.regioes ?? [],
     mudou: estado === "pronto" && alteracaoMudou(carregado, carrinho.itens, quadroMexido),

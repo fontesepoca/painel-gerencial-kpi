@@ -1439,6 +1439,10 @@ Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-de
   memória. A simulação salva não é carregada e o "Salvar simulação" fica desligado; o carrinho normal
   não muda. O botão do carrinho diz "Gravar alteração do N", e o quadro vem com o plano e as
   observações do pré-pedido. Gravar põe o novo e troca o antigo para `'D'` na mesma transação.
+- **O preço negociado volta (29/12/2026):** o NET que o comprador digitou abre digitado na grade e no
+  carrinho; o que veio do sistema é o de hoje. Uma faixa mostra cada preço diferente do de hoje e qual
+  ficou. A regra é `origemDoPreco` (lib/alteracaoDoPrePedido.ts); teste sp61, bloco 10. Verba,
+  bonificação, cenário e região ainda abrem no padrão, até a etapa B da spec de 29/12/2026.
 - **Sair sem gravar:** [Desistir] vermelho com confirmação; um link interno com alteração não gravada
   abre "Continuar editando" (azul) / "Sair mesmo assim" (vermelho); fechar a aba ou F5 mostra o aviso do
   navegador. Produto do pré-pedido que não voltou na consulta aparece numa faixa, com o motivo.

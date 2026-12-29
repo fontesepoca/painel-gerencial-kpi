@@ -1005,6 +1005,7 @@ function Simulador() {
           <FaixaDaAlteracao
             prePedido={alteracao.prePedido}
             naoVoltaram={alteracao.naoVoltaram}
+            precos={alteracao.precos}
             onDesistir={() => setSaindo({ tipo: "desistir", destino: "/simulador-preco" })}
           />
         )}
@@ -1114,7 +1115,8 @@ function Simulador() {
             ref={areaDaImpressao}
             className={cn(
               "flex flex-col rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-1)] shadow-[var(--shadow-card)]",
-              (temConsulta || novos.length > 0) && "min-h-0 flex-1",
+              // Com o aviso dos preços da alteração, a grade não encolhe até sumir: a página rola (29/12/2026).
+              (temConsulta || novos.length > 0) && (alteracao.precos.length > 0 ? "min-h-[28rem] flex-1" : "min-h-0 flex-1"),
               expandida && temConsulta && "tabela-expandida",
             )}
           >
