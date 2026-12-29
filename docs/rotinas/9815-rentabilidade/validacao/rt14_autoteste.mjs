@@ -10,11 +10,15 @@
  *      cada cabeçalho das planilhas casa com o catálogo de colunas e de dimensões da API (lidos do C#);
  *   3. perturbações no R01 que devem dar DIVERGE com a mensagem certa (linha a menos, linha a mais, valor 0,01 fora,
  *      rodapé errado, coluna-chave ausente) e as que NÃO devem (0,004 de ruído; rótulo Ven./Fat.; coluna só de um lado);
- *   4. os tempos do monitor (R01 tem duas apurações; R39 é um monitor para quatro).
+ *   4. os tempos do monitor (R01 tem duas apurações; R39 é um monitor para quatro);
+ *   5. os pacotes da apuração, que o `_apurar.mjs` junta para este script e para os outros que chamam a API.
  */
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
+import { juntador } from "./_apurar.mjs";
 import {
   colunasChave, colunasDeAgrupamento, compararResultado, descontoQueA9815NaoFaz, lerCatalogoDeColunas, lerDimensoes, lerTsv,
   normalizarChave, normalizarRotulo, parseNumero, referenciaDe, serialParaIso, temposDoMonitor, textoDaDivergencia,
@@ -314,6 +318,43 @@ confere(descontoQueA9815NaoFaz([...catalogo, { chave: "VLCBS_LIQ" }])?.includes(
   if (antes === undefined) delete process.env.KPI_BASE; else process.env.KPI_BASE = antes;
 }
 igual(descontoQueA9815NaoFaz(catalogo), null, "sem ela, compara");
+
+// ── 3c. os pacotes da apuração, juntados (ESPECIFICACAO_MUITAS_LINHAS §4.2) ──
+{
+  const { colunas, linhas, rodape } = novo();
+  const inteiro = { colunas, percentualDespesas: 33.516, linhas, rodape, comparacao: null };
+  const juntar = (quantidade, comparado) => {
+    const blocos = [0, 100, 200].map((de) => ({ linhas: linhas.slice(de, de + 100), comparado: comparado?.linhas.slice(de, de + 100) ?? null }));
+    const um = juntador();
+    return [
+      { tipo: "inicio", dados: {} },
+      { tipo: "cabecalho", dados: { colunas, percentualDespesas: 33.516, total: null, comparacao: comparado ? { percentualDespesas: 31.2 } : null } },
+      { tipo: "aguarde", dados: { segundos: 15 } },
+      ...blocos.map((dados) => ({ tipo: "linhas", dados })),
+      { tipo: "fim", dados: { quantidade, rodape, rodapeDoComparado: comparado?.rodape ?? null } },
+    ].map(um);
+  };
+  const respostas = juntar(275);
+  igual(respostas.slice(0, -1), [null, null, null, null, null, null], "antes do fim, nada");
+  igual(respostas.at(-1), inteiro, "275 linhas em três blocos: o resultado inteiro, na ordem");
+  const comparado = { linhas: linhas.map((l) => l.slice(2).reverse()), rodape: rodape.slice(2) };
+  igual(juntar(275, comparado).at(-1), { ...inteiro, comparacao: { percentualDespesas: 31.2, ...comparado } }, "e as métricas do comparado, na mesma ordem");
+  assert.throws(() => juntar(276), /o fim diz 276 linhas, e vieram 275/, "faltou um bloco: não passa por resultado");
+  conferencias++;
+
+  // Uma API de mentira que cai depois do primeiro bloco: o script para na hora, em vez de esperar os 20 minutos.
+  const servidor = http.createServer((pedido, resposta) => {
+    if (pedido.url === "/api/auth/login") return resposta.end(JSON.stringify({ dados: { token: "ensaio" } }));
+    resposta.write(`${JSON.stringify({ tipo: "linhas", dados: { linhas: [[1]], comparado: null } })}\n`, () => resposta.destroy());
+  }).listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+  Object.assign(process.env, { API_URL: `http://127.0.0.1:${servidor.address().port}`, KPI_LOGIN: "ensaio", KPI_SENHA: "ensaio" });
+  const { apurar, entrar } = await import("./_apurar.mjs?caiu");
+  await entrar();
+  const erro = await Promise.race([apurar({}).catch((e) => e.message), new Promise((r) => { setTimeout(r, 5_000, "continuou esperando"); })]);
+  igual(erro, "a conexão caiu no meio da resposta", "a conexão cortada no meio");
+  servidor.close();
+}
 
 // ── 4. o monitor ──
 {

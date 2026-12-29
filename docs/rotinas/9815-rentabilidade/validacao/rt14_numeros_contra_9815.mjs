@@ -5,7 +5,7 @@
  *   node docs/rotinas/9815-rentabilidade/validacao/rt14_numeros_contra_9815.mjs --rotulo fiel
  *
  * Para cada cenário do `cenarios.json`, o script manda o corpo da apuração para `POST /api/rentabilidade/apuracao`,
- * lê o fluxo NDJSON até o pacote `resultado` e compara com o `export.tsv` da 9815 (o que o rt00 gera a partir
+ * lê o fluxo NDJSON até o pacote `fim` e compara com o `export.tsv` da 9815 (o que o rt00 gera a partir
  * dos .xlsx de `referencia-oficial/`; sem ele, rode o rt00 antes).
  *
  * ESTE SCRIPT FALA COM A API REAL, e a API fala com o Oracle da base escolhida. Quem o roda é o Gabriel.
@@ -32,7 +32,7 @@
  *   ESPERADO (divergência aprovada nº 4)   o R11, enquanto a web devolver zero linhas (DIVERGENCIAS.md)
  *   SEM REFERÊNCIA           não há `export.tsv` (R43, R47+): não chama a API
  *   RECUSADO: <razão>        a API devolveu 400/401/403 ou o pacote `falha`; conta como falha
- *   TEMPO ESGOTADO           20 minutos sem `resultado`; conta como falha
+ *   TEMPO ESGOTADO           20 minutos sem o `fim`; conta como falha
  *   ERRO: <razão>            a conexão caiu; conta como falha
  *   (o `cenarios.json` não marca recusa esperada: se um cenário passar a ser recusado de propósito, ele sairá aqui
  *    como RECUSADO e é preciso decidir se entra na lista de exceções)
@@ -42,7 +42,7 @@
  *
  * Comparação (decisão do controlador): casa as linhas pela 1ª coluna de cada dimensão do cenário (o código; texto com trim,
  * número sem zeros à esquerda); meio centavo nos valores; nos percentuais e colunas de 3+ casas, meia unidade da última casa
- * exibida. O rodapé que a API calculou também é comparado. Tempo: do envio do POST ao pacote `resultado`.
+ * exibida. O rodapé que a API calculou também é comparado. Tempo: do envio do POST ao pacote `fim`.
  *
  * Saída: 0 só se nenhum cenário divergir, vier VAZIO (zero linhas nos dois lados), for recusado, estourar o tempo ou der erro.
  * Reprova também: coluna NUMÉRICA da planilha sem par na web, planilha sem linha de rodapé e célula não numérica.
@@ -50,6 +50,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { juntador } from "./_apurar.mjs";
 import {
   colunasChave, compararResultado, descontoQueA9815NaoFaz, lerDimensoes, lerTsv, referenciaDe, temposDoMonitor, textoDaDivergencia,
 } from "./_rt14_comparar.mjs";
@@ -146,7 +147,7 @@ O tempo que cada cenário leva na rotina Delphi e na web, lado a lado: a medida 
 | **9815 · principal** | o \`Elapsed time\` da consulta principal (\`select '' as Rank …\`) no monitor de SQL da rotina |
 | **9815 · %Desp** | o \`Elapsed time\` da consulta do percentual de despesas (\`SELECT decode(Sum(NVL(VLVENDA,0) …\`), que a 9815 roda **antes**, em série |
 | **9815 · total** | principal + %Desp: o que o usuário esperou na tela, fora o desenho da grade |
-| **Web fiel** | \`validacao/tempos/fiel.tsv\`: do envio do POST ao pacote \`resultado\`, com a consulta fiel à 9815 (tarefa 14). Em branco até a rodada ser feita |
+| **Web fiel** | \`validacao/tempos/fiel.tsv\`: do envio do POST ao fim da resposta, com a consulta fiel à 9815 (tarefa 14). Em branco até a rodada ser feita |
 | **Web final** | \`validacao/tempos/final.tsv\`, a mesma medida com a configuração final (\`rt14 --rotulo final\`, tarefa 18). Em branco até a rodada ser feita. **Ela não exercita o hint:** com o limiar em 3, só o R58 tem três meses, e o login do Gabriel o recusa (403, filial 24); a coluna mede o efeito do %Desp em paralelo, mais o ruído, e a prova do hint em três meses é a rt16c |
 | **Ganho (s) · Ganho (%)** | Web fiel − Web final, em segundos e em % da Web fiel. Negativo é mais lento. Em branco se faltar um dos dois |
 
@@ -230,13 +231,19 @@ async function apurar(corpo) {
           return;
         }
         let resto = "";
+        const juntar = juntador();
         const pacote = (linha) => {
           if (!linha.trim()) return;
           let p;
           try { p = JSON.parse(linha); } catch { return fim({ tipo: "erro", razao: `linha do fluxo não é JSON: ${linha.slice(0, 120)}` }); }
           if (p.tipo === "aguarde") process.stdout.write(".");
-          else if (p.tipo === "resultado") { fim({ tipo: "resultado", resultado: p.dados, segundos: (performance.now() - t0) / 1000 }); req.destroy(); }
           else if (p.tipo === "falha") fim({ tipo: "recusado", razao: p.dados?.mensagem ?? "falha sem mensagem" });
+          else {
+            try {
+              const resultado = juntar(p);
+              if (resultado) { fim({ tipo: "resultado", resultado, segundos: (performance.now() - t0) / 1000 }); req.destroy(); }
+            } catch (e) { fim({ tipo: "erro", razao: e.message }); }
+          }
         };
         res.on("data", (parte) => {
           resto += parte;
@@ -244,7 +251,8 @@ async function apurar(corpo) {
           resto = partes.pop();
           partes.forEach(pacote);
         });
-        res.on("end", () => { pacote(resto); fim({ tipo: "erro", razao: "o fluxo terminou sem `resultado` nem `falha`" }); });
+        res.on("end", () => { pacote(resto); fim({ tipo: "erro", razao: "o fluxo terminou sem `fim` nem `falha`" }); });
+        res.on("error", () => fim({ tipo: "erro", razao: "a conexão caiu no meio da resposta" })); // cortada no meio, a resposta não emite `end`
       },
     );
     req.on("error", (e) => fim({ tipo: "erro", razao: e.code ?? e.message }));

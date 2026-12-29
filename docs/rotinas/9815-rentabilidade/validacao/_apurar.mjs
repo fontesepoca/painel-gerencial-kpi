@@ -1,8 +1,8 @@
 /**
- * O login e a chamada da apuração para os scripts que falam com a API real (rt24 e rt27).
+ * O login, a chamada da apuração e a junção dos pacotes dela, para os scripts que falam com a API real.
  *
  * A credencial vem de KPI_LOGIN e KPI_SENHA, nunca de argumento, e nunca é impressa. A chamada vai em `node:http`: o `fetch` do
- * Node desiste sozinho em 300 s. O tempo é o do envio do POST ao pacote `resultado`.
+ * Node desiste sozinho em 300 s. O tempo é o do envio do POST ao pacote `fim`.
  */
 import http from "node:http";
 
@@ -23,6 +23,26 @@ export async function entrar() {
     console.error(`Login falhou em ${API}: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ""}`);
     process.exit(2);
   }
+}
+
+/**
+ * Junta os pacotes da apuração (ESPECIFICACAO_MUITAS_LINHAS §4.2) num resultado só. Devolve quem recebe um pacote por vez: ele responde com
+ * o resultado no `fim`, e com `null` antes. Quantidade diferente da que o `fim` diz é exceção.
+ */
+export function juntador() {
+  let cabecalho;
+  const linhas = [], doComparado = [];
+  return ({ tipo, dados }) => {
+    if (tipo === "cabecalho") cabecalho = dados;
+    if (tipo === "linhas") {
+      for (const l of dados.linhas) linhas.push(l);
+      for (const l of dados.comparado ?? []) doComparado.push(l);
+    }
+    if (tipo !== "fim") return null;
+    if (linhas.length !== dados.quantidade) throw new Error(`o fim diz ${dados.quantidade} linhas, e vieram ${linhas.length}`);
+    const { total: _, comparacao, ...resto } = cabecalho;
+    return { ...resto, linhas, rodape: dados.rodape, comparacao: comparacao && { ...comparacao, linhas: doComparado, rodape: dados.rodapeDoComparado } };
+  };
 }
 
 /**
@@ -55,13 +75,17 @@ function pedir(corpo, token) {
       (res) => {
         res.setEncoding("utf8");
         let resto = "";
+        const juntar = juntador();
         const pacote = (linha) => {
           if (!linha.trim()) return;
           const p = JSON.parse(linha);
-          if (p.tipo === "resultado") {
+          if (p.tipo === "falha") return falhar(p.dados?.mensagem ?? "falha sem mensagem");
+          try {
+            const resultado = juntar(p);
+            if (!resultado) return;
             clearTimeout(relogio);
-            resolver({ resultado: p.dados, segundos: (performance.now() - t0) / 1000 });
-          } else if (p.tipo === "falha") falhar(p.dados?.mensagem ?? "falha sem mensagem");
+            resolver({ resultado, segundos: (performance.now() - t0) / 1000 });
+          } catch (e) { falhar(e.message); }
         };
         res.on("data", (parte) => {
           resto += parte;
@@ -79,6 +103,7 @@ function pedir(corpo, token) {
           try { msg = JSON.parse(resto).mensagem ?? msg; } catch { /* fica o texto cru */ }
           falhar(`HTTP ${res.statusCode}: ${msg}`, res.statusCode);
         });
+        res.on("error", () => falhar("a conexão caiu no meio da resposta")); // cortada no meio, a resposta não emite `end`
       },
     );
     req.on("error", (e) => falhar(e.code ?? e.message));
