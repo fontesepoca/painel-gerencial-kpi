@@ -40,8 +40,8 @@ eq(COLUNAS_DA_GRADE.map((c) => c.posicao), Array.from({ length: 65 }, (_, i) => 
 eq(new Set(COLUNAS_DA_GRADE.map((c) => c.id)).size, 65, "ids sem repetição");
 // O giro e as duas coberturas no fim das Vendas (spec 2026-12-17-simulador-giro-e-cobertura).
 eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 16 && c.posicao <= 19).map((c) => [c.posicao, c.id, c.rotulo]),
-  [[16, "giroMes", "G. Mês"], [17, "giroDia", "G. dia"], [18, "cobertura", "Cobe 3 m fechados"], [19, "coberturaRitmo", "Cobe ritmo"]],
-  "G. Mês (16), G. dia (17), Cobe 3 m fechados (18) e Cobe ritmo (19) fecham o grupo Vendas");
+  [[16, "giroMes", "G. Mês"], [17, "giroDia", "G. dia"], [18, "cobertura", "Cobertura 3 m fechados"], [19, "coberturaRitmo", "Cobertura ritmo"]],
+  "G. Mês (16), G. dia (17), Cobertura 3 m fechados (18) e Cobertura ritmo (19) fecham o grupo Vendas");
 // A alíquota efetiva antes do valor de cada tributo (Gabriel, 14/12/2026).
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "reforma").map((c) => [c.id, c.rotulo]),
   [["situacaoRfb", "Situação RFB"], ["cbsPct", "CBS %"], ["cbsReforma", "CBS (R$)"], ["ibsPct", "IBS %"], ["ibs", "IBS (R$)"],
@@ -89,7 +89,7 @@ eq(colunasAVistaDoGrupo("identificacao", new Set([5])), 4, "Identificação sem 
 eq(colunasAVistaDoGrupo("entrada", new Set([37, 38, 39, 40, 41, 42])), 0, "Entrada inteira escondida: 0 (o título some)");
 eq(colunasAVistaDoGrupo("reforma", nada), 9, "Reforma inteira: 9");
 eq(colunasAVistaDoGrupo("compra", nada), 17, "Compra inteira: 17 (com custo médio, NET, ST entrada, Qt unid. cx, o palete, as caixas, camadas e paletes, verba %, base e o 🛒)");
-eq(colunasAVistaDoGrupo("vendas", nada), 8, "Vendas inteira: 8 (os 4 meses, G. Mês, G. dia e as duas Cobe)");
+eq(colunasAVistaDoGrupo("vendas", nada), 8, "Vendas inteira: 8 (os 4 meses, G. Mês, G. dia e as duas coberturas)");
 eq(totalAVista(nada), 66, "tudo à vista: 66 (com a do produto)");
 eq(totalAVista(new Set([5, 37])), 64, "duas escondidas: 64");
 
@@ -102,6 +102,23 @@ ok(cssDoIpi.includes("td:nth-child(38)") && cssDoIpi.includes("--divisor-bloco")
   "o IPI escondido passa a divisória forte para o ICMS (38), a primeira à vista");
 const cssDoIcms = cssDasColunas(new Set([38]));
 ok(!cssDoIcms.includes("--divisor-bloco"), "esconder do meio do grupo não mexe na divisória (a primeira continua à vista)");
+
+// A coluna que sobra de um grupo encolhido tem a MESMA linha embaixo do título que as outras (Gabriel, 29/12/2026:
+// "ficou apagada"): a regra montada aqui repete a do globals.css, porque box-shadow não soma entre regras.
+const { readFileSync } = await import("node:fs");
+const globais = readFileSync("client-new-kpi/app/globals.css", "utf8");
+const sombraDoTitulo = /\.tabela-rolagem \.tabela-simulador thead tr:last-child > th\.col-bloco \{\s*box-shadow: ([^;]+);/.exec(globais)?.[1];
+ok(sombraDoTitulo?.includes("inset 0 -2px 0 var(--text-muted)"), "no globals.css, a linha do título é de 2px na cor dos textos de apoio");
+for (const [grupo, posicao] of [["estoque", 10], ["entrada", 42], ["custo", 46], ["saida", 52], ["reforma", 58], ["preco", 63]]) {
+  const css = cssDasColunas(posicoesEscondidas(nada, new Set([grupo])));
+  eq(new RegExp(`th:nth-child\\(${posicao}\\) \\{ box-shadow: ([^;]+);`).exec(css)?.[1], sombraDoTitulo, `${grupo} encolhido: a mesma linha embaixo do título`);
+}
+
+// No painel, o nome comprido quebra em duas linhas em vez de sair cortado (29/12/2026: "Cobertura 3 m fech…", com a
+// leitura ampliada). No grupo em duas colunas, a linha de baixo não pode ir parar na coluna do lado.
+const painelDeColunas = readFileSync("client-new-kpi/components/simulador-preco/SeletorDeColunas.tsx", "utf8");
+ok(/<span className="min-w-0 break-words">\{rotulo\}<\/span>/.test(painelDeColunas), "o nome da coluna no painel quebra, não corta");
+ok(/"flex break-inside-avoid items-center gap-2/.test(painelDeColunas), "o item não se parte entre as duas colunas da Compra");
 
 // ── 5. Marcar e desmarcar (um grupo inteiro de uma vez) ──
 const sem = alternarColunas(nada, ["ipi", "icmsEnt"], false);

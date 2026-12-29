@@ -239,7 +239,7 @@ Nov 2.988) ÷ 3 = 1.752.
 O mês atual fica de fora porque ainda está pela metade. Se entrasse, puxaria a média para baixo e faria o
 estoque parecer durar mais.
 
-**Cobertura (Cobe).** Disp ÷ G. Mês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
+**Cobertura (Cobertura 3 m fechados na grade, Cobe no papel).** Disp ÷ G. Mês: quantos meses o estoque dura no ritmo normal dos últimos 3 meses.
 11.355 ÷ 1.752 = **6,5 meses**.
 É a medida estável, que não oscila com um dia bom ou ruim. Com a fonte antiga, o mesmo produto mostrava 6,7.
 
@@ -248,7 +248,7 @@ estoque parecer durar mais.
 Conta dias úteis, não corridos, para o fim de semana não derrubar a projeção. Só aparece a partir do 5º
 dia útil, para dois dias bons no começo do mês não dispararem a conta.
 
-**Cobertura no ritmo (Cobe ritmo na grade, Cobe.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
+**Cobertura no ritmo (Cobertura ritmo na grade, Cobe.R no papel).** Disp ÷ Ritmo: quantos meses o estoque dura se o mês continuar
 vendendo como está. 11.355 ÷ 2.667 = **4,3 meses**.
 Mostra o "agora" que a média esconde. Aqui, o produto vende acima da média, e o estoque acaba antes do que
 a Cobe sugere.

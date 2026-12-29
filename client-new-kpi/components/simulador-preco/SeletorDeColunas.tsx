@@ -272,7 +272,7 @@ function Caixa({
     <label
       title={dica}
       className={cn(
-        "flex items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[var(--text-secondary)]",
+        "flex break-inside-avoid items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[var(--text-secondary)]",
         desabilitada ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)]",
       )}
     >
@@ -283,7 +283,8 @@ function Caixa({
         onChange={(e) => onMudar(e.target.checked)}
         className="size-4 shrink-0 accent-[var(--primary)]"
       />
-      <span className="truncate">{rotulo}</span>
+      {/* O nome comprido quebra em duas linhas: cortado, não se sabia qual coluna era (29/12/2026). */}
+      <span className="min-w-0 break-words">{rotulo}</span>
     </label>
   );
 }

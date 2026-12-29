@@ -543,15 +543,15 @@ export function TabelaSimulador({
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA}
             >
-              {/* "Cobe" é o nome das coberturas (Gabriel, 18/12/2026); a média é dos 3 meses FECHADOS. */}
-              Cobe
+              {/* "Cobertura" (Gabriel, 29/12/2026; era "Cobe", que segue no papel); a média é dos 3 meses FECHADOS. */}
+              Cobertura
               <span className="block font-normal normal-case tracking-normal">3 m fechados</span>
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA_NO_RITMO}
             >
-              Cobe
+              Cobertura
               <span className="block font-normal normal-case tracking-normal">ritmo</span>
             </th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"

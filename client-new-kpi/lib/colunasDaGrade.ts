@@ -76,9 +76,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["vendas", "giroMes", "G. Mês"],
     // O giro médio diário, a conta da 9815 (18/12/2026, spec 2026-12-18-simulador-giro-diario).
     ["vendas", "giroDia", "G. dia"],
-    // "Cobe" (Gabriel, 18/12/2026): a dos 3 meses fechados e a do ritmo do mês.
-    ["vendas", "cobertura", "Cobe 3 m fechados"],
-    ["vendas", "coberturaRitmo", "Cobe ritmo"],
+    // "Cobertura" (Gabriel, 29/12/2026; era "Cobe"): a dos 3 meses fechados e a do ritmo do mês. No papel segue "Cobe".
+    ["vendas", "cobertura", "Cobertura 3 m fechados"],
+    ["vendas", "coberturaRitmo", "Cobertura ritmo"],
     ["compra", "custoCompra", "Custo de compra"],
     // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio).
     ["compra", "custoMedio", "Custo médio"],
@@ -188,8 +188,8 @@ export function totalAVista(escondidas: ReadonlySet<number>): number {
 /**
  * O <style> da grade: `display:none` nas posições escondidas (cabeçalho e corpo) e, onde a primeira
  * coluna de um grupo sumiu, a divisória forte de início de bloco na primeira à vista. O prefixo
- * `.tabela-rolagem` dá especificidade acima das regras de divisória do globals.css. Vazio = nada
- * escondido.
+ * `.tabela-rolagem` dá especificidade acima das regras de divisória do globals.css. Por isso o título repete aqui a
+ * linha de baixo de 2px do `th.col-bloco` de lá: box-shadow não soma entre regras (sp32). Vazio = nada escondido.
  */
 export function cssDasColunas(escondidas: ReadonlySet<number>): string {
   if (escondidas.size === 0) return "";
@@ -205,7 +205,7 @@ export function cssDasColunas(escondidas: ReadonlySet<number>): string {
     while (p <= g.ultima && escondidas.has(p)) p++;
     if (p > g.ultima) continue;
     regras.push(
-      `.tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -1px 0 var(--border-strong); }`,
+      `.tabela-rolagem .tabela-simulador thead tr:nth-child(2) > th:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco), inset 0 -2px 0 var(--text-muted); }`,
       `.tabela-rolagem .tabela-simulador tbody > tr > td:nth-child(${p}) { box-shadow: inset 2px 0 0 var(--divisor-bloco); }`,
     );
   }
