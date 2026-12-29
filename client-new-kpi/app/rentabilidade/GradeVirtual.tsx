@@ -140,6 +140,9 @@ export const GradeVirtual = memo(function GradeVirtual({
   const alturaEmUso = useRef<number | null>(null);
   const [lefts, setLefts] = useState<number[]>([]);
 
+  /** O cabeçalho (os dois andares) e o total, que ficam por cima do corpo. */
+  const alturaFixa = () => (cabecalho.current?.parentElement?.offsetHeight ?? 0) + (rodapeFixo.current?.offsetHeight ?? 0);
+
   /**
    * Lê do DOM o que a aritmética precisa — a altura de uma linha, a área visível, a largura das
    * colunas candidatas a presas — e acerta o estado. Chamada na rolagem, depois de cada desenho e
@@ -151,9 +154,6 @@ export const GradeVirtual = memo(function GradeVirtual({
    * Gabriel em escala 125% (ver `alturaDaLinha`). Com a altura estável, a janela é função só do
    * `scrollTop`, e a segunda chamada (a do efeito, depois do desenho) não muda nada.
    */
-  /** O cabeçalho (os dois andares) e o total, que ficam por cima do corpo. */
-  const alturaFixa = () => (cabecalho.current?.parentElement?.offsetHeight ?? 0) + (rodapeFixo.current?.offsetHeight ?? 0);
-
   const medir = useCallback(() => {
     const caixa = rolagem.current;
     if (!caixa) return;
@@ -250,8 +250,8 @@ export const GradeVirtual = memo(function GradeVirtual({
     const dica = carregando
       ? "Espere a carga terminar para ordenar."
       : ativa
-      ? `Ordenado por ${coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
-      : `Ordenar por ${coluna.rotulo}`;
+        ? `Ordenado por ${coluna.rotulo}, ${direcao === "asc" ? "do menor para o maior" : "do maior para o menor"}. Clique para inverter.`
+        : `Ordenar por ${coluna.rotulo}`;
     return (
       <th
         key={coluna.chave}

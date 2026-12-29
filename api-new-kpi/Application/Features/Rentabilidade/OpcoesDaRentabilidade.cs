@@ -13,7 +13,7 @@ public sealed class OpcoesDaRentabilidade
     public bool PercentualEmParalelo { get; set; } = false;
 
     /// <summary>
-    /// No comparativo, as consultas dos dois períodos rodam juntas; desligado, primeiro a do principal e depois a do comparado. Com o
+    /// No comparativo, as consultas dos dois períodos rodam juntas; desligado, primeiro a do comparado e depois a do principal. Com o
     /// <see cref="PercentualEmParalelo"/> são até quatro conexões por apuração. Só se liga depois de medido (<c>rt24</c>).
     /// </summary>
     public bool PeriodosEmParalelo { get; set; } = false;

@@ -344,5 +344,5 @@ lado do `docker-compose.yml` e `docker compose up -d api`. A variável vale por 
 |---|---|---|
 | `Rentabilidade:PercentualEmParalelo: false` | `RENTABILIDADE_PERCENTUAL_EM_PARALELO=false` | o %Desp volta a rodar antes da principal, em série, e o %LB−%DE volta a entrar no SQL; uma conexão por vez |
 | `Rentabilidade:MesesParaParalelizar: 0` | `RENTABILIDADE_MESES_PARA_PARALELIZAR=0` | o faturamento da Rentabilidade vai sem hint em qualquer período |
-| `Rentabilidade:PeriodosEmParalelo: false` (o padrão) | `RENTABILIDADE_PERIODOS_EM_PARALELO=false` | na comparação de períodos, a consulta do principal e depois a do comparado |
+| `Rentabilidade:PeriodosEmParalelo: false` (o padrão) | `RENTABILIDADE_PERIODOS_EM_PARALELO=false` | na comparação de períodos, a consulta do comparado e depois a do principal |
 | `Oracle:GrauDeParalelismo: 1` | `GRAU_DE_PARALELISMO=1` | nenhum hint é gerado, **nem na Rentabilidade nem na DRE**; o %Desp em paralelo continua |
