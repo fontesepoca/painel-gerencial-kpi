@@ -1,8 +1,9 @@
 /**
  * rt21 — a grade da Rentabilidade, sem navegador e sem API (tarefa 21): o formato das células
  * (`formatar`), a largura de cada coluna, a ordenação local (`ordenar` e o ciclo do clique no
- * cabeçalho), a janela de linhas desenhadas (`janela`), as colunas presas na rolagem lateral e a
- * duração da apuração guardada no estado e mostrada na legenda.
+ * cabeçalho), a janela de linhas desenhadas (`janela`), a rolagem proporcional das listas mais altas
+ * do que o navegador aceita (`faixaDesenhada`), as colunas presas na rolagem lateral e a duração da
+ * apuração guardada no estado e mostrada na legenda.
  *
  * Usa a exportação REAL do R58 (7.289 linhas, o maior cenário da homologação) como massa: a ordem
  * da 9815, o rodapé de 15.113.796,59 que a grade Delphi corta e a largura de cada coluna conferida
@@ -24,7 +25,15 @@ import {
   MAXIMO_DO_TEXTO,
 } from "../../../../client-new-kpi/lib/rentabilidade/formato.ts";
 import { ordenar, ordemPadrao, proximaOrdem, resolverOrdem } from "../../../../client-new-kpi/lib/rentabilidade/ordenacao.ts";
-import { janela, colunasPresas, alturaDaLinha, passoDasLinhas, escalaDaCaixa } from "../../../../client-new-kpi/lib/rentabilidade/janela.ts";
+import {
+  ALTURA_MAXIMA,
+  alturaDaLinha,
+  colunasPresas,
+  escalaDaCaixa,
+  faixaDesenhada,
+  janela,
+  passoDasLinhas,
+} from "../../../../client-new-kpi/lib/rentabilidade/janela.ts";
 import { estadoInicial, reduzir } from "../../../../client-new-kpi/lib/rentabilidade/estado.ts";
 import { deListas } from "../../../../client-new-kpi/lib/rentabilidade/linhas.ts";
 
@@ -146,6 +155,58 @@ eq(janela(0, 600, 0, 7289), { inicio: 0, fim: 10 }, "altura de linha ainda não 
 eq(janela(10 ** 9, 600, 24, 50), { inicio: 50, fim: 50 }, "rolagem além do fim (lista encolheu): nada, sem índice inválido");
 eq(janela(24 * 100, 600, 24, 7289, 0), { inicio: 100, fim: 125 }, "folga zero");
 
+// ── a rolagem proporcional ─────────────────────────────────────────────────────────────────
+// O navegador não aceita uma tabela mais alta que 33,5 milhões de px. A altura para antes, em 15
+// milhões, e dali em diante cada px rolado anda mais de um px na lista.
+{
+  const [V, FIXA, H] = [492, 58, 26.5]; // a grade a 1366 × 768, com o cabeçalho e o total de 29 px cada
+  const area = V - FIXA;
+  const faixa = (s, total) => faixaDesenhada(s, V, FIXA, H, total);
+
+  // Até o teto, a conta é a de antes: a mesma janela, e os espaçadores do tamanho das linhas que faltam.
+  for (const total of [12, 7289, 100_000, 566_037]) {
+    const fundo = Math.max(0, total * H - area);
+    for (const s of [0, 40, fundo / 3, fundo - 100, fundo]) {
+      const { inicio, fim, acima, abaixo } = faixa(s, total);
+      eq({ inicio, fim }, janela(s, V, H, total), `${total} linhas, rolagem ${s.toFixed(0)}: a janela de sempre`);
+      ok(acima === inicio * H && Math.abs(abaixo - (total - fim) * H) < 1e-3, "… e os espaçadores também");
+    }
+  }
+
+  for (const total of [600_000, 1_400_000, 2_000_000]) {
+    const fundo = ALTURA_MAXIMA - area;
+    const nome = `${total.toLocaleString("pt-BR")} linhas`;
+    /** O que se vê: as linhas à vista, dada a posição de cada desenhada. */
+    const aVista = (s) => {
+      const f = faixa(s, total);
+      const primeira = f.inicio + Math.max(0, Math.floor((s - f.acima) / H));
+      const ultima = Math.min(total, f.inicio + Math.ceil((s + area - f.acima) / H));
+      return { ...f, primeira, ultima };
+    };
+    const topo = aVista(0);
+    eq([topo.inicio, topo.acima], [0, 0], `${nome}: no topo, a primeira linha`);
+    const fim = aVista(fundo);
+    eq([fim.fim, Math.round(fim.abaixo)], [total, 0], `${nome}: no fundo, a última linha`);
+    ok(Math.abs(fim.acima + (total - fim.inicio) * H - ALTURA_MAXIMA) < 0.01, "… encostada no total");
+
+    let [anterior, pior] = [topo, 0];
+    const passos = [];
+    // Um giro da roda (100 px) no começo, no meio e no fim; e a lista inteira, aos saltos.
+    for (const de of [0, fundo / 2, fundo - 30_000]) for (let s = de; s <= Math.min(fundo, de + 30_000); s += 100) passos.push([s, s > de]);
+    for (let s = 0; s <= fundo; s += 14_999.3) passos.push([s, false]);
+    for (const [s, seguido] of passos) {
+      const v = aVista(s);
+      const conteudo = v.acima + (v.fim - v.inicio) * H + v.abaixo;
+      assert.ok(Math.abs(conteudo - ALTURA_MAXIMA) < H, `${nome}, rolagem ${s}: a altura da tabela não muda (${conteudo})`);
+      assert.ok(v.acima >= 0 && v.abaixo >= 0 && v.fim - v.inicio < 100, `${nome}, rolagem ${s}: espaçadores e janela possíveis`);
+      assert.ok(v.acima <= s && v.acima + (v.fim - v.inicio) * H >= s + area - 0.01, `${nome}, rolagem ${s}: sem vão à vista`);
+      if (seguido) pior = Math.max(pior, v.primeira - anterior.ultima);
+      anterior = v;
+    }
+    ok(pior <= 0, `${nome}: um giro da roda não pula linha nenhuma`);
+  }
+}
+
 // ── a altura da linha e a janela não podem girar em ciclo ──────────────────────────────────
 // O defeito de 22/12/2026 ("Maximum update depth exceeded" ao rolar rápido, escala 125%): a
 // altura vinha do passo medido nas linhas desenhadas, e as linhas desenhadas vêm da altura. Em
@@ -159,48 +220,49 @@ eq(alturaDaLinha(26.390625, 26.40625), 26.390625, "fração de pixel (escala 125
 eq(alturaDaLinha(26.5, 39.5), 39.5, "leitura ampliada: muda de verdade");
 eq(alturaDaLinha(39.5, 26.5), 26.5, "e volta");
 {
-  const V = 492; // a área da grade medida a 1366 × 768
-  const total = 7300;
+  const [V, FIXA] = [492, 58]; // a grade medida a 1366 × 768, e o cabeçalho com o total
   // O passo medido oscila conforme o índice da última linha desenhada, como em 125%.
   const passoMedido = (f) => ((f.fim - 1) % 2 === 0 ? 26.390625 : 26.40625);
-  // A altura do conteúdo: os espaçadores com a altura do estado, as linhas com o passo real. O
+  // A altura do conteúdo: os espaçadores como a conta os deu, as linhas com o passo real. O
   // navegador limita o `scrollTop` a ela menos a área visível — e ela muda com a janela.
-  const conteudo = (f, h, p) => f.inicio * h + (f.fim - f.inicio) * p + (total - f.fim) * h;
+  const conteudo = (f, p) => FIXA + f.acima + (f.fim - f.inicio) * p + f.abaixo;
   /**
    * medir → janela → desenho → medir, como a grade faz: devolve quantas voltas MUDARAM algo antes
    * de uma volta não mudar nada (Infinity = ciclo).
    */
-  const voltas = (scrollPedido, alturaInicial) => {
+  const voltas = (total, scrollPedido, alturaInicial) => {
     let h = alturaInicial;
     let s = scrollPedido;
-    let faixa = janela(s, V, h ?? 26, total);
+    let faixa = faixaDesenhada(s, V, FIXA, h ?? 26, total);
     for (let mudancas = 0; mudancas < 50; mudancas++) {
       const p = passoMedido(faixa);
-      s = Math.min(s, Math.max(0, conteudo(faixa, h ?? 26, p) - V));
+      s = Math.min(s, Math.max(0, conteudo(faixa, p) - V));
       const nh = alturaDaLinha(h, p);
-      const nova = janela(s, V, nh ?? 26, total);
-      if (nh === h && nova.inicio === faixa.inicio && nova.fim === faixa.fim) return mudancas;
+      const nova = faixaDesenhada(s, V, FIXA, nh ?? 26, total);
+      if (nh === h && Object.keys(nova).every((k) => nova[k] === faixa[k])) return mudancas;
       h = nh;
       faixa = nova;
     }
     return Infinity;
   };
-  const fimDaLista = total * 26.4 - V;
-  const posicoes = [];
-  for (let s = 0; s <= fimDaLista + 200; s += 13.7) posicoes.push(s);
-  for (let k = 0; k < 64; k++) posicoes.push(fimDaLista - 30 + k);
-  let pior = 0;
-  let ondePior = 0;
-  for (const s of posicoes) {
-    for (const inicial of [null, 26.390625, 26.40625]) {
-      const v = voltas(s, inicial);
-      if (v > pior) {
-        pior = v;
-        ondePior = s;
+  for (const total of [7300, 1_400_000]) {
+    const fimDaLista = Math.min(total * 26.4, ALTURA_MAXIMA) + FIXA - V;
+    const posicoes = [];
+    for (let s = 0; s <= fimDaLista + 200; s += Math.max(13.7, fimDaLista / 14_000)) posicoes.push(s);
+    for (let k = 0; k < 64; k++) posicoes.push(fimDaLista - 30 + k);
+    let pior = 0;
+    let ondePior = 0;
+    for (const s of posicoes) {
+      for (const inicial of [null, 26.390625, 26.40625]) {
+        const v = voltas(total, s, inicial);
+        if (v > pior) {
+          pior = v;
+          ondePior = s;
+        }
       }
     }
+    ok(pior <= 2, `${total} linhas: medir → janela estabiliza em até 2 voltas em ${posicoes.length} posições (pior: ${pior}, em scrollTop ${ondePior.toFixed(1)})`);
   }
-  ok(pior <= 2, `medir → janela estabiliza em até 2 voltas em ${posicoes.length} posições (pior: ${pior}, em scrollTop ${ondePior.toFixed(1)})`);
 }
 
 // ── o passo medido nas linhas desenhadas ────────────────────────────────────────────────────

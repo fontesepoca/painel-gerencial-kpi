@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { SEM_VARIACAO, colunaDeCodigos, formatar, larguraEmCaracteres } from "@/lib/rentabilidade/formato";
-import { alturaDaLinha, colunasPresas, escalaDaCaixa, janela, passoDasLinhas } from "@/lib/rentabilidade/janela";
+import { alturaDaLinha, colunasPresas, escalaDaCaixa, faixaDesenhada, passoDasLinhas, type Faixa } from "@/lib/rentabilidade/janela";
 import type { Linhas } from "@/lib/rentabilidade/linhas";
 import { proximaOrdem, resolverOrdem, type Direcao, type Ordem } from "@/lib/rentabilidade/ordenacao";
 import type { ColunaDaTabela, TabelaDaGrade } from "@/lib/rentabilidade/tabelaDaGrade";
@@ -15,12 +15,14 @@ import type { ColunaRentabilidade } from "@/types/rentabilidade";
  * ponteiro, os números em `tabular-nums`. A rolagem é a `.tabela-rolagem` da DRE.
  *
  * **Desenha só as linhas visíveis**, sem biblioteca: o R58 tem 7.289 linhas, e todas no DOM são
- * mais de 200 mil células. Com as linhas de altura fixa, o corpo é um espaçador em cima
- * (`inicio × altura`), as linhas da `janela()` e um espaçador embaixo (`(total − fim) × altura`):
- * a tabela tem a altura de todas as linhas, a barra de rolagem é a de verdade, e só ~50 `<tr>`
- * existem. Espaçadores, e não `transform` nas linhas: numa `<table>`, a linha deslocada continua
- * ocupando o lugar antigo no fluxo, e o cabeçalho, o rodapé e as colunas presas (todos `sticky`)
- * precisam da tabela inteira no fluxo para grudar.
+ * mais de 200 mil células. Com as linhas de altura fixa, o corpo é um espaçador em cima, as linhas
+ * da `faixaDesenhada()` e um espaçador embaixo: a tabela tem a altura de todas as linhas, a barra de
+ * rolagem é a de verdade, e só ~50 `<tr>` existem. Acima de umas 566 mil linhas (380 mil na leitura
+ * ampliada) a altura para de crescer, e a rolagem passa a ser proporcional.
+ *
+ * Espaçadores, e não `transform` nas linhas: numa `<table>`, a linha deslocada continua ocupando o
+ * lugar antigo no fluxo, e o cabeçalho, o rodapé e as colunas presas (todos `sticky`) precisam da
+ * tabela inteira no fluxo para grudar.
  *
  * **A largura de cada coluna vem de TODAS as linhas**, não das desenhadas — senão a coluna mudaria
  * a cada rolagem. Uma medida invisível no rodapé (`.medida-da-coluna`) segura a largura do texto
@@ -95,6 +97,7 @@ export const GradeVirtual = memo(function GradeVirtual({
   const rolagem = useRef<HTMLDivElement>(null);
   const cabecalho = useRef<HTMLTableRowElement>(null);
   const corpo = useRef<HTMLTableSectionElement>(null);
+  const rodapeFixo = useRef<HTMLTableSectionElement>(null);
 
   const efetiva = resolverOrdem(ordem, colunas);
   const indiceDaOrdem = efetiva?.indice ?? -1;
@@ -119,13 +122,8 @@ export const GradeVirtual = memo(function GradeVirtual({
   const candidatas = 1 + grade.filter((c) => c.coluna.tipo === "texto").length;
   const larguraDoRank = `${Math.max(1, String(total).length)}ch`;
 
-  const [faixa, setFaixa] = useState(() => janela(0, 0, ALTURA_INICIAL, total, FOLGA));
+  const [faixa, setFaixa] = useState<Faixa>(() => faixaDesenhada(0, 0, 0, ALTURA_INICIAL, total, FOLGA));
   /** A altura da linha em uso (`null` até a primeira medida). Muda só pela regra `alturaDaLinha`. */
-  const [alturaLinha, setAlturaLinha] = useState<number | null>(null);
-  /**
-   * A mesma altura, para `medir` usá-la na mesma volta em que a decide (o estado só chega no
-   * próximo desenho). Só `medir` a escreve; o desenho lê o estado.
-   */
   const alturaEmUso = useRef<number | null>(null);
   const [lefts, setLefts] = useState<number[]>([]);
 
@@ -164,10 +162,11 @@ export const GradeVirtual = memo(function GradeVirtual({
           .map((th) => th.getBoundingClientRect().width / escala)
       : [];
     const presas = colunasPresas(larguras, candidatas, caixa.clientWidth / 2);
-    const nova = janela(caixa.scrollTop, caixa.clientHeight, altura ?? ALTURA_INICIAL, total, FOLGA);
+    // O cabeçalho (os dois andares) e o total, que ficam por cima do corpo.
+    const fixa = (cabecalho.current?.parentElement?.offsetHeight ?? 0) + (rodapeFixo.current?.offsetHeight ?? 0);
+    const nova = faixaDesenhada(caixa.scrollTop, caixa.clientHeight, fixa, altura ?? ALTURA_INICIAL, total, FOLGA);
 
-    setAlturaLinha(altura);
-    setFaixa((f) => (f.inicio === nova.inicio && f.fim === nova.fim ? f : nova));
+    setFaixa((f) => (f.inicio === nova.inicio && f.fim === nova.fim && f.acima === nova.acima && f.abaixo === nova.abaixo ? f : nova));
     setLefts((l) => (l.length === presas.length && l.every((x, i) => Math.abs(x - (presas[i] ?? 0)) < 0.01) ? l : presas));
   }, [candidatas, total]);
 
@@ -221,7 +220,6 @@ export const GradeVirtual = memo(function GradeVirtual({
   const inicio = Math.min(faixa.inicio, total);
   const fim = Math.min(Math.max(faixa.fim, inicio), total);
   const visiveis = Array.from(emExibicao.subarray(inicio, fim));
-  const altura = alturaLinha ?? ALTURA_INICIAL;
   const totalDeColunas = grade.length + 1;
 
   /** O título de uma coluna, que a ordena. Embaixo de um grupo, o nome é o curto. */
@@ -314,7 +312,7 @@ export const GradeVirtual = memo(function GradeVirtual({
         </thead>
 
         <tbody ref={corpo}>
-          {inicio > 0 && <Espacador altura={inicio * altura} colunas={totalDeColunas} />}
+          {inicio > 0 && <Espacador altura={faixa.acima} colunas={totalDeColunas} />}
           {visiveis.map((linha, k) => (
             <LinhaDaGrade
               key={inicio + k}
@@ -327,7 +325,7 @@ export const GradeVirtual = memo(function GradeVirtual({
               presas={presasDaGrade}
             />
           ))}
-          {fim < total && <Espacador altura={(total - fim) * altura} colunas={totalDeColunas} />}
+          {fim < total && <Espacador altura={faixa.abaixo} colunas={totalDeColunas} />}
           {total === 0 && (
             <tr>
               <td
@@ -340,7 +338,7 @@ export const GradeVirtual = memo(function GradeVirtual({
           )}
         </tbody>
 
-        <tfoot>
+        <tfoot ref={rodapeFixo}>
           <tr aria-rowindex={total + andares + 1}>
             <td
               className={cn(CELULA, "text-left font-semibold text-[var(--text-primary)]", classeDaPresa(presaDoRank))}
