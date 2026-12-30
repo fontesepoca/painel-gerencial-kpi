@@ -28,7 +28,7 @@ public static class LoteDeDetalhe
     private static readonly HashSet<string> Tipos =
         ["receita-por-cliente", "devolucao-por-motivo", "imposto-por-produto", "lancamentos"];
 
-    private static readonly HashSet<string> Blocos = ["operacional", "pos-operacional", "orfa"];
+    private static readonly HashSet<string> Blocos = ["operacional", "pos-operacional", "antes-do-lucro", "orfa"];
     private static readonly HashSet<string> Impostos = ["st", "pis", "cofins"];
 
     /// <summary>

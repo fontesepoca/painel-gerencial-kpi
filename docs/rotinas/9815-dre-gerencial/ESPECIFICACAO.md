@@ -92,7 +92,7 @@ colunas por mês, mais o bloco de total.
 
 | Elemento | Regra |
 |---|---|
-| Ordem das linhas | `EPCPARDRE.ID`, com `NULLS LAST` |
+| Ordem das linhas | `EPCPARDRE.ID`, com `NULLS LAST`. Em C. Custo Principal e Centro de Custo a consulta numera os centros na hora, e um centro em mais de um bloco pode trocar de número de uma apuração para outra ([divergência 28](./DIVERGENCIAS.md#28-despesas-financeiras-em-dobro-e-receita-venda-ativo-zerada--30122026)) |
 | Linhas totalizadoras | `INFCONTAS = 'S'` — 9 linhas, com destaque |
 | Cor da linha | `EPCPARDRE.COR` convertido de `TColor` (BGR) para CSS |
 | Valor negativo | vermelho, entre parênteses, como no Winthor |
@@ -473,7 +473,7 @@ planilha antes de seguir.
 
 | # | Assunto | Decisão |
 |---|---|---|
-| 1 | Linha injetada por `PCNFSAID` + `PCPREST` | **REVISTO em 28/08/2026.** Não há descarte. A chave muda conforme a dimensão — `400` (Grupo de Contas), `4000004` (Conta Gerencial), `85` e `8501` (centro de custo) — e corresponde a linha existente do DRE. Em Grupo de Contas entra sob *Outras Receitas*, depois do RESULTADO OPERACIONAL. **Replicar o `UNION ALL` como está** |
+| 1 | Linha injetada por `PCNFSAID` + `PCPREST` | **REVISTO em 28/08/2026.** Não há descarte. A chave muda conforme a dimensão — `400` (Grupo de Contas), `4000004` (Conta Gerencial), `8501` (as duas de centro de custo; em C. Custo Principal era `85` até 22/09/2026) — e corresponde a linha existente do DRE. Em Grupo de Contas entra sob *Outras Receitas*, depois do RESULTADO OPERACIONAL. **Replicar o `UNION ALL` como está** |
 | 2 | `AntesLL` e `AntesLF` com condição idêntica | **Sem impacto.** Calcular uma vez, expor com os dois nomes para rastreabilidade |
 | 3 | Mapa das linhas de cabeçalho para as colunas de faturamento | **Resolvido** por aritmética sobre as planilhas — ver §5, *Cabeçalho* |
 | 4 | Log de execução | **Fora do piloto.** A web não grava `tab_log_exec_rotina`, o que permite rodar com usuário Oracle **somente-leitura** durante toda a validação. Volta depois, com sequence, se fizer falta |
@@ -597,9 +597,10 @@ alimenta a linha na apuração — a 9815 faz igual, e a injeção sai no format
 > `union all`. A guarda desligou um detalhamento que funcionava e saiu assim que o Gabriel
 > mandou a exportação da 9815 mostrando a tela cheia.
 
-A chave do recorte é diferente em cada dimensão — `400`, `85`, `4000004`, `8501` — e a
+A chave do recorte é escrita à mão em cada dimensão — `400`, `8501`, `4000004`, `8501` — e a
 apuração e o detalhamento precisam usar **a mesma**: basta uma divergir para a tela abrir
-vazia numa dimensão só, que é o tipo de defeito que ninguém encontra por acaso.
+vazia numa dimensão só, que é o tipo de defeito que ninguém encontra por acaso. Foi o que
+aconteceu em C. Custo Principal de 22/09 a 30/12/2026 (`DIVERGENCIAS.md` nº 28).
 
 Conferido na dc24 (**69/69**): o lançamento inteiro, campo a campo, contra
 `receita_venda.xlsx` — histórico, nota 400, prestação 1, `TOP AGRONEGOCIOS LTDA`, matrícula

@@ -9,7 +9,7 @@ registrada. O que não estiver aqui é defeito, não escolha.
 cada exceção precisa de três coisas: a medida, o motivo de não ser reproduzível, e
 a aprovação do Gabriel.
 
-**Última revisão:** 24/11/2026.
+**Última revisão:** 30/12/2026.
 
 **Como este arquivo está organizado:** o índice, as divergências **em ordem numérica**, as
 quatro seções transversais — as regras que nenhuma branch pode desfazer, o que *não* é
@@ -47,6 +47,7 @@ linha no índice.
 | [24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) | `8101 DESPESAS FINANCEIRAS` sai das despesas operacionais e vai para depois do `RESULTADO OPERACIONAL`, junto da 8001 | só C. Custo Principal, só Época | **Sub-Total e RESULTADO OPERACIONAL mudam** pelo valor da 8101; LUCRO LIQUIDO igual | **a pedido** em 03/12/2026 · dc113 |
 | [25](#25-indenizacao-de-merc-venc-e-avaria-nas-despesas-operacionais--21122026) | `INDENIZACAO DE MERC. VENC. E AVARIA` deixa de ser informativa e passa a somar nas despesas operacionais, antes do `Sub-Total`; substitui a 10 | as três dimensões conferidas · só Época | **Sub-Total e RESULTADO OPERACIONAL** mudam pelo valor da conta; **LUCRO LIQUIDO volta a bater** com a 9815 | **a pedido** em 21/12/2026 · dc114 30/30 |
 | [26](#26-indenizacao-de-merc-venc-e-avaria-logo-abaixo-da-compras---rat--22122026) | `INDENIZACAO DE MERC. VENC. E AVARIA` fica sempre logo abaixo da `COMPRAS - RAT` | só C. Custo Principal · só Época | **nenhum valor muda** — só a ordem | **a pedido** em 22/12/2026 · dc115 32/32, dc116 13/13 |
+| [28](#28-despesas-financeiras-em-dobro-e-receita-venda-ativo-zerada--30122026) | Dois defeitos nossos: a `8101 DESPESAS FINANCEIRAS` saía repetida e contada duas vezes, e a `8501 RECEITA VENDA ATIVO` saía zerada e fora do `LUCRO LIQUIDO` | só C. Custo Principal | o `LUCRO LIQUIDO` **sobe**, em 2026: R$ 2.012.000,00 na filial 28, R$ 538.541,54 na 34 e R$ 212.500,00 na 25; nas outras, nada | **corrigida** em 30/12/2026 · dc120 24/24, dc121 16/16, dc61 · falta a dc122, contra o banco |
 
 ---
 
@@ -218,6 +219,13 @@ de qual filial sobrou numa variável do Delphi.
    Mas isso vem de uma amostra; não sabemos se é ordem de lista ou de clique.
 3. A própria rotina é incoerente: no bloco de baixo o autor acumulou as filiais.
    Não há comportamento coerente a reproduzir.
+
+### Visto de novo em 30/12/2026, com 24 e 34
+
+Na exportação de 2026 inteiro, a 9815 procurou os centros na **24**, e não na última da lista:
+`POTENCIAL`, `COMPRAS`, `FINANCEIRO`, `JURIDICO` e `JOVEM APRENDIZ` não têm linha lá, nem
+zerada, e somam **R$ 240.994,93** de despesa no ano. A amostra de 31/08 não vira regra: que
+filial ela usou só se sabe olhando que linhas a exportação trouxe.
 
 ### O que a web faz
 
@@ -578,9 +586,12 @@ O histórico é o campo a vigiar: ele não vem de `PCLANC.HISTORICO` como todos 
 sim do produto do CIAP (`max(PCPRODCIAP.DESCRICAO)`). Se esse subselect quebrar, a linha
 continua somando certo e aparece **sem descrição** — defeito que a soma não denuncia.
 
-A chave do recorte muda por dimensão (`400`, `85`, `4000004`, `8501`), e apuração e
-detalhamento precisam usar a mesma: basta uma divergir para a tela abrir vazia numa dimensão
-só. dc24, **69/69**, cobre as quatro.
+A chave do recorte é escrita à mão em cada dimensão (`400`, `8501`, `4000004`, `8501`), e
+apuração e detalhamento precisam usar a mesma: basta uma divergir para a tela abrir vazia numa
+dimensão só. dc24, **69/69**, cobre as quatro.
+
+> **A linha voltou a sair zerada de 22/09 a 30/12/2026**, só em C. Custo Principal, onde a chave
+> ainda era `85`. Ver a [28](#28-despesas-financeiras-em-dobro-e-receita-venda-ativo-zerada--30122026).
 
 ### Conferido
 
@@ -1101,6 +1112,12 @@ percebeu foi a dc34, comparando as três dimensões entre si.
 
 A dc61 passou a ler o montador por causa disso: a primeira versão olhava só as consultas.
 
+> **Havia mais um lugar, achado só em 30/12/2026:** a chave da venda de ativo, que vem escrita
+> dentro do SQL — `'85'` na apuração e no duplo clique, no lugar de `'8501'`. A
+> `RECEITA VENDA ATIVO` ficou zerada e fora do `LUCRO LIQUIDO` por três meses, e a dc34 não
+> acusou porque o cenário dela não tem venda de ativo. Ver a
+> [28](#28-despesas-financeiras-em-dobro-e-receita-venda-ativo-zerada--30122026).
+
 ### Duas coisas que o cadastro deixou estranhas
 
 O centro `2801` se chama **`TRANSPORTE T - (28)`**. O sufixo fazia sentido quando ele rotulava
@@ -1175,6 +1192,10 @@ estranhar. Por isso a subida deduplica por conta.
 A `3000067` não está no `EPCPARDRE` de jeito nenhum — é órfã pura. E a dc71 achou de
 passagem que a `3000161` é repetida **dentro** do cadastro (IDs 1271 e 1344); fica anotado,
 não foi tocado.
+
+> **Em 30/12/2026 a `3000067` já está no cadastro**, com o ID 456, acima do `RESULTADO
+> OPERACIONAL`: a 9815 passou a somá-la nas despesas operacionais, e nesta conta as duas voltaram
+> a concordar. A `3000080` não foi conferida.
 
 ### O detalhamento não muda, e a primeira versão errou nisso
 
@@ -1893,6 +1914,10 @@ divergência. O valor da 8101 em si não muda.
   as das despesas, no mesmo `Destino` — um lado sozinho deixaria a linha zerada. O detalhamento
   guarda o bloco de antes: os lançamentos não mudaram de lugar, só a soma de que participam.
 - A linha entra **logo antes do `LUCRO LIQUIDO`**, depois das demais pós-operacionais.
+- **Uma linha por centro, desde 30/12/2026.** Se o 8101 tiver lançamento também em conta que já
+  fica depois do `RESULTADO OPERACIONAL`, os dois lugares somam na mesma linha. Até ali ela saía
+  duas vezes e o `LUCRO LIQUIDO` descontava o valor em dobro — ver a
+  [28](#28-despesas-financeiras-em-dobro-e-receita-venda-ativo-zerada--30122026).
 
 ### Provas
 
@@ -2012,6 +2037,142 @@ real** depois desta mudança, só contra uma resposta montada à mão.
 
 Esvaziar `LinhasLogoAbaixoDe` da base no `appsettings.json`.
 
+## 28. DESPESAS FINANCEIRAS em dobro e RECEITA VENDA ATIVO zerada — 30/12/2026
+
+**Dois defeitos nossos, corrigidos com o aval do Gabriel.** Só em C. Custo Principal, e nos dois o
+`LUCRO LIQUIDO` saía **menor** do que devia. Não há regra nova: a tela volta a somar o que a 9815
+e as outras três análises já somavam.
+
+Apareceram apurando as filiais 24 e 34 no ano de 2026: `DESPESAS FINANCEIRAS` saía em duas linhas
+iguais, e uma delas não abria nada no duplo clique.
+
+> O **27** está pulado de propósito: a branch `test/testes-ian` já usa esse número, para o Ponto de
+> Equilíbrio do dashboard.
+
+### A `8101 DESPESAS FINANCEIRAS`, contada duas vezes
+
+Nesta análise o **centro** dá o nome da linha, mas quem diz em que bloco ela fica é a **conta** do
+lançamento, pelo `EPCPARDRE`. Um lançamento do 8101 numa conta que já fica depois do `RESULTADO
+OPERACIONAL` tem, então, uma segunda linha do mesmo centro.
+
+Até 03/12/2026 cada uma mostrava a sua parte. Quando a
+[24](#24-despesas-financeiras-8101-depois-do-resultado-operacional--03122026) desceu a primeira
+para o bloco da segunda, as duas ficaram com a **mesma chave**: cada uma passou a mostrar a soma
+das duas, e o `LUCRO LIQUIDO` a descontar duas vezes.
+
+Bastou **um lançamento de R$ 0,01** — RECNUM 20887615, filial 34, conta 3001003, competência e
+pagamento em outubro/2026. É o único caso em todas as filiais de 2025 e 2026, mas com a 34 e outubro
+na apuração a linha inteira dobrava, em todos os meses e filiais marcados junto: **R$ 26.401,41** com
+24 e 34 no ano.
+
+### A `8501 RECEITA VENDA ATIVO`, zerada
+
+A venda de ativo não vem do `PCLANC`: entra por um `UNION ALL` de `PCNFSAID` e `PCPREST`, com a
+chave da linha **escrita dentro do SQL**. Em 22/09/2026 a linha deixou de ser `85` e virou `8501`
+([12](#12-a-linha-é-a-conta-principal-e-não-os-dois-primeiros-dígitos--22092026)), e as duas
+consultas — apuração e duplo clique — continuaram mandando `'85'`. O valor chegava sem linha para
+recebê-lo e era descartado, sem erro nenhum.
+
+Medido no banco em 30/12/2026. A venda entra pela data do recebimento, nos dois regimes:
+
+| Filial | 2025 | 2026 |
+|---|---:|---:|
+| 25 | 101.500,00 — mar 31.500,00 · nov 35.000,00 · dez 35.000,00 | 212.500,00 — mar 105.000,00 · abr 72.500,00 · dez 35.000,00 |
+| 28 | 115.000,00 — mar | 2.012.000,00 — fev 150.000,00 · jun 105.000,00 · jul 215.000,00 · ago 225.000,00 · set 230.000,00 · nov 442.000,00 · dez 645.000,00 |
+| 34 | — | 512.325,90 — nov 120.074,40 · dez 392.251,50 |
+
+As outras filiais não têm venda de ativo no período. **Quem apurou uma destas entre 22/09 e
+30/12/2026, em C. Custo Principal, viu o lucro menor por esse valor.**
+
+### O que muda
+
+| Linha | Antes | Depois |
+|---|---|---|
+| `8101 DESPESAS FINANCEIRAS` | duas vezes, quando há lançamento nos dois lugares | **uma**, com o mesmo valor |
+| `8501 RECEITA VENDA ATIVO` | 0,00 | **o valor recebido** |
+| `LUCRO LIQUIDO` | sem a venda, e com a 8101 em dobro | **sobe** esses dois valores |
+| `Sub-Total`, `RESULTADO OPERACIONAL` e todas as outras linhas | — | iguais |
+| Grupo de Contas, Conta Gerencial e Centro de Custo | — | iguais: nunca tiveram os defeitos |
+
+Com 24 e 34 em 2026, o `LUCRO LIQUIDO` vai de 1.734.564,20 para **2.273.291,51** — conta feita sobre
+a exportação de 30/12, **ainda não apurada**. A 9815 mostra 2.553.289,77, e o que sobra é divergência
+conhecida: 240.994,93 dos cinco centros que ela não mostra
+([2](#2-a-filial-única-no-subselect-de-centro-de-custo)) e 39.003,33 dos títulos confirmados e não
+pagos ([20](#20-título-confirmado-tipolanc--c-conta-como-realizado-em-competência--22102026)). De
+janeiro a novembro fecha ao centavo; dezembro ainda se mexia entre uma exportação e outra.
+
+### Como
+
+- **`MontadorDre.DescerParaPosOperacional`:** desce uma linha por centro, e sai a que já estava no
+  destino com a mesma chave. O valor não precisou mudar: ele já era a soma dos dois lugares.
+- **O duplo clique ganhou um bloco,** `antes-do-lucro`: tudo o que fica acima do `LUCRO LIQUIDO`, dos
+  dois lados do `RESULTADO OPERACIONAL`. A 8101 só o pede quando tem lançamento nos dois lugares;
+  sem isso continua `operacional`, e a exportação dos detalhes segue com uma consulta por bloco.
+- **A chave da venda é `'8501'`** em `DreGerencialQueries.DespesasCCustoPrincipal` e em
+  `DreDetalheQueries.Lancamentos`. A dc61 passou a ler as duas do fonte e a comparar com a linha.
+- **Minas Rural:** a descida da 8101 está desligada lá, e nada muda nela. A chave `'8501'` vale para
+  as duas bases, porque o SQL é o mesmo; **lá ela não foi medida**.
+
+### Por que nenhuma prova acusou
+
+A dc34 compara o `LUCRO LIQUIDO` das três dimensões, e pegaria os dois — mas num cenário só, sem
+venda de ativo e sem a filial 34. A dc23 e a dc24 usam uma venda real, só que precisam da API no ar e
+ainda esperavam a chave `85`. A dc113 montava a 8101 num lugar só.
+
+### Provas
+
+| | |
+|---|---|
+| dc120 24/24 | uma linha, com os dois lugares somados; um desconto só no lucro; Provisionado e Confirmado; duplo clique; exportação dos detalhes; sem a regra da base, como antes |
+| dc121 16/16 | a venda cai na linha e no `LUCRO LIQUIDO` nas quatro análises, com a chave lida da consulta de verdade |
+| dc61 | a chave da venda, na apuração e no duplo clique, é a conta principal do centro dela |
+| dc91 15, dc92 38, dc93 33, dc101 24, dc105 41, dc109 9, dc110 36, dc113 12, dc114 30, dc115 32, dc118 22, bf1 14 | sem regressão |
+
+As dc120 e dc121 falharam no código de antes, e cada parte da correção, desfeita sozinha, faz uma
+delas ou a dc61 falhar.
+
+**Com a API e o banco, em 30/12/2026:** a [dc122](./validacao/dc122_antes_e_depois_da_correcao.mjs)
+guardou vinte apurações antes e as repetiu depois. Nos oito cenários os valores só mudaram nestas duas
+linhas e no `LUCRO LIQUIDO`, pelo que foi medido, e o duplo clique somou a célula nas 15 conferidas. O
+`LUCRO LIQUIDO` desta análise passou a ser o da Conta Gerencial:
+
+| Filiais e período | Antes | Depois |
+|---|---:|---:|
+| 24 e 34 · out e nov/2026, competência | 380.392,06 | **505.081,42** |
+| 28 · jul a set/2026, competência | (134.338,39) | **535.661,61** |
+| 24 e 34 · out/2026, caixa | 282.289,44 | **284.612,12** |
+| 25 · mar e abr/2026, caixa | (785.247,35) | **(607.747,35)** |
+| 28 · mar/2025, competência | (1.328.181,01) | **(1.213.181,01)** |
+| 24 e 34 · jul a set/2026, competência | 742.854,04 | 742.854,04 |
+| 7, 12 e 25 · jun e jul/2026, competência | 2.378.268,32 | 2.378.268,32 |
+| 7 · ago/2026, caixa | 37.583,26 | 37.583,26 |
+
+Na filial 7 ela acusou ainda uma troca de ordem, sem linha a mais nem a menos. **Não é da correção:** o
+SQL que traz a lista é o mesmo, e a mesma lista sai na mesma ordem no código de antes e no de agora. Vem
+da própria consulta, que é a da 9815: ela **numera os centros na hora** (`rownum`), ordenando só pelo
+código. Um centro que aparece em mais de um bloco empata consigo mesmo, e o banco troca os números entre
+as linhas dele. As apurações de antes da correção já traziam as duas numerações: a `FINANCEIRO - RAT`
+saiu com 16 e 1253 em seis cenários, e com 15 e 1254 em dois.
+
+Quase sempre nada se mexe na tela, porque as vizinhas são de outros centros. A exceção é a `NÃO USA/NÃO
+INFORMADO` do fim da lista, no meio das contas numeradas uma a uma: ali ela passou à frente da `Csrf`.
+As duas estão zeradas e fora da soma. Trocar só esses números no retrato de antes reproduz a saída da
+dc122 caractere por caractere. Ela passou a aceitar essa troca, com aviso, e continua acusando linha que
+some, muda de valor, muda de bloco ou sai do lugar.
+
+**Não repetidas com a API:** a dc24, que compara o lançamento da venda campo a campo com a 9815, e a
+dc34 — a dc122 já confere o `LUCRO LIQUIDO` contra outra análise. A dc23 ainda espera a tela de
+11/09/2026, anterior a várias mudanças aprovadas: rever antes de usar.
+
+**A dc86 acusa até o commit:** ela compara o SQL da Época com o do `COMMIT_BASE`, e este mudou de
+propósito. No commit seguinte, apontar o `COMMIT_BASE` para o desta correção.
+
+### Como reverter
+
+Não há chave de configuração: é correção de defeito. Se a 24 for desligada
+(`CentrosDepoisDoOperacional` vazio), as duas linhas da 8101 voltam, cada uma no seu bloco e com a
+sua parte, sem contar em dobro.
+
 ## As regras que nenhuma branch pode desfazer
 
 Tudo nesta página que está marcado **a pedido** é decisão do Gabriel, não defeito. Elas se
@@ -2041,6 +2202,7 @@ mudança de 22/09, quando a chave da dimensão deixou de ser o centro de dois d�
 | `MontadorDre.InformativasPorPedido["ccusto-principal"]` | `["9701\|NSS"]` | `["97\|NSS"]` |
 | `appsettings.json` → `Bases:Epoca:Regras:PosOperacionaisAntesDoSubTotal` | `ccusto-principal: ["9701"]`, `conta-gerencial` e `grupo-contas: ["3000165"]` | não existia antes de 21/12/2026 |
 | `appsettings.json` → `Bases:Epoca:Regras:LinhasLogoAbaixoDe` | `ccusto-principal: { "9701": "1101" }` | não existia antes de 22/12/2026 |
+| A chave da venda de ativo, escrita no SQL de `DreGerencialQueries.DespesasCCustoPrincipal` e de `DreDetalheQueries.Lancamentos` | `'8501'` | `'85'`, errada de 22/09 a 30/12/2026 |
 
 A armadilha dessas: **errar a chave não quebra nada**. As identidades simplesmente
 deixam de casar, a regra para de valer e o relatório sai com outra cara, sem erro nenhum.

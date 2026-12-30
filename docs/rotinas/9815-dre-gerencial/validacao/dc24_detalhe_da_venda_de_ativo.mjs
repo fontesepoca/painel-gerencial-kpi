@@ -8,8 +8,8 @@
  * a soma deixaria passar data trocada, fornecedor vazio ou histórico nulo — e é justamente o
  * histórico que vem por um caminho que nenhum outro lançamento usa, o CIAP.
  *
- * **As quatro dimensões entram.** A linha injetada tem uma CHAVE DIFERENTE em cada uma
- * (`400`, `85`, `4000004`, `8501`), e o detalhamento recorta por essa chave: basta uma
+ * **As quatro dimensões entram.** A chave da linha injetada é escrita à parte em cada uma
+ * (`400`, `8501`, `4000004`, `8501`), e o detalhamento recorta por essa chave: basta uma
  * divergir entre a apuração e o detalhamento para a tela abrir vazia numa dimensão só, que é
  * o tipo de defeito que ninguém encontra por acaso.
  *
@@ -33,7 +33,7 @@ const BASE = {
 /** A chave da linha injetada em cada dimensão — ver os `union all` de `DreGerencialQueries`. */
 const CHAVES = {
   "grupo-contas": "400",
-  "ccusto-principal": "85",
+  "ccusto-principal": "8501",
   "conta-gerencial": "4000004",
   "centro-custo": "8501",
 };
@@ -132,7 +132,7 @@ console.log(`  linha ${linha?.total.valor}  ·  detalhe ${soma}`);
 // A linha precisa OFERECER o detalhamento. Foi o que a guarda de 11/09/2026 tirou.
 eq(linha?.detalhe?.tipo, "lancamentos", "a linha abre detalhamento");
 eq(linha?.detalhe?.bloco, "pos-operacional", "no bloco certo");
-eq(linha?.detalhe?.chave, "85", "com a chave certa");
+eq(linha?.detalhe?.chave, "8501", "com a chave certa");
 
 console.log(
   falhas === 0

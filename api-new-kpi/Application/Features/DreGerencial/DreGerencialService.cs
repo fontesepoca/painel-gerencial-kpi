@@ -748,11 +748,11 @@ public sealed class DreGerencialService
                         "O detalhamento de lançamentos precisa da chave da linha.");
                 }
 
-                if (filtro.Bloco is not ("operacional" or "pos-operacional" or "orfa"))
+                if (filtro.Bloco is not ("operacional" or "pos-operacional" or "antes-do-lucro" or "orfa"))
                 {
                     return Result<DetalhamentoDto>.Invalido(
                         $"Bloco '{filtro.Bloco}' não existe. Valores aceitos: " +
-                        "operacional, pos-operacional, orfa.");
+                        "operacional, pos-operacional, antes-do-lucro, orfa.");
                 }
 
                 var regime = RegimeDre.Resolver(filtro.Regime);

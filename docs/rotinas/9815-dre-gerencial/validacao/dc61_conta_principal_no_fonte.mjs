@@ -125,6 +125,27 @@ for (const [chave, nome] of [['9601', 'RATEIO DESP. CORPORATIVAS'],
   afirmar(montador.includes(`"${chave}|NSS"`), `${chave} (${nome}) está no montador`);
 }
 
+// ── 6. A venda de ativo cai na linha dela, dos dois lados ───────────────────
+// É a única despesa com a chave ESCRITA no SQL, e não calculada: o `union all` de
+// PCNFSAID/PCPREST põe um texto fixo na apuração e outro no duplo clique. A troca de
+// 22/09/2026 esqueceu os dois com '85', e a RECEITA VENDA ATIVO saiu zerada em C. Custo
+// Principal — e fora do LUCRO LIQUIDO — até 30/12/2026. Ver DIVERGENCIAS.md §28.
+const chaveNaApuracao = (consulta) => apuracao
+  .split(`public const string ${consulta} = `)[1]?.split('"""')[1]
+  ?.match(/union all\s+select '(\d+)' as GRUPOCONTA/i)?.[1];
+const [, principal, rotulo, centro] = detalhe.match(
+  /SELECT 0, 0, 'A', fin\.codfilial, '(\d+)', '(\d+) - RECEITA VENDA ATIVO',\s*'(\d+)', 'RECEITA VENDA ATIVO'/) ?? [];
+
+afirmar(centro !== undefined && principal === centro.split('.')[0],
+  'no duplo clique, a chave da venda é a conta principal do centro dela', `${principal} · centro ${centro}`);
+afirmar(rotulo === principal, 'e o rótulo diz a mesma conta', rotulo);
+afirmar(chaveNaApuracao('DespesasCCustoPrincipal') === principal,
+  'a apuração de C. Custo Principal usa a mesma', chaveNaApuracao('DespesasCCustoPrincipal'));
+afirmar(chaveNaApuracao('DespesasCentroCusto') === centro,
+  'a de Centro de Custo usa o centro', chaveNaApuracao('DespesasCentroCusto'));
+afirmar(detalhe.includes(`ct.codconta = ${chaveNaApuracao('DespesasContaGerencial')}`),
+  'e a de Conta Gerencial usa a conta do duplo clique', chaveNaApuracao('DespesasContaGerencial'));
+
 console.log(falhas === 0
   ? '\n  a regra é única nos onze lugares, e o montador fala a mesma chave\n'
   : `\n  ${falhas} falha(s)\n`);

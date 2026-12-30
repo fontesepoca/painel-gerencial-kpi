@@ -28,12 +28,13 @@ const FILTRO = {
 
 /**
  * A chave da linha injetada de PCPREST em cada dimensão — os `union all` de
- * `DreGerencialQueries`. São quatro chaves diferentes para a mesma linha, e é por isso que
- * conferir uma dimensão só não basta.
+ * `DreGerencialQueries`. São quatro lugares para a mesma linha, e é por isso que conferir uma
+ * dimensão só não basta: a de C. Custo Principal ficou em '85' de 22/09 a 30/12/2026, e a
+ * venda sumiu só nela (DIVERGENCIAS.md §28).
  */
 const CHAVE_DA_INJECAO = {
   "grupo-contas": "400",
-  "ccusto-principal": "85",
+  "ccusto-principal": "8501",
   "conta-gerencial": "4000004",
   "centro-custo": "8501",
 };
@@ -148,8 +149,8 @@ console.log("  (zero com lançamento CONTINUA aparecendo — é a regra da 9815,
 // ── 6. as quatro dimensões, e a filial que não tem venda de ativo ────────────
 //
 // A injeção de PCPREST entra nas quatro dimensões com uma CHAVE DIFERENTE em cada uma —
-// '400' em Grupo de Contas, '85' em C. Custo Principal, '8501' em Conta Gerencial — e por
-// isso o nome da linha muda também. Conferir só uma delas deixaria três sem cobertura.
+// '400' em Grupo de Contas, '8501' nas duas de centro de custo, '4000004' em Conta Gerencial —
+// e por isso o nome da linha muda também. Conferir só uma delas deixaria três sem cobertura.
 //
 // A filial 7 entra como contraprova: lá não há venda de ativo no período, e a correção não
 // pode ter feito aparecer linha nenhuma que não tenha valor.
