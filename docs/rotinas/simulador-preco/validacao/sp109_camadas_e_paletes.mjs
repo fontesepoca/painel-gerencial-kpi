@@ -49,8 +49,8 @@ eq([cx.embalagensDasUnidades(null, 13, 24), cx.embalagensDasUnidades(0, 13, 24)]
 for (const t of ["2", "1,5", "", "x", "-1", "0", "1.200"]) eq(cx.lerEmbalagens(t, 1, 24), cx.lerCaixasNegociadas(t, 24), `caixas: "${t}" lido igual`);
 for (const u of [48, 25, 10, 0, null]) eq(cx.embalagensDasUnidades(u, 1, 24), cx.caixasDasUnidades(u, 24), `caixas: ${u} unidades mostradas igual`);
 
-// ── 4. A caixa trocada na tela (P8): as unidades ficam, e a camada e o palete saem da caixa nova ──
-eq([cx.embalagensDasUnidades(6240, 13, 12), cx.embalagensDasUnidades(6240, 52, 12)], [40, 10], "caixa de 24 trocada por 12: o dobro de camadas e de paletes");
+// ── 4. A camada e o palete saem da caixa do cadastro (a troca na tela, P8, saiu em 30/12/2026) ──
+eq([cx.embalagensDasUnidades(6240, 13, 12), cx.embalagensDasUnidades(6240, 52, 12)], [40, 10], "as mesmas unidades com caixa de 12, e não 24: o dobro de camadas e de paletes");
 
 // ── 5. Quantas caixas em cada um (P5, P6) ──
 eq(cx.caixasDoPalete({ lastroPal: 13, alturaPal: 4, qtTotPal: 52 }), { camadas: 13, paletes: 52 }, "do cadastro");

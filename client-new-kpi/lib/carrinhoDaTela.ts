@@ -1,4 +1,4 @@
-import { congelarItem, motivoParaNaoEntrar, type EntradaDoItem, type ItemDoCarrinho } from "@/lib/carrinho";
+import { congelarItem, escolhasDoAjuste, motivoParaNaoEntrar, type EntradaDoItem, type EscolhasDoItem, type ItemDoCarrinho } from "@/lib/carrinho";
 import { reformaDaLinha, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import {
   calcular,
@@ -45,6 +45,8 @@ export interface PedidoDaLinha {
   compra: CompraDaLinha;
   reforma: ReformaDaLinha;
   campos: CamposDaReforma | undefined;
+  /** O que foi digitado nos impostos (spec 2026-12-29): vai ao termo gravado. */
+  escolhas: EscolhasDoItem;
   /** A caixa que valia na linha (28/12/2026). */
   caixa?: number;
 }
@@ -67,7 +69,10 @@ export function pedidoDaLinha(e: {
   const linha = linhaCalculada(p, ajuste);
   const reforma = reformaDaLinha({ produto: p, linha, percentuais, st: stEfetivo(p, ajuste), campos: e.campos }, e.contexto);
   if (motivoParaNaoEntrar(e.campos, reforma, e.caixa) !== null) return null;
-  return { chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos, caixa: e.caixa };
+  return {
+    chave: e.chave, produto: p, linha, percentuais, compra: compraDaLinha(p, ajuste), reforma, campos: e.campos,
+    escolhas: escolhasDoAjuste(ajuste), caixa: e.caixa,
+  };
 }
 
 /** O item congelado, ou o motivo de a filial não poder entrar. */

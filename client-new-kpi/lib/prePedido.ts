@@ -3,6 +3,7 @@ import type {
   FiltrosDaLista, ItemDaLista, LinhaDaLista, PedidoDeGravacao, PlanoDePagamento, PrazoDaFilial, RespostaDaExportacao,
   RespostaDaGravacao, Sugestao,
 } from "@/types/pre-pedido";
+import type { TermoDoPedido } from "@/types/termo";
 
 /**
  * O pré-pedido montado do carrinho (spec docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md).
@@ -84,13 +85,14 @@ export function motivoDeBloqueio(itens: ItemDoCarrinho[]): string | null {
   return null;
 }
 
-/** O corpo do POST /api/simulador-preco/pre-pedidos (spec 7.2). */
+/** O corpo do POST /api/simulador-preco/pre-pedidos (spec 7.2). `termos`: `termosDoPedido` dos mesmos itens. */
 export function pedidoDeGravacao(
   base: string,
   itens: ItemDoCarrinho[],
   codFornec: number,
   prazos: PrazoDaFilial[],
   obs: string[],
+  termos: TermoDoPedido[],
 ): PedidoDeGravacao {
   return {
     base,
@@ -107,6 +109,7 @@ export function pedidoDeGravacao(
       margem: i.margem ?? null,
       numRegiao: i.numRegiao,
     })),
+    termos,
   };
 }
 

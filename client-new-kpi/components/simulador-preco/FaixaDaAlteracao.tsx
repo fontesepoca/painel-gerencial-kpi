@@ -3,22 +3,30 @@
 import { useState } from "react";
 import Link from "next/link";
 import { textoDoPreco, type ItemQueNaoVoltou, type PrecoDiferente } from "@/lib/alteracaoDoPrePedido";
+import type { RegiaoTrocada } from "@/lib/montagemDaAlteracao";
 import type { PrePedidoCompleto } from "@/types/pre-pedido";
+
+const AVISO = "rounded-[var(--radius-md)] border border-[var(--warning)] px-4 py-2 text-[length:var(--fs-apoio)]";
 
 /**
  * O topo do modo alteração (etapa 4, spec 6.2): qual pré-pedido está sendo alterado, o [Desistir] em
- * vermelho (D11) e, embaixo, os produtos que não voltaram na consulta (D8) e os preços que não são os de
- * hoje (spec 2026-12-29, 5.2), que ficam até gravar ou desistir.
+ * vermelho (D11) e, embaixo, o que não voltou como foi negociado: o pré-pedido sem termo gravado e a região
+ * trocada (spec 2026-12-29, seção 8), os produtos que não vieram na consulta (D8) e os preços que não são os de
+ * hoje (5.2). Ficam até gravar ou desistir.
  */
 export function FaixaDaAlteracao({
   prePedido,
   naoVoltaram,
   precos,
+  semNegociacao,
+  regioesTrocadas,
   onDesistir,
 }: {
   prePedido: PrePedidoCompleto;
   naoVoltaram: ItemQueNaoVoltou[];
   precos: PrecoDiferente[];
+  semNegociacao: boolean;
+  regioesTrocadas: RegiaoTrocada[];
   onDesistir: () => void;
 }) {
   const filiais = [...new Set(prePedido.itens.map((i) => i.codFilial.trim()))].sort((a, b) => Number(a) - Number(b));
@@ -38,8 +46,19 @@ export function FaixaDaAlteracao({
           Desistir
         </button>
       </div>
+      {semNegociacao && (
+        <p role="status" className={AVISO}>
+          Este pré-pedido não tem a negociação gravada: verba, bonificação e cenário abrem no padrão.
+        </p>
+      )}
+      {regioesTrocadas.map((r) => (
+        <p key={`${r.codFilial}|${r.gravada}`} role="status" className={AVISO}>
+          Filial <span className="tabular">{r.codFilial}</span>: negociado na região {r.gravada}. A alteração abriu na do seu vínculo,{" "}
+          {r.atual}, e os preços de tabela são os dela.
+        </p>
+      ))}
       {naoVoltaram.length > 0 && (
-        <div role="status" className="rounded-[var(--radius-md)] border border-[var(--warning)] px-4 py-2 text-[length:var(--fs-apoio)]">
+        <div role="status" className={AVISO}>
           <p className="font-semibold">
             ⚠ {naoVoltaram.length === 1 ? "1 produto do pré-pedido não voltou" : `${naoVoltaram.length} produtos do pré-pedido não voltaram`}{" "}
             na consulta e não estão no carrinho da alteração:
@@ -73,7 +92,7 @@ function AvisoDosPrecos({ precos }: { precos: PrecoDiferente[] }) {
   const [todos, setTodos] = useState(false);
   const lista = todos ? precos : precos.slice(0, PRECOS_A_VISTA);
   return (
-    <div role="status" className="rounded-[var(--radius-md)] border border-[var(--warning)] px-4 py-2 text-[length:var(--fs-apoio)]">
+    <div role="status" className={AVISO}>
       <div className="flex items-start justify-between gap-3">
         <p className="font-semibold">
           ⚠ {precos.length === 1 ? "1 preço do pré-pedido é diferente do de hoje" : `${precos.length} preços do pré-pedido são diferentes dos de hoje`}{" "}

@@ -2,7 +2,7 @@ namespace Epoca.Kpi.Api.Infrastructure.Persistence.Queries;
 
 /// <summary>
 /// O pré-pedido da pré-compra (spec <c>docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md</c>).
-/// Escreve SÓ em <c>TAB_PRE_PEDIDO_CAB</c> e <c>TAB_PRE_PEDIDO_ITEM</c> e chama a
+/// Escreve SÓ em <c>TAB_PRE_PEDIDO_CAB</c>, <c>_ITEM</c>, <c>_PRAZO</c> e <c>_TERMO</c> e chama a
 /// <c>STP_VALIDA_CAB_PEDIDO_COMPRA</c>; nenhuma <c>PC*</c> (o guarda sp54 confere). Binds posicionais
 /// (<c>BindByName = false</c>): a ordem dos parâmetros é a dos placeholders.
 /// </summary>
@@ -163,6 +163,16 @@ public static class PrePedidoQueries
     public const string InserirPrazo = """
         INSERT INTO TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL, CODPLPAG)
         VALUES (:pNum, :pFilial, :pPlPag)
+        """;
+
+    /// <summary>
+    /// Um termo de negociação (spec 2026-12-29, T5 e T6): uma linha por termo, com o JSON no CLOB, na transação da
+    /// gravação. Só INSERT: nada a altera nem apaga.
+    /// Binds, nesta ordem: <c>:pNum, :pNroTermo, :pFilial, :pDados</c>.
+    /// </summary>
+    public const string InserirTermo = """
+        INSERT INTO TAB_PRE_PEDIDO_TERMO (CODPREPEDIDO, NROTERMO, CODFILIAL, DADOS)
+        VALUES (:pNum, :pNroTermo, :pFilial, :pDados)
         """;
 
     /// <summary>
@@ -382,6 +392,7 @@ public static class PrePedidoQueries
                C.CODFORNEC    AS CodFornec,
                F.FORNECEDOR   AS Fornecedor,
                C.CODPLPAG     AS CodPlPag,
+               C.DTLANC       AS DtLanc,
                C.OBS1         AS Obs1,
                C.OBS2         AS Obs2,
                C.OBS3         AS Obs3
@@ -470,6 +481,16 @@ public static class PrePedidoQueries
          WHERE P.CODPLPAG = PL.CODPARCELA(+)
            AND P.CODPREPEDIDO IN ({0})
          ORDER BY P.CODPREPEDIDO, TO_NUMBER(P.CODFILIAL)
+        """;
+
+    /// <summary>Os termos de negociação do pré-pedido (spec 2026-12-29). Só lê. Bind: <c>:pNum</c>.</summary>
+    public const string TermosDoPrePedido = """
+        SELECT T.NROTERMO         AS NroTermo,
+               TRIM(T.CODFILIAL)  AS CodFilial,
+               T.DADOS            AS Dados
+          FROM TAB_PRE_PEDIDO_TERMO T
+         WHERE T.CODPREPEDIDO = :pNum
+         ORDER BY T.NROTERMO
         """;
 
     // ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido). Só leitura: as

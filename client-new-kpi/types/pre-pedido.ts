@@ -1,3 +1,5 @@
+import type { TermoDoPedido } from "@/types/termo";
+
 /**
  * O pré-pedido enviado à API e a resposta dela (spec docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md,
  * 7.2). Espelha os DTOs de `PrePedidoDtos.cs`.
@@ -41,6 +43,8 @@ export interface PedidoDeGravacao {
   /** OBS1..OBS3, até 100 caracteres cada; vazia vira nula na API. */
   obs: string[];
   itens: ItemDoPrePedido[];
+  /** Os termos de negociação (spec 2026-12-29): cada item em um, e só um. A API recusa sem eles. */
+  termos: TermoDoPedido[];
   /** Etapa 4: o pré-pedido Liberado que esta gravação substitui (vira 'D' na mesma transação). */
   substitui?: number | null;
 }
@@ -162,6 +166,8 @@ export interface PrePedidoCompleto {
   impedimentosDeAlterar: string[];
   /** Os planos por filial; vazio = todas no `codPlPag` (P5). */
   prazos: PrazoDaFilialLido[];
+  /** A negociação gravada (spec 2026-12-29); vazia no pré-pedido da 9815 e no de antes dela. */
+  termos: TermoDoPedido[];
 }
 
 /** A resposta do cancelamento (etapa 4, spec 7.2). */

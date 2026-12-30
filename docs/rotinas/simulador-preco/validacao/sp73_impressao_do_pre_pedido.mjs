@@ -191,7 +191,10 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   ok(/\/simulador-preco\/pre-pedidos\/imprimir\?numero=/.test(menu) && /"_blank"/.test(menu) && /noopener/.test(menu),
     "Pré-pedido abre a folha numa aba nova, com noopener");
   const termo = menu.match(/<button[^>]*?>(?:(?!<\/button>)[\s\S])*?Termo de negociação[\s\S]*?<\/button>/)?.[0] ?? "";
-  ok(/\bdisabled\b/.test(termo) && /title=\{?"[^"]*spec/i.test(termo), "o termo fica desligado, com o motivo no title");
+  // Desde 30/12/2026 o termo gravado imprime daqui (spec 2026-12-29); sem ele, desligado com o motivo da API.
+  ok(/disabled=\{semTermo !== null\}/.test(termo) && /title=\{semTermo \?\? undefined\}/.test(termo), "sem termo gravado, o item fica desligado, com o motivo no title");
+  ok(/pre-pedidos\/termo\?numero=/.test(termo) && /"_blank", "noopener"/.test(termo), "com ele, abre os termos numa aba nova");
+  ok(/useTermoDoPrePedido\(usuario\?\.base\.id \?\? null, aberto \? numero : null\)/.test(menu), "a API só é perguntada com o menu aberto");
   ok(/role="menu"/.test(menu) && /"Escape"/.test(menu) && /mousedown/.test(menu), "menu com role, fecha com Esc e com clique fora");
   const cabecalho = consulta.match(/<header[^>]*>\s*<h2 className="font-semibold">Itens do \{linha\.codPrePedido\}<\/h2>[\s\S]*?<\/header>/)?.[0] ?? "";
   const iMenu = cabecalho.indexOf("<MenuImprimirPrePedido");

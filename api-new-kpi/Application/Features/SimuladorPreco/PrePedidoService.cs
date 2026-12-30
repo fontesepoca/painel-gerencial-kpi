@@ -32,11 +32,13 @@ public sealed class PrePedidoService
     /// Confere e grava um pré-pedido (spec 7.2). Cada conferência devolve sem tocar no banco de
     /// escrita; só a última chama <c>GravarAsync</c>.
     /// </summary>
+    /// <param name="nome">O nome de quem grava, do JWT: assina o termo de negociação.</param>
     /// <param name="filiaisDoToken">As filiais do JWT: a filial do item é conferida contra elas, nunca contra a requisição.</param>
     /// <param name="podeReduzirMargem">A permissão do JWT (item 17 da rotina 201). Sem ela, margem menor que a da <c>PCTABPR</c> é recusada.</param>
     public async Task<Result<RespostaDaGravacaoDto>> GravarAsync(
         GravarPrePedidoRequest pedido,
         int matricula,
+        string nome,
         IReadOnlySet<string> filiaisDoToken,
         bool podeReduzirMargem,
         CancellationToken cancellationToken = default)
@@ -173,6 +175,22 @@ public sealed class PrePedidoService
             return Result<RespostaDaGravacaoDto>.Ok(new RespostaDaGravacaoDto("mudou", Diferencas: diferencas));
         }
 
+        // 7. termos (spec 2026-12-29, seção 7): cada item em um termo, com os números que acabaram de ser conferidos.
+        var erroDosTermos = TermoGravado.ErroDeConferencia(pedido.Termos!, itens, contas);
+        if (erroDosTermos is not null)
+        {
+            return Result<RespostaDaGravacaoDto>.Invalido(erroDosTermos);
+        }
+
+        // As partes vêm do cadastro, e não da tela (T8): ficam como estavam na hora de gravar.
+        var (deFiliais, deFornecedores) = await _simulador.ObterPartesDoTermoAsync(
+            EmOrdemDeFilial(filiaisDosItens).ToList(), [pedido.CodFornec], cancellationToken);
+        var termos = TermoGravado.Montar(
+            pedido.Termos!,
+            new PartesDoTermoDto(SimuladorPrecoService.ParaDtos(deFiliais), SimuladorPrecoService.ParaDtos(deFornecedores)),
+            pedido.CodFornec,
+            nome);
+
         // Grava: NROITEM de 1 a n na ordem filial e produto (spec 7.2).
         var ordenados = itens
             .Select((item, n) => (item, conta: contas[n]!))
@@ -217,7 +235,7 @@ public sealed class PrePedidoService
             .Select(p => new PrazoPrePedidoNovo(p.CodFilial!, p.CodPlPag))
             .ToList();
 
-        var gravado = await _repositorio.GravarAsync(cabecalho, novos, prazosNovos, cancellationToken);
+        var gravado = await _repositorio.GravarAsync(cabecalho, novos, prazosNovos, termos, cancellationToken);
         if (gravado is null)
         {
             return Result<RespostaDaGravacaoDto>.Conflito(
@@ -350,7 +368,7 @@ public sealed class PrePedidoService
             if (i.NetDigitado is <= 0) return $"Produto {i.CodProd}, filial {filial}: o NET digitado tem de ser maior que zero.";
         }
 
-        return null;
+        return TermoGravado.ErroDeFormato(pedido.Termos);
     }
 
     private static void Comparar(List<DiferencaDoItemDto> diferencas, ItemDoPrePedidoDto item, string campo, decimal carrinho, decimal hoje)
@@ -452,6 +470,7 @@ public sealed class PrePedidoService
         var itens = await ItensAsync(numero, filiaisDoToken, cancellationToken);
         var impedimentos = await ImpedimentosDeAlterarAsync(numero, matricula, filiaisDoToken, cancellationToken);
         var prazos = await _repositorio.PrazosAsync([numero], cancellationToken);
+        var termos = await _repositorio.TermosAsync(numero, cancellationToken);
 
         return Result<PrePedidoCompletoDto>.Ok(new PrePedidoCompletoDto(
             cab.CodPrePedido,
@@ -462,7 +481,8 @@ public sealed class PrePedidoService
             [cab.Obs1 ?? string.Empty, cab.Obs2 ?? string.Empty, cab.Obs3 ?? string.Empty],
             itens.Valor ?? [],
             impedimentos,
-            PrazosLidos(prazos)));
+            PrazosLidos(prazos),
+            TermoGravado.ParaAlterar(termos)));
     }
 
     /// <summary>
@@ -687,6 +707,38 @@ public sealed class PrePedidoService
                 .Select(k => new ContatoDaFilialDto(
                     k.CodFilial.Trim(), k.Fantasia?.Trim(), k.Contato?.Trim(), k.EmailAgendamento?.Trim(), k.EmailXml?.Trim()))
                 .ToList()));
+    }
+
+    /// <summary>
+    /// Os termos de negociação do pré-pedido para imprimir (spec 2026-12-29, seção 9), com a mesma conferência de filial da
+    /// folha. Sem registro, ou com os itens mudados na 9815 (T13), volta só o motivo. Só leitura.
+    /// </summary>
+    public async Task<Result<TermosDoPrePedidoDto>> TermosAsync(
+        long numero,
+        IReadOnlyList<string> filiaisDoToken,
+        CancellationToken cancellationToken = default)
+    {
+        var naoEncontrado = $"Pré-pedido {numero} não encontrado nas suas filiais.";
+        if (numero <= 0 || !await _repositorio.VisivelAsync(numero, filiaisDoToken, cancellationToken))
+        {
+            return Result<TermosDoPrePedidoDto>.NaoEncontrado(naoEncontrado);
+        }
+
+        var cab = await _repositorio.CabecalhoAsync(numero, cancellationToken);
+        if (cab is null)
+        {
+            return Result<TermosDoPrePedidoDto>.NaoEncontrado(naoEncontrado);
+        }
+
+        var termos = TermoGravado.ParaImprimir(await _repositorio.TermosAsync(numero, cancellationToken));
+        var motivo = termos.Count == 0
+            ? "Sem termo gravado: pré-pedido da 9815 ou de antes desta função."
+            : TermoGravado.AindaValem(termos, await _repositorio.ItensAsync(numero, cancellationToken))
+                ? null
+                : "Os itens mudaram na 9815 depois que o termo foi gravado.";
+
+        return Result<TermosDoPrePedidoDto>.Ok(new TermosDoPrePedidoDto(
+            cab.CodPrePedido, cab.Posicao.Trim(), cab.DtLanc, motivo, motivo is null ? termos : []));
     }
 
     /// <summary>Os prazos lidos, na ordem da consulta; a descrição como a <c>Prazo</c> da lista ("… dias").</summary>

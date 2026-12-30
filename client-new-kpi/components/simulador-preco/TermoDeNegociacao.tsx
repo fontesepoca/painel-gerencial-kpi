@@ -15,9 +15,10 @@ import {
  * Um Termo de Negociação na folha (spec 2026-12-03-pre-compra-carrinho-e-termo, seção 7), fiel ao
  * modelo do docx: cabeçalho, as 7 cláusulas e as assinaturas. Só desenha: os textos e os números
  * vêm prontos de `montarTermos`. Na tela segue o tema; no papel, sempre preto no branco
- * (`.termo-folha` em globals.css). Cada termo começa numa folha nova.
+ * (`.termo-folha` em globals.css). Cada termo começa numa folha nova. `faixa`: a situação do pré-pedido que tira o
+ * valor do termo (`faixaDoTermo`); só no termo gravado.
  */
-export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
+export function TermoDeNegociacao({ termo: t, faixa = null }: { termo: TermoMontado; faixa?: string | null }) {
   return (
     <article className="termo-folha" aria-label={`Termo de negociação nº ${t.numero}`}>
       <header className="termo-cabecalho">
@@ -36,6 +37,7 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
         <p>
           <b>Validade das Condições:</b> {t.validade}
         </p>
+        {faixa !== null && <div className="termo-faixa">{faixa}</div>}
       </header>
 
       <section>
@@ -84,7 +86,7 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
                 <td>{i.geraCredito}</td>
                 <td className="termo-num">{i.custo}</td>
                 <td className="termo-num">{i.freteFob}</td>
-                <td className="termo-num">{i.verba}</td>
+                <td className="termo-num termo-verba">{i.verba}</td>
                 <td>{i.baseVerba}</td>
                 <td className="termo-num">{i.totalBruto}</td>
               </tr>
@@ -110,7 +112,7 @@ export function TermoDeNegociacao({ termo: t }: { termo: TermoMontado }) {
       <section>
         <h2>4. DETALHAMENTO FISCAL E TRIBUTOS NEGOCIADOS (ENTRADA E REFORMA)</h2>
         <p>{TEXTO_FISCAL_INTRO}</p>
-        <table className="termo-tabela">
+        <table className="termo-tabela termo-fiscal">
           <thead>
             <tr>
               <th>Cód.</th>

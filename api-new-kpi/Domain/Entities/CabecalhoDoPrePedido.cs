@@ -11,6 +11,9 @@ public sealed class CabecalhoDoPrePedido
     public string? Fornecedor { get; init; }
 
     public int CodPlPag { get; init; }
+
+    /// <summary>A data de emissão do termo impresso pela consulta (spec 2026-12-29, seção 9).</summary>
+    public DateTime? DtLanc { get; init; }
     public string? Obs1 { get; init; }
     public string? Obs2 { get; init; }
     public string? Obs3 { get; init; }

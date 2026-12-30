@@ -14,6 +14,7 @@ import {
   removerTermo,
   resumoDoCarrinho,
   stDoItem,
+  textoDaVerba,
   totaisDoTermo,
   totalBrutoDoItem,
   type Carrinho as DadosDoCarrinho,
@@ -275,7 +276,7 @@ export function Carrinho({
               disabled={resumo.itens === 0 || alteracao !== undefined}
               title={
                 alteracao
-                  ? "Na alteração, o termo não sai daqui: grave a alteração e emita o termo pelo carrinho normal"
+                  ? "Na alteração, o termo não sai daqui: grave a alteração e imprima o termo pela consulta de pré-pedidos"
                   : resumo.itens === 0
                     ? "O carrinho está vazio"
                     : "Abre os termos de negociação numa aba nova, prontos para imprimir ou salvar em PDF"
@@ -301,6 +302,7 @@ export function Carrinho({
       {gravando && sessao && (
         <QuadroPrePedido
           fornecedor={gravando}
+          condicoes={carrinho.condicoes}
           base={sessao.base}
           onFechar={() => setGravando(null)}
           alteracao={
@@ -426,9 +428,9 @@ function BlocoDoTermo({
       </header>
 
       <div className="grid gap-3 px-4 py-3 @lg:grid-cols-2 @5xl:grid-cols-[1fr_1fr_1fr_auto]">
-        <CampoDeTexto rotulo="Representante" valor={c.representante} onMudar={(v) => onCondicao("representante", v)} />
-        <CampoDeTexto rotulo="Prazo de pagamento" valor={c.prazo} onMudar={(v) => onCondicao("prazo", v)} />
-        <CampoDeTexto rotulo="Frete / entrega" valor={c.freteEntrega} onMudar={(v) => onCondicao("freteEntrega", v)} />
+        <CampoDeTexto rotulo="Representante" maximo={100} valor={c.representante} onMudar={(v) => onCondicao("representante", v)} />
+        <CampoDeTexto rotulo="Prazo de pagamento" maximo={60} valor={c.prazo} onMudar={(v) => onCondicao("prazo", v)} />
+        <CampoDeTexto rotulo="Frete / entrega" maximo={100} valor={c.freteEntrega} onMudar={(v) => onCondicao("freteEntrega", v)} />
         <fieldset className="flex min-w-0 flex-col gap-1">
           <legend className="mb-1 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">Validade</legend>
           <div className="flex items-center gap-2">
@@ -654,8 +656,11 @@ function CelulaDoSt({ valor, base, casas, dica }: { valor: number | null; base: 
 function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: () => void }) {
   const bruto = totalBrutoDoItem(i);
   const st = stDoItem(i);
-  const verba =
-    i.verbaPct > 0 ? `${QTD.format(i.verbaPct)}%` : i.verbaFixa > 0 ? `R$ ${formatarValor4(i.verbaFixa)}/un` : "—";
+  const verba = textoDaVerba(i, {
+    pct: (n) => `${QTD.format(n)}%`,
+    fixa: (n) => `R$\u00a0${formatarValor4(n)}/un`,
+    nenhuma: "—",
+  });
   return (
     <tr className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
       <td className={cn(TD_NUM, "text-center")}>{i.codProd}</td>
@@ -675,7 +680,8 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
       <td className={TD_NUM}>{QTD.format(i.qtdComprada)}</td>
       <td className={TD_NUM}>{i.qtdBonificada > 0 ? QTD.format(i.qtdBonificada) : "—"}</td>
       <td className={TD_NUM}>{formatarValor4(i.custoCompra)}</td>
-      <td className={TD_NUM}>{verba}</td>
+      {/* Sem o `nowrap` do TD_NUM: com % e R$ juntos, quebra antes do "+" se faltar largura. */}
+      <td className={cn(TD, "tabular text-right")}>{verba}</td>
       <td className={cn(TD, "text-center")}>{i.verbaPct > 0 ? (i.baseVerba ?? "—") : "—"}</td>
       <td className={TD_NUM}>{reais(bruto)}</td>
       <CelulaDoSt
@@ -705,11 +711,12 @@ const CAMPO = cn(
   "focus:outline-none focus:ring-2 focus:ring-[var(--primary-ring)]",
 );
 
-function CampoDeTexto({ rotulo, valor, onMudar }: { rotulo: string; valor: string; onMudar: (v: string) => void }) {
+/** `maximo`: o tamanho que a API grava no termo (spec 2026-12-29, seção 7). */
+function CampoDeTexto({ rotulo, valor, maximo, onMudar }: { rotulo: string; valor: string; maximo: number; onMudar: (v: string) => void }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">{rotulo}</span>
-      <input type="text" value={valor} onChange={(e) => onMudar(e.target.value)} maxLength={200} className={CAMPO} />
+      <input type="text" value={valor} onChange={(e) => onMudar(e.target.value)} maxLength={maximo} className={CAMPO} />
     </label>
   );
 }

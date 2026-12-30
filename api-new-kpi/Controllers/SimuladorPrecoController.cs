@@ -272,6 +272,7 @@ public sealed class SimuladorPrecoController : ControllerBase
         var resultado = await _prePedido.GravarAsync(
             pedido,
             matricula,
+            User.FindFirst(GeradorDeToken.ClaimNome)?.Value ?? string.Empty,
             filiais,
             PermissoesDoWinthor.PodeReduzirMargem(User),
             cancellationToken);
@@ -458,6 +459,34 @@ public sealed class SimuladorPrecoController : ControllerBase
         }
 
         return Ok(ApiResponse<ImpressaoDoPrePedidoDto>.Ok(resultado.Valor!));
+    }
+
+    /// <summary>
+    /// Os termos de negociação gravados com o pré-pedido (spec 2026-12-29, seção 9), se ele tiver item numa filial do
+    /// JWT; senão 404. Sem termo para imprimir, 200 com o <c>motivo</c> e a lista vazia. Só leitura.
+    /// </summary>
+    [HttpGet("pre-pedidos/{numero:long}/termo")]
+    public async Task<IActionResult> TermoDoPrePedido(
+        long numero,
+        CancellationToken cancellationToken)
+    {
+        if (!PodeAbrir())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                ApiResponse<object>.Falha("Você não tem acesso ao simulador de preço."));
+        }
+
+        var filiais = User.FindAll(GeradorDeToken.ClaimFilial).Select(c => c.Value.Trim()).Distinct().ToList();
+
+        var resultado = await _prePedido.TermosAsync(numero, filiais, cancellationToken);
+
+        if (resultado.Falha)
+        {
+            return NotFound(ApiResponse<object>.Falha(resultado.Erro!));
+        }
+
+        return Ok(ApiResponse<TermosDoPrePedidoDto>.Ok(resultado.Valor!));
     }
 
     /// <summary>

@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatarValor4 } from "@/lib/formato";
-import type { ItemDoCarrinho } from "@/lib/carrinho";
+import type { Carrinho, ItemDoCarrinho } from "@/lib/carrinho";
+import { termosDoPedido } from "@/lib/termoGravado";
 import {
   avisosDePrazo, mensagemDeFalha, motivoDeBloqueio, pedidoDeGravacao, planoInicialDaFilial, repetidos, rotuloDoBotao,
   type FornecedorDoCarrinho,
@@ -61,12 +62,15 @@ type Tela =
 
 export function QuadroPrePedido({
   fornecedor,
+  condicoes,
   base,
   onGravado,
   onFechar,
   alteracao,
 }: {
   fornecedor: FornecedorDoCarrinho;
+  /** As condições dos termos do carrinho: vão gravadas com o pré-pedido (spec 2026-12-29). */
+  condicoes: Carrinho["condicoes"];
   base: { id: string; rotulo: string };
   /** Gravou: quem chama tira o fornecedor do carrinho (D14) e mostra o número. */
   onGravado: (codPrePedido: number, posicao: string) => void;
@@ -121,7 +125,8 @@ export function QuadroPrePedido({
     if (enviado.current) return;
     if (!podeGravar || prazos.length !== filiais.length) return;
     enviado.current = true;
-    const pedido = pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, prazos, obs);
+    const termos = termosDoPedido(fornecedor.itens, condicoes, new Date());
+    const pedido = pedidoDeGravacao(base.id, fornecedor.itens, fornecedor.codFornec, prazos, obs, termos);
     gravar.mutate(alteracaoFixa ? { ...pedido, substitui: alteracaoFixa.numero } : pedido, {
       onSuccess: (r) => {
         if (r.tipo === "gravado") {
@@ -274,9 +279,9 @@ export function QuadroPrePedido({
             </div>
           ))}
 
-          {/* Gabriel, 11/12/2026: as condições do termo não vão ao banco e saem do carrinho com os itens (D14). */}
+          {/* Os itens e as condições saem do carrinho (D14); desde 30/12/2026 o termo fica gravado (spec 2026-12-29). */}
           <p className="text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
-            Depois de gravar, os itens e os termos deste fornecedor saem do carrinho. Emita o termo antes, se precisar dele.
+            Depois de gravar, os itens deste fornecedor saem do carrinho. O termo de negociação fica gravado com o pré-pedido: imprima pela consulta.
           </p>
 
           {gravar.isError && (

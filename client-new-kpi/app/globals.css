@@ -2588,6 +2588,17 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   margin: 0.25rem 0 0.375rem 1.25rem;
   list-style: disc;
 }
+/* O termo de pré-pedido cancelado ou em digitação: a mesma marca do CANCELADO da folha do pré-pedido. */
+.termo-faixa {
+  margin: 0.5rem 0;
+  padding: 0.25rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  color: var(--negative);
+  border: 2px solid var(--negative);
+}
 .termo-cabecalho p {
   display: flex;
   flex-wrap: wrap;
@@ -2620,6 +2631,14 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 .termo-tabela .termo-num {
   text-align: right;
   white-space: nowrap;
+}
+/* As 13 colunas só cabem nos 174mm da folha se os valores duplos ("0,050% + 0,050%") quebrarem no espaço. */
+.termo-tabela.termo-fiscal .termo-num {
+  white-space: normal;
+}
+/* "5,00% + R$ 0,0500": sem largura para os dois, quebra antes do "+". */
+.termo-tabela .termo-num.termo-verba {
+  white-space: normal;
 }
 .termo-tabela .termo-texto {
   text-align: left;

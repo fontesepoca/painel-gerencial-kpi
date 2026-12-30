@@ -20,7 +20,7 @@ import {
 } from "@/lib/simuladorPreco";
 import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
 import { caixasDasUnidades, dicaDaCaixa, fechaCaixa, lerQuantidade, textoDasSugestoes } from "@/lib/caixasNegociadas";
-import { motivoParaNaoEntrar, type ItemDoCarrinho } from "@/lib/carrinho";
+import { escolhasDoAjuste, motivoParaNaoEntrar, type ItemDoCarrinho } from "@/lib/carrinho";
 import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
 import {
   camposComTotais,
@@ -392,6 +392,7 @@ export function QuadroSimulacao(props: Props) {
   const podeAdicionar = podeConfirmar && motivoDaAberta === null;
   const adicionar = () => {
     if (!carrinho || !podeAdicionar || props.modo !== "existente" || r === null) return;
+    const { ajuste, totais } = montarAjuste();
     const { item } = itemParaOCarrinho({
       chave: carrinho.chave,
       produto: props.produto,
@@ -405,10 +406,10 @@ export function QuadroSimulacao(props: Props) {
       cenario: carrinho.cenario,
       numRegiao: carrinho.numRegiao,
       nomeRegiao: carrinho.nomeRegiao,
+      escolhas: escolhasDoAjuste(ajuste),
       agora: new Date(),
     });
     if (!item) return;
-    const { ajuste, totais } = montarAjuste();
     carrinho.onAdicionar(ajuste, totais, item);
   };
 
@@ -591,7 +592,7 @@ export function QuadroSimulacao(props: Props) {
       const textoDaCaixa = naoFecha
         ? `Use ${textoDasSugestoes(unidades, caixa)}`
         : `${quantidade(caixasDasUnidades(unidades, caixa) ?? 0)} cx de ${quantidade(caixa)}`;
-      const dicaDaQuantidade = naoFecha ? dicaDaCaixa(unidades, caixa) : "As caixas da quantidade. A caixa se troca na grade, na Qt unid. cx.";
+      const dicaDaQuantidade = naoFecha ? dicaDaCaixa(unidades, caixa) : "As caixas da quantidade, pela Qt unid. cx do cadastro.";
       // Total da negociação informado: o campo mostra a parte do produto, bloqueado (01/12/2026).
       const travado =
         negociacao === null

@@ -1,7 +1,8 @@
 /**
  * sp105: as caixas negociadas e a conversão entre caixa e unidade (spec 2026-12-28-simulador-caixas-negociadas-design,
  * C1 a C19; Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24"). A quantidade guardada é
- * sempre a de UNIDADES; a caixa trocada é do produto e vive só na tela. Sem banco.
+ * sempre a de UNIDADES. A caixa é SEMPRE a do cadastro: a troca na tela (C3 a C5, C15, C16, C18) saiu em 30/12/2026, a
+ * pedido do Gabriel ("deixe o QTUNITCX como fixo"). Sem banco.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/simulador-preco/validacao/sp105_caixas_negociadas.mjs
  */
@@ -22,16 +23,17 @@ const eq = (a, b, d) => ok(texto(a) === texto(b), d, `esperado ${texto(b)}, veio
 
 const cx = await import("@/lib/caixasNegociadas");
 
-// ── 1. A caixa que vale: a trocada, senão a do cadastro (C3) ──
-eq(cx.caixaQueVale(24, undefined), 24, "sem troca, a do cadastro");
-eq(cx.caixaQueVale(24, 12), 12, "trocada na tela, a trocada");
-eq([cx.caixaQueVale(null, undefined), cx.caixaQueVale(0, undefined), cx.caixaQueVale(-3, undefined)], [1, 1, 1], "vazia ou menor que 1 no cadastro conta 1");
+// ── 1. A caixa que vale: a do cadastro, sempre (30/12/2026) ──
+eq(cx.caixaQueVale(24), 24, "a do cadastro");
+eq(cx.caixaQueVale(24, 12), 24, "não há segundo valor que a troque");
+eq([null, 0, -3].map((v) => cx.caixaQueVale(v)), [1, 1, 1], "vazia ou menor que 1 no cadastro conta 1");
+eq(["trocarCaixa", "lerCaixa", "SEM_CAIXAS"].filter((n) => n in cx), [], "a regra não tem mais como trocar a caixa");
 
 // ── 2. A conversão, nos dois sentidos (C1) ──
 eq(cx.caixasDasUnidades(48, 24), 2, "48 unidades, caixa de 24: 2 caixas");
 eq(cx.lerCaixasNegociadas("2", 24), 48, "2 caixas de 24: 48 unidades");
-eq(cx.caixasDasUnidades(48, 12), 4, "C4: a caixa passa a 12 e as 48 unidades viram 4 caixas");
-eq(cx.caixasDasUnidades(48, 36), 1.33, "48 com caixa de 36: 1,33, que não fecha");
+eq(cx.caixasDasUnidades(48, 12), 4, "48 unidades, caixa de 12: 4 caixas");
+eq(cx.caixasDasUnidades(48, 36), 1.33, "48 com caixa de 36 (a do cadastro mudou depois do pré-pedido): 1,33, que não fecha");
 eq(cx.caixasDasUnidades(null, 24), null, "sem quantidade, sem caixas");
 eq(cx.caixasDasUnidades(7, 1), 7, "caixa 1: caixas e unidades são o mesmo número");
 
@@ -47,9 +49,9 @@ eq(cx.lerUnidades("1.200", 24), 1200, "1.200 é mil e duzentos, e não 1,2");
 eq(cx.textoDasSugestoes(25, 24), "24 ou 48", "25: 24 ou 48");
 eq(cx.textoDasSugestoes(245, 24), "240 ou 264", "245: 240 ou 264");
 eq(cx.textoDasSugestoes(10, 24), "24", "abaixo de uma caixa, só a de cima");
-eq(cx.textoDasSugestoes(48, 36), "36 ou 72", "a caixa passou a 36: 36 ou 72");
+eq(cx.textoDasSugestoes(48, 36), "36 ou 72", "48 com caixa de 36: 36 ou 72");
 eq(cx.textoDasSugestoes(1000, 24), "984 ou 1008", "sem ponto de milhar: é o que se digita");
-eq(cx.dicaDaCaixa(25, 24), "A caixa tem 24: use 24 ou 48, ou troque a Qt unid. cx.", "a dica inteira");
+eq(cx.dicaDaCaixa(25, 24), "A caixa tem 24: use 24 ou 48.", "a dica inteira, sem mandar trocar a caixa");
 
 // ── 5. Sair do campo com um valor recusado (C13) ──
 eq(cx.aoSairDoCampo(NaN, 24, null), null, "digitou 245: o 24 passou no caminho, e o campo volta a vazio");
@@ -59,24 +61,25 @@ eq(cx.aoSairDoCampo(240, 240, 48), undefined, "valor aceito: fica");
 
 // ── 6. O que cada campo aceita (C14) ──
 eq(["1,5", "-1", "x", "", "0"].map((t) => cx.lerCaixasNegociadas(t, 24)), [NaN, NaN, NaN, null, 0], "caixas: só inteiro; vazio apaga");
-eq(["12", "0", "1,5", "", "1.000"].map(cx.lerCaixa), [12, NaN, NaN, null, 1000], "a Qt unid. cx: inteiro de 1 para cima; vazio volta ao cadastro");
 
-// ── 7. A caixa trocada é do PRODUTO (C5, C15) ──
-eq(cx.trocarCaixa({}, 66633, 12, 24), { 66633: 12 }, "uma troca por produto: vale em todas as filiais");
-eq(cx.trocarCaixa({ 66633: 12, 5: 6 }, 66633, null, 24), { 5: 6 }, "apagar volta ao cadastro, e não mexe nos outros");
-eq(cx.trocarCaixa({ 66633: 12 }, 66633, 24, 24), {}, "digitar a do cadastro é voltar a ela");
-const antes = Object.freeze({ 1: 2 });
-eq([cx.trocarCaixa(antes, 9, 3, 4), antes], [{ 1: 2, 9: 3 }, { 1: 2 }], "não muda o objeto de entrada (é estado do React)");
+// ── 7. A Qt unid. cx é só leitura na grade (30/12/2026) ──
+{
+  const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx");
+  const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.tsx");
+  ok(!/CelulaDaCaixa\b/.test(tabela) && !/function CelulaDaCaixa\b/.test(celulas), "sem campo para digitar a caixa");
+  ok(/\{novo \? "—" : quantidade\(caixa\)\}/.test(tabela), "a célula mostra a mesma caixa da conta; no produto novo, —");
+  ok(!/onCaixa|caixaTrocada|CaixasTrocadas/.test(tabela), "a grade não recebe caixa trocada");
+}
 
 // ── 8. O carrinho (C6, C10, C19) ──
 const { motivoParaNaoEntrar } = await import("@/lib/carrinho");
 const { itemParaOCarrinho } = await import("@/lib/carrinhoDaTela");
 const calculado = { caso: "calculado", resultado: { precoNovo: 12.5 } };
 eq(motivoParaNaoEntrar({ qtdComprada: 48 }, calculado, 24), null, "48 com caixa de 24: entra");
-eq(motivoParaNaoEntrar({ qtdComprada: 48 }, calculado, 36), "A caixa tem 36: use 36 ou 72, ou troque a Qt unid. cx.", "a caixa passou a 36: não entra, e diz por quê");
+eq(motivoParaNaoEntrar({ qtdComprada: 48 }, calculado, 36), "A caixa tem 36: use 36 ou 72.", "48 com caixa de 36: não entra, e diz por quê");
 eq(motivoParaNaoEntrar({ qtdComprada: 36 }, calculado), null, "C10: sem a caixa (pré-pedido reaberto), a quantidade gravada entra como estava");
 eq(motivoParaNaoEntrar({ qtdComprada: 48, qtdBonificada: 5 }, calculado, 24), null, "C7: a bonificada é livre");
-eq(itemParaOCarrinho({ campos: { qtdComprada: 25 }, reforma: calculado, caixa: 24 }).motivo, "A caixa tem 24: use 24 ou 48, ou troque a Qt unid. cx.", "a mesma trava ao congelar o item");
+eq(itemParaOCarrinho({ campos: { qtdComprada: 25 }, reforma: calculado, caixa: 24 }).motivo, "A caixa tem 24: use 24 ou 48.", "a mesma trava ao congelar o item");
 const alteracao = ler("client-new-kpi/hooks/useAlteracaoDoPrePedido.ts");
 ok(!/caixa/i.test(alteracao), "o pré-pedido reaberto não informa a caixa");
 const daTela = ler("client-new-kpi/lib/carrinhoDaTela.ts");
@@ -97,23 +100,16 @@ const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.ts
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const ordem = ["Altura\n", "Caixas\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(ordem.every((p, i) => p > (ordem[i - 1] ?? 0)), "no cabeçalho, na mesma ordem", texto(ordem));
-const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ["<CelulaDaCaixa", '(["qtTotPal", "lastroPal", "alturaPal"] as const)', '["caixas", 1]', "<CelulaDaQuantidade", '(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
+const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ['{novo ? "—" : quantidade(caixa)}', '(["qtTotPal", "lastroPal", "alturaPal"] as const)', '["caixas", 1]', "<CelulaDaQuantidade", '(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
 ok(cCaixa > 0 && cPalete > cCaixa && cCaixas > cPalete && cUnidades > cCaixas && cBonif > cUnidades, "as células na ordem do cabeçalho", texto([cCaixa, cPalete, cCaixas, cUnidades, cBonif]));
 ok(/soma\(caixasDasUnidades\(t\.qtdComprada, caixa\)/.test(tabela), "C9: o Total mostra as caixas, unidades somadas ÷ caixa");
 const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.tsx");
-ok(/tabIndex=\{foraDoTab \? -1 : undefined\}/.test(celulas), "o campo sabe ficar fora do Tab");
-const soDaCaixa = celulas.slice(celulas.indexOf("export function CelulaDaCaixa"), celulas.indexOf("type Medida"));
-ok(/\n      foraDoTab\n/.test(soDaCaixa) && !/campo=/.test(soDaCaixa), "C16: a Qt unid. cx fica fora do Tab e das setas");
-ok(!/foraDoTab/.test(celulas.slice(celulas.indexOf("export function CelulaDaEmbalagem"))), "C16: as caixas e as unidades ficam no Tab");
-ok(/Cadastro: /.test(celulas), "C15: a dica mostra a caixa do cadastro");
+ok(!/tabIndex|foraDoTab/.test(celulas), "C16: as caixas, as camadas, os paletes e as unidades ficam no Tab");
 
-// ── 10. A página: um estado só, na memória, que se limpa com os outros (C3, C18) ──
+// ── 10. A página: nenhuma caixa guardada (30/12/2026) ──
 const pagina = ler("client-new-kpi/app/simulador-preco/page.tsx");
-ok(/useState<CaixasTrocadas>\(SEM_CAIXAS\)/.test(pagina), "as caixas trocadas no estado da página");
-eq(pagina.split("setCaixas(SEM_CAIXAS)").length - 1, 4, "limpas ao entrar e sair da alteração, no Descartar edições e no Desfazer");
-ok(/window\.confirm\([\s\S]{0,600}As caixas trocadas voltam às do cadastro\./.test(pagina), "o Desfazer avisa que as caixas também voltam");
-ok(/const temEdicoes = [^;]*Object\.keys\(caixas\)\.length/.test(pagina), "contam no Descartar edições");
-ok(/contarPendencias\(NADA, rascunhoTotais\) \+ novosNaTela\.length \+ Object\.keys\(caixas\)\.length/.test(pagina), "contam no aviso ao sair");
+ok(!/setCaixas|CaixasTrocadas|SEM_CAIXAS|mudarCaixa/.test(pagina), "a página não guarda caixa trocada");
+ok(!/caixas trocadas/i.test(pagina), "e o Desfazer não fala mais delas");
 for (const [nome, t] of [["a página", pagina], ["a regra", ler("client-new-kpi/lib/caixasNegociadas.ts")], ["as células", celulas]]) {
   ok(!/(local|session)Storage/.test(t), `${nome} não guarda nada no navegador`);
 }
@@ -125,7 +121,8 @@ ok(/const podeConfirmar =[^;]*!quantidadeRecusada/.test(quadro), "quantidade que
 ok(/cx de /.test(quadro), 'mostra "2 cx de 24" embaixo da quantidade');
 ok(/textoAlterado=\{daCaixa \? textoDaCaixa : "Padrão 0"\}/.test(quadro), 'no lugar do "Padrão 0": os dois juntos não cabem embaixo do campo');
 ok(/atencao=\{daCaixa && naoFecha\}/.test(quadro) && /text-\[var\(--warning\)\]/.test(quadro), "a quantidade gravada que não fecha avisa em âmbar");
-ok(/caixa=\{caixaQueVale\(linhaDoQuadro\.produto\.qtUnitCx, caixas\[linhaDoQuadro\.produto\.codProd\]\)\}/.test(pagina), "o quadro recebe a caixa que vale na grade");
+ok(/caixa=\{caixaQueVale\(linhaDoQuadro\.produto\.qtUnitCx\)\}/.test(pagina), "o quadro recebe a mesma caixa da grade");
+ok(!/se troca na grade/.test(quadro), "a dica do quadro não manda trocar a caixa");
 
 console.log(`sp105: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

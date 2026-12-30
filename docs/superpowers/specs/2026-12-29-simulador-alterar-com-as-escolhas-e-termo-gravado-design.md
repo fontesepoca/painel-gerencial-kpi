@@ -1,7 +1,16 @@
 # Simulador de preço: alterar o pré-pedido com o que o comprador escolheu, e o termo gravado
 
-**Situação:** aprovada pelo Gabriel em 29/12/2026 ("Aprovada, siga"). Etapa A implementada em 29/12/2026; a etapa B espera a
-tabela.
+**Situação:** aprovada pelo Gabriel em 29/12/2026 ("Aprovada, siga"). Etapa A implementada em 29/12/2026 e etapa B
+em 30/12/2026. A tabela foi criada na homologação em 30/12/2026 (sp112).
+
+**Gravação testada pelo Gabriel na homologação, 30/12/2026:** 44270 → 44271 → 44272 (65118 F7; 72, 7.200 e 3.600 unidades). Os três
+termos foram gravados, e dos 55 campos de cada um só a quantidade muda; as condições voltaram na alteração, e o termo impresso saiu
+com a quantidade certa.
+
+**Com a negociação preenchida, na mesma homologação, 30/12/2026 (feito na tela pelo Claude, a pedido do Gabriel):** 44272 → 44273 com
+NET 6,50, 72 bonificadas, verba 5% GROSS + R$ 0,05, cenário 2027, representante e frete; os 55 campos enviados voltaram iguais do banco.
+44273 → 44274 mudando só a quantidade (3.600 → 1.440): tudo voltou na alteração, e no termo mudaram a quantidade e os três valores por
+unidade média que dependem dela (as mesmas 72 bonificadas em menos unidades); por unidade paga, custo e crédito são iguais.
 
 ## 1. Por quê
 

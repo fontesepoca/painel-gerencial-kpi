@@ -3,7 +3,7 @@ import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
 import type { CompraDaLinha } from "@/lib/stEntrada";
 import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
-import type { CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
+import type { AjusteDaLinha, CamposDaReforma, ParametrosDoCenario, PercentualTrocavel, ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
  * O CARRINHO DA PRÉ-COMPRA (spec 2026-12-03-pre-compra-carrinho-e-termo; Gabriel, 03/12/2026: "o
@@ -21,6 +21,24 @@ import type { CamposDaReforma, ProdutoSimulado } from "@/types/simulador-preco";
  * Guardado no Local Storage por enquanto (Gabriel: "posteriormente… no banco"); ver `useCarrinho`.
  */
 
+/**
+ * O que o comprador DIGITOU nos impostos da linha (spec 2026-12-29, T2): os percentuais trocados e o ST de saída. O
+ * que não está aqui veio do sistema, e a alteração do pré-pedido o recalcula com o cadastro de hoje.
+ */
+export interface EscolhasDoItem {
+  percentuais?: Partial<Record<PercentualTrocavel, number>>;
+  stSaida?: number;
+}
+
+/** As escolhas do ajuste da linha. O CBS % fica de fora: ele não entra mais na conta. */
+export function escolhasDoAjuste(ajuste: AjusteDaLinha | undefined): EscolhasDoItem {
+  const { percCbs: _ignorada, ...percentuais } = ajuste?.percentuais ?? {};
+  return {
+    ...(Object.keys(percentuais).length > 0 ? { percentuais } : {}),
+    ...(ajuste?.st !== undefined ? { stSaida: ajuste.st } : {}),
+  };
+}
+
 export interface ItemDoCarrinho {
   /** A chave da linha na tela (filial, região e `chaveDaLinha`, com a ocorrência). */
   chave: string;
@@ -35,9 +53,10 @@ export interface ItemDoCarrinho {
   regimeSimples: boolean;
   /**
    * O cenário da linha, e se a conta usou o ICMS sobre a CBS (spec 2026-12-17). Item de antes da
-   * flag não tem o campo: conta como sem.
+   * flag não tem o campo: conta como sem. Os `parametros` são os da conta (ausentes no 2026, que os
+   * tira da calculadora) e, com o `creditoSimples`, vão ao termo gravado (spec 2026-12-29, T10).
    */
-  cenario: { id: string; rotulo: string; icmsSobreCbs?: boolean };
+  cenario: { id: string; rotulo: string; icmsSobreCbs?: boolean; parametros?: ParametrosDoCenario; creditoSimples?: number };
   /** ISO: quando entrou no carrinho. */
   adicionadoEm: string;
   qtdComprada: number;
@@ -117,6 +136,8 @@ export interface ItemDoCarrinho {
    * pede para adicioná-lo de novo a quem não pode reduzir a margem.
    */
   margem?: number;
+  /** Ausente no item de antes de 30/12/2026: não dá para saber o que foi digitado. */
+  escolhas?: EscolhasDoItem;
 }
 
 /** As condições que o comprador escreve, uma vez por termo. Datas `AAAA-MM-DD`. */
@@ -176,6 +197,8 @@ export interface EntradaDoItem {
   numRegiao?: number | null;
   nomeRegiao: string;
   situacaoRfb: string;
+  /** O que foi digitado (`escolhasDoAjuste`), e não os percentuais que valem. */
+  escolhas: EscolhasDoItem;
   agora: Date;
 }
 
@@ -196,7 +219,12 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     fornecedor: p.fornecedor ?? "",
     regimeSimples: p.simplesNacional === "S",
     // A flag que a conta da linha usou (já resolvida pelo cenário): o termo diz qual foi.
-    cenario: { ...e.cenario, icmsSobreCbs: r.icmsSobreCbs === true },
+    cenario: {
+      ...e.cenario,
+      icmsSobreCbs: r.icmsSobreCbs === true,
+      ...(e.cenario.id === "2026" ? {} : { parametros: reforma.parametros }),
+      creditoSimples: reforma.creditoSimples,
+    },
     adicionadoEm: e.agora.toISOString(),
     qtdComprada: n0(c?.qtdComprada),
     qtdBonificada: n0(c?.qtdBonificada),
@@ -244,6 +272,7 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
       bonifGeraCredito: c?.bonifGeraCredito ?? false,
     }),
     baseCreditoUnit: porUnidadeComprada(n0(r.baseCredito), n0(c?.qtdComprada), n0(c?.qtdBonificada)),
+    escolhas: e.escolhas,
   };
 }
 
@@ -434,6 +463,19 @@ export interface TotaisDoTermo {
   creditos: number;
 }
 
+/**
+ * A verba DIGITADA de um item, para o carrinho e o termo: o %, os R$ por unidade ou OS DOIS, "5,00% + R$ 0,0500"
+ * (Gabriel, 30/12/2026: "Mostrar as duas"; antes, com os dois, só aparecia o %, e o total não se explicava).
+ * Cada tela escreve o número no formato dela. O único espaço que quebra linha é o de antes do "+".
+ */
+export function textoDaVerba(
+  i: Pick<ItemDoCarrinho, "verbaPct" | "verbaFixa">,
+  escrever: { pct: (n: number) => string; fixa: (n: number) => string; nenhuma: string },
+): string {
+  const partes = [i.verbaPct > 0 ? escrever.pct(i.verbaPct) : null, i.verbaFixa > 0 ? escrever.fixa(i.verbaFixa) : null];
+  return partes.filter((p) => p !== null).join(" +\u00a0") || escrever.nenhuma;
+}
+
 /** O total bruto de UM item (qtd. comprada × custo), em decimal exato: o mesmo da soma do termo (revisão final, I3). */
 export function totalBrutoDoItem(i: Pick<ItemDoCarrinho, "qtdComprada" | "custoCompra">): number {
   return paraNumero(multiplicar(de(n0(i.qtdComprada)), de(n0(i.custoCompra))));
@@ -618,17 +660,42 @@ const CAMPOS_NUMERICOS = [
 const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem", "baseCreditoUnit"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
+const ehNumero = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
+const ausente = (v: unknown): boolean => v === undefined;
+
+/** As escolhas e os parâmetros do cenário (30/12/2026) são opcionais; quando há, têm de estar inteiros. */
+function escolhasValidas(x: unknown): boolean {
+  if (ausente(x)) return true;
+  if (typeof x !== "object" || x === null) return false;
+  const e = x as { percentuais?: unknown; stSaida?: unknown };
+  const percentuaisOk =
+    ausente(e.percentuais) || (typeof e.percentuais === "object" && e.percentuais !== null && Object.values(e.percentuais).every(ehNumero));
+  return percentuaisOk && (ausente(e.stSaida) || ehNumero(e.stSaida));
+}
+
+function parametrosValidos(x: unknown): boolean {
+  if (ausente(x)) return true;
+  if (typeof x !== "object" || x === null) return false;
+  const p = x as Record<string, unknown>;
+  return ["cbs", "ibsUf", "ibsMun", "fatorIcmsSt"].every((k) => ehNumero(p[k])) && typeof p.pisCofinsAtivo === "boolean";
+}
+
 /** A forma mínima de um item guardado: o que as telas leem sem conferir. */
 function itemValido(x: unknown): x is ItemDoCarrinho {
   if (typeof x !== "object" || x === null) return false;
   const i = x as Record<string, unknown>;
-  const cenario = i.cenario as { id?: unknown; rotulo?: unknown; icmsSobreCbs?: unknown } | null | undefined;
+  const cenario = i.cenario as
+    | { id?: unknown; rotulo?: unknown; icmsSobreCbs?: unknown; parametros?: unknown; creditoSimples?: unknown }
+    | null
+    | undefined;
   return (
     CAMPOS_NUMERICOS.every((k) => typeof i[k] === "number" && Number.isFinite(i[k])) &&
     CAMPOS_NUMERICOS_OPCIONAIS.every((k) => i[k] === undefined || (typeof i[k] === "number" && Number.isFinite(i[k]))) &&
     CAMPOS_DE_TEXTO.every((k) => typeof i[k] === "string") &&
     typeof cenario === "object" && cenario !== null && typeof cenario.id === "string" && typeof cenario.rotulo === "string" &&
     (cenario.icmsSobreCbs === undefined || typeof cenario.icmsSobreCbs === "boolean") &&
+    parametrosValidos(cenario.parametros) && (ausente(cenario.creditoSimples) || ehNumero(cenario.creditoSimples)) &&
+    escolhasValidas(i.escolhas) &&
     (i.netDigitado === undefined || typeof i.netDigitado === "boolean") &&
     (i.codFornec === null || typeof i.codFornec === "number") &&
     (i.numRegiao === null || typeof i.numRegiao === "number")

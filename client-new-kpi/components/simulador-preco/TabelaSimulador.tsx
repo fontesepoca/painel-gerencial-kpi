@@ -4,8 +4,8 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 import { cn } from "@/lib/cn";
 import { ConsultandoProdutos } from "@/components/simulador-preco/ConsultandoProdutos";
 import { CabecalhoDoPrecoSugerido, CabecalhoReforma, CelulaDoPrecoSugerido, CelulasReforma } from "@/components/simulador-preco/CelulasReforma";
-import { CelulaDaCaixa, CelulaDaEmbalagem, CelulaDaQuantidade } from "@/components/simulador-preco/CelulasDaCaixa";
-import { caixaQueVale, caixasDasUnidades, caixasDoPalete, paleteNaoConfere, type CaixasTrocadas } from "@/lib/caixasNegociadas";
+import { CelulaDaEmbalagem, CelulaDaQuantidade } from "@/components/simulador-preco/CelulasDaCaixa";
+import { caixaQueVale, caixasDasUnidades, caixasDoPalete, paleteNaoConfere } from "@/lib/caixasNegociadas";
 import { formatarPercentualLivre, formatarPercentualLivre3, formatarValor4 } from "@/lib/formato";
 import {
   calcular,
@@ -160,8 +160,6 @@ export function TabelaSimulador({
   travasDaCompra,
   onCampoDaCompra,
   onBaseDaVerba,
-  caixas,
-  onCaixa,
   selecao,
   noCarrinho,
   rotuloDoCenario,
@@ -210,10 +208,6 @@ export function TabelaSimulador({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) da linha — nulo apaga (03/12/2026). */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
-  /** As caixas trocadas na tela, por produto (spec 2026-12-28-simulador-caixas-negociadas-design). */
-  caixas?: CaixasTrocadas;
-  /** Troca a caixa do produto, em todas as filiais — nulo volta à do cadastro. */
-  onCaixa?: (codProd: number, caixa: number | null, doCadastro: number | null) => void;
   /**
    * A SELEÇÃO PARA O CARRINHO (spec 2026-12-04-carrinho-por-selecao-design): o checkbox da linha e o
    * "marcar todos" da página, na coluna que era do 🛒. Sem ela (modo Simulação), a coluna inteira
@@ -543,16 +537,20 @@ export function TabelaSimulador({
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA}
             >
-              {/* "Cobertura" (Gabriel, 29/12/2026; era "Cobe", que segue no papel); a média é dos 3 meses FECHADOS. */}
-              Cobertura
-              <span className="block font-normal normal-case tracking-normal">3 m fechados</span>
+              {/* "Meses de estoque" (Gabriel, 30/12/2026; no papel segue "Cobe"). A média é dos 3 meses FECHADOS. */}
+              Meses de
+              <br />
+              estoque
+              <span className="block font-normal normal-case tracking-normal">pela média de 3 meses</span>
             </th>
             <th
               className={cn(TH_NUM, "col-interna")}
               title={TEXTO_DA_COBERTURA_NO_RITMO}
             >
-              Cobertura
-              <span className="block font-normal normal-case tracking-normal">ritmo</span>
+              Meses de
+              <br />
+              estoque
+              <span className="block font-normal normal-case tracking-normal">pela venda deste mês</span>
             </th>
             {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
                 no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
@@ -596,12 +594,12 @@ export function TabelaSimulador({
             >
               ST entrada
             </th>
-            {/* As unidades por caixa do cadastro (Gabriel, 23/12/2026), o "Cx" do papel. Editável só na tela desde
-                28/12/2026: a quantidade negociada tem de fechar esta caixa. */}
+            {/* As unidades por caixa do cadastro (Gabriel, 23/12/2026), o "Cx" do papel. Só leitura desde 30/12/2026.
+                A quantidade negociada tem de fechar esta caixa. */}
             <th
               className={cn(TH_NUM, "col-interna")}
               style={TH_FUNDO_COMPRA}
-              title="Unidades por caixa, do cadastro do produto (PCPRODUT.QTUNITCX). Pode ser trocada só nesta tela, se o vendedor informou outra: as unidades negociadas ficam, e as caixas são recalculadas."
+              title="Unidades por caixa, do cadastro do produto (PCPRODUT.QTUNITCX). A quantidade negociada tem de fechar esta caixa."
             >
               Qt unid.
               <br />
@@ -701,7 +699,6 @@ export function TabelaSimulador({
                   ajustes={ajustes}
                   camposReforma={camposReforma}
                   travasDaCompra={travasDaCompra}
-                  caixas={caixas}
                   contextoDe={contextoDe}
                   selecao={selecao}
                 />
@@ -817,8 +814,6 @@ export function TabelaSimulador({
               travas={travasDaCompra?.[chave]}
               onCampoDaCompra={onCampoDaCompra}
               onBaseDaVerba={onBaseDaVerba}
-              caixaTrocada={caixas?.[produto.codProd]}
-              onCaixa={onCaixa}
               // Booleanos por linha, e não os conjuntos: o `memo` só redesenha a linha que mudou.
               selecionada={selecao?.marcadas.has(chave) ?? false}
               onSelecionar={selecao?.onSelecionar}
@@ -832,7 +827,7 @@ export function TabelaSimulador({
                 valores={totais.get(i)!.valores}
                 filiais={totais.get(i)!.filiais}
                 coberturas={totais.get(i)!.coberturas}
-                caixa={caixaQueVale(produto.qtUnitCx, caixas?.[produto.codProd])}
+                caixa={caixaQueVale(produto.qtUnitCx)}
               />
             )}
             </Fragment>
@@ -890,8 +885,6 @@ const Linha = memo(function Linha({
   travas,
   onCampoDaCompra,
   onBaseDaVerba,
-  caixaTrocada,
-  onCaixa,
   selecionada = false,
   onSelecionar,
   onAtualizarSelecao,
@@ -924,9 +917,6 @@ const Linha = memo(function Linha({
   onCampoDaCompra?: (chave: string, campo: CampoDaCompra, valor: number | null, familia: number | null) => void;
   /** Grava a base da verba % (NET/GROSS) — nulo apaga. */
   onBaseDaVerba?: (chave: string, base: "NET" | "GROSS" | null) => void;
-  /** A caixa do produto trocada na tela (28/12/2026). Número, para o `memo` só redesenhar as filiais dele. */
-  caixaTrocada?: number;
-  onCaixa?: (codProd: number, caixa: number | null, doCadastro: number | null) => void;
   /** A linha está marcada (para o carrinho ou para imprimir). */
   selecionada?: boolean;
   /** O checkbox da linha: com a linha marcada, marca; nulo, desmarca. Sem ele, sem checkbox. */
@@ -950,8 +940,8 @@ const Linha = memo(function Linha({
   const invalido = Number.isNaN(lerPreco(texto));
   const simulado = !novo && linhaSimulada(p, ajuste);
   const trocado = (campo: CampoPercentual) => ajuste?.percentuais?.[campo] !== undefined;
-  // A caixa da conta (28/12/2026): a trocada na tela, senão a do cadastro.
-  const caixa = caixaQueVale(p.qtUnitCx, caixaTrocada);
+  // A caixa da conta: a do cadastro.
+  const caixa = caixaQueVale(p.qtUnitCx);
   // Quantas caixas há numa camada e num palete nesta filial.
   const porEmbalagem = caixasDoPalete(p);
   const lastroVezesAltura = paleteNaoConfere(p);
@@ -1246,22 +1236,11 @@ const Linha = memo(function Linha({
           {formatarPercentualLivre(percentualStEntrada(p))}%
         </span>
       </td>
-      {/* ── As unidades por caixa do cadastro (Gabriel, 23/12/2026), editáveis só na tela desde 28/12/2026:
-          a caixa trocada vale em todas as filiais do produto. Produto novo não tem cadastro. ── */}
-      {novo ? (
-        <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
-          —
-        </td>
-      ) : (
-        <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
-          <CelulaDaCaixa
-            codProd={p.codProd}
-            doCadastro={p.qtUnitCx}
-            trocada={caixaTrocada}
-            onGravar={(valor) => onCaixa?.(p.codProd, valor, p.qtUnitCx)}
-          />
-        </td>
-      )}
+      {/* ── As unidades por caixa do cadastro (Gabriel, 23/12/2026), só leitura: a caixa que a conversão usa.
+          Produto novo não tem cadastro. ── */}
+      <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA}>
+        {novo ? "—" : quantidade(caixa)}
+      </td>
       {/* ── O palete do cadastro da filial, só leitura (Gabriel, 28/12/2026) ── */}
       {(["qtTotPal", "lastroPal", "alturaPal"] as const).map((campo) => (
         <td
@@ -1538,7 +1517,6 @@ function MarcarTodos({
   ajustes,
   camposReforma,
   travasDaCompra,
-  caixas,
   contextoDe,
   selecao,
 }: {
@@ -1548,7 +1526,6 @@ function MarcarTodos({
   ajustes: Readonly<Record<string, AjusteDaLinha>>;
   camposReforma: Readonly<Record<string, CamposDaReforma | undefined>>;
   travasDaCompra?: Readonly<Record<string, TravasDaCompra>>;
-  caixas?: CaixasTrocadas;
   /** O contexto da Reforma de cada linha (o da filial, ou o da página). */
   contextoDe: (produto: ProdutoSimulado, chave: string) => ContextoReforma;
   selecao: SelecaoNaGrade;
@@ -1566,7 +1543,7 @@ function MarcarTodos({
           campos: camposReforma[chave],
           contexto: contextoDe(produto, chave),
           travas: travasDaCompra?.[chave],
-          caixa: caixaQueVale(produto.qtUnitCx, caixas?.[produto.codProd]),
+          caixa: caixaQueVale(produto.qtUnitCx),
         },
         selecao.paraQue,
       );
@@ -1581,7 +1558,7 @@ function MarcarTodos({
       return m === null ? [] : [m];
     });
     return [...dosNovos, ...daConsulta];
-  }, [linhas, novos, pagina, ajustes, camposReforma, travasDaCompra, caixas, contextoDe, selecao.paraQue]);
+  }, [linhas, novos, pagina, ajustes, camposReforma, travasDaCompra, contextoDe, selecao.paraQue]);
   const estado = estadoDaPagina(
     selecao.marcadas,
     marcaveis.map((m) => m.chave),
@@ -1795,13 +1772,13 @@ function LinhaDeTotal({
       </td>
       <td
         className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(coberturas.cobertura) ?? "ok"])}
-        title="Cobertura do produto: soma dos disponíveis ÷ soma dos G. Mês das filiais (cada filial uma vez)."
+        title="Meses de estoque pela média de 3 meses, do produto: soma dos disponíveis ÷ soma dos G. Mês das filiais (cada filial uma vez)."
       >
         {textoDaCobertura(coberturas.cobertura)}
       </td>
       <td
         className={cn(TD_NUM, "col-interna", COR_DA_COBERTURA[sinalDaCobertura(coberturas.coberturaRitmo) ?? "ok"])}
-        title="Cobertura no ritmo do produto: soma dos disponíveis ÷ soma dos ritmos, só das filiais que já têm ritmo."
+        title="Meses de estoque pela venda deste mês, do produto: soma dos disponíveis ÷ soma das vendas do mês projetadas (o ritmo), só das filiais que já têm ritmo."
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>

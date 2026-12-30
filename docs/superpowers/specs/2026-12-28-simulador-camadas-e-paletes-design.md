@@ -52,6 +52,7 @@ preenche os outros. Com caixa de 24, lastro 13 e palete de 52 caixas:
 - **P6. Sem cadastro de palete na filial:** "—" e a dica com o motivo. Não há como converter.
 - **P7. Lastro, Altura e Cx por palete continuam só leitura:** são o cadastro da filial.
 - **P8. Qt unid. cx trocada na tela:** as unidades ficam (C4), e camadas e paletes são recalculados com a caixa nova.
+  *(Saiu em 30/12/2026: a caixa é sempre a do cadastro.)*
 - **P9. Tab e setas** passam pelos dois campos novos, na ordem da tela.
 - **P10. Linha Total:** vazia nos dois, porque cada filial monta o seu palete.
 - **P11. Produto novo:** vazio, como as caixas.

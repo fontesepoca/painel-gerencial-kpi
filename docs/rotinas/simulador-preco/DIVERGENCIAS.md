@@ -33,7 +33,10 @@ não estiver aqui é defeito, não escolha.
 | [22](#22-as-contas-da-9815-copiadas-no-resumo-do-fornecedor--18122026) | Contas da 9815 que parecem defeito, no resumo do fornecedor | nenhuma: copiadas de propósito | F7 out/26 em produção: 459.224,19 com CKT nas contas, 457.862,68 sem CKT no RL(Fat) | regra de 27/08/2026; spec de 18/12/2026 |
 | [23](#23-o-st-do-relatório-pré-compra-é-o-da-última-entrada--23122026) | %ST no Relatório Pré-Compra | só o papel: o % passa a ser o da ST entrada da grade, com o valor ao lado (ST ult ent) | fornecedor 234, homologação: 309 de 649 linhas; 66633 F24: "-" antes, 15,21% agora | Gabriel, 23/12/2026 |
 | [24](#24-a-oferta-que-vale-hoje-uma-só-e-até-o-último-dia--23122026) | Preço oferta na grade e no papel | só a coluna nova; nenhuma conta | 38834 F7: ofertas de 81,50 e 91,50, sai 91,50 | Gabriel, 23/12/2026 |
-| [25](#25-caixa-fechada-e-caixa-trocada-na-tela--28122026) | Quantidade negociada em caixa fechada, e a caixa que se troca na tela | o que se pode digitar; nenhum número gravado muda | 25 unidades com caixa de 24: recusadas aqui | Gabriel, 28/12/2026 |
+| [25](#25-caixa-fechada-na-quantidade-negociada--28122026) | Quantidade negociada em caixa fechada | o que se pode digitar; nenhum número gravado muda | 25 unidades com caixa de 24: recusadas aqui | Gabriel, 28/12/2026 |
+| [26](#26-entrada-custo-e-saída-com-a-conta-da-reforma--28122026) | Entrada, Custo e Saída da grade | a grade mostra os números do quadro do produto | 65118 F7: CMV de 7,6550 para 7,5950 | Gabriel, 28/12/2026 |
+| [27](#27-crédito-de-cbs-e-ibs-sem-o-st-e-o-ipi--28122026) | Base do crédito de CBS e IBS | o crédito sai sobre a base da nota do fornecedor | 65118 F25: GROSS depois reforma de 9,0672 para 9,0781 | Ian Barbosa, pelo Gabriel, 28/12/2026 |
+| [28](#28-alterar-o-pré-pedido-devolve-o-que-foi-negociado--30122026) | Alterar o pré-pedido | preço digitado, verba, bonificação e cenário voltam como foram negociados | — | Gabriel, 29/12/2026 |
 
 ---
 
@@ -244,7 +247,8 @@ na 275.
 **A 9815:** a edição reabre a apuração da própria rotina.
 
 **O simulador:** a alteração abre o simulador com os produtos do pré-pedido e as quantidades
-gravadas. Verba, cenário e região voltam no padrão (D7), porque o pré-pedido não grava esses dados.
+gravadas. Verba, cenário e região voltavam no padrão (D7), porque o pré-pedido não gravava esses dados; desde
+30/12/2026 a verba e o cenário voltam como foram negociados ([28](#28-alterar-o-pré-pedido-devolve-o-que-foi-negociado--30122026)).
 Produto que não volta na consulta ou não pode entrar no carrinho aparece numa faixa, com o motivo (D8).
 
 **O preço (Gabriel, 29/12/2026: "volte ao que o usuario escolheu"):** o NET que o comprador digitou
@@ -412,7 +416,7 @@ de estoque máximo.
 (spec `2026-12-18-simulador-resumo-do-fornecedor-design.md`, R2):
 - **Meses R$:** o `Meses_Est` da 9815, igual, com 1 casa: estoque a preço de venda ÷ média do
   faturamento **com CKT** dos 3 meses fechados (ver nº 22).
-- **Meses Qtd:** disponível ÷ (venda dos 3 meses fechados ÷ 3), a conta da Cobertura da grade, somada sobre
+- **Meses Qtd:** disponível ÷ (venda dos 3 meses fechados ÷ 3), a conta da Meses de estoque pela média de 3 meses da grade, somada sobre
   todos os produtos do fornecedor na filial. O disponível vem do `PCEST`; a venda, do data mart
   `TAB_GER_DM_FAT_PROD`, com as condições de venda 1, 3, 5, 6 e 8. No total, Σ disponível ÷ (Σ venda ÷ 3).
 - Sem venda nos 3 meses fechados: "s/venda", como a Cobe.
@@ -498,23 +502,21 @@ oferta do produto.
 comprador. A F12 tinha 12.142 ofertas valendo em 28/12/2026, em oito regiões, nenhuma na 1. Quem tem a região 1 na F12 vê zero
 em todos os produtos dela.
 
-## 25. Caixa fechada e caixa trocada na tela — 28/12/2026
+## 25. Caixa fechada na quantidade negociada — 28/12/2026
 
 **A 9815:** nos tracers, grava a `QTPEDIDA` em unidades e não tem trava de quantidade quebrada: a consulta da impressão do
-pré-pedido calcula a `qt_sug_cx`, que arredonda para cima a quantidade que não fecha a `QTUNITCX`. Também não aparece nada
-que troque a caixa pela tela.
+pré-pedido calcula a `qt_sug_cx`, que arredonda para cima a quantidade que não fecha a `QTUNITCX`.
 
 **O simulador:** a Qtd. negociada só aceita múltiplo da caixa, na grade e no quadro do produto, e a nova coluna Caixas
-negociadas faz a conversão. A Qt unid. cx pode ser trocada só na tela: as unidades ficam, e as caixas são recalculadas, como a
-9815 faria se o cadastro mudasse. Se deixam de fechar, a linha avisa e não entra no carrinho, sem arredondar. A quantidade também
-pode ser digitada em camadas (× lastro) ou em paletes (× `QTTOTPAL`), pelo cadastro da filial. O uso do `QTTOTPAL` como caixas por palete
+negociadas faz a conversão, sempre com a `QTUNITCX` do cadastro. A quantidade também pode ser digitada em camadas (× lastro) ou em paletes (× `QTTOTPAL`), pelo cadastro da filial. O uso do `QTTOTPAL` como caixas por palete
 está **em revisão**.
 
-**Por que fica assim:** decisão do Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24". A troca na
-tela atende o vendedor que informa uma caixa nova antes de o cadastro mudar.
+**Por que fica assim:** decisão do Gabriel, 28/12/2026: "não poderemos adicionar 25 unidades, pois a caixa tem 24". De 28 a
+30/12/2026 a caixa podia ser trocada na tela; em 30/12/2026 ele pediu que ela fosse fixa. Se o vendedor informa outra caixa, o
+cadastro muda primeiro.
 
-**Efeito nos números:** nenhum. O pré-pedido continua gravado em unidades. A caixa trocada não é gravada: um pré-pedido feito
-com ela reabre com a caixa do cadastro, a quantidade como estava e o aviso na grade.
+**Efeito nos números:** nenhum. O pré-pedido continua gravado em unidades. O que não fecha a caixa de hoje reabre com a
+quantidade como estava e o aviso na grade.
 
 ## 26. Entrada, Custo e Saída com a conta da Reforma — 28/12/2026
 
@@ -571,3 +573,30 @@ Em 410 linhas da Colgate e da Reckitt (F7 e F25), antes de implementar:
 | 188 sem ST e sem IPI | não mudam | não mudam | não mudam |
 
 **O que não mudou:** o Totalizador da Entrada, o Preço antes reforma e o produto novo.
+
+## 28. Alterar o pré-pedido devolve o que foi negociado — 30/12/2026
+
+**A 9815:** ao editar um pré-pedido, reconsulta os produtos e mostra o preço de hoje. O preço digitado, a verba, a bonificação e o
+cenário não voltam.
+
+**A web:** grava com o pré-pedido, na `TAB_PRE_PEDIDO_TERMO`, o que o comprador escolheu. O "Alterar" devolve:
+
+| Volta como foi negociado | Vem do cadastro de hoje |
+|---|---|
+| Custo NET digitado, mesmo diferente do de hoje | Custo NET que veio do sistema |
+| bonificação, gera crédito, verba % e R$ | impostos que o comprador não trocou |
+| IPI, ICMS, redução, PIS, COFINS, frete FOB, margem e ST de saída trocados | alíquotas da Reforma |
+| cenário, parâmetros e condições do termo | |
+
+A tela lista cada preço do pré-pedido diferente do de hoje, e diz qual ficou.
+
+**Por que fica assim:** Gabriel, 29/12/2026: "volte ao que o usuario escolheu". Alterar a quantidade de um item não pode desfazer o
+preço dos outros.
+
+**O que não volta:**
+- pré-pedido da 9815, ou de antes desta função: só o preço, deduzido pelo ST gravado. A tela avisa;
+- região, com duas filiais ou mais: a consulta só aceita a do vínculo. A tela avisa se a gravada era outra;
+- os Parâmetros salvos do comprador não mudam: os do pré-pedido valem só dentro da alteração.
+
+**O termo pela consulta:** "Imprimir ▾ › Termo de negociação" imprime o termo gravado, com o número do pré-pedido e da filial
+(`44272-F7`). Se a 9815 mudou os itens depois da gravação, não imprime, e diz por quê. A 9815 não tem esse termo.

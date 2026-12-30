@@ -1,10 +1,11 @@
-import type { ItemDoCarrinho } from "@/lib/carrinho";
+import type { Carrinho, ItemDoCarrinho } from "@/lib/carrinho";
 import { arredondar, de, paraNumero } from "@/lib/decimalExato";
-import { contarPendencias, type AjustesPorConsulta, type TotaisPorConsulta } from "@/lib/rascunhoSimulacao";
+import { contarPendencias, textoEstavel, type AjustesPorConsulta, type TotaisPorConsulta } from "@/lib/rascunhoSimulacao";
 import { CASAS_DO_CALCULO } from "@/lib/simuladorPreco";
 import { stEntradaDoCusto, stEntradaDoNet } from "@/lib/stEntrada";
 import type { ItemDaLista } from "@/types/pre-pedido";
 import type { AjusteDaLinha } from "@/types/simulador-preco";
+import type { ItemNegociado } from "@/types/termo";
 
 /**
  * O carrinho da alteração do pré-pedido (spec docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-design.md, 6.2).
@@ -72,18 +73,50 @@ const seisCasas = (valor: number): number => paraNumero(arredondar(de(valor), CA
  * - `sistema`: o ST só bate com a conta do sistema (ou não há preço gravado) — vale o de hoje (T2);
  * - `digitado`: bate com a do digitado, com as duas (produto sem ST) ou com nenhuma — volta o gravado
  *   (T3, T4): na dúvida, o preço negociado não muda.
+ *
+ * Com o termo gravado não há o que deduzir: `digitado` vem de {@link netFoiDigitado}.
  */
-export function origemDoPreco(g: PrecoGravado, netDeHoje: number): "igual" | "sistema" | "digitado" {
+export function origemDoPreco(g: PrecoGravado, netDeHoje: number, digitado?: boolean): "igual" | "sistema" | "digitado" {
   if (!(g.prNet > 0)) return "sistema";
   if (seisCasas(g.prNet) === seisCasas(netDeHoje)) return "igual";
+  if (digitado !== undefined) return digitado ? "digitado" : "sistema";
   const bate = (st: number) => Math.abs(st - g.vlSt) <= FOLGA_DO_ST;
   const doDigitado = bate(stEntradaDoNet(g.prNet, (g.vlIpi / g.prNet) * 100, g));
   return !doDigitado && bate(stEntradaDoCusto(g.prNet + g.vlSt, g)) ? "sistema" : "digitado";
 }
 
+/**
+ * O NET foi digitado, pelo termo gravado? `undefined` = o termo não responde, e vale a dedução: pré-pedido sem termo,
+ * item de carrinho antigo, ou preço que a 9815 mudou depois da gravação.
+ */
+export function netFoiDigitado(g: Pick<PrecoGravado, "prNet">, n: ItemNegociado | undefined): boolean | undefined {
+  if (!n?.escolhas || Math.abs(g.prNet - n.custoSemSt) > FOLGA_DO_ST) return undefined;
+  return n.escolhas.netDigitado;
+}
+
+/** O ajuste da linha com o que o comprador negociou no item (spec 2026-12-29, seção 8), menos o preço e a quantidade. */
+export function comNegociacao(ajuste: AjusteDaLinha, n: ItemNegociado | undefined): AjusteDaLinha {
+  if (!n) return ajuste;
+  const percentuais = Object.fromEntries(Object.entries(n.escolhas?.percentuais ?? {}).filter(([, v]) => v !== null && v !== undefined));
+  const stSaida = n.escolhas?.stSaida ?? null;
+  return {
+    ...ajuste,
+    ...(Object.keys(percentuais).length > 0 ? { percentuais } : {}),
+    ...(stSaida === null ? {} : { st: stSaida }),
+    reforma: {
+      ...ajuste.reforma,
+      ...(n.qtdBonificada > 0 ? { qtdBonificada: n.qtdBonificada } : {}),
+      ...(n.bonifGeraCredito ? { bonifGeraCredito: true } : {}),
+      ...(n.verbaPct > 0 ? { verbaPct: n.verbaPct } : {}),
+      ...(n.baseVerba ? { baseVerba: n.baseVerba } : {}),
+      ...(n.verbaFixa > 0 ? { verbaFixa: n.verbaFixa } : {}),
+    },
+  };
+}
+
 /** O ajuste da linha com o NET gravado, como se o comprador o digitasse na grade. Só quando ele volta. */
-export function comPrecoGravado(ajuste: AjusteDaLinha, g: PrecoGravado, netDeHoje: number): AjusteDaLinha {
-  if (origemDoPreco(g, netDeHoje) !== "digitado") return ajuste;
+export function comPrecoGravado(ajuste: AjusteDaLinha, g: PrecoGravado, netDeHoje: number, digitado?: boolean): AjusteDaLinha {
+  if (origemDoPreco(g, netDeHoje, digitado) !== "digitado") return ajuste;
   return { ...ajuste, preco: String(seisCasas(g.prNet)).replace(".", ","), precoNet: true };
 }
 
@@ -101,12 +134,13 @@ export interface PrecoDiferente {
 export function precosDiferentes(
   itens: ItemDaLista[],
   netDeHoje: (codProd: number, codFilial: string) => number | undefined,
+  digitado: (i: ItemDaLista) => boolean | undefined = () => undefined,
 ): PrecoDiferente[] {
   return itens.flatMap((i) => {
     const codFilial = i.codFilial.trim();
     const hoje = netDeHoje(i.codProd, codFilial);
     if (hoje === undefined) return [];
-    const origem = origemDoPreco(i, hoje);
+    const origem = origemDoPreco(i, hoje, digitado(i));
     if (origem === "igual") return [];
     const ficou = origem === "digitado" ? ("gravado" as const) : ("hoje" as const);
     return [{ codProd: i.codProd, codFilial, descricao: i.descricao, gravado: i.prNet, hoje, ficou }];
@@ -139,11 +173,23 @@ export function gradeDaAlteracaoMudou(
 }
 
 /**
- * Se a alteração tem algo não gravado (D12): o carrinho difere do carregado (quantidade, item a mais
- * ou a menos, pela chave da linha) ou o quadro de gravar foi mexido.
+ * Se a alteração tem algo não gravado (D12): o carrinho difere do carregado (item a mais, a menos ou com qualquer
+ * número ou cenário diferente, pela chave da linha), uma condição do termo mudou, ou o quadro de gravar foi mexido.
+ * Tudo isso vai ao banco desde 30/12/2026. O prazo que a tela põe sozinha, do cadastro, não conta.
  */
-export function alteracaoMudou(carregado: ItemDoCarrinho[], atual: ItemDoCarrinho[], quadroMexido: boolean): boolean {
+export function alteracaoMudou(
+  carregado: ItemDoCarrinho[],
+  atual: ItemDoCarrinho[],
+  quadroMexido: boolean,
+  condicoesAntes: Carrinho["condicoes"] = {},
+  condicoesAgora: Carrinho["condicoes"] = {},
+): boolean {
   if (quadroMexido || carregado.length !== atual.length) return true;
-  const antes = new Map(carregado.map((i) => [i.chave, i.qtdComprada] as const));
-  return atual.some((i) => antes.get(i.chave) !== i.qtdComprada);
+  const semAHora = ({ adicionadoEm: _hora, ...i }: ItemDoCarrinho) => textoEstavel(i);
+  const antes = new Map(carregado.map((i) => [i.chave, semAHora(i)] as const));
+  if (atual.some((i) => antes.get(i.chave) !== semAHora(i))) return true;
+  return Object.entries(condicoesAgora).some(([chave, c]) => {
+    const a = condicoesAntes[chave];
+    return a ? textoEstavel(a) !== textoEstavel(c) : c.representante !== "" || c.freteEntrega !== "";
+  });
 }

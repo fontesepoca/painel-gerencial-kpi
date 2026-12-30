@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSessao } from "@/hooks/useSessao";
+import { useTermoDoPrePedido } from "@/hooks/useTermoDoPrePedido";
 import { cn } from "@/lib/cn";
 
 const FOCO = "focus-visible:ring-2 focus-visible:ring-[var(--primary-ring)] focus-visible:outline-none";
@@ -12,14 +14,21 @@ const ITEM = cn(
 
 /**
  * O "Imprimir ▾" do pré-pedido selecionado na consulta (spec 2026-12-17-simulador-imprimir-pre-pedido).
- * "Pré-pedido" abre a folha da 9815 numa aba nova, que imprime sozinha. "Termo de negociação" fica
- * desligado até a spec do termo gravado com o pré-pedido. Fecha com clique fora e com Esc, como o "⋯"
- * da barra do simulador. Abre PARA CIMA: o cartão dos itens fica no pé da tela, e com 1 item não sobra
+ * "Pré-pedido" abre a folha da 9815 numa aba nova, que imprime sozinha. "Termo de negociação" abre os termos
+ * gravados com ele (spec 2026-12-29, seção 9); a API diz se há o que imprimir, e o motivo fica escrito no item.
+ * A pergunta só sai com o menu aberto. Fecha com clique fora e com Esc, como o "⋯" da barra do simulador. Abre PARA CIMA: o cartão dos itens fica no pé da tela, e com 1 item não sobra
  * espaço embaixo (revisão final, 17/12/2026); em cima está a lista, que sempre tem altura.
  */
 export function MenuImprimirPrePedido({ numero }: { numero: number }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const { data: usuario } = useSessao();
+  const termo = useTermoDoPrePedido(usuario?.base.id ?? null, aberto ? numero : null);
+  const semTermo = termo.isPending
+    ? "Conferindo se há termo gravado…"
+    : termo.isError
+      ? `Não deu para conferir o termo: ${termo.error.message}`
+      : termo.data.motivo;
 
   useEffect(() => {
     if (!aberto) return;
@@ -74,12 +83,18 @@ export function MenuImprimirPrePedido({ numero }: { numero: number }) {
           <button
             type="button"
             role="menuitem"
-            disabled
-            title="Em breve: o termo será gravado junto com o pré-pedido (spec própria, ainda a escrever)"
+            disabled={semTermo !== null}
+            title={semTermo ?? undefined}
+            onClick={() => {
+              setAberto(false);
+              window.open(`/simulador-preco/pre-pedidos/termo?numero=${numero}`, "_blank", "noopener");
+            }}
             className={ITEM}
           >
             <span className="font-medium">Termo de negociação</span>
-            <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">Em breve</span>
+            <span className="text-[length:var(--fs-apoio)] text-[var(--text-muted)]">
+              {semTermo ?? "O que foi gravado com o pré-pedido, numa aba nova"}
+            </span>
           </button>
         </div>
       )}

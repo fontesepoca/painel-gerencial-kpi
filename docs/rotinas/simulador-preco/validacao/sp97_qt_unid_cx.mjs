@@ -1,6 +1,6 @@
 /**
  * sp97: a "Qt unid. cx" na grade (Gabriel, 23/12/2026): as unidades por caixa do cadastro
- * (PCPRODUT.QTUNITCX), no grupo Compra (editável só na tela desde 28/12/2026: sp105), antes da Qtd. negociada — que é digitada em
+ * (PCPRODUT.QTUNITCX), no grupo Compra (só leitura; de 28 a 30/12/2026 dava para trocá-la na tela: sp105), antes da Qtd. negociada — que é digitada em
  * unidades. É o mesmo número do "Cx" do Relatório Pré-Compra. Lê o SQL, o C# e a tela como texto. Sem banco.
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs docs/rotinas/simulador-preco/validacao/sp97_qt_unid_cx.mjs
@@ -54,8 +54,8 @@ eq([da("stEntrada")?.posicao, da("qtdNegociada")?.posicao], [23, 31], "depois do
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'));
 const [st, cx, neg] = ["ST entrada\n", "Qt unid.\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(st > 0 && cx > st && neg > cx, "no cabeçalho, na mesma ordem", JSON.stringify([st, cx, neg]));
-ok(/title="Unidades por caixa[^"]*QTUNITCX[^"]*só nesta tela/.test(cabecalho), "a dica diz de onde vem e que a troca é só da tela");
-const celula = tabela.indexOf("<CelulaDaCaixa");
+ok(/title="Unidades por caixa[^"]*PCPRODUT\.QTUNITCX[^"]*"/.test(cabecalho) && !/só nesta tela/.test(cabecalho), "a dica diz de onde vem, e não fala em trocar");
+const celula = tabela.indexOf('{novo ? "—" : quantidade(caixa)}');
 ok(celula > tabela.indexOf("formatarValor4(compra.stEntrada)") && celula < tabela.indexOf("<CelulaDaQuantidade"),
   "a célula entre o ST entrada e a Qtd. negociada");
 ok(!/data-campo="qtUnitCx"/.test(tabela), "fora do Tab e das setas");

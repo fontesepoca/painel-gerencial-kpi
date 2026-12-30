@@ -213,8 +213,10 @@ eq(alteracaoMudou(carregado, carregado, true), true, "quadro mexido");
 
   // A ligação: o hook usa a regra e a página mostra o aviso.
   const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, import.meta.url), "utf8");
-  const hook = ler("hooks/useAlteracaoDoPrePedido.ts");
-  eq(/comPrecoGravado\(/.test(hook) && /precosDiferentes\(/.test(hook), true, "o hook traz o preço gravado e a lista do aviso");
+  // A montagem saiu do hook para lib/montagemDaAlteracao.ts (30/12/2026), testada na sp113.
+  const montagem = ler("lib/montagemDaAlteracao.ts");
+  eq(/montarDaConsulta\(/.test(ler("hooks/useAlteracaoDoPrePedido.ts")) && /comPrecoGravado\(/.test(montagem) && /precosDiferentes\(/.test(montagem), true,
+    "a montagem traz o preço gravado e a lista do aviso");
   eq(/precos=\{alteracao\.precos\}/.test(ler("app/simulador-preco/page.tsx")), true, "a página passa os preços diferentes à faixa");
   const faixa = ler("components/simulador-preco/FaixaDaAlteracao.tsx");
   eq(/textoDoPreco\(/.test(faixa) && /Ver todos/.test(faixa), true, "a faixa mostra o texto, e os demais atrás de Ver todos");

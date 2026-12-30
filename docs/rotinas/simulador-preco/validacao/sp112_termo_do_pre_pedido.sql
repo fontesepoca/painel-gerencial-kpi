@@ -6,6 +6,7 @@
 -- Spec: docs/superpowers/specs/2026-12-29-simulador-alterar-com-as-escolhas-e-termo-gravado-design.md, seção 6.
 --
 -- QUEM RODA O QUÊ — todos como EPCTI (o usuário da API e dono das tabelas), na HOMOLOGAÇÃO:
+--   (a homologação NOVA, a que a API usa: serviço EPOCAP_HML)
 --   bloco 1 — só lê: diz o que já existe e os tipos de hoje. Cole o resultado de volta.
 --   bloco 2 — DDL: cria a tabela. Só depois que o bloco 1 conferir.
 --   bloco 3 — só lê: confere a tabela criada. Cole o resultado de volta.
@@ -14,17 +15,29 @@
 --
 -- Nenhuma tabela PC* é tocada. A API só fará SELECT e INSERT nesta tabela, nunca UPDATE nem DELETE.
 --
--- RESULTADOS: ainda não rodada.
+-- RESULTADOS:
+--   30/12/2026, blocos 1, 2 e 3, como EPCTI: a tabela foi criada e o bloco 3 CONFERE (as quatro colunas NOT NULL, a
+--     chave CODPREPEDIDO + NROTERMO, a trava do JSON, 0 linhas), mas na homologação ANTIGA, informou o Gabriel. O sinal
+--     foi TAB_PRE_PEDIDO_PRAZO = 0: a homologação nova tem essa tabela, com linhas. A tabela criada lá está vazia e
+--     ninguém a usa. (A sp69 tinha criado a PRAZO na antiga em 16/12: ou aquela base foi refeita, ou era outra.)
+--   30/12/2026, homologação NOVA, blocos 1, 2 e 3, como EPCTI — CONFERE: antes, CAB, ITEM e PRAZO = 1 e TERMO = 0, com
+--     CODPREPEDIDO NUMBER(12) e CODFILIAL VARCHAR2(3); depois, as quatro colunas NOT NULL, a chave CODPREPEDIDO +
+--     NROTERMO, a trava do JSON e 0 linhas. O bloco 1 rodado foi o de antes do campo "homologacao_nova": o que separa
+--     esta base das outras duas é a PRAZO = 1.
+--   Produção: FALTA RODAR, antes do deploy.
+--   Desde então os blocos 1 e 3 dizem se é a base certa ("homologacao_nova": "S"), sem mostrar o nome do serviço.
 -- ============================================================================
 
 
 -- ----------------------------------------------------------------------------
 -- 1. O que já existe. Só SELECT.
---    Esperado: e_o_epcti = S; TAB_PRE_PEDIDO_CAB, TAB_PRE_PEDIDO_ITEM e TAB_PRE_PEDIDO_PRAZO = 1;
+--    Esperado: homologacao_nova = S (se for N, PARE: é outra base); e_o_epcti = S;
+--    TAB_PRE_PEDIDO_CAB, TAB_PRE_PEDIDO_ITEM e TAB_PRE_PEDIDO_PRAZO = 1;
 --    TAB_PRE_PEDIDO_TERMO = 0 (se já for 1, NÃO rode o bloco 2: pule para o bloco 3);
 --    CODPREPEDIDO NUMBER(12) e CODFILIAL VARCHAR2(3). Se um tipo mudou, pare e cole o resultado: o bloco 2 os copia.
 -- ----------------------------------------------------------------------------
 SELECT JSON_OBJECT(
+         'homologacao_nova' VALUE CASE WHEN SUBSTR(UPPER(SYS_CONTEXT('USERENV', 'SERVICE_NAME')), 1, 10) = 'EPOCAP_HML' THEN 'S' ELSE 'N' END,
          'e_o_epcti' VALUE CASE WHEN USER = 'EPCTI' THEN 'S' ELSE 'N' END,
          'existem' VALUE JSON_OBJECT(
            'TAB_PRE_PEDIDO_CAB' VALUE (SELECT COUNT(*) FROM all_tables WHERE owner = 'EPCTI' AND table_name = 'TAB_PRE_PEDIDO_CAB'),
@@ -65,10 +78,11 @@ COMMENT ON COLUMN EPCTI.TAB_PRE_PEDIDO_TERMO.DADOS    IS 'JSON com cenário, reg
 
 -- ----------------------------------------------------------------------------
 -- 3. Confere a tabela criada. Só SELECT.
---    Esperado: 4 colunas, todas com nulo = N (NUMBER 12, NUMBER 4, VARCHAR2 3, CLOB); a chave com CODPREPEDIDO e
+--    Esperado: homologacao_nova = S; 4 colunas, todas com nulo = N (NUMBER 12, NUMBER 4, VARCHAR2 3, CLOB); a chave com CODPREPEDIDO e
 --    NROTERMO, nessa ordem; trava_json = 1; linhas = 0.
 -- ----------------------------------------------------------------------------
 SELECT JSON_OBJECT(
+         'homologacao_nova' VALUE CASE WHEN SUBSTR(UPPER(SYS_CONTEXT('USERENV', 'SERVICE_NAME')), 1, 10) = 'EPOCAP_HML' THEN 'S' ELSE 'N' END,
          'colunas' VALUE (SELECT JSON_ARRAYAGG(JSON_OBJECT('coluna' VALUE column_name, 'tipo' VALUE data_type,
                                                          'tamanho' VALUE char_length, 'precisao' VALUE data_precision,
                                                          'nulo' VALUE nullable NULL ON NULL)

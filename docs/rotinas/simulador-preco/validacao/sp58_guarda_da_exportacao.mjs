@@ -125,7 +125,10 @@ function metodo(nome) {
   const sqls = [...queries.matchAll(/public const string (\w+) = """([\s\S]*?)"""/g)]
     .map((m) => ({ nome: m[1], sql: m[2].replace(/--[^\n]*/g, "") }));
   // TAB_PRE_PEDIDO_PRAZO: o prazo por filial (16/12/2026), só INSERT — a sp70 guarda o P9.
-  const PERMITIDAS = new Set(["TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM", "TAB_PRE_PEDIDO_PRAZO", "PCSUGESTAOCOMPRAC", "PCSUGESTAOCOMPRAI"]);
+  // TAB_PRE_PEDIDO_TERMO: o termo de negociação (30/12/2026), só INSERT — a sp113 guarda.
+  const PERMITIDAS = new Set([
+    "TAB_PRE_PEDIDO_CAB", "TAB_PRE_PEDIDO_ITEM", "TAB_PRE_PEDIDO_PRAZO", "TAB_PRE_PEDIDO_TERMO", "PCSUGESTAOCOMPRAC", "PCSUGESTAOCOMPRAI",
+  ]);
   for (const { nome, sql } of sqls) {
     for (const m of sql.matchAll(/\b(INSERT\s+INTO|UPDATE|MERGE\s+INTO)\s+([A-Z0-9_$.]+)/gi)) {
       ok(PERMITIDAS.has(m[2].toUpperCase()), `${nome}: escrita só nas tabelas permitidas`, `${m[1]} ${m[2]}`);

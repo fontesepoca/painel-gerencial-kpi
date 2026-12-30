@@ -2,23 +2,16 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useCenariosReforma } from "@/hooks/useCenariosReforma";
+import { useCenariosReforma, type CenariosReforma } from "@/hooks/useCenariosReforma";
 import { usePrePedido } from "@/hooks/usePrePedido";
 import { useSessao } from "@/hooks/useSessao";
 import { useAliquotasRtc, useFiliaisDoSimulador } from "@/hooks/useSimuladorPreco";
-import {
-  alteracaoMudou, comPrecoGravado, montarAlteracao, precosDiferentes, type ItemQueNaoVoltou, type PrecoDiferente,
-} from "@/lib/alteracaoDoPrePedido";
-import { CARRINHO_VAZIO, adicionarItens, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
-import { itemParaOCarrinho } from "@/lib/carrinhoDaTela";
-import { CENARIOS } from "@/lib/cenariosReforma";
-import { gravarCampoDaCompra } from "@/lib/edicaoDaCompra";
-import { LIMITE_DE_CODIGOS, chaveDaLinha } from "@/lib/filtroSimulador";
+import { alteracaoMudou, type ItemQueNaoVoltou, type PrecoDiferente } from "@/lib/alteracaoDoPrePedido";
+import { CARRINHO_VAZIO, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
+import { CENARIOS_LOCAIS, cenariosDaAlteracao, mudarNaAlteracao, type CenariosLocais } from "@/lib/cenariosDaAlteracao";
+import { LIMITE_DE_CODIGOS } from "@/lib/filtroSimulador";
+import { montarDaConsulta, regiaoParaConsultar, type RegiaoTrocada } from "@/lib/montagemDaAlteracao";
 import { motivoSemAlterar } from "@/lib/prePedido";
-import { chaveNaTela, consultaDaLinha, type AjustesPorConsulta } from "@/lib/rascunhoSimulacao";
-import { reformaDaLinha, type ContextoReforma } from "@/lib/reformaDaLinha";
-import { linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
-import { compraDaLinha } from "@/lib/stEntrada";
 import { apiClient } from "@/services/apiClient";
 import type { PrePedidoCompleto } from "@/types/pre-pedido";
 import type { ConsultaSimulador, PedidoDePagina, ProdutoSimulado, RegiaoDaFilial } from "@/types/simulador-preco";
@@ -35,9 +28,9 @@ function emPartes<T>(lista: readonly T[], tamanho: number): T[][] {
 /**
  * Os produtos do pré-pedido na consulta do simulador (D16): pela lista de códigos, com o fornecedor e
  * as filiais do pré-pedido, fora de linha incluído e sem filtro de classe, TODAS as páginas — "não
- * voltou" nunca é "ficou em outra página".
+ * voltou" nunca é "ficou em outra página". `numRegiao`: a do termo gravado (T11), ou nula, a do vínculo.
  */
-async function consultarProdutos(p: PrePedidoCompleto, signal: AbortSignal) {
+async function consultarProdutos(p: PrePedidoCompleto, numRegiao: number | null, signal: AbortSignal) {
   const filiais = [...new Set(p.itens.map((i) => i.codFilial.trim()))].sort((a, b) => Number(a) - Number(b));
   const codigos = [...new Set(p.itens.map((i) => String(i.codProd)))];
   const produtos: ProdutoSimulado[] = [];
@@ -48,7 +41,7 @@ async function consultarProdutos(p: PrePedidoCompleto, signal: AbortSignal) {
         const pedido: PedidoDePagina = {
           filiais: grupo,
           fornecedores: [p.codFornec],
-          numRegiao: null,
+          numRegiao,
           pagina,
           busca: null,
           classes: null,
@@ -74,6 +67,9 @@ export type EstadoDaAlteracao = "fora" | "carregando" | "pronto" | "impedido";
  * produtos dele e monta um carrinho SÓ EM MEMÓRIA (`useState`), refeito do banco a cada abertura da
  * URL. Nada daqui vai ao navegador: o carrinho normal e a simulação salva não são tocados
  * (Review Focus 4, sp61). `numero` nulo = fora do modo alteração.
+ *
+ * Com o termo gravado (spec 2026-12-29, etapa B) voltam as escolhas do comprador, e os cenários são os DA alteração
+ * (`cenarios`): os Parâmetros salvos do comprador são só lidos (T10). A montagem é `lib/montagemDaAlteracao.ts`.
  */
 export function useAlteracaoDoPrePedido(numero: number | null) {
   const { data: usuario } = useSessao();
@@ -89,100 +85,51 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
           ? motivoSemAlterar(p, p.impedimentosDeAlterar)
           : null;
 
+  // A região do termo só vale se ainda estiver entre as do comprador: a consulta espera os vínculos.
+  const { vinculos, isLoading: carregandoVinculos } = useFiliaisDoSimulador();
+  const numRegiao = p ? regiaoParaConsultar(p, vinculos ?? []) : null;
+
   const consulta = useQuery({
-    queryKey: ["simulador-preco", baseId, "alteracao", numero] as const,
-    enabled: p !== null && motivoDeImpedir === null,
-    queryFn: ({ signal }) => consultarProdutos(p!, signal),
+    queryKey: ["simulador-preco", baseId, "alteracao", numero, numRegiao] as const,
+    enabled: p !== null && motivoDeImpedir === null && !carregandoVinculos,
+    queryFn: ({ signal }) => consultarProdutos(p!, numRegiao, signal),
     // Uma leitura por abertura: refazer no meio da edição trocaria o "carregado" debaixo da pessoa.
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
   });
 
-  // As alíquotas da Reforma das filiais do pré-pedido, como a grade as pede, e o cenário de agora.
+  // As alíquotas da Reforma das filiais do pré-pedido, como a grade as pede.
   const filiaisDaResposta = useMemo(() => (consulta.data?.regioes ?? []).map((r) => r.codFilial), [consulta.data]);
   const produtos = useMemo(() => consulta.data?.produtos ?? [], [consulta.data]);
   const aliquotas = useAliquotasRtc(filiaisDaResposta, produtos);
-  const cenarios = useCenariosReforma();
-  const { vinculos } = useFiliaisDoSimulador();
+  const { mudancas: doComprador } = useCenariosReforma();
   const aliquotasProntas = filiaisDaResposta.every((f) => !aliquotas[f.trim()]?.carregando);
 
-  const montagem = useMemo(() => {
-    if (!p || !consulta.data || !aliquotasProntas) return null;
-    const definicao = CENARIOS.find((c) => c.id === cenarios.cenario) ?? CENARIOS[0]!;
-    const regioes = consulta.data.regioes;
-    const agora = new Date();
-    const ajustes: AjustesPorConsulta = {};
-    const daLinha = (codProd: number, codFilial: string) => `${codFilial}|${codProd}`;
-    const gravados = new Map(p.itens.map((i) => [daLinha(i.codProd, i.codFilial.trim()), i] as const));
-    const netDeHoje = new Map<string, number>();
-    const m = montarAlteracao(p.itens, (codProd, codFilial, qtd) => {
-      const produto = consulta.data.produtos.find((x) => x.codProd === codProd && (x.codFilial ?? "").trim() === codFilial);
-      if (!produto) return undefined;
-      const consultaDaFilial = consultaDaLinha(produto.codFilial, regioes);
-      const regiao = regioes.find((r) => r.codFilial.trim() === codFilial);
-      if (!consultaDaFilial || !regiao) return undefined;
-      const linha = chaveDaLinha(produto);
-      const comQtd = gravarCampoDaCompra(undefined, "qtdComprada", qtd, produto.codFornecPrinc ?? produto.codFornec);
-      // O NET que o comprador negociou volta (spec 2026-12-29, etapa A); o do sistema é o de hoje.
-      const gravado = gravados.get(daLinha(codProd, codFilial));
-      const hoje = compraDaLinha(produto, undefined).net;
-      const ajuste = gravado ? comPrecoGravado(comQtd, gravado, hoje) : comQtd;
-      const a = aliquotas[codFilial];
-      const contexto: ContextoReforma = {
-        cenario: cenarios.cenario,
-        mudancas: cenarios.mudancas,
-        creditoSimples: cenarios.creditoSimples,
-        icmsSobreCbs: cenarios.icmsSobreCbs,
-        porChave: a?.porChave ?? new Map(),
-        carregando: false,
-        disponivel: a?.disponivel ?? false,
-      };
-      const percentuais = percentuaisEfetivos(produto, ajuste);
-      const calculada = linhaCalculada(produto, ajuste);
-      const reforma = reformaDaLinha(
-        { produto, linha: calculada, percentuais, st: stEfetivo(produto, ajuste), campos: ajuste.reforma },
-        contexto,
-      );
-      const r = itemParaOCarrinho({
-        chave: chaveNaTela(consultaDaFilial, linha),
-        produto,
-        linha: calculada,
-        percentuais,
-        compra: compraDaLinha(produto, ajuste),
-        reforma,
-        campos: ajuste.reforma,
-        cenario: { id: definicao.id, rotulo: definicao.rotulo },
-        numRegiao: regiao.numRegiao,
-        nomeRegiao: vinculos?.find((v) => v.numRegiao === regiao.numRegiao && v.nomeRegiao)?.nomeRegiao ?? "",
-        agora,
-      });
-      if (r.item) netDeHoje.set(daLinha(codProd, codFilial), hoje);
-      // D15: a qtd. gravada entra na grade como qtd. negociada, mesmo quando o item não pode entrar.
-      ajustes[consultaDaFilial] = { ...ajustes[consultaDaFilial], [linha]: ajuste };
-      return r;
-    });
-    return {
-      carregado: m.itens,
-      naoVoltaram: m.naoVoltaram,
-      precos: precosDiferentes(p.itens, (codProd, codFilial) => netDeHoje.get(daLinha(codProd, codFilial))),
-      ajustes,
-      regioes,
-      carrinho: adicionarItens(CARRINHO_VAZIO, m.itens).carrinho,
-    };
-  }, [p, consulta.data, aliquotasProntas, aliquotas, cenarios.cenario, cenarios.mudancas, cenarios.creditoSimples, cenarios.icmsSobreCbs, vinculos]);
+  const montagem = useMemo(
+    () =>
+      p && consulta.data && aliquotasProntas
+        ? montarDaConsulta({ prePedido: p, ...consulta.data, aliquotas, comprador: { mudancas: doComprador }, vinculos, agora: new Date() })
+        : null,
+    [p, consulta.data, aliquotasProntas, aliquotas, doComprador, vinculos],
+  );
 
   // A MONTAGEM PRESA ao número (revisão final, Important 1): carregada uma vez, a alteração não volta a
   // "carregando" nem a "impedido" por uma releitura das alíquotas ou do pré-pedido. Guardada DURANTE o
   // render, o padrão do React para "derivar de uma mudança".
-  const [fixa, setFixa] = useState<{ numero: number; prePedido: PrePedidoCompleto; montagem: NonNullable<typeof montagem> } | null>(null);
+  const [fixa, setFixa] = useState<{
+    numero: number;
+    prePedido: PrePedidoCompleto;
+    numRegiao: number | null;
+    montagem: NonNullable<typeof montagem>;
+  } | null>(null);
   if (numero !== null && montagem && p && motivoDeImpedir === null && fixa?.numero !== numero) {
-    setFixa({ numero, prePedido: p, montagem });
+    setFixa({ numero, prePedido: p, numRegiao, montagem });
   }
   const presa = fixa !== null && fixa.numero === numero ? fixa : null;
 
   // As mudanças da pessoa, presas ao número: outro `?alterar=` começa do banco de novo.
-  const [edicao, setEdicao] = useState<{ numero: number; carrinho: Carrinho; quadroMexido: boolean } | null>(null);
+  const [edicao, setEdicao] = useState<{ numero: number; carrinho: Carrinho; quadroMexido: boolean; cenarios?: CenariosLocais } | null>(null);
   const minha = edicao !== null && edicao.numero === numero ? edicao : null;
   const carrinho: Carrinho = minha?.carrinho ?? presa?.montagem.carrinho ?? CARRINHO_VAZIO;
   const quadroMexido = minha?.quadroMexido ?? false;
@@ -215,6 +162,31 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
       return atual.quadroMexido ? atual : { ...atual, quadroMexido: true };
     });
   }, [numero, carrinho]);
+
+  // Os cenários da alteração, só na memória: nenhuma destas mudanças chega à loja que grava no banco (T10).
+  const cenariosDoPrePedido = presa?.montagem.cenarios ?? CENARIOS_LOCAIS;
+  const cenariosLocais = minha?.cenarios ?? cenariosDoPrePedido;
+  const pronta = presa !== null;
+  const cenarios = useMemo<CenariosReforma>(() => {
+    const mudar = (operacao: (l: CenariosLocais) => CenariosLocais) => {
+      // Antes de a montagem chegar, uma edição aqui prenderia o carrinho vazio.
+      if (numero === null || !pronta) return;
+      setEdicao((e) => {
+        const atual = e && e.numero === numero ? e : { numero, carrinho, quadroMexido: false };
+        return { ...atual, cenarios: operacao(atual.cenarios ?? cenariosDoPrePedido) };
+      });
+    };
+    return {
+      ...cenariosDaAlteracao(doComprador, cenariosLocais),
+      escolher: (id) => mudar((l) => mudarNaAlteracao.escolher(l, id)),
+      alterar: (id, parcial) => mudar((l) => mudarNaAlteracao.alterar(doComprador, l, id, parcial)),
+      alterarCreditoSimples: (valor) => mudar((l) => mudarNaAlteracao.creditoSimples(l, valor)),
+      voltarAoPadrao: (alvo) => mudar((l) => mudarNaAlteracao.voltarAoPadrao(l, alvo)),
+      escolherIcmsSobreCbs: (id, ligada) => mudar((l) => mudarNaAlteracao.icmsSobreCbs(l, id, ligada)),
+      lembra: true,
+    };
+  }, [numero, pronta, carrinho, doComprador, cenariosLocais, cenariosDoPrePedido]);
+
   /** Descarta o que foi mudado e a montagem presa: gravou, desistiu ou saiu. */
   const sair = useCallback(() => {
     setEdicao(null);
@@ -224,6 +196,7 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
   const carregado: ItemDoCarrinho[] = presa?.montagem.carregado ?? [];
   const naoVoltaram: ItemQueNaoVoltou[] = presa?.montagem.naoVoltaram ?? [];
   const precos: PrecoDiferente[] = presa?.montagem.precos ?? [];
+  const regioesTrocadas: RegiaoTrocada[] = presa?.montagem.regioesTrocadas ?? [];
   return {
     estado,
     prePedido: presa?.prePedido ?? p,
@@ -233,10 +206,19 @@ export function useAlteracaoDoPrePedido(numero: number | null) {
     naoVoltaram,
     /** Os preços do pré-pedido que não são os de hoje, e qual ficou. */
     precos,
-    /** As qtd. negociadas e os NET que voltaram, por consulta e linha da grade (D15). */
+    /** O cenário e os parâmetros da alteração, no formato que a tela já usa. */
+    cenarios,
+    /** O pré-pedido não tem termo gravado: só o preço volta (T4). */
+    semNegociacao: presa?.montagem.semNegociacao ?? false,
+    regioesTrocadas,
+    /** A região da consulta: a do termo, ou nula, a do vínculo (T11). */
+    numRegiao: presa?.numRegiao ?? null,
+    /** O que o comprador digitou em cada linha da grade, por consulta (D15). */
     ajustesIniciais: presa?.montagem.ajustes ?? null,
     regioes: presa?.montagem.regioes ?? [],
-    mudou: estado === "pronto" && alteracaoMudou(carregado, carrinho.itens, quadroMexido),
+    mudou:
+      estado === "pronto" &&
+      alteracaoMudou(carregado, carrinho.itens, quadroMexido, presa?.montagem.carrinho.condicoes, carrinho.condicoes),
     marcarQuadroMexido,
     sair,
   };

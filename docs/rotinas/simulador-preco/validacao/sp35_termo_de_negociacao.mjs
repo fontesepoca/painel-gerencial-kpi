@@ -8,7 +8,8 @@
  *   node --experimental-strip-types --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp35_termo_de_negociacao.mjs
  */
-import { adicionarItens, CARRINHO_VAZIO } from "@/lib/carrinho.ts";
+import { readFileSync } from "node:fs";
+import { adicionarItens, CARRINHO_VAZIO, textoDaVerba } from "@/lib/carrinho.ts";
 import { enderecoCompleto, formatarDocumento, montarTermos } from "@/lib/termoDeNegociacao.ts";
 
 let conferencias = 0;
@@ -162,6 +163,25 @@ eq(enderecoCompleto({ endereco: "RUA A", numero: null, bairro: null, cep: null, 
 // ── 9. Revisão final I3: total do item em decimal exato (50 × 1,0045 = 50,225 → 50,23, como o TOTAL) ──
 const [exato] = montarTermos(adicionarItens(CARRINHO_VAZIO, [item({ qtdComprada: 50, custoCompra: 1.0045 })]).carrinho, null, "", agora);
 eq([exato.itens[0].totalBruto, exato.linhaTotal.totalBruto], ["50,23", "50,23"], "linha e TOTAL batem");
+
+// ── 10. A verba do item: o %, os R$/un ou OS DOIS (Gabriel, 30/12/2026: "Mostrar as duas") ──
+// Antes, com os dois, a linha mostrava só o %, e o TOTAL (que soma os dois) não se explicava. O caso é o do 44274.
+const verbaDe = (s) => {
+  const [termo] = montarTermos(adicionarItens(CARRINHO_VAZIO, [item({ qtdComprada: 1440, qtdBonificada: 72, custoCompra: 6.5, ...s })]).carrinho, null, "", agora);
+  return [termo.itens[0].verba, termo.itens[0].baseVerba, termo.linhaTotal.verba];
+};
+const N = "\u00a0"; // espaço que não quebra: a linha só pode quebrar antes do "+"
+eq(verbaDe({ verbaPct: 5, baseVerba: "GROSS", verbaFixa: 0.05, verbaUnit: 0.3595238095 }), [`5,00% +${N}R$${N}0,0500`, "GROSS", "R$ 543,60"], "termo: % e R$ juntos");
+eq(verbaDe({ verbaPct: 5, baseVerba: "GROSS" }).slice(0, 2), ["5,00%", "GROSS"], "termo: só o %");
+eq(verbaDe({ verbaFixa: 0.05 }).slice(0, 2), [`R$${N}0,0500`, "—"], "termo: só os R$, sem base");
+eq(verbaDe({}).slice(0, 2), ["0,00%", "—"], "termo: nenhuma");
+// A regra é uma só, e o carrinho a usa com os formatos dele.
+const formatos = { pct: (n) => `${n}%`, fixa: (n) => `R$${N}${n}/un`, nenhuma: "—" };
+eq(textoDaVerba({ verbaPct: 5, verbaFixa: 0.05 }, formatos), `5% +${N}R$${N}0.05/un`, "carrinho: os dois");
+eq(textoDaVerba({ verbaPct: 0, verbaFixa: 0 }, formatos), "—", "carrinho: nenhuma");
+const fonte = (arquivo) => readFileSync(new URL(`../../../../client-new-kpi/components/simulador-preco/${arquivo}`, import.meta.url), "utf8");
+eq(/textoDaVerba\(i,/.test(fonte("Carrinho.tsx")), true, "o carrinho usa a mesma regra do termo");
+eq(/className="termo-num termo-verba">\{i\.verba\}/.test(fonte("TermoDeNegociacao.tsx")), true, "a coluna Verba do termo pode quebrar em duas linhas");
 
 console.log(`sp35: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);
