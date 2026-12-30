@@ -3021,13 +3021,25 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 /* ═══════════════════════════════════════════════════════════════
    O RELATÓRIO PRÉ-COMPRA (spec 2026-12-15-simulador-relatorio-pre-compra)
    A impressão da grade no desenho do "9815 - Relatório Pré-Compra": até 2 produtos por folha A4
-   deitada, uma linha dupla por filial e o TOTAL. Desenhado num portal no fim do <body>
+   deitada, com o painel do produto à esquerda, o nome em cima de cada valor, o TOTAL e o espaço para anotar (desenho de
+   30/12/2026, spec simulador-impressao-da-grade-mais-fluida). Desenhado num portal no fim do <body>
    (`RelatorioPreCompra`); só vai ao papel com `html.imprimindo-relatorio`, e então vai SÓ ele.
    Nunca aparece na tela. Sempre preto no branco: o papel não tem tema, por isso as cores daqui
    são fixas, e não tokens.
    ═══════════════════════════════════════════════════════════════ */
 .relatorio-pre-compra {
   display: none;
+  color: #111;
+  background: #fff;
+  /* Uma letra só, pequena (Gabriel, 30/12/2026: "letras menores e padronizadas", como a da 9815): Arial 7pt nos números,
+     6,5pt nos grupos e 5,8pt nos nomes das colunas. Cada coluna cabe o seu conteúdo comum nesta letra (`COLUNAS_DO_PAPEL`), e o raro diminui
+     (`escalaNoPapel`). Mudou a letra ou uma altura daqui? Meça de novo as constantes de `relatorioPreCompra.ts`. */
+  font-family: Arial, sans-serif;
+  font-size: 7pt;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 @media print {
@@ -3039,18 +3051,6 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   }
 }
 
-.relatorio-pre-compra {
-  color: #000;
-  background: #fff;
-  /* 9pt (Gabriel, 23/12/2026, com 2 produtos por folha; eram 8pt). A largura é o limite: cada coluna
-     cabe o seu maior número a 9pt (`LARGURAS_MM`), e o raro diminui (`escalaNoPapel`). Com muitas filiais a folha leva um produto só
-     (`montarFolhas`); a letra não diminui. */
-  font-size: 9pt;
-  line-height: 1.15;
-  print-color-adjust: exact;
-  -webkit-print-color-adjust: exact;
-}
-
 .rpc-folha {
   break-after: page;
 }
@@ -3059,146 +3059,11 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
   break-after: auto;
 }
 
-.rpc-produto {
-  break-inside: avoid;
-  /* O vão (Gabriel, 17/12/2026): a sobra da folha depois do respiro, acima de cada produto. */
-  margin-top: calc(1.4mm + var(--rpc-vao, 0mm));
-  /* Entre produtos, um fio preto: cada produto vira uma caixa (Gabriel, 15/12/2026). */
-  border-top: 0.5mm solid #000;
-}
-
-.relatorio-pre-compra table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-
-.relatorio-pre-compra th,
-.relatorio-pre-compra td {
-  padding: 0 0.6mm;
-  /* Fio fino entre colunas (Gabriel, 15/12/2026; a 9815 não tem nenhum). */
-  border-left: 0.2mm solid #b8bec6;
-  border-right: 0.2mm solid #b8bec6;
-  white-space: nowrap;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-}
-
-.relatorio-pre-compra th {
-  font-weight: 600;
-  text-align: center;
-}
-
-.relatorio-pre-compra .rpc-num {
-  text-align: right;
-}
-
-/* NO PRODUTO E NO TOTAL, TUDO NO MEIO (Gabriel, 21/12/2026): cada número fica debaixo do seu título,
-   que já é centralizado. Mais forte que o .rpc-num acima, que segue à direita no resumo do fornecedor.
-   As Anotações continuam no canto esquerdo (regra própria, mais forte). */
-.relatorio-pre-compra .rpc-produto td {
-  text-align: center;
-}
-/* Sem recuo dos lados (23/12/2026): no meio da célula ele não aparece, e a largura dele é letra maior. As
-   caixas de texto (Anotações e o motivo da Reforma) têm o seu, mais forte. */
-.relatorio-pre-compra .rpc-produto th,
-.relatorio-pre-compra .rpc-produto td {
-  padding-left: 0;
-  padding-right: 0;
-}
-
-/* O título da coluna quebra linha em vez de cortar. */
-.relatorio-pre-compra .rpc-colunas th {
-  /* A faixa dos grupos em 7,5pt: "Preço de venda" (19,5mm) tem de caber nas duas colunas dele. */
-  font-size: 7.5pt;
-  white-space: normal;
-  vertical-align: bottom;
-}
-
-/* A COR É DA FILIAL (Gabriel, 23/12/2026; substitui a cor por etapa, de 15/12): a mesma no relatório
-   inteiro e em QUALQUER consulta, para o olho achar a filial 7 em qualquer produto. O número da cor é
-   o resto do código por 8 (`corDaFilial`): não depende da ordem nem das outras filiais. O 1º produto
-   da folha sai no tom claro e o 2º no forte (`.rpc-tom-forte`). O TOTAL e as Anotações não têm cor.
-   Nenhum fundo tem a cor de um número (nada de verde no verde): azul, verde e laranja puros ficam
-   fora; o azul-céu e o verde-limão estão longe do azul e do verde dos números (a sp67 mede). */
-/* 24: lilás */
-.rpc-produto tr.rpc-cor-0 {
-  --rpc-claro: #f6f0ff;
-  --rpc-forte: #eadeff;
-}
-/* 25: verde-limão */
-.rpc-produto tr.rpc-cor-1 {
-  --rpc-claro: #ecfad5;
-  --rpc-forte: #d7f0a6;
-}
-/* 34: turquesa */
-.rpc-produto tr.rpc-cor-2 {
-  --rpc-claro: #dafcf9;
-  --rpc-forte: #b2f3ee;
-}
-/* 27: rosa */
-.rpc-produto tr.rpc-cor-3 {
-  --rpc-claro: #feeff4;
-  --rpc-forte: #ffd9e6;
-}
-/* 12: amarelo */
-.rpc-produto tr.rpc-cor-4 {
-  --rpc-claro: #fff3d0;
-  --rpc-forte: #fce396;
-}
-/* cinza */
-.rpc-produto tr.rpc-cor-5 {
-  --rpc-claro: #f2f3f7;
-  --rpc-forte: #e2e5ea;
-}
-/* areia */
-.rpc-produto tr.rpc-cor-6 {
-  --rpc-claro: #f8f2eb;
-  --rpc-forte: #ede3d6;
-}
-/* 7: azul-céu */
-.rpc-produto tr.rpc-cor-7 {
-  --rpc-claro: #e7f6fe;
-  --rpc-forte: #c5ebff;
-}
-.rpc-produto tr[class*="rpc-cor-"] {
-  background: var(--rpc-claro);
-}
-.rpc-tom-forte tr[class*="rpc-cor-"] {
-  background: var(--rpc-forte);
-}
-/* A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação. Escureceram em
-   23/12/2026: cada um passa de 5 de contraste sobre o tom mais forte da paleta, com a linha 1 por
-   cima (a sp67 confere, lendo as cores daqui). */
-.relatorio-pre-compra .rpc-falta,
-.relatorio-pre-compra .rpc-sobe,
-.relatorio-pre-compra .rpc-encarece {
-  color: #a01208;
-  font-weight: 700;
-}
-.relatorio-pre-compra .rpc-desce,
-.relatorio-pre-compra .rpc-barateia {
-  color: #0f5f3c;
-  font-weight: 700;
-}
-.relatorio-pre-compra .rpc-parado {
-  color: #7a4504;
-  font-weight: 700;
-}
-.relatorio-pre-compra .rpc-digitado {
-  color: #1a44c0;
-  font-weight: 700;
-}
-/* AS ETAPAS (hoje → simulado → tributação → negociação → reforma) se separam só por este fio de 0,4mm,
-   no `<col>`: no `border-collapse` o fio mais grosso vence o das células. */
-col.rpc-inicio-etapa {
-  border-left: 0.4mm solid #6b7280;
-}
-
+/* O cabeçalho da folha: três linhas, 13,3mm com o espaço de baixo. */
 .rpc-cabecalho {
-  border-bottom: 0.3mm solid #000;
-  padding-bottom: 0.8mm;
-  margin-bottom: 0.8mm;
+  margin-bottom: 1.6mm;
+  font-size: 8pt;
+  line-height: 1.3;
 }
 
 .rpc-cab-linha {
@@ -3210,165 +3075,319 @@ col.rpc-inicio-etapa {
 .rpc-cab-titulo,
 .rpc-cab-fornecedor {
   font-weight: 700;
-  font-size: 10pt;
+  font-size: 9pt;
+}
+
+.rpc-cab-cenario {
+  font-size: 7.5pt;
+  color: #333;
 }
 
 .rpc-caixa {
   display: inline-block;
   width: 2.6mm;
   height: 2.6mm;
-  border: 0.2mm solid #000;
-  vertical-align: middle;
+  border: 0.2mm solid #111;
+  vertical-align: -0.3mm;
 }
 
-/* Desde 21/12/2026 o cabeçalho do produto tem só a faixa dos grupos: o fio forte vem logo abaixo dela. */
-.relatorio-pre-compra .rpc-colunas .rpc-grupos th {
-  border-bottom: 0.3mm solid #000;
-  background: #e6e9ed;
+.relatorio-pre-compra table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
 }
 
-/* O título do produto: o nome e, logo depois, PesoBr, Repos… (Gabriel, 16/12/2026: perto do nome,
-   não na ponta direita). Em seguida vem o cabeçalho das colunas do próprio produto. */
-.rpc-titulo {
+/* O PRODUTO: o painel à esquerda e as colunas à direita, entre dois fios. Nunca se parte entre folhas; a altura
+   (`min-height`, no próprio elemento) vem de `montarFolhas`. */
+.rpc-produto {
   display: flex;
-  justify-content: flex-start;
-  gap: 4mm;
-  padding-top: 0.3mm;
+  break-inside: avoid;
+  border-top: 0.35mm solid #111;
+  border-bottom: 0.35mm solid #111;
 }
 
-.rpc-titulo strong {
-  font-size: 10.5pt;
+.rpc-produto + .rpc-produto {
+  margin-top: 2.4mm;
 }
 
-/* O RESPIRO (Gabriel, 16/12/2026): a sobra de altura de cada folha (`--rpc-respiro`, por linha dupla,
-   calculada em `montarFolhas`) vira espaço em cima e embaixo de cada linha de número, para os produtos
-   ocuparem a folha. Uma linha dupla tem 2 linhas × 2 lados: um quarto do respiro em cada. */
-.rpc-produto tbody td {
-  padding-top: calc(var(--rpc-respiro, 0mm) / 4);
-  padding-bottom: calc(var(--rpc-respiro, 0mm) / 4);
-  /* O APERTO (Gabriel, 21/12/2026): numa folha cheia, a entrelinha encolhe de 1,15 até 0,95 na medida
-     do `--rpc-aperto` (0 a 1, calculado em `montarFolhas`) para o próximo produto caber. A letra não
-     muda. Ia até 1,0; o 0,95 é de 23/12/2026: a 9pt, é o que põe 2 produtos de 6 filiais na folha. */
-  line-height: calc(1.15 - 0.2 * var(--rpc-aperto, 0));
+.rpc-direita {
+  flex: none;
+  display: flex;
+  flex-direction: column;
 }
 
-/* A LINHA 1 MAIS ESCURA (Gabriel, 18/12/2026): a linha 1 — no título
-   das colunas e nos números de cada filial — leva um fundo mais escuro; a linha 2, nenhum. O olho liga
-   "Cob." (título, escuro) ao número da Cob. (escuro), e "Venc" (claro) ao seu. O escuro é
-   SEMITRANSPARENTE: a cor da filial, pintada na `<tr>`, continua aparecendo por baixo.
-   Um fio fino separa a linha 1 da 2; um fio mais forte separa as filiais. */
-/* RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): rótulo da linha 1, números da linha 1, rótulo da linha 2,
-   números da linha 2. O rótulo é preto, pequeno e em negrito, colado no número logo abaixo; o
-   rótulo da linha 1 leva o mesmo fundo escuro dos números da linha 1. Sem respiro: o respiro da
-   folha (`--rpc-respiro`) só abre as linhas de número, que são `td`. */
-.rpc-produto tbody tr.rpc-rotulos th {
-  color: #000;
-  font-size: 6.75pt;
-  /* Em negrito e preto (Gabriel, 21/12/2026): o título da coluna se lê bem, mesmo pequeno. */
-  font-weight: 700;
-  /* O aperto da folha (ver `.rpc-produto tbody td`) também chega aqui: entrelinha até 1,0, sem a folga de cima. */
-  line-height: calc(1.05 - 0.05 * var(--rpc-aperto, 0));
-  padding-top: calc(0.3mm * (1 - var(--rpc-aperto, 0)));
-  padding-bottom: 0;
-  white-space: nowrap;
-  vertical-align: bottom;
+/* O painel, como na 9815: código, nome, os dados do produto e o resto em branco para escrever. */
+.rpc-painel {
+  flex: none;
+  padding: 1mm 1.2mm 0 0.3mm;
+  border-right: 0.3mm solid #8b949e;
 }
-/* O traço no zero e na Compra / Verba sem nada digitado (Gabriel, 21/12/2026): no meio da célula,
-   não colado à direita como os números. Só nas células: no título do produto ("Pick -") fica na linha. */
-.rpc-produto td .rpc-traco {
+
+.rpc-painel strong {
   display: block;
-  text-align: center;
-}
-
-.rpc-produto tbody tr.rpc-r1 th {
-  background: rgb(0 0 0 / 0.07);
-}
-.rpc-produto tbody tr.rpc-l1 td {
-  background: rgb(0 0 0 / 0.07);
-  border-bottom: 0.2mm solid #b8bec6;
-}
-.rpc-produto tbody tr.rpc-l2 td {
-  border-bottom: 0.3mm solid #6b7280;
-}
-
-/* A FIL EM DESTAQUE (Gabriel, 18/12/2026): a célula ocupa as 4 linhas da filial (rótulos e números), com o número maior,
-   em negrito e no meio. Sem o fundo escuro da linha 1: ela é das duas linhas. O "#2" vai embaixo. */
-.rpc-produto td.rpc-fil {
-  font-size: 11pt;
+  font-size: 8pt;
   font-weight: 700;
-  vertical-align: middle;
+  line-height: 1.12;
+}
+
+.rpc-painel .rpc-codigo {
+  font-size: 9.5pt;
+}
+
+.rpc-painel dl {
+  display: grid;
+  grid-template-columns: 15.7fr 13fr;
+  column-gap: 1.1mm;
+  margin-top: 1mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.15mm solid #9aa3ad;
+}
+
+.rpc-painel dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.rpc-painel dt {
+  font-size: 6.5pt;
+  color: #5b636d;
+}
+
+/* As anotações: o que sobra da altura do produto, com uma linha clara a cada 7mm. A base 0 deixa a tabela crescer um fio
+   sem empurrar a folha. */
+.rpc-notas {
+  flex: 1 1 0;
+  overflow: hidden;
+  border-top: 0.15mm solid #9aa3ad;
+  padding: 0.4mm 0.7mm 0;
+  font-size: 6pt;
+  color: #8b949e;
+  background: repeating-linear-gradient(to bottom, transparent 0 6.85mm, #dfe3e8 6.85mm 7mm);
+}
+
+/* AS COLUNAS: nomes e números à direita, sem fio dentro do grupo. Um fio fino separa os grupos; um mais grosso, as etapas
+   da leitura (hoje → simulado → tributação → negociação → reforma). */
+.rpc-produto th,
+.rpc-produto td {
+  padding: 0 0.5mm;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.rpc-produto .rpc-inicio-grupo {
+  border-left: 0.15mm solid #c3c9d0;
+}
+
+.rpc-produto .rpc-inicio-etapa {
+  border-left: 0.3mm solid #8b949e;
+}
+
+/* No topo do produto, só os grupos. O nome de cada coluna sai em cima do valor. */
+.rpc-produto th {
+  height: 3.8mm;
+  font-size: 6.5pt;
+  font-weight: 700;
+  line-height: 1.05;
   text-align: center;
+  vertical-align: middle;
+  border-bottom: 0.3mm solid #111;
 }
-/* `inherit`: a cor da filial, da `<tr>`, na altura das 4 linhas da célula mesclada. */
-.rpc-produto tbody tr.rpc-r1 td.rpc-motivo {
-  background: inherit;
+
+/* AS QUATRO LINHAS DA FILIAL (Gabriel, 30/12/2026): nomes, valores, nomes, valores. O nome é pequeno e cinza, encostado no
+   valor preto dele. Juntas somam `--rpc-linha`, a altura que `montarFolhas` deu à filial: no mínimo (9,4mm) as linhas se
+   encostam; o que passa disso vira respiro em cima dos nomes e no pé. A entrelinha curta (0,86) sobe o valor para perto do nome
+   dele, e a linha de base alinha o número que diminuiu com os outros. Mudou uma altura? A sp67 confere a soma. */
+.rpc-produto .rpc-nomes td {
+  height: calc(2.05mm + (var(--rpc-linha) - 9.4mm) * 0.4);
+  font-size: 5.8pt;
+  line-height: 0.95;
+  vertical-align: bottom;
+  overflow: visible;
+  color: #5b636d;
 }
-.rpc-produto tbody tr.rpc-r1 td.rpc-fil {
-  background: inherit;
-  border-bottom: 0.3mm solid #6b7280;
+
+.rpc-produto .rpc-l1 td {
+  height: 2.55mm;
+  line-height: 0.86;
+  vertical-align: baseline;
 }
+
+.rpc-produto .rpc-l2 td {
+  height: calc(2.75mm + (var(--rpc-linha) - 9.4mm) * 0.2);
+  line-height: 0.86;
+  vertical-align: baseline;
+  border-bottom: 0.15mm solid #b4bbc4;
+}
+
+/* As células das quatro linhas: a Fil e o motivo de não haver Reforma. */
+.rpc-produto .rpc-nomes td.rpc-fil,
+.rpc-produto .rpc-nomes td.rpc-motivo {
+  vertical-align: middle;
+  border-bottom: 0.15mm solid #b4bbc4;
+}
+
+.rpc-produto .rpc-nomes td.rpc-fil {
+  font-size: 9pt;
+  font-weight: 700;
+  text-align: center;
+  color: #111;
+}
+
 .rpc-produto td.rpc-fil small {
   display: block;
-  font-size: 7.25pt;
-  font-weight: 400;
-}
-
-.rpc-produto .rpc-total td {
-  font-weight: 700;
-}
-
-/* O TOTAL MESCLADO (Gabriel, 21/12/2026): o rótulo ocupa as duas linhas do total, no meio. Como a Fil,
-   sem o fundo escuro da linha 1 e com o fio forte de baixo: a célula é das duas linhas. */
-.rpc-produto .rpc-total td.rpc-total-rotulo {
-  text-align: center;
-  vertical-align: middle;
-  background: none;
-  border-bottom: 0.3mm solid #6b7280;
-}
-
-/* AS ANOTAÇÕES (Gabriel, 21/12/2026): as células vazias do TOTAL viram caixas em branco para escrever à
-   mão, com "Anotações:" pequeno no canto de cima. Em branco, sem o fundo escuro da linha 1. */
-.relatorio-pre-compra .rpc-produto td.rpc-anotacoes {
-  padding-left: 0.6mm;
-}
-.rpc-produto .rpc-total td.rpc-anotacoes {
-  vertical-align: top;
-  text-align: left;
-  background: #fff;
-  padding-top: 0.3mm;
-  border-bottom: 0.3mm solid #6b7280;
-}
-.rpc-produto .rpc-total td.rpc-anotacoes small {
   font-size: 6pt;
   font-weight: 400;
-  color: #6b7280;
 }
 
-/* O fio preto em cima do TOTAL: na 1ª linha dele, a dos rótulos (Gabriel, 21/12/2026). */
-.rpc-produto tr.rpc-total.rpc-r1 > * {
-  border-top: 0.2mm solid #000;
-}
-
-
-.relatorio-pre-compra .rpc-produto td.rpc-motivo {
-  padding: 0 0.6mm;
+.rpc-produto .rpc-nomes td.rpc-motivo {
+  font-size: 7pt;
+  line-height: 1.15;
+  text-align: left;
   white-space: normal;
-  color: #444;
-  vertical-align: middle;
 }
 
-/* O RESUMO DO FORNECEDOR (spec 2026-12-18): os cinco blocos da 9815 depois dos produtos, a 7pt
-   (são 25 colunas no Faturamento e no Impostos). As alturas batem com as constantes de
-   `montarFolhas` (ALTURA_DO_TITULO_DO_BLOCO_MM etc.). Sempre preto no branco, como o resto do papel. */
+/* O traço no zero: claro, para não disputar o olho com os números. */
+.rpc-traco {
+  font-style: normal;
+  color: #a4abb3;
+}
+
+/* O TOTAL, no produto e no fornecedor: as mesmas quatro linhas, sem cor e com as somas em negrito. 10mm ao todo. */
+.rpc-produto .rpc-total.rpc-nomes td {
+  height: 2.35mm;
+}
+
+.rpc-produto .rpc-total.rpc-l1 td,
+.rpc-produto .rpc-total.rpc-l2 td {
+  height: 2.65mm;
+  font-weight: 700;
+  border-bottom: 0;
+}
+
+.rpc-produto .rpc-total td.rpc-total-rotulo {
+  font-size: 7pt;
+  font-weight: 700;
+  vertical-align: middle;
+  padding-right: 3mm;
+  color: #111;
+}
+
+/* A COR É DA FILIAL (Gabriel, 23/12/2026): a mesma no relatório inteiro e em QUALQUER consulta, para o olho achar a filial
+   7 em qualquer produto. O número da cor é o resto do código por 8 (`corDaFilial`): não depende da ordem nem das outras
+   filiais. Desde 30/12/2026, bem mais suave: a cor cheia (`--rpc-fil`) só na célula da Fil; na linha, 28% dela no 1º
+   produto da folha (`--rpc-claro`) e 60% no 2º (`--rpc-forte`). O TOTAL não tem cor.
+   Nenhum fundo tem a cor de um número (nada de verde no verde): azul, verde e laranja puros ficam fora; o azul-céu e o
+   verde-limão estão longe do azul e do verde dos números (a sp67 mede). */
+/* 24: lilás */
+.rpc-produto tr.rpc-cor-0 {
+  --rpc-fil: #f6f0ff;
+  --rpc-claro: #fcfbff;
+  --rpc-forte: #faf6ff;
+}
+/* 25: verde-limão */
+.rpc-produto tr.rpc-cor-1 {
+  --rpc-fil: #ecfad5;
+  --rpc-claro: #fafef3;
+  --rpc-forte: #f4fce6;
+}
+/* 34: turquesa */
+.rpc-produto tr.rpc-cor-2 {
+  --rpc-fil: #dafcf9;
+  --rpc-claro: #f5fefd;
+  --rpc-forte: #e9fdfb;
+}
+/* 27: rosa */
+.rpc-produto tr.rpc-cor-3 {
+  --rpc-fil: #feeff4;
+  --rpc-claro: #fffbfc;
+  --rpc-forte: #fef5f8;
+}
+/* 12: amarelo */
+.rpc-produto tr.rpc-cor-4 {
+  --rpc-fil: #fff3d0;
+  --rpc-claro: #fffcf2;
+  --rpc-forte: #fff8e3;
+}
+/* cinza */
+.rpc-produto tr.rpc-cor-5 {
+  --rpc-fil: #f2f3f7;
+  --rpc-claro: #fbfcfd;
+  --rpc-forte: #f7f8fa;
+}
+/* areia */
+.rpc-produto tr.rpc-cor-6 {
+  --rpc-fil: #f8f2eb;
+  --rpc-claro: #fdfbf9;
+  --rpc-forte: #fbf7f3;
+}
+/* 7: azul-céu */
+.rpc-produto tr.rpc-cor-7 {
+  --rpc-fil: #e7f6fe;
+  --rpc-claro: #f8fcff;
+  --rpc-forte: #f1fafe;
+}
+.rpc-produto tr[class*="rpc-cor-"] > td {
+  background: var(--rpc-claro);
+}
+.rpc-tom-forte tr[class*="rpc-cor-"] > td {
+  background: var(--rpc-forte);
+}
+.rpc-produto tr[class*="rpc-cor-"] > td.rpc-fil {
+  background: var(--rpc-fil);
+}
+/* Compra e Verba brancas: é onde o comprador escreve à mão (Gabriel, 30/12/2026). */
+.rpc-produto tr[class*="rpc-cor-"] > td.rpc-escrever {
+  background: #fff;
+}
+
+/* A COR NO NÚMERO (Gabriel, 15/12/2026; impressora colorida): só o que pede ação. Cada uma passa de 5 de contraste sobre o
+   tom mais forte da paleta (a sp67 confere, lendo as cores daqui). Vale nas duas linhas de valores. */
+.rpc-produto tr td.rpc-falta,
+.rpc-produto tr td.rpc-sobe,
+.rpc-produto tr td.rpc-encarece {
+  color: #a01208;
+}
+.rpc-produto tr td.rpc-desce,
+.rpc-produto tr td.rpc-barateia {
+  color: #0f5f3c;
+}
+.rpc-produto tr td.rpc-parado {
+  color: #7a4504;
+}
+.rpc-produto tr td.rpc-digitado {
+  color: #1a44c0;
+}
+
+/* O RESUMO DO FORNECEDOR (spec 2026-12-18): os cinco blocos da 9815 depois dos produtos, na mesma letra deles. As alturas
+   batem com as constantes de `montarFolhas` (ALTURA_DO_TITULO_DO_BLOCO_MM etc.). */
 .rpc-total-fornecedor {
-  break-inside: avoid;
-  margin-top: 1.4mm;
+  margin-top: 2.4mm;
 }
 
 .rpc-resumo {
   break-inside: avoid;
   margin-top: 5mm;
   font-size: 7pt;
+}
+
+.relatorio-pre-compra .rpc-resumo th,
+.relatorio-pre-compra .rpc-resumo td {
+  padding: 0 0.6mm;
+  border-left: 0.2mm solid #b8bec6;
+  border-right: 0.2mm solid #b8bec6;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.relatorio-pre-compra .rpc-resumo th {
+  font-weight: 700;
+  text-align: center;
+}
+
+.rpc-resumo .rpc-num {
+  text-align: right;
 }
 
 .rpc-resumo-titulo {

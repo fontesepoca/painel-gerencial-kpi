@@ -123,6 +123,13 @@ export function formatarValor4(valor: number): string {
   return valor < 0 ? `(${texto})` : texto;
 }
 
+/** Diferença com sinal explícito e cor neutra (como a variação do preço final: sem julgar). */
+export function textoDiferenca(valor: number, sufixo = ""): string {
+  if (valor === 0) return `0,000${sufixo}`;
+  const absoluto = sufixo === "%" ? formatarPercentual(Math.abs(valor), 4) : formatarValor4(Math.abs(valor));
+  return `${valor > 0 ? "+" : "−"}${absoluto}${sufixo}`;
+}
+
 const PERCENTUAL_LIVRE_3 = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 3,
   maximumFractionDigits: 5,

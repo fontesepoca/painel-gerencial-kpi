@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { formatarPercentual, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
+import { formatarPercentualLivre, formatarValor4, textoDiferenca } from "@/lib/formato";
 import { motivoSemConta } from "@/lib/impostosDaLinha";
 import { AVISO_REGIME, DICA_DO_PRECO_SUGERIDO, MENSAGEM_INDISPONIVEL, aliquotaEfetiva, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
@@ -100,13 +100,6 @@ export function IndicadorCarregando({ titulo = "Consultando a calculadora da Rec
       <span className="sr-only">{titulo}</span>
     </span>
   );
-}
-
-/** Diferença com sinal explícito e cor neutra (como a variação do preço final: sem julgar). */
-export function textoDiferenca(valor: number, sufixo = ""): string {
-  if (valor === 0) return `0,000${sufixo}`;
-  const absoluto = sufixo === "%" ? formatarPercentual(Math.abs(valor), 4) : formatarValor4(Math.abs(valor));
-  return `${valor > 0 ? "+" : "−"}${absoluto}${sufixo}`;
 }
 
 const TRACO = <span className="text-[var(--text-muted)]">—</span>;

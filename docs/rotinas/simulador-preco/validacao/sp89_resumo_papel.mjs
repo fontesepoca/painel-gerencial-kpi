@@ -121,8 +121,18 @@ if (rel && rs) {
   eq(um[0].pedacosDoResumo[0].bloco, "total", "a linha TOTAL FORNECEDOR fica junto do último produto");
   ok(um.every((f) => f.total === um.length) && um.map((f) => f.numero).join() === um.map((_, i) => i + 1).join(),
     "Página X de Y conta as folhas do resumo");
-  ok(um.filter((f) => f.pedacosDoResumo.length > 0).every((f) => f.respiro === 0 && f.vao === 0),
-    "a folha com resumo não estica os produtos (respiro e vão 0)");
+  // Desde 30/12/2026 o resumo entra no espaço das anotações, e cada produto fica com pelo menos 7mm delas.
+  const [folha1] = um;
+  ok(folha1.linha === 12.4 && (folha1.alturas ?? []).every((h) => h >= rel.ALTURA_FIXA_DO_PRODUTO_MM + 4 * 12.4 + 7 - 1e-9), "na folha com resumo a filial não encolhe, e ainda sobra espaço para anotar", JSON.stringify([folha1.linha, folha1.alturas]));
+  ok(um.every((f) => f.alturaUsada <= ALTURA_UTIL_DA_FOLHA_MM + 1e-9), "e a folha não passa da altura útil");
+  // Também com UM produto só na última folha (fornecedor de quantidade ímpar), que recebe metade da sobra: a metade de uma
+  // sobra pequena não pode descer do mínimo. Medido em 30/12/2026 no fornecedor 234: saíam 6mm.
+  for (const filiais of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const [ultima] = montarFolhas([produto(1, 10, filiais)], [fornecedor(1)], [resumo(1, 4)]);
+    const anotar = (ultima.alturas?.[0] ?? 0) - rel.ALTURA_FIXA_DO_PRODUTO_MM - filiais * ultima.linha;
+    ok(anotar >= 7 - 0.02, `um produto de ${filiais} filiais com o resumo: 7mm para anotar, no mínimo`, String(anotar));
+    ok(ultima.alturaUsada <= ALTURA_UTIL_DA_FOLHA_MM + 1e-9, `e a folha dele não passa da altura útil (${filiais})`, String(ultima.alturaUsada));
+  }
 
   // Muitas filiais: o Estoque se parte, só entre filiais, e a parte seguinte é continuação.
   const grande = montarFolhas([produto(1, 10, 12)], [fornecedor(1)], [resumo(1, 12)]);
@@ -203,7 +213,9 @@ if (Array.isArray(LF) && Array.isArray(LI) && typeof escalaNoResumo === "functio
 
   // O fornecedor grande: diminui, mas cabe inteiro (o recuo e os fios da célula somam 1,4mm).
   const mmNoResumo = (t, mm, n) => (larguraNoPapel(t, n) * LETRA_DO_RESUMO_PT * escalaNoResumo(t, mm, n)) / papel.LETRA_DO_PAPEL_PT;
-  for (const [t, mm] of [["99.999.999", rl], ["-99.999.999", cmv], ["9.999.999", peso], ["-1.234,567", lb], ["12.345.678", LI[7]], ["12.345.678", LI[9]]]) {
+  // Em Arial (30/12/2026), mais estreita que a Geist, "99.999.999" já cabe inteiro; o maior ainda diminui.
+  eq(escalaNoResumo("99.999.999", rl, true), 1, "Faturamento: até 99.999.999 no tamanho normal");
+  for (const [t, mm] of [["999.999.999", rl], ["-999.999.999", cmv], ["99.999.999", peso], ["-12.345,678", lb], ["12.345.678", LI[7]], ["12.345.678", LI[9]]]) {
     ok(escalaNoResumo(t, mm, true) < 1 && mmNoResumo(t, mm, true) <= mm - 1.4 + 1e-9, `${t} diminui e cabe em ${mm}mm`, String(mmNoResumo(t, mm, true)));
   }
 

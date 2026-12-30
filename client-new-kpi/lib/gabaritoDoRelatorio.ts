@@ -64,7 +64,7 @@ const res = (campo: string, significado: string, explicacao: string, apelidos?: 
 /** Os nomes que o papel imprime nas colunas dos meses passados (formatoDoPapel.rotulosDosMeses). */
 const MESES = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez";
 
-/** Na ordem do papel: o cabeçalho da folha, o título do produto, as colunas e a linha TOTAL. */
+/** Na ordem do papel: o cabeçalho da folha, o painel do produto, as colunas e a linha TOTAL. */
 export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   // ── O cabeçalho da folha ──
   cab("Contato", "Contato do fornecedor", "O representante do fornecedor, com os telefones do representante e do fabricante."),
@@ -76,7 +76,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   cab("Cenário da reforma", "Cenário da Reforma Tributária", "O cenário escolhido no simulador, por exemplo 2026 Oficial RFB. Vale para toda a faixa Reforma da folha."),
   cab("Com / Sem ICMS sobre a CBS", "Qual conta da Reforma foi usada", "Sai no fim da linha do cenário. \"Com ICMS sobre a CBS (lei MG)\": a CBS entra na base do ICMS e do ST. \"Sem ICMS sobre a CBS\": não entra. Cada cenário tem a sua marca no quadro Parâmetros. No de 2026 sai sempre \"Sem\": a lei começa em 2027."),
   cab("Região", "Região de preço", "A região de preço da consulta. Uma só quando todas as filiais usam a mesma; senão, uma por filial (\"F7: 1 · F27: 83\")."),
-  // ── O título de cada produto ──
+  // ── O painel do produto, à esquerda das colunas ──
   cab("PesoBr", "Peso bruto", "Peso bruto da unidade, em quilos."),
   cab("Repos", "Tempo de reposição", "Quantos dias o fornecedor leva para repor."),
   cab("Cx", "Unidades por caixa", "Quantas unidades vêm na caixa de compra, do cadastro do produto. É a Qt unid. cx da grade."),
@@ -87,11 +87,13 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   cab("Pis/Cof", "PIS e COFINS na entrada", "RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada."),
 
   // ── As colunas de cada filial ──
-  col("Fil", null, "Filial", "Código da filial, em negrito, numa célula que ocupa as duas linhas da filial. \"#2\" embaixo do número marca a mesma filial de novo, com outra tributação, como na grade."),
+  col("Fil", null, "Filial", "Código da filial, em negrito, numa célula que ocupa as quatro linhas da filial (nomes, valores, nomes, valores). \"#2\" embaixo do número marca a mesma filial de novo, com outra tributação, como na grade."),
   col("ICMS", 1, "Situação do ICMS", "Como o ICMS do produto é tratado na filial, por exemplo ST."),
   col("%CKT", 2, "Percentual CKT", "O percentual CKT do produto na filial."),
-  col("Cla", 2, "Classe do produto", "A classe do produto na filial (ou a do produto, se a filial não tiver)."),
   col("Ult.Pr", 1, "Último preço de compra", "O último preço de compra da filial."),
+  col("Cla", 2, "Classe do produto", "A classe do produto na filial (ou a do produto, se a filial não tiver)."),
+  { ...col("NET", 1, "Custo de compra sem o ST", "Ult.Pr − ST ult ent: o NET (sem ST) da grade, com 4 casas. Quando o comprador digita o NET na grade, sai o digitado, e ele aparece também em Compra › Preço, em azul."), apelidos: "NET (sem ST)" },
+  col("ST ult ent", 2, "Valor do ST de entrada", "O ST em reais por unidade, com os percentuais da última entrada: a coluna ST entrada da grade. Já está dentro do custo de compra (Ult.Pr). Com um custo digitado na tela, é o ST desse custo. Não é o ST que soma no Fin."),
   col("Valor", 1, "Valor da última entrada", "O preço unitário da última nota de entrada."),
   col("Data", 2, "Data da última entrada", "A data da última nota de entrada."),
   col("Qde", 1, "Quantidade da última entrada", "Quantas unidades entraram na última nota."),
@@ -118,8 +120,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("%IPI", 1, "Percentual do IPI", "A alíquota do IPI na entrada."),
   col("%ST", 2, "Percentual do ST de entrada", "O percentual do ST com o IVA e as alíquotas da última entrada: (1 + IVA) × alíquota interna − alíquota externa. O mesmo que a grade mostra embaixo da ST entrada."),
   col("%IVA", 1, "Percentual do IVA", "A margem de valor agregado do ST da última entrada."),
-  col("ST ult ent", 2, "Valor do ST de entrada", "O ST em reais por unidade, com os percentuais da última entrada: a coluna ST entrada da grade. Já está dentro do custo de compra (Ult.Pr). Com um custo digitado na tela, é o ST desse custo. Não é o ST que soma no Fin."),
-  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes. Com \"-\" quando não há."),
+  col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes. Em branco quando não há, para escrever à mão."),
   { ...col("Bonif", 2, "Unidades bonificadas (Compra)", "As unidades que vêm de graça, se houver. Na grade é a coluna Un. bonificadas."), apelidos: "Un. bonificadas Quantidade bonificada" },
   col("Preço", null, "Custo de compra negociado (Compra)", "O custo de compra digitado na grade, sem o ST."),
   col("%", 1, "Verba em percentual", "A verba % digitada."),
@@ -131,9 +132,9 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("Dif %", 1, "Diferença percentual", "(GROSS dep. − Fin) ÷ Fin: quanto o preço muda com a reforma. Negativa: a reforma barateia."),
   col("Dif R$", 2, "Diferença em reais", "GROSS dep. − Fin."),
   col("— (motivo)", null, "Por que a reforma não foi calculada", "No lugar das colunas da Reforma: Sem tributação RTC, Calculadora indisponível, Sem resposta da calculadora ou Inconsistência."),
-  col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, G. Mês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. O título com T. é uma soma: T.Disp é a soma dos Disp. Cobe e Cobe.R não levam o T.: ver \"As contas\"."),
-  col("Anotações", null, "Espaço para escrever à mão", "Duas caixas em branco na linha TOTAL e na TOTAL FORNECEDOR, no lugar das colunas que o total não soma."),
-  col("-", null, "Traço no lugar do zero", "Nos produtos e no TOTAL, o número que seria zero sai com um traço, para achar logo o que tem número. Na Compra e na Verba, é que nada foi digitado."),
+  col("TOTAL", null, "A linha TOTAL do produto", "Soma as filiais, cada uma UMA vez (mesmo com #2): vendas, P.Pend, Tr:, G. Mês, Res, Disp, Avar, Venc. A compra (Qde e Bonif) soma todas as linhas. O nome de cada soma leva \"T.\" na frente: T.Disp é a soma do Disp. Cobe e Cobe.R não são soma, e saem sem o \"T.\": ver \"As contas\"."),
+  col("Anotações", null, "Espaço para escrever à mão", "O espaço com linhas embaixo de cada produto. Também dá para escrever no painel do produto, embaixo dos dados, e nas colunas Compra e Verba, que saem brancas."),
+  col("-", null, "Traço no lugar do zero", "Nos produtos e no TOTAL, o número que seria zero sai com um traço claro, para achar logo o que tem número. Compra e Verba sem nada digitado saem em branco, para escrever à mão."),
 
   // ── O resumo do fornecedor: depois do último produto de cada fornecedor ──
   res("TOTAL FORNECEDOR:", "A soma dos produtos impressos", "Logo depois do último produto: as mesmas colunas da linha TOTAL, somando todos os produtos do fornecedor que saíram no relatório. Sem Cobe e Cobe.R."),
@@ -253,10 +254,11 @@ export interface CorDoGabarito {
 }
 
 export const CORES_DO_GABARITO: readonly CorDoGabarito[] = [
-  { onde: "Fundo da filial, 1º produto da folha", cor: "tom claro", quando: "A cor é da filial, sempre a mesma, em qualquer consulta: 7 azul-céu, 12 amarelo, 24 lilás, 25 verde-limão, 27 rosa e 34 turquesa. As outras filiais também têm cor fixa (cinza, areia ou uma destas).", tons: ["#e7f6fe", "#fff3d0", "#f6f0ff", "#ecfad5", "#feeff4", "#dafcf9", "#f2f3f7", "#f8f2eb"] },
-  { onde: "Fundo da filial, 2º produto da folha", cor: "tom forte", quando: "A mesma cor da filial, mais forte, para o segundo produto não se confundir com o primeiro.", tons: ["#c5ebff", "#fce396", "#eadeff", "#d7f0a6", "#ffd9e6", "#b2f3ee", "#e2e5ea", "#ede3d6"] },
-  { onde: "TOTAL e Anotações", cor: "sem cor", quando: "Somam ou esperam a escrita à mão: não são de uma filial.", tons: [] },
-  { onde: "Linha 1 (título e números)", cor: "cinza leve por cima", quando: "A linha de cima de cada coluna, no título e em cada filial, sai mais escura; a de baixo, sem fundo. Liga o título ao número: Cobe (escuro) com o número escuro, Venc (claro) com o claro. Um fio fino separa as duas linhas; um fio mais forte separa as filiais.", tons: ["rgb(0 0 0 / 0.07)"] },
+  { onde: "Fundo da Fil", cor: "a cor da filial", quando: "Sempre a mesma, em qualquer consulta: 7 azul-céu, 12 amarelo, 24 lilás, 25 verde-limão, 27 rosa e 34 turquesa. As outras filiais também têm cor fixa (cinza, areia ou uma destas).", tons: ["#e7f6fe", "#fff3d0", "#f6f0ff", "#ecfad5", "#feeff4", "#dafcf9", "#f2f3f7", "#f8f2eb"] },
+  { onde: "Fundo da linha, 1º produto da folha", cor: "a mesma cor, bem clara", quando: "O resto da linha da filial leva a cor dela quase branca, para o olho seguir a linha sem disputar com os números.", tons: ["#f8fcff", "#fffcf2", "#fcfbff", "#fafef3", "#fffbfc", "#f5fefd", "#fbfcfd", "#fdfbf9"] },
+  { onde: "Fundo da linha, 2º produto da folha", cor: "um pouco mais forte", quando: "Para o segundo produto não se confundir com o primeiro.", tons: ["#f1fafe", "#fff8e3", "#faf6ff", "#f4fce6", "#fef5f8", "#e9fdfb", "#f7f8fa", "#fbf7f3"] },
+  { onde: "TOTAL, Compra, Verba e Anotações", cor: "sem cor", quando: "O TOTAL não é de uma filial; os outros esperam a escrita à mão.", tons: [] },
+  { onde: "Nome das colunas", cor: "cinza", quando: "Em cada filial e no TOTAL, o nome sai pequeno e cinza, em cima do seu valor, que é preto. No alto do produto ficam só os grupos (Estoque, Compra, Verba…).", tons: ["#5b636d"] },
   { onde: "Cobe e Cobe.R", cor: "vermelho", quando: "Menos de 1 mês de estoque: risco de faltar.", tons: ["#a01208"] },
   { onde: "Cobe e Cobe.R", cor: "âmbar", quando: "Mais de 3 meses, ou \"s/giro\": estoque parado. Cada cobertura com a sua cor.", tons: ["#7a4504"] },
   { onde: "Fut e Fin", cor: "verde / vermelho", quando: "Abaixo / acima do PV de hoje.", tons: ["#0f5f3c", "#a01208"] },

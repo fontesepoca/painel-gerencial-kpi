@@ -18,7 +18,7 @@ const dtos = ler("api-new-kpi/Application/Features/SimuladorPreco/Dtos/Simulador
 const tipos = ler("client-new-kpi/types/simulador-preco.ts");
 const lib = ler("client-new-kpi/lib/simuladorPreco.ts");
 const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx");
-const bloco = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx");
+const fonteDasCelulas = ler("client-new-kpi/components/simulador-preco/relatorio/celulasDoPapel.ts");
 
 let conferencias = 0;
 let falhas = 0;
@@ -79,9 +79,11 @@ ok(/\{vazias\(9\)\}\s*\{vazias\(5, TD_FUNDO_PRECO\)\}/.test(tabela), "na linha T
 ok(!/data-campo="preco(Revista|Oferta)"/.test(tabela), "só leitura: fora do Tab e das setas");
 
 // ── 4. O papel: uma coluna ao lado de PV e MC, com 2 casas, como o PV ──
-ok(/<th>PV<\/th>\s*<th>P\.Revista<\/th>\s*<th>Fut<\/th>/.test(bloco), "linha 1: PV, P.Revista, Fut");
-ok(/<th>MC<\/th>\s*<th>P\.Oferta<\/th>\s*<th>Fin<\/th>/.test(bloco), "linha 2: MC, P.Oferta, Fin");
-ok(/<Cel c=\{13\}>\{num\(p\.precoRevista, 2\)\}<\/Cel>/.test(bloco) && /<Cel c=\{13\}>\{num\(p\.precoOferta, 2\)\}<\/Cel>/.test(bloco), "os dois saem do mesmo campo da grade; zero vira traço");
+const { COLUNAS_DO_PAPEL } = await import("@/components/simulador-preco/relatorio/formatoDoPapel");
+const naRevista = COLUNAS_DO_PAPEL.findIndex((c) => c.id === "revista");
+ok(COLUNAS_DO_PAPEL.slice(naRevista - 1, naRevista + 2).map((c) => c.cima).join() === "PV,P.Revista,Fut", "linha 1: PV, P.Revista, Fut");
+ok(COLUNAS_DO_PAPEL.slice(naRevista - 1, naRevista + 2).map((c) => c.baixo).join() === "MC,P.Oferta,Fin", "linha 2: MC, P.Oferta, Fin");
+ok(/revista: par\(num\(p\.precoRevista, 2\), num\(p\.precoOferta, 2\)\)/.test(fonteDasCelulas), "os dois saem do mesmo campo da grade; zero vira traço");
 
 // ── 5. A prova no banco (sp100) usa o MESMO trecho da API, com os pares escritos no lugar do bind ──
 const prova = (await import("node:fs")).readFileSync("docs/rotinas/simulador-preco/validacao/sp100_prova_da_oferta.sql", "utf8").replace(/\s+/g, " ");

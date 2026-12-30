@@ -1,10 +1,10 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { escalaParaCaber, formatarPercentualLivre, formatarValor4 } from "@/lib/formato";
+import { escalaParaCaber, formatarPercentualLivre, formatarValor4, textoDiferenca } from "@/lib/formato";
 import { AVISO_REGIME, MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { impostosDaLinha, motivoSemConta } from "@/lib/impostosDaLinha";
-import { IconeAviso, IndicadorCarregando, textoDiferenca } from "@/components/simulador-preco/CelulasReforma";
+import { IconeAviso, IndicadorCarregando } from "@/components/simulador-preco/CelulasReforma";
 import { SeloDoCenario } from "@/components/simulador-preco/SeloDoCenario";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";

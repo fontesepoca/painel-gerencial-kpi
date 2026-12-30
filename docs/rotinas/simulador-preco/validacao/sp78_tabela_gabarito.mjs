@@ -26,41 +26,12 @@ const ler = (caminho) => (existsSync(caminho) ? readFileSync(caminho, "utf8").re
 const bloco = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx");
 const grade = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx");
 
-// Os rótulos das colunas do papel: as duas linhas de rótulos do cabeçalho (tr.rpc-rotulos), sem os
-// meses, que são dinâmicos ({m}) e entram no gabarito como "Atual" e "(mês −1..3)".
-// Fecha por falta (revisão final, 17/12/2026): qualquer <th> com atributos entra, e o total de <th>
-// das duas linhas tem de ser = rótulos lidos + células vazias + os meses dinâmicos. O que o leitor não
-// entender quebra o teste, em vez de passar calado.
-function rotulosDoPapel(fonte) {
-  // Desde 21/12/2026 os rótulos vão em cada filial (RotulosDasColunas), não mais no cabeçalho.
-  const cab = (fonte.match(/function RotulosDasColunas[\s\S]*?\n\}\n/) ?? [""])[0];
-  const linhas = cab.split(/<tr className=(?:\{cn\()?"rpc-rotulos/).slice(1).map((l) => l.split("</tr>")[0]);
-  const rotulos = [];
-  let vazias = 0;
-  let dinamicas = 0;
-  let total = 0;
-  for (const l of linhas) {
-    total += (l.match(/<th\b/g) ?? []).length;
-    vazias += (l.match(/<th\s*\/>/g) ?? []).length;
-    for (const m of l.matchAll(/<th\b[^>]*?(?<!\/)>([\s\S]*?)<\/th>/g)) {
-      const texto = m[1].trim();
-      if (/^\{m\}$/.test(texto)) dinamicas++;
-      else if (texto !== "") rotulos.push(texto);
-      else vazias++;
-    }
-  }
-  return { rotulos, fecha: rotulos.length + vazias + dinamicas === total, total };
-}
-{
-  const falso = `function RotulosDasColunas() { return (<tr className="rpc-rotulos"><th />
-    <th title="x">Furo</th><th className={cn("a")}>Emb</th><th className="rpc-reforma" title="y">ICBS</th>
-    <th key={m}>{m}</th></tr>);
-}
-`;
-  const r = rotulosDoPapel(falso);
-  eq(r.rotulos, ["Furo", "Emb", "ICBS"], "o leitor acha rótulo com title= e com className={cn(...)}");
-  ok(r.fecha, "o leitor fecha a conta dos <th> no exemplo");
-}
+// Os rótulos das colunas do papel: desde 30/12/2026 saem da lista única das colunas (COLUNAS_DO_PAPEL), a mesma que o
+// papel desenha. Nenhum fica de fora. Os meses estão nela como "Atual" e "(mês −1..3)", e o papel os troca pelo nome.
+const papel = await import("@/components/simulador-preco/relatorio/formatoDoPapel.ts");
+const celulas = await import("@/components/simulador-preco/relatorio/celulasDoPapel.ts").catch(() => ({}));
+const fonteDasCelulas = ler("client-new-kpi/components/simulador-preco/relatorio/celulasDoPapel.ts");
+ok(bloco.includes("COLUNAS_DO_PAPEL") && !/<th[^>]*>[A-Z%]/.test(bloco), "o papel tira os títulos da lista: nenhum escrito à mão no desenho");
 const MESES = ["Atual", "(mês −1)", "(mês −2)", "(mês −3)"];
 const TITULO = ["PesoBr", "Repos", "Cx", "Palet", "Alt", "Las", "Pick", "Pis/Cof"];
 
@@ -74,16 +45,14 @@ try {
 if (g) {
   const { ABAS_DO_GABARITO, CAMPOS_DO_GABARITO, CONTAS_DO_GABARITO, CORES_DO_GABARITO, buscarCampos } = g;
   const campos = new Set(CAMPOS_DO_GABARITO.map((c) => c.campo));
-  const lidos = rotulosDoPapel(bloco);
-  const rotulos = lidos.rotulos;
-  ok(lidos.fecha, "todo <th> das linhas de rótulos do papel foi lido (nada passa calado)", String(lidos.total));
+  const rotulos = (papel.COLUNAS_DO_PAPEL ?? []).flatMap((c) => [c.cima, c.baixo]).filter((r) => r !== "" && r !== "Fil" && !MESES.includes(r));
 
   // ── 1. Toda coluna do papel tem explicação ──
   ok(rotulos.length >= 30, "achou os rótulos do cabeçalho do papel", String(rotulos.length));
   for (const r of rotulos) ok(campos.has(r), `o gabarito explica a coluna "${r}" do papel`);
   for (const m of MESES) ok(campos.has(m), `o gabarito explica a coluna de venda "${m}"`);
   for (const t of TITULO) {
-    ok(bloco.includes(`${t} `) || bloco.includes(`${t}{`), `o título do produto no papel tem "${t}"`);
+    ok((celulas.painelDoProduto?.(null) ?? []).some(([campo]) => campo === t), `o painel do produto no papel tem "${t}"`);
     ok(campos.has(t), `o gabarito explica "${t}" do título do produto`);
   }
 
@@ -166,7 +135,7 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
 {
   const impressa = ler("client-new-kpi/app/simulador-preco/gabarito/page.tsx");
   const css = ler("client-new-kpi/app/globals.css");
-  const { CORES_DO_GABARITO: cores } = await import("@/lib/gabaritoDoRelatorio");
+  const { CORES_DO_GABARITO: cores, CAMPOS_DO_GABARITO: CAMPOS_DO_PAPEL } = await import("@/lib/gabaritoDoRelatorio");
   ok(impressa !== "", "a página de impressão existe em /simulador-preco/gabarito");
   ok(/export default function/.test(impressa), "a página exporta o componente padrão");
   ok(impressa.includes("<BarraDaImpressao") && ler("client-new-kpi/components/simulador-preco/BarraDaImpressao.tsx").includes("<ControlesDeExibicao"),
@@ -182,25 +151,29 @@ ok(/vendoGabarito && \(?\s*<PainelDoGabarito/.test(pagina), "a página mostra o 
   ok(/\.gabarito-impresso thead\s*\{[^}]*table-header-group/.test(css), "o cabeçalho da tabela se repete em cada folha");
   ok(/\.gabarito-impresso tr\s*\{[^}]*break-inside: avoid/.test(css), "nenhuma linha partida entre duas folhas");
   // A cor é da filial (23/12/2026): uma linha para os tons claros e outra para os fortes, e nada das etapas.
-  const daFilial = cores.filter((c) => /^Fundo da filial/.test(c.onde));
-  eq(daFilial.map((c) => c.tons.length), [8, 8], "As cores mostram as 8 cores de filial, claras e fortes");
-  // O "T." das somas (23/12/2026) está explicado na linha TOTAL.
-  ok(/T\.Disp é a soma dos Disp/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "TOTAL")?.explicacao ?? ""), "o gabarito explica o T. das somas");
+  // Desde 30/12/2026, bem mais suaves: a cor cheia só na Fil, e dois tons claros nas linhas.
+  const daFilial = cores.filter((c) => /^Fundo da (Fil|linha)/.test(c.onde));
+  eq(daFilial.map((c) => c.tons.length), [8, 8, 8], "As cores mostram as 8 cores de filial: na Fil, na linha do 1º produto e na do 2º");
+  // O nome sai em cima de cada valor (Gabriel, 30/12/2026), também no TOTAL, onde a soma leva o "T." (23/12/2026).
+  ok(/"T\."/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "TOTAL")?.explicacao ?? ""), "o gabarito explica o T. das somas");
+  ok(!CAMPOS_DO_PAPEL.some((c) => /topo do produto/.test(c.explicacao)) && !cores.some((c) => /topo do produto/.test(c.quando)), "e não fala mais em títulos no topo do produto");
   // A cor padrão (23/12/2026): o gabarito diz a cor de cada filial da Época, na ordem das amostras.
   ok(/7 azul-céu, 12 amarelo, 24 lilás, 25 verde-limão, 27 rosa e 34 turquesa/.test(daFilial[0]?.quando ?? ""), "o gabarito diz a cor de cada filial", daFilial[0]?.quando);
   {
     const { corDaFilial } = await import("@/lib/relatorioPreCompra");
     const papelCss = readFileSync("client-new-kpi/app/globals.css", "utf8").replace(/\r\n/g, "\n");
     const doCss = (cod, tom) => (papelCss.match(new RegExp(`tr\\.rpc-cor-${corDaFilial(cod)} \\{[^}]*--rpc-${tom}: (#[0-9a-f]{6})`)) ?? [])[1];
-    for (const [i, tom] of [[0, "claro"], [1, "forte"]]) {
+    for (const [i, tom] of [[0, "fil"], [1, "claro"], [2, "forte"]]) {
       eq(["7", "12", "24", "25", "27", "34"].map((cod) => doCss(cod, tom)), daFilial[i]?.tons.slice(0, 6), `as 6 primeiras amostras (tom ${tom}) são as das filiais 7, 12, 24, 25, 27 e 34, nesta ordem`);
     }
   }
   ok(!cores.some((c) => /^Fundo: /.test(c.onde)), "as cores por etapa saíram do gabarito");
-  // Cor por linha (18/12/2026): a linha 1 escurecida tem a sua explicação, e a alternância por filial saiu.
-  ok(cores.some((c) => /^Linha 1/.test(c.onde) && c.tons.includes("rgb(0 0 0 / 0.07)")), "As cores explicam o fundo da linha 1");
+  // O nome cinza em cima do valor preto (30/12/2026). O fundo escuro da linha 1 saiu.
+  ok(cores.some((c) => /^Nome das colunas/.test(c.onde) && c.tons.includes("#5b636d")), "As cores explicam o cinza dos nomes");
+  ok(!cores.some((c) => /^Linha de baixo/.test(c.onde)), "e o número de baixo não é mais cinza");
+  ok(!cores.some((c) => c.tons.some((t) => /^rgb\(0 0 0/.test(t))), "e não falam mais no fundo escurecido da linha 1");
   ok(!cores.some((c) => /filia(l|is) altern/i.test(c.onde + c.quando)), "nada de filiais alternadas no gabarito");
-  ok(/duas linhas/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "Fil")?.explicacao ?? ""), "a Fil explica que ocupa as duas linhas da filial");
+  ok(/quatro linhas/.test((await import("@/lib/gabaritoDoRelatorio")).CAMPOS_DO_GABARITO.find((c) => c.campo === "Fil")?.explicacao ?? ""), "a Fil explica que ocupa as quatro linhas da filial");
   // A amostra de cor é a cor DO PAPEL: cada tom tem de existir no CSS do relatório.
   for (const c of cores) {
     ok(Array.isArray(c.tons), `a cor "${c.onde} · ${c.cor}" tem os tons da amostra`);
@@ -221,15 +194,19 @@ if (g) {
 
   // O papel e a grade dão nomes diferentes ao mesmo número: o gabarito diz os dois, e a busca acha pelo da grade.
   // O nome sai do catálogo da grade: trocou lá, este teste cobra o texto daqui.
-  for (const [doPapel, id] of [["Cobe", "cobertura"], ["Cobe.R", "coberturaRitmo"], ["Fin", "precoAntes"], ["Bonif", "qtdBonificada"], ["Alíquota Efetiva", "aliquotaEfetiva"], ["NET dep.", "net"], ["GROSS dep.", "precoSugerido"]]) {
+  for (const [doPapel, id] of [["Cobe", "cobertura"], ["Cobe.R", "coberturaRitmo"], ["Fin", "precoAntes"], ["Bonif", "qtdBonificada"], ["NET", "custoNet"], ["Alíquota Efetiva", "aliquotaEfetiva"], ["NET dep.", "net"], ["GROSS dep.", "precoSugerido"]]) {
     const rotulo = COLUNAS_DA_GRADE.find((c) => c.id === id)?.rotulo ?? "(sumiu da grade)";
     ok(texto(doPapel).includes(rotulo), `${doPapel}: diz o nome da grade, "${rotulo}"`, texto(doPapel));
     ok(acha(rotulo).includes(doPapel), `a busca por "${rotulo}" acha ${doPapel}`, JSON.stringify(acha(rotulo)));
   }
   const caixaDaGrade = COLUNAS_DA_GRADE.find((c) => c.id === "qtUnitCx")?.rotulo ?? "(sumiu da grade)";
   ok(texto("Cx").includes(caixaDaGrade) && /cadastro/.test(texto("Cx")) && !/trocada/.test(texto("Cx")), "Cx: a do cadastro, a mesma da grade", texto("Cx"));
-  ok(/extra\?\.qtUnitCx|x\?\.qtUnitCx/.test(bloco), "  e o papel lê mesmo a do cadastro");
+  ok(/\["Cx", qtd\(x\?\.qtUnitCx\)\]/.test(fonteDasCelulas), "  e o papel lê mesmo a do cadastro");
   ok(/em revisão/i.test(texto("Palet")), "Palet: em revisão, como a grade avisa", texto("Palet"));
+
+  // O NET (Gabriel, 30/12/2026) e o ST ult ent, que passou para baixo dele.
+  ok(campo("NET")?.linha === 1 && campo("ST ult ent")?.linha === 2, "NET em cima, ST ult ent embaixo");
+  ok(/Ult\.Pr − ST ult ent/.test(texto("NET")) && /digitad/.test(texto("NET")), "NET: a conta, e o que sai com o NET digitado", texto("NET"));
 
   // A compra e a reforma.
   const qdeDaCompra = doCampo("Qde", "colunas").find((c) => /Compra/.test(c.significado))?.explicacao ?? "";
@@ -250,8 +227,9 @@ if (g) {
   ok(cabecalho.includes("{cenario.icms}"), "o cabeçalho da folha imprime a conta da Reforma usada");
   for (const t of Object.values(TEXTO_ICMS_SOBRE_CBS)) ok(doCabecalho.includes(t), `o gabarito explica "${t}"`);
   ok(acha("icms sobre").length > 0, "a busca acha o ICMS sobre a CBS");
-  ok(bloco.includes("Anotações:") && campo("Anotações") !== undefined && acha("anota").includes("Anotações"), "as caixas de Anotações têm a sua linha");
+  ok(bloco.includes(">Anotações<") && campo("Anotações") !== undefined && acha("anota").includes("Anotações"), "as caixas de Anotações têm a sua linha");
   ok(bloco.includes("rpc-traco") && campo("-") !== undefined && acha("traço").includes("-") && /zero/i.test(texto("-")), "o traço no lugar do zero tem a sua linha");
+  ok(/vazi|em branco/.test(texto("-")) && /embaixo de cada produto/.test(texto("Anotações")), "Compra e Verba em branco, e as anotações embaixo de cada produto");
 
   // O Resumo Impostos: a 1ª PIS/COF é a tributação, e os percentuais não saem nos totais.
   const resumo = (nome) => doCampo(nome, "resumo")[0]?.explicacao ?? "";

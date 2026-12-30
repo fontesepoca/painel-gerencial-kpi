@@ -35,7 +35,7 @@ export function CabecalhoDoRelatorio({
     <header className="rpc-cabecalho">
       <div className="rpc-cab-linha">
         <span className="rpc-cab-titulo">Simulador de Preço · Relatório Pré-Compra</span>
-        <span>Contato: {f.contato ?? ""}</span>
+        <span>Contato: <strong>{f.contato ?? ""}</strong></span>
         <span>Emissão: {emissaoCurta(emissao)}</span>
         <span>Página {folha.numero} de {folha.total}</span>
       </div>
@@ -45,12 +45,12 @@ export function CabecalhoDoRelatorio({
           {f.fornecedor ? ` - ${f.fornecedor}` : ""}
         </span>
         <span>{telefones}</span>
-        <span>Pz Pgto: {f.prazoPagamento ?? ""}</span>
+        <span>Pz Pgto: <strong>{f.prazoPagamento ?? ""}</strong></span>
         <span>
           Frete: <span className="rpc-caixa" /> CIF <span className="rpc-caixa" /> FOB
         </span>
       </div>
-      <div className="rpc-cab-linha">
+      <div className="rpc-cab-linha rpc-cab-cenario">
         <span>
           Cenário da reforma: <strong>{cenario.rotulo}</strong> — {cenario.selo} · {cenario.icms}
         </span>

@@ -57,7 +57,7 @@ export default function PaginaDoGabarito() {
           <section key={aba}>
             <h2>
               {++parte}. {titulo(aba)}
-              {aba === "colunas" && <span> (cada coluna tem a linha 1, em cima, e a linha 2, embaixo)</span>}
+              {aba === "colunas" && <span> (cada coluna tem dois valores, o da linha 1, em cima, e o da linha 2, embaixo, cada um com o seu nome)</span>}
             </h2>
             <TabelaDeCampos campos={CAMPOS_DO_GABARITO.filter((c) => c.aba === aba)} />
           </section>
