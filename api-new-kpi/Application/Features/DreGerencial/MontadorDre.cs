@@ -267,6 +267,14 @@ public static class MontadorDre
             ? (centrosDepoisDoOperacional ?? []).ToHashSet(StringComparer.Ordinal)
             : new HashSet<string>(StringComparer.Ordinal);
 
+        // Dos centros que descem, os que têm TAMBÉM lançamento em conta que já fica depois do
+        // RESULTADO OPERACIONAL: a linha soma os dois lugares, e o duplo clique procura nos dois.
+        IReadOnlySet<string> descidasNosDoisLugares = colunas
+            .SelectMany(c => c.Despesas.Concat(c.Abertos ?? []))
+            .Where(d => descidas.Contains(d.GrupoConta) && d is { AntesRo: "N", AntesLl: "S", AntesLf: "S" })
+            .Select(d => d.GrupoConta)
+            .ToHashSet(StringComparer.Ordinal);
+
         // As contas que sobem para as despesas operacionais, como texto — a chave das linhas
         // é texto. Vem da base (`RegrasDaBase`); vazia, nada sobe.
         IReadOnlySet<string> subidas = (contasSubidasParaOperacional ?? [])
@@ -383,7 +391,8 @@ public static class MontadorDre
                                             estrutura
                                                 .Select(e => new LinhaEmMontagem(e, Normalizar(e.Grupo), e.CodGruConta.StartsWith('-')))
                                                 .ToList(),
-                                            descidas),
+                                            descidas,
+                                            descidasNosDoisLugares),
                                         subidas),
                                     subidasDoPos),
                                 filtro.Analise),
@@ -765,9 +774,16 @@ public static class MontadorDre
     /// despesas: se um lado mudar sozinho, a linha aparece zerada. O detalhamento guarda o
     /// bloco de antes (<c>BlocoDeDetalheOriginal</c>), porque os lançamentos não mudaram de
     /// lugar — só a soma de que participam.</para>
+    ///
+    /// <para><b>Uma linha por centro</b> (30/12/2026, divergência §28). O bloco de uma linha vem
+    /// da CONTA do lançamento, e não do centro: um lançamento do 8101 numa conta que já fica
+    /// depois do <c>RESULTADO OPERACIONAL</c> cria uma segunda linha do mesmo centro, no lugar
+    /// para onde esta desce. As duas leriam a MESMA soma, e o <c>LUCRO LIQUIDO</c> a descontaria
+    /// duas vezes. Fica só a que desce, e o duplo clique dela procura nos dois lugares
+    /// (<c>antes-do-lucro</c>) quando há lançamento nos dois.</para>
     /// </summary>
     private static List<LinhaEmMontagem> DescerParaPosOperacional(
-        List<LinhaEmMontagem> linhas, IReadOnlySet<string> descidas)
+        List<LinhaEmMontagem> linhas, IReadOnlySet<string> descidas, IReadOnlySet<string> nosDoisLugares)
     {
         if (descidas.Count == 0) return linhas;
 
@@ -780,9 +796,12 @@ public static class MontadorDre
 
         var descendo = linhas
             .Where(Desce)
+            .DistinctBy(l => l.Estrutura.CodGruConta, StringComparer.Ordinal)
             .Select(l => l with
             {
-                BlocoDeDetalheOriginal = BlocoDeDetalhe(l.Estrutura),
+                BlocoDeDetalheOriginal = nosDoisLugares.Contains(l.Estrutura.CodGruConta)
+                    ? "antes-do-lucro"
+                    : BlocoDeDetalhe(l.Estrutura),
                 Estrutura = new LinhaEstruturaDre
                 {
                     Id = l.Estrutura.Id,
@@ -797,11 +816,17 @@ public static class MontadorDre
             })
             .ToList();
 
+        // A linha que já estava no destino com a chave de uma que desce.
+        var chaves = descendo.Select(l => l.Estrutura.CodGruConta).ToHashSet(StringComparer.Ordinal);
+        bool Repetida(LinhaEmMontagem l) =>
+            !l.Calculada && chaves.Contains(l.Estrutura.CodGruConta)
+            && l.Estrutura is { AntesRo: "N", AntesLl: "S", AntesLf: "S" };
+
         var resultado = new List<LinhaEmMontagem>(linhas.Count);
         for (var i = 0; i < linhas.Count; i++)
         {
             if (i == lucroLiquido) resultado.AddRange(descendo);
-            if (Desce(linhas[i])) continue;
+            if (Desce(linhas[i]) || Repetida(linhas[i])) continue;
             resultado.Add(linhas[i]);
         }
 
@@ -1706,7 +1731,9 @@ public static class MontadorDre
         /// O bloco de detalhamento que a linha tinha <b>antes</b> de
         /// <see cref="SubirParaOperacional"/> mexer nas flags dela, ou nulo para quem não
         /// subiu. Guardar o valor antigo, em vez de deduzir da lista de contas, mantém a
-        /// regra certa no dia em que uma delas passar a ser operacional no cadastro.
+        /// regra certa no dia em que uma delas passar a ser operacional no cadastro. A linha
+        /// que reúne lançamentos de dois blocos leva <c>antes-do-lucro</c> — ver
+        /// <see cref="DescerParaPosOperacional"/>.
         /// </summary>
         string? BlocoDeDetalheOriginal = null,
         /// <summary>

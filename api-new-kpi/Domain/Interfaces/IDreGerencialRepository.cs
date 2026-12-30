@@ -147,7 +147,7 @@ public interface IDreGerencialRepository
     /// <param name="bloco">
     /// `operacional`, `pos-operacional` ou `orfa`. Define os operadores `in`/`not in` da
     /// consulta e a coluna do recorte — é a mesma divisão em três que o `MontadorDre` faz
-    /// por `AntesRO`/`AntesLL`.
+    /// por `AntesRO`/`AntesLL`. E `antes-do-lucro`, para a linha que reúne os dois primeiros.
     /// </param>
     /// <param name="chave">
     /// O `GRUPOCONTA` da linha clicada, o mesmo que a apuração usou para somá-la.

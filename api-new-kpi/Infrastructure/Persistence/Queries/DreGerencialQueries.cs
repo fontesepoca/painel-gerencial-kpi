@@ -475,7 +475,7 @@ public static class DreGerencialQueries
     /// LIQUIDO. Aqui o relatório já é por conta do começo ao fim.</para>
     ///
     /// <para>A chave da linha injetada de `PCPREST` é `'4000004'` — `'400'` em Grupo de
-    /// Contas, `'85'` em C. Custo Principal. Cada dimensão joga essa receita na sua
+    /// Contas, `'8501'` em C. Custo Principal. Cada dimensão joga essa receita na sua
     /// própria linha.</para>
     ///
     /// <para>`TO_NUMBER(CODCONTA)` do original virou `TO_CHAR`, como nas demais.</para>
@@ -706,8 +706,11 @@ public static class DreGerencialQueries
     ///   <item>a chave de agrupamento. Antes do LUCRO LIQUIDO é o <b>centro de custo
     ///         principal</b>; depois dele volta a ser a conta. Essa assimetria é da rotina:
     ///         o bloco final do relatório é por conta em todas as dimensões;</item>
-    ///   <item>a chave da linha injetada de `PCPREST` — `'85'` aqui, `'400'` em Grupo de
-    ///         Contas. Cai no centro de custo principal 85, `RECEITA VENDA ATIVO`.</item>
+    ///   <item>a chave da linha injetada de `PCPREST` — `'8501'` aqui, `'400'` em Grupo de
+    ///         Contas. É a conta principal `RECEITA VENDA ATIVO`. <b>Está escrita à mão</b>,
+    ///         aqui e em <see cref="DreDetalheQueries.Lancamentos"/>: a troca de 22/09/2026
+    ///         esqueceu as duas com os dois dígitos de antes, e a venda ficou sem linha até
+    ///         30/12/2026 (DIVERGENCIAS.md §28). A dc61 confere.</item>
     /// </list>
     ///
     /// <para><b>`decode` com os dois ramos em texto.</b> No original é
@@ -784,7 +787,7 @@ public static class DreGerencialQueries
          AND FIN.CODCONTA NOT IN ( SELECT codconta FROM EPCPARDRE_NAOEXIBIR)
                          ) GROUP BY  decode(AntesLF,'N',to_char(CODCONTA),  NVL(codccprinc,'99')), CONTASUBIDA, AntesRO, AntesLL, AntesLF, MES_ANO, MES, ANO
          union all
-         select '85' as GRUPOCONTA, cast(null as varchar2(20)) as CONTASUBIDA,
+         select '8501' as GRUPOCONTA, cast(null as varchar2(20)) as CONTASUBIDA,
                 'N' as AntesRO, 'S' as AntesLL,  'S' as AntesLF, TO_CHAR(FIN.dtpag,'mm/yyyy') as MES_ANO,
                 TO_CHAR(FIN.dtpag,'mm') as MES,
                 extract(YEAR FROM FIN.dtpag) as ANO, fin.valor as VLREALIZADO, 0 as VPAGO_EXCLUSIVO_FORNEC, 0 as VPAGO_OCULTAVEL, 0 as VPAGO_EXCLUSIVO_OCULTAVEL, 0 as QdeReg

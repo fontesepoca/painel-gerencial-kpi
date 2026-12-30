@@ -851,15 +851,11 @@ public sealed class DreGerencialRepository : IDreGerencialRepository
             return [];
         }
 
-        // O bloco chega validado do serviço; este switch fechado é a segunda barreira, e é
-        // o que garante que nada montado por concatenação venha de entrada do usuário.
-        var (antesRo, antesLl, orfa) = bloco switch
-        {
-            "operacional"     => (true, true, false),
-            "pos-operacional" => (false, true, false),
-            "orfa"            => (false, false, true),
-            _ => throw new ArgumentOutOfRangeException(nameof(bloco), bloco, "Bloco inválido."),
-        };
+        // O bloco chega validado do serviço; a lista fechada de `PredicadoDoBloco` é a segunda
+        // barreira, e é o que garante que nada montado por concatenação venha de entrada do
+        // usuário.
+        var predicado = DreDetalheQueries.PredicadoDoBloco(bloco);
+        var orfa = bloco == "orfa";
 
         var placeholdersA = string.Join(", ", filiais.Select((_, i) => $":filialA{i}"));
         var placeholdersB = string.Join(", ", filiais.Select((_, i) => $":filialB{i}"));
@@ -905,7 +901,7 @@ public sealed class DreGerencialRepository : IDreGerencialRepository
 
         var sql = string.Format(
             baseSql,
-            DreDetalheQueries.PredicadoDoBloco(antesRo, antesLl),
+            predicado,
             placeholdersA,
             placeholdersB,
             DreDetalheQueries.ColunaDoRecorte(analise.Codigo, orfa),

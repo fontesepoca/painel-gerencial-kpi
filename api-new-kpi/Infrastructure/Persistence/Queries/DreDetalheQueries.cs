@@ -292,6 +292,10 @@ public static class DreDetalheQueries
     ///         LUCRO LIQUIDO</description></item>
     /// </list>
     ///
+    /// <para>E um quarto, <c>antes-do-lucro</c>, que é nosso (30/12/2026): os dois primeiros
+    /// juntos, para a linha que reúne lançamentos dos dois lados do RESULTADO OPERACIONAL. Hoje
+    /// só a DESPESAS FINANCEIRAS, e só quando ela os tem — DIVERGENCIAS.md §28.</para>
+    ///
     /// <para><b>O recorte não é adivinhação: é a mesma expressão que a apuração usa para
     /// formar a chave da linha.</b> Cada consulta de despesas monta
     /// `decode(AntesLF,'N', CODCONTA, &lt;coluna da dimensão&gt;) as GRUPOCONTA` — `codgrupo`
@@ -413,7 +417,7 @@ public static class DreDetalheQueries
                    {6}
                    AND {4} BETWEEN :dtIni1 AND :dtFim1
                 UNION ALL
-                SELECT 0, 0, 'A', fin.codfilial, '85', '85 - RECEITA VENDA ATIVO',
+                SELECT 0, 0, 'A', fin.codfilial, '8501', '8501 - RECEITA VENDA ATIVO',
                        '8501', 'RECEITA VENDA ATIVO',
                        GR.codgrupo, GR.codgrupo || ' - ' || GR.GRUPO,
                        CT.CODCONTA, CT.CONTA, NULL,
@@ -480,19 +484,20 @@ public static class DreDetalheQueries
     }
 
     /// <summary>
-    /// Predicado dos dois blocos, para o `{0}` de <see cref="Lancamentos"/>.
+    /// Predicado do bloco, para o `{0}` de <see cref="Lancamentos"/>.
     ///
-    /// <para>Não recebe nada do usuário: os dois operadores saem de um `switch` fechado, e
-    /// o texto é constante. É o que mantém a montagem por concatenação longe de injeção.</para>
+    /// <para>Nada do usuário vira SQL: a lista de blocos é fechada, o texto de cada um é
+    /// constante, e o que não estiver nela lança. É o que mantém a montagem por concatenação
+    /// longe de injeção.</para>
     /// </summary>
-    public static string PredicadoDoBloco(bool antesRo, bool antesLl)
+    public static string PredicadoDoBloco(string bloco)
     {
         // O BLOCO OPERACIONAL inclui as contas subidas (`@@OU_CONTA_SUBIDA@@`): a linha
         // ADMINISTRATIVO soma a Manutencao De Veiculos do centro 1001 desde 08/10/2026, e o
         // duplo clique nela tem de listar esses lançamentos. Os outros dois blocos ficam com
         // o texto de antes — as contas subidas não estão no `EPCPARDRE`, então o `not in`
         // da órfã já as admite, e o `in` do pós-operacional já as recusa.
-        if (antesRo && antesLl)
+        if (bloco == "operacional")
         {
             return """
                        AND (FIN.CODCONTA in (SELECT codgruconta FROM EPCPARDRE
@@ -507,8 +512,25 @@ public static class DreDetalheQueries
                """;
         }
 
-        var ll = antesLl ? "in" : "not in";
-        var ro = antesRo ? "in" : "not in";
+        // OS DOIS LADOS do RESULTADO OPERACIONAL: a primeira metade do operacional, sem a
+        // segunda. As contas subidas entram pelo mesmo motivo.
+        if (bloco == "antes-do-lucro")
+        {
+            return """
+                       AND (FIN.CODCONTA in (SELECT codgruconta FROM EPCPARDRE
+                                               WHERE codgruconta > 0
+                                                 AND id < (SELECT ID FROM EPCPARDRE
+                                                            WHERE upper(grupo) LIKE 'LUCRO LIQUIDO'))
+                            @@OU_CONTA_SUBIDA@@)
+               """;
+        }
+
+        var (ll, ro) = bloco switch
+        {
+            "pos-operacional" => ("in", "not in"),
+            "orfa"            => ("not in", "not in"),
+            _ => throw new ArgumentOutOfRangeException(nameof(bloco), bloco, "Bloco inválido."),
+        };
 
         return $"""
                        AND FIN.CODCONTA {ll} (SELECT codgruconta FROM EPCPARDRE

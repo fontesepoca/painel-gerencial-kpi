@@ -218,8 +218,9 @@ public record TotalLinhaDto(
 /// `receita-por-cliente`, `devolucao-por-motivo` ou `lancamentos`.
 /// </param>
 /// <param name="Bloco">
-/// Só para `lancamentos`: `operacional`, `pos-operacional` ou `orfa`. É o que define os
-/// dois operadores `in`/`not in` da consulta e a coluna do recorte.
+/// Só para `lancamentos`: `operacional`, `pos-operacional`, `antes-do-lucro` (os dois
+/// anteriores juntos) ou `orfa`. É o que define os operadores `in`/`not in` da consulta e a
+/// coluna do recorte.
 /// </param>
 /// <param name="Chave">
 /// Só para `lancamentos`: o `GRUPOCONTA` da linha — o mesmo <see cref="LinhaDreDto.Chave"/>
