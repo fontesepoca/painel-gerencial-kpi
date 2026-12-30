@@ -257,6 +257,8 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   const l = f.fornecedores[0].filiais[0].itens[0];
   eq(bonificacaoDaLinha(l), { un: "72", valor: "468,00", pct: "5,00%", verbaValor: "543,60", verbaDigitada: `5,00% +${N}R$${N}0,0500` }, "44274: 72 un, R$ 468,00, 5,00%, verba R$ 543,60 (5% + R$ 0,05)");
   eq(bonificacaoDaLinha(f.totalFinal), { un: "72", valor: "468,00", pct: "5,00%", verbaValor: "543,60", verbaDigitada: "" }, "o TOTAL FINAL tem as mesmas somas");
+  const comPartes = folhaDoPrePedido({ ...base, itens: [linha(1, "7 ", 65118, 1440, 6.5)] }, [termo("7", [negociado(65118, 1440, 72, 6.5, { ...verba5, verbaPct: 3, sellInPct: 2 })])]);
+  eq(bonificacaoDaLinha(comPartes.fornecedores[0].filiais[0].itens[0]).verbaDigitada, `5,00% (verba${N}3,00% +${N}sell${N}in${N}2,00%) +${N}R$${N}0,0500`, "a folha mostra o sell in separado, como o termo");
   eq([f.total, f.totalFinal.vlTotal], [9360, 9360], "o TOTAL R$ e o Vl.Total não mudam: a bonificação e a verba só aparecem");
 
   // Duas filiais com produtos diferentes; um item sem negociação.

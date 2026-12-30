@@ -123,7 +123,7 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 20 && c.posicao <= 23).map((c) =>
   eq((tabela.match(/className=\{cn\(TD, "col-bloco"\)\} style=\{TD_FUNDO_COMPRA\}/g) ?? []).length, 0, "e sai do custo com ST");
   ok(/"Encolher Compra: ficar só com o custo de compra"/.test(tabela), "encolhida, a Compra segue com o custo de compra");
 }
-eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 20, ultima: 36 },
+eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 20, ultima: 39 },
   "a Compra com 11 colunas (10 com o custo médio, 11 com a Qt unid. cx de 23/12/2026)");
 ok(/custoMedioDaLinha\(/.test(tabela) && /tituloDoCustoMedio\(/.test(tabela), "a grade usa as funções da lib");
 ok(/custoMedio\?: FonteDoCustoMedio \| null/.test(tipos), "o pedido leva a fonte (nula = padrão da base)");

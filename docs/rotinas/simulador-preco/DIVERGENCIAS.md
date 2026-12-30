@@ -616,7 +616,7 @@ copiava a da 9815 e saía com 0,00 mesmo com bonificação negociada. Agora lê 
 | | R$ | bonificadas × custo de compra |
 | | % | bonificadas ÷ compradas; nos totais, bonificação em R$ ÷ compradas × custo de compra |
 | VERBA | R$ | (compradas + bonificadas) × verba por unidade, como o total de verbas do termo |
-| | % e R$/un | o que foi digitado: `5,00% + R$ 0,0500` |
+| | % e R$/un | o que foi digitado: `5,00% + R$ 0,0500`; com sell in ou sell out, as partes: `5,00% (verba 3,00% + sell in 2,00%)` |
 
 **Por que fica assim:** Gabriel, 30/12/2026: a bonificação negociada tem de sair na impressão, em unidades, R$ e %, junto da verba.
 

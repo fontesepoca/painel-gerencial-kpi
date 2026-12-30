@@ -180,15 +180,15 @@ for (const [nome, percentuais] of [["com tudo", pc], ["só ICMS", semImposto]])
   eq([semPreco.saida.cmv, semPreco.saida.margem.valor], [null, null], "produto novo com índice ≤ 0: sem CMV e sem valores de saída");
 }
 
-// ── 9. As colunas: Custo com 4 (a Base CBS saiu), e tudo depois anda uma casa (e mais duas com as Camadas e os Paletes, sp109) ──
+// ── 9. As colunas: Custo com 4 (a Base CBS saiu), e tudo depois anda uma casa (mais duas com as Camadas e os Paletes, sp109, e mais três com o Sell in, o Sell out e a Verba total, sp116) ──
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "custo").map((c) => [c.posicao, c.id, c.rotulo]),
-  [[43, "cbs", "CBS"], [44, "ibsCredito", "IBS"], [45, "verbaAbatida", "Verba"], [46, "totalCusto", "Totalizador"]], "Custo: CBS, IBS, Verba e Totalizador");
-eq(["saida", "reforma", "preco"].map((id) => { const g = GRUPOS_DA_GRADE.find((x) => x.id === id); return [g.primeira, g.ultima]; }), [[47, 52], [53, 61], [62, 66]], "Saída, Reforma e Preço logo depois do Custo");
+  [[46, "cbs", "CBS"], [47, "ibsCredito", "IBS"], [48, "verbaAbatida", "Verba"], [49, "totalCusto", "Totalizador"]], "Custo: CBS, IBS, Verba e Totalizador");
+eq(["saida", "reforma", "preco"].map((id) => { const g = GRUPOS_DA_GRADE.find((x) => x.id === id); return [g.primeira, g.ultima]; }), [[50, 55], [56, 64], [65, 69]], "Saída, Reforma e Preço logo depois do Custo");
 eq(["custo", "saida", "reforma", "preco"].map((id) => { const g = GRUPOS_RECOLHIVEIS.find((x) => x.id === id); return [g.primeira, g.colunas, g.fica]; }),
-  [[43, 4, "ultima"], [47, 6, "ultima"], [53, 9, 58], [62, 5, "ultima"]], "encolhidos: ficam os Totalizadores, a Alíquota efetiva e o Preço sugerido sistema");
+  [[46, 4, "ultima"], [50, 6, "ultima"], [56, 9, 61], [65, 5, "ultima"]], "encolhidos: ficam os Totalizadores, a Alíquota efetiva e o Preço sugerido sistema");
 const css = readFileSync("client-new-kpi/app/globals.css", "utf8");
-eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 43\):nth-child\(-n \+ 46\)/g) ?? []).length, 4, "a faixa vermelha cobre as 4 do Custo, nos dois temas");
-eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 47\):nth-child\(-n \+ 52\)/g) ?? []).length, 4, "a faixa azul cobre as 6 da Saída, nos dois temas");
+eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 46\):nth-child\(-n \+ 49\)/g) ?? []).length, 4, "a faixa vermelha cobre as 4 do Custo, nos dois temas");
+eq((css.match(/\.tabela-simulador [^{]*nth-child\(n \+ 50\):nth-child\(-n \+ 55\)/g) ?? []).length, 4, "a faixa azul cobre as 6 da Saída, nos dois temas");
 
 // ── 10. Um lugar só: a grade e o quadro leem de `impostosDaLinha`, e as dicas explicam a conta nova ──
 const semComentarios = (arquivo) => readFileSync(arquivo, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");

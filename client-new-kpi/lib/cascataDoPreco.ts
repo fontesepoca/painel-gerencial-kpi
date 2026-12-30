@@ -1,5 +1,6 @@
 import { MOTIVO_SEM_PRECO, dicaSemCbsNaBase, regraDoCst } from "@/lib/precoReforma";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { verbaPorParte } from "@/lib/verbaTotal";
 
 /**
  * A CASCATA do quadro simplificado (spec 2026-12-02-simulador-quadro-simplificado; Gabriel,
@@ -463,6 +464,9 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
   const verbaFixa = n(campos.verbaFixa);
   const verbaGross = campos.baseVerba === "GROSS";
   const baseDaVerba = verbaPct > 0 ? (verbaGross ? r.precoMedio : r.custoNet) : null;
+  const { verba: daVerba, sellIn: doSellIn, sellOut: doSellOut } = verbaPorParte(campos, r);
+  const sellInPct = n(campos.sellInPct);
+  const sellOutPct = n(campos.sellOutPct);
   custo({
     id: "verba",
     sinal: "−",
@@ -502,16 +506,44 @@ export function cascataDoPreco(reforma: Calculada, stEntrada?: StEntradaDaCascat
           ]
         : []),
     ],
-    valor: r.verba === null ? null : -r.verba,
+    valor: daVerba === null ? null : -daVerba,
     passos:
       verbaPct > 0 && verbaFixa > 0 && baseDaVerba !== null
         ? [
             `Verba % = ${reais(baseDaVerba)} × ${pct(verbaPct)} = ${reais((baseDaVerba * verbaPct) / 100)}`,
             `Verba fixa = ${reais(verbaFixa)} por unidade`,
-            `Total = ${reais(n(r.verba))}`,
+            `Total = ${reais(n(daVerba))}`,
           ]
         : undefined,
   });
+  // O sell in e o sell out (spec 2026-12-30-simulador-sell-in-e-sell-out): uma linha para cada um, porque cada linha tem
+  // uma base só, e os dois ficam no NET mesmo com a verba no GROSS. Só aparecem quando digitados.
+  if (sellInPct > 0) {
+    custo({
+      id: "sellIn",
+      sinal: "−",
+      rotulo: "Sell in (base NET)",
+      descricao: "O sell in negociado com o fornecedor, sempre sobre o custo NET.",
+      base: r.custoNet,
+      baseRotulo: "custo NET",
+      baseDica: "O sell in é sempre sobre o custo NET (subtotal acima), depois de todos os créditos.",
+      taxas: [{ op: "×", valor: sellInPct, unidade: "%", tipo: "comercial", etiqueta: "sell in", dica: "O sell in negociado (campo Sell in %)." }],
+      valor: doSellIn === null ? null : -doSellIn,
+    });
+  }
+  if (sellOutPct > 0) {
+    custo({
+      id: "sellOut",
+      sinal: "−",
+      rotulo: "Sell out (base NET)",
+      descricao: "O sell out negociado com o fornecedor, sempre sobre o custo NET.",
+      base: r.custoNet,
+      baseRotulo: "custo NET",
+      baseDica: "O sell out é sempre sobre o custo NET (subtotal acima), depois de todos os créditos.",
+      taxas: [{ op: "×", valor: sellOutPct, unidade: "%", tipo: "comercial", etiqueta: "sell out", dica: "O sell out negociado (campo Sell out %)." }],
+      valor: doSellOut === null ? null : -doSellOut,
+    });
+  }
   custo({
     id: "custoLiquido",
     sinal: "=",

@@ -5,6 +5,7 @@ import { itemParaOPapel } from "@/lib/termoGravado";
 import { percentualStEntrada } from "@/lib/stEntrada";
 import { TEXTO_ICMS_SOBRE_CBS } from "@/lib/precoReforma";
 import { arredondar, de, paraNumero } from "@/lib/decimalExato";
+import { baseDaVerbaEmTexto } from "@/lib/verbaTotal";
 import type { ParteDoTermo, PartesDoTermo, TermosDoPrePedido } from "@/types/termo";
 
 /**
@@ -194,7 +195,7 @@ function linhaDoItem(i: ItemDoCarrinho): LinhaDoItem {
     freteFob: pct(i.percFreteFob),
     // Nenhuma verba = 0,00%, como no modelo.
     verba: textoDaVerba(i, { pct, fixa: (n) => `R$\u00a0${num(n, 4)}`, nenhuma: pct(0) }),
-    baseVerba: i.verbaPct > 0 && i.baseVerba ? i.baseVerba : "—",
+    baseVerba: baseDaVerbaEmTexto(i),
     totalBruto: num(totalBrutoDoItem(i), 2),
   };
 }

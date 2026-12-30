@@ -70,7 +70,7 @@ function doCarrinho({ codProd, codFilial, ajuste, cenario = "2026", parametros =
 }
 const AJUSTE_65118 = {
   preco: "4,4", precoNet: true, percentuais: { percIcmsEnt: 7, margem: 15, percCbs: 1 }, st: 0.5,
-  reforma: { qtdComprada: 1000, qtdBonificada: 250.5, bonifGeraCredito: true, verbaPct: 5, baseVerba: "GROSS", verbaFixa: 0.1, familia: 234 },
+  reforma: { qtdComprada: 1000, qtdBonificada: 250.5, bonifGeraCredito: true, verbaPct: 5, sellInPct: 2, sellOutPct: 1, baseVerba: "GROSS", verbaFixa: 0.1, familia: 234 },
 };
 const A = doCarrinho({ codProd: 65118, codFilial: "7", ajuste: AJUSTE_65118, cenario: "2027", parametros: PARAMETROS, creditoSimples: 15, icms: true });
 const B = doCarrinho({ codProd: 65120, codFilial: "7", ajuste: { reforma: { qtdComprada: 24 } } });
@@ -88,10 +88,13 @@ const CARRINHO = { ...adicionarItens(CARRINHO_VAZIO, [A, B, C]).carrinho, condic
   eq(volta([A, B, C]), [A, B, C], "o item volta do navegador inteiro");
   const { escolhas: _e, ...velho } = A;
   eq(volta([{ ...velho, cenario: { id: "2027", rotulo: "x" } }]).length, 1, "item de antes, sem os campos novos: vale");
+  const { sellInPct: _i, sellOutPct: _o, ...semPartes } = A;
+  eq([A.sellInPct, A.sellOutPct, volta([semPartes]).length, termosDoPedido([semPartes], {}, AGORA)[0].itens[0].sellInPct], [2, 1, 1, 0], "item de antes do sell in e do sell out: vale, e grava zero");
   for (const [nome, ruim] of [
     ["escolhas que não são objeto", { ...A, escolhas: "x" }],
     ["percentual que não é número", { ...A, escolhas: { percentuais: { margem: "15" } } }],
     ["ST que não é número", { ...A, escolhas: { stSaida: null } }],
+    ["sell in que não é número", { ...A, sellInPct: "2" }],
     ["parâmetros incompletos", { ...A, cenario: { ...A.cenario, parametros: { cbs: 1 } } }],
   ]) eq(volta([ruim]).length, 0, `${nome}: o item não entra`);
 }
@@ -166,6 +169,9 @@ const porChave = (itens) => Object.fromEntries(itens.map((i) => [i.chave, i]));
   eq(m.ajustes["7|1"]["65120|-"], { reforma: { qtdComprada: 24, familia: 234 } }, "o que não foi digitado não vira edição (T2)");
   eq([m.semNegociacao, m.regioesTrocadas, m.precos.map((x) => [x.codProd, x.codFilial, x.ficou])], [false, [], [[65118, "7", "gravado"]]], "com registro: sem o aviso, e o preço digitado é dito");
   eq(m.cenarios.cenario, "2026", "a tela abre no cenário do primeiro termo");
+  const antes = enviados.map((x) => ({ ...x, itens: x.itens.map((i) => ({ ...i, sellInPct: 0, sellOutPct: 0 })) }));
+  const { sellInPct: _i, sellOutPct: _o, ...reformaAntes } = AJUSTE_65118.reforma;
+  eq(montar(doBanco(CARRINHO.itens, antes)).ajustes["7|1"]["65118|-"].reforma, reformaAntes, "pré-pedido gravado antes do sell in: a verba volta inteira, e os campos novos, vazios");
 
   const soQtd = { ...doBanco(CARRINHO.itens, enviados) };
   soQtd.itens = soQtd.itens.map((i) => (i.codProd === 65118 && i.codFilial === "7" ? { ...i, qtPedida: 1200 } : i));

@@ -45,18 +45,19 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // 14 desde 28/12/2026: o palete (caixas, lastro e altura), depois da Qt unid. cx. Tudo depois andou mais 3.
   // 15 no mesmo dia: as Caixas negociadas, antes da Qtd. negociada. Tudo depois andou mais 1.
   // 17 no mesmo dia: as Camadas e os Paletes negociados, depois das Caixas. Tudo depois andou mais 2.
-  { id: "compra", primeira: 20, colunas: 17, fica: 21 },
-  { id: "entrada", primeira: 37, colunas: 6, fica: "ultima" },
+  // 20 desde 30/12/2026: o Sell in, o Sell out e a Verba total, depois da Verba %. Tudo depois andou mais 3.
+  { id: "compra", primeira: 20, colunas: 20, fica: 21 },
+  { id: "entrada", primeira: 40, colunas: 6, fica: "ultima" },
   // 4 desde 28/12/2026: a Base CBS saiu, o IBS e a verba entraram. Tudo depois andou mais 1.
-  { id: "custo", primeira: 43, colunas: 4, fica: "ultima" },
-  { id: "saida", primeira: 47, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 46, colunas: 4, fica: "ultima" },
+  { id: "saida", primeira: 50, colunas: 6, fica: "ultima" },
   // A Reforma antes do Preço desde 29/12/2026 (Gabriel). Encolhida, fica a Alíquota efetiva (CBS % + IBS %), no
   // meio do grupo: Situação RFB, CBS %, CBS, IBS %, IBS, Alíquota efetiva, NET, Dif. R$ e Dif. %. Antes ficava o
   // GROSS depois reforma, que hoje é o Preço sugerido sistema, na aba Preço.
-  { id: "reforma", primeira: 53, colunas: 9, fica: 58 },
+  { id: "reforma", primeira: 56, colunas: 9, fica: 61 },
   // 5 desde 29/12/2026: ST, Preço antes reforma, Preço oferta, Preço revista e Preço sugerido sistema. Encolhido, fica
   // o sugerido, a última (Gabriel, 29/12/2026; antes era o Preço antes reforma).
-  { id: "preco", primeira: 62, colunas: 5, fica: "ultima" },
+  { id: "preco", primeira: 65, colunas: 5, fica: "ultima" },
 ];
 
 /**

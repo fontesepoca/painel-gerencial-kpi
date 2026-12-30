@@ -24,6 +24,7 @@ import { estadoDaPagina } from "@/lib/selecaoDoCarrinho";
 import { linhaMarcada, ordemDaLinha, type LinhaMarcada, type ParaQue } from "@/lib/linhaMarcada";
 import { lerCampoDaCompra, type CampoDaCompra, type TravasDaCompra } from "@/lib/edicaoDaCompra";
 import { familiaDoProduto } from "@/lib/totaisDaNegociacao";
+import { explicacaoDaVerba, faltaBaseDaVerba, verbaTotalPct } from "@/lib/verbaTotal";
 import { compraDaLinha, percentualStEntrada, textoDoNet } from "@/lib/stEntrada";
 import { custoMedioDaLinha, dicaDoCustoMedio, tituloDoCustoMedio, type FonteDoCustoMedio } from "@/lib/custoMedio";
 import { alternarGrupo, alternarTodos, rotulosDasVendas, type GrupoRecolhivel } from "@/lib/gruposRecolhiveis";
@@ -675,11 +676,25 @@ export function TabelaSimulador({
             </th>
             {/* A verba % e a base dela (spec 2026-12-03-simulador-verba-percentual-na-grade; Gabriel,
                 03/12/2026): os mesmos campos do quadro do produto. A base só multiplica a verba %. */}
-            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Verba em %, sobre a base escolhida ao lado (NET ou GROSS). Soma com a verba (R$/un).">
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Verba em %, sobre a Base da verba (NET ou GROSS). Soma com o sell in, o sell out e a verba (R$/un).">
               Verba
               <br />%
             </th>
-            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Base da verba %: NET = sobre o custo NET; GROSS = sobre o preço médio. Sem padrão: obrigatória quando há verba %.">
+            {/* O sell in, o sell out e a soma dos três (spec 2026-12-30-simulador-sell-in-e-sell-out). A soma é só leitura. */}
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Sell in em %, sempre sobre o NET (o custo depois dos créditos), qualquer que seja a Base da verba.">
+              Sell in
+              <br />%
+            </th>
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Sell out em %, SEMPRE sobre o NET, o custo depois dos créditos, qualquer que seja a Base da verba.">
+              Sell out
+              <br />%
+            </th>
+            <th className={cn(TH, "col-interna text-center")} style={TH_FUNDO_COMPRA} title="Verba % + Sell in % + Sell out %. É só a soma: no preço, a verba entra sobre a Base da verba, e o sell in e o sell out, sobre o NET. A verba (R$/un) não entra aqui.">
+              Verba
+              <br />
+              total %
+            </th>
+            <th className={cn(TH, "col-interna")} style={TH_FUNDO_COMPRA} title="Base da Verba %: NET = sobre o custo NET; GROSS = sobre o preço médio. Sem padrão: obrigatória quando há verba %. O Sell in % e o Sell out % são sempre sobre o NET.">
               Base
               <br />
               verba
@@ -1283,17 +1298,21 @@ const Linha = memo(function Linha({
           />
         )}
       </td>
-      {/* Un. bonificadas, verba %, base da verba e verba (R$/un), editáveis (Gabriel, 02/12/2026; a verba % e a
-          base desde 03/12/2026). A bonificada é livre: não precisa fechar caixa (C7). Produto novo: vazio. */}
-      {(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
+      {/* Un. bonificadas, verba %, sell in %, sell out %, base da verba e verba (R$/un), editáveis (Gabriel, 02/12/2026; a
+          verba % e a base desde 03/12/2026; o sell in e o sell out desde 30/12/2026). A bonificada é livre: não precisa
+          fechar caixa (C7). A verba total % é só a soma dos três percentuais: texto, fora do Tab e das setas. Produto
+          novo: vazio. */}
+      {(["qtdBonificada", "verbaPct", "sellInPct", "sellOutPct", "verbaTotalPct", "baseVerba", "verbaFixa"] as const).map((campo) => (
         <td key={campo} className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
           {novo ? null : campo === "baseVerba" ? (
             <CelulaDaBase
               rotulo={`Base da verba do produto ${p.codProd}`}
               base={ajuste?.reforma?.baseVerba ?? null}
-              falta={(ajuste?.reforma?.verbaPct ?? 0) > 0 && ajuste?.reforma?.baseVerba === undefined}
+              falta={faltaBaseDaVerba(ajuste?.reforma)}
               onGravar={(base) => onBaseDaVerba?.(chave, base)}
             />
+          ) : campo === "verbaTotalPct" ? (
+            <VerbaTotal campos={ajuste?.reforma} />
           ) : (
             <CelulaDaCompra
               campo={campo}
@@ -1395,7 +1414,7 @@ const Linha = memo(function Linha({
       <CelulaDaParcela
         parcela={custo?.verba}
         semNumero={novo ? "Produto novo: sem a conta da Reforma." : semNumero}
-        titulo={dicaDaVerba(campos)}
+        titulo={explicacaoDaVerba(campos)}
       />
       <CelulaDoTotal
         valor={custo?.total}
@@ -1783,8 +1802,8 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (17): custo médio (18/12/2026), custo, NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
-          caixas; camadas e paletes vazios; negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
+      {/* Compra (20): custo médio (18/12/2026), custo, NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
+          caixas; camadas e paletes vazios; negociada, bonificada; verba %, sell in %, sell out %, verba total %, base, verba (R$/un) e o 🛒 vazios (30/12/2026) */}
       {/* O custo médio (18/12/2026): por filial, sem soma. */}
       {vazia(true, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
@@ -1807,6 +1826,9 @@ function LinhaDeTotal({
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
+      {vazia(false, TD_FUNDO_COMPRA)}
       {/* Entrada (6), Custo (4: CBS, IBS, verba e total, 28/12/2026), Saída (6), Reforma (9) e Preço (5, com o sugerido de 29/12/2026): vazios */}
       {vazias(6)}
       {vazias(4)}
@@ -1820,7 +1842,7 @@ function LinhaDeTotal({
 /**
  * AS SETAS NA GRADE (Gabriel, 04/12/2026: "as setas do teclado precisam navegar entre os inputs que o
  * tab navega"). Os campos do Tab são os marcados com `data-campo`: o custo de compra, as qtd.
- * negociada e bonificada, a verba %, a base da verba e a verba (R$/un). O resto da linha está fora do
+ * negociada e bonificada, a verba %, o sell in, o sell out, a base da verba e a verba (R$/un). O resto da linha está fora do
  * Tab (`tabIndex={-1}`) e fica fora das setas também.
  *
  * - ↑ e ↓: o MESMO campo na linha de cima ou de baixo (célula travada pelos totais não é campo: pula).
@@ -1959,13 +1981,23 @@ function dicaDoCredito(base: number | null | undefined, aproveitado: number | nu
   return `Base do crédito: ${numero(base)}, o valor da nota do fornecedor sem ST, IPI, ICMS, PIS e COFINS${parte}`;
 }
 
-/** A dica da verba: a parte em %, com a base, e a parte em R$. */
-function dicaDaVerba(campos: CamposDaReforma | undefined): string | undefined {
-  const partes = [
-    campos?.verbaPct ? `${formatarPercentualLivre(campos.verbaPct)}% sobre o ${campos.baseVerba ?? "—"}` : null,
-    campos?.verbaFixa ? `R$ ${formatarValor4(campos.verbaFixa)} por unidade` : null,
-  ].filter((t) => t !== null);
-  return partes.length === 0 ? undefined : `Verba: ${partes.join(" + ")}`;
+/**
+ * A VERBA TOTAL % (spec 2026-12-30-simulador-sell-in-e-sell-out): a soma da verba, do sell in e do sell out digitados, só
+ * leitura. A dica conta só os percentuais, com a base de cada um.
+ */
+function VerbaTotal({ campos }: { campos: CamposDaReforma | undefined }) {
+  const total = verbaTotalPct(campos);
+  return (
+    <span
+      title={explicacaoDaVerba({ ...campos, verbaFixa: 0 })}
+      className={cn(
+        "tabular block py-1 text-right",
+        total > 0 ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-secondary)]",
+      )}
+    >
+      {NUMERO_DA_COMPRA.format(total)}
+    </span>
+  );
 }
 
 /** As células da Compra bloqueadas pelos totais. Mora em lib/edicaoDaCompra.ts desde 07/12/2026 (a linha marcada usa). */
@@ -1975,6 +2007,8 @@ const ROTULO_DA_COMPRA: Record<CampoDaCompra, string> = {
   qtdComprada: "Quantidade negociada",
   qtdBonificada: "Unidades bonificadas",
   verbaPct: "Verba em percentual",
+  sellInPct: "Sell in em percentual",
+  sellOutPct: "Sell out em percentual",
   verbaFixa: "Verba por unidade",
 };
 

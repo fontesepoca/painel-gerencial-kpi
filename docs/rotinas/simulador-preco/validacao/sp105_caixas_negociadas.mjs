@@ -90,7 +90,7 @@ const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => [27, 28, 31].includes(c.posicao)).map((c) => [c.id, c.rotulo, c.grupo]),
   [["alturaPal", "Altura", "compra"], ["caixasNegociadas", "Caixas negociadas", "compra"], ["qtdNegociada", "Qtd. negociada", "compra"]], "posições 27, 28 e 31 (na 29 e na 30, as Camadas e os Paletes, sp109)");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 17, fica: 21 }, "encolhida, a Compra continua só com o custo de compra");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 20, fica: 21 }, "encolhida, a Compra continua só com o custo de compra");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
@@ -100,7 +100,7 @@ const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.ts
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("<CabecalhoReforma />"));
 const ordem = ["Altura\n", "Caixas\n", "Qtd.\n              <br />\n              negociada"].map((t) => cabecalho.indexOf(t));
 ok(ordem.every((p, i) => p > (ordem[i - 1] ?? 0)), "no cabeçalho, na mesma ordem", texto(ordem));
-const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ['{novo ? "—" : quantidade(caixa)}', '(["qtTotPal", "lastroPal", "alturaPal"] as const)', '["caixas", 1]', "<CelulaDaQuantidade", '(["qtdBonificada", "verbaPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
+const [cCaixa, cPalete, cCaixas, cUnidades, cBonif] = ['{novo ? "—" : quantidade(caixa)}', '(["qtTotPal", "lastroPal", "alturaPal"] as const)', '["caixas", 1]', "<CelulaDaQuantidade", '(["qtdBonificada", "verbaPct", "sellInPct", "sellOutPct", "verbaTotalPct", "baseVerba", "verbaFixa"] as const)'].map((t) => tabela.indexOf(t));
 ok(cCaixa > 0 && cPalete > cCaixa && cCaixas > cPalete && cUnidades > cCaixas && cBonif > cUnidades, "as células na ordem do cabeçalho", texto([cCaixa, cPalete, cCaixas, cUnidades, cBonif]));
 ok(/soma\(caixasDasUnidades\(t\.qtdComprada, caixa\)/.test(tabela), "C9: o Total mostra as caixas, unidades somadas ÷ caixa");
 const celulas = ler("client-new-kpi/components/simulador-preco/CelulasDaCaixa.tsx");

@@ -142,7 +142,7 @@ A largura de cada coluna cabe o seu conteúdo comum em Arial 7pt.
 | **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes (28/12/2026). Em branco quando não há, para escrever à mão (Gabriel, 30/12/2026). |
 | **Bonif** (linha 2, Compra) | Unidades bonificadas | A bonificação digitada, se houver. Na grade é a coluna **Un. bonificadas** (até 29/12/2026, Qtd. bonificada). |
 | **Preço** (Compra) | Custo de compra negociado | O custo de compra digitado na grade (o NET, sem ST). |
-| **%** (linha 1, Verba) | Verba em percentual | A verba % digitada. |
+| **%** (linha 1, Verba) | Verba total em percentual | A soma da Verba %, do Sell in % e do Sell out % digitados (`verbaTotalPct`, em `lib/verbaTotal.ts`; 30/12/2026). É só a soma: no preço, a verba entra sobre a base escolhida (NET ou GROSS), e o sell in e o sell out, sempre sobre o NET. |
 | **R$** (linha 2, Verba) | Verba em reais por unidade | A verba fixa digitada, em R$ por unidade. |
 | **Alíquota Efetiva** (linha 1) | CBS e IBS somados, em % | A alíquota da CBS (Contribuição sobre Bens e Serviços) mais a do IBS (Imposto sobre Bens e Serviços), já com a redução, no cenário da reforma (`aliquotaEfetiva`, em `lib/reformaDaLinha.ts`). É a **Alíquota efetiva** da grade. |
 | **CBS+IBS R$** (linha 2) | CBS e IBS somados, em reais | A CBS e o IBS da venda, em reais por unidade (`valorDaCbsEDoIbs`). Não é o crédito da compra (a aba Custo da grade). |

@@ -175,6 +175,11 @@ eq(verbaDe({ verbaPct: 5, baseVerba: "GROSS", verbaFixa: 0.05, verbaUnit: 0.3595
 eq(verbaDe({ verbaPct: 5, baseVerba: "GROSS" }).slice(0, 2), ["5,00%", "GROSS"], "termo: só o %");
 eq(verbaDe({ verbaFixa: 0.05 }).slice(0, 2), [`R$${N}0,0500`, "—"], "termo: só os R$, sem base");
 eq(verbaDe({}).slice(0, 2), ["0,00%", "—"], "termo: nenhuma");
+// Sell in e sell out (spec 2026-12-30-simulador-sell-in-e-sell-out): a soma, as partes e a base de cada uma.
+eq(verbaDe({ verbaPct: 3, sellInPct: 2, baseVerba: "GROSS" }).slice(0, 2), [`5,00% (verba${N}3,00% +${N}sell${N}in${N}2,00%)`, "GROSS (sell in: NET)"], "termo: verba e sell in");
+eq(verbaDe({ sellInPct: 2 }).slice(0, 2), [`2,00% (sell${N}in)`, "NET"], "termo: só sell in, sempre no NET");
+eq(verbaDe({ sellOutPct: 1 }).slice(0, 2), [`1,00% (sell${N}out)`, "NET"], "termo: só sell out, sempre no NET");
+eq(verbaDe({ verbaPct: 3, sellInPct: 2, sellOutPct: 1, baseVerba: "GROSS" })[1], "GROSS (sell in/out: NET)", "termo: a base das três partes");
 // A regra é uma só, e o carrinho a usa com os formatos dele.
 const formatos = { pct: (n) => `${n}%`, fixa: (n) => `R$${N}${n}/un`, nenhuma: "—" };
 eq(textoDaVerba({ verbaPct: 5, verbaFixa: 0.05 }, formatos), `5% +${N}R$${N}0.05/un`, "carrinho: os dois");

@@ -281,7 +281,7 @@ export function ajusteVazio(ajuste: AjusteDaLinha | undefined): boolean {
 
 /**
  * Os campos da Reforma estão todos no padrão (ou ausentes)? Padrão: quantidades 0, bonificação
- * NÃO gera crédito e verba 0. A base da verba (D13) não tem padrão desde 01/12/2026 (Gabriel):
+ * NÃO gera crédito e verba 0 (com o sell in e o sell out). A base da verba (D13) não tem padrão desde 01/12/2026 (Gabriel):
  * com verba % 0 ela não importa e não conta; com verba % > 0 a verba já tira do padrão. Uma
  * `reforma` só com padrões NÃO é simulação — e o `ajusteVazio` a limpa do armazenamento.
  */
@@ -292,6 +292,8 @@ export function reformaPadrao(r: CamposDaReforma | undefined): boolean {
       (r.qtdBonificada ?? 0) === 0 &&
       (r.bonifGeraCredito ?? false) === false &&
       (r.verbaPct ?? 0) === 0 &&
+      (r.sellInPct ?? 0) === 0 &&
+      (r.sellOutPct ?? 0) === 0 &&
       (r.verbaFixa ?? 0) === 0)
   );
 }

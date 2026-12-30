@@ -108,6 +108,8 @@ export function comNegociacao(ajuste: AjusteDaLinha, n: ItemNegociado | undefine
       ...(n.qtdBonificada > 0 ? { qtdBonificada: n.qtdBonificada } : {}),
       ...(n.bonifGeraCredito ? { bonifGeraCredito: true } : {}),
       ...(n.verbaPct > 0 ? { verbaPct: n.verbaPct } : {}),
+      ...(n.sellInPct > 0 ? { sellInPct: n.sellInPct } : {}),
+      ...(n.sellOutPct > 0 ? { sellOutPct: n.sellOutPct } : {}),
       ...(n.baseVerba ? { baseVerba: n.baseVerba } : {}),
       ...(n.verbaFixa > 0 ? { verbaFixa: n.verbaFixa } : {}),
     },

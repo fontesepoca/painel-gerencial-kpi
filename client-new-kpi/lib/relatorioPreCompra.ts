@@ -10,6 +10,7 @@ import { linhasDoResumoEstoque, linhasDoResumoImpostos, totalDoFornecedor } from
 import { aliquotaEfetiva, reformaDaLinha, valorDaCbsEDoIbs, type ContextoReforma, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { lerPreco, linhaCalculada, percentuaisEfetivos, stEfetivo } from "@/lib/simuladorPreco";
 import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
+import { verbaTotalPct } from "@/lib/verbaTotal";
 import {
   coberturaDoTotal,
   coberturaNoRitmoDoTotal,
@@ -99,7 +100,7 @@ export interface LinhaDoRelatorio {
    * o IVA e as alíquotas da última entrada. O valor já está dentro do custo de compra.
    */
   stEntrada: { valor: number; pct: number };
-  /** A verba efetiva da linha (já dividida pela família, como na grade). */
+  /** A Verba total % (verba + sell in + sell out) e a verba fixa efetiva da linha (já dividida pela família, como na grade). */
   verba: { pct: number | null; valor: number | null };
   /** O preço simulado: os mesmos preço futuro e final da grade (D7). */
   simulado: { futuro: number | null; final: number | null };
@@ -233,7 +234,7 @@ export function linhaDoRelatorio(
     net: p.vlUltPCompra === null && preco === null ? null : compra.net,
     compra: { qde: positivo(campos?.qtdComprada), bonif: positivo(campos?.qtdBonificada), preco },
     stEntrada: { valor: compra.stEntrada, pct: percentualStEntrada(p) },
-    verba: { pct: positivo(campos?.verbaPct), valor: positivo(campos?.verbaFixa) },
+    verba: { pct: positivo(verbaTotalPct(campos)), valor: positivo(campos?.verbaFixa) },
     simulado: { futuro: conta.prFuturo, final: conta.prFinal },
     giroMes: giroDoMes(p.qtVendMes1, p.qtVendMes2, p.qtVendMes3),
     ritmo: ritmoDoMes(p.qtVendMes, p.diasUteisPassados ?? 0, p.diasUteisMes ?? 0),

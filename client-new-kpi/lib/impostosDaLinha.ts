@@ -1,6 +1,7 @@
 import { MOTIVO_SEM_PRECO, regraDoCst } from "@/lib/precoReforma";
 import { MENSAGEM_INDISPONIVEL, type ReformaDaLinha } from "@/lib/reformaDaLinha";
 import { valoresDaSaida, type LinhaCalculada, type PercentuaisDaLinha } from "@/lib/simuladorPreco";
+import { verbaTotalPct } from "@/lib/verbaTotal";
 import type { ProdutoSimulado } from "@/types/simulador-preco";
 
 /**
@@ -28,7 +29,7 @@ export interface ImpostosDaLinha {
   custo: {
     cbs: Parcela;
     ibs: Parcela;
-    /** O `pct` é só o da verba em %; a parte fixa está no valor. */
+    /** O `pct` é a Verba total % (verba + sell in + sell out); a parte fixa está só no valor. */
     verba: Parcela;
     /** A base do crédito de CBS e IBS: a da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS. Nula no produto novo. */
     base: number | null;
@@ -78,7 +79,7 @@ export function impostosDaLinha(reforma: ReformaDaLinha | null): ImpostosDaLinha
     custo: {
       cbs: { valor: r.creditoCbs, pct: r.efetivaCbs },
       ibs: { valor: r.creditoIbs, pct: r.efetivaIbs },
-      verba: { valor: r.verba, pct: n(campos.verbaPct) },
+      verba: { valor: r.verba, pct: verbaTotalPct(campos) },
       base: r.baseCredito,
       aproveitado: !regraDoCst(reforma.aliquota.cst).geraCredito ? 0 : simples ? reforma.creditoSimples : 100,
       total: r.custoLiquido,
@@ -173,7 +174,7 @@ export function dicasDosImpostos(rotuloDoCenario: string) {
     totalEntrada: `Total da entrada: preço médio + IPI + frete − ICMS − PIS − COFINS. Sem bonificação, o preço médio é o custo de compra, já com o ST de entrada. ${no}`,
     cbs: `Crédito de CBS da compra: o valor da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS, × a alíquota da Receita, já com a redução do produto. ${igual} ${no}`,
     ibsCredito: `Crédito de IBS da compra, estadual e municipal: o valor da nota do fornecedor, sem ST, IPI, ICMS, PIS e COFINS, × a alíquota já com a redução do produto. ${igual} ${no}`,
-    verbaAbatida: `Verba por unidade que sai do custo: a verba % sobre a base escolhida mais a verba em R$. ${igual} ${no}`,
+    verbaAbatida: `Verba por unidade que sai do custo: a verba % sobre a base escolhida, o sell in e o sell out sobre o NET e a verba em R$. Embaixo, a verba total em %. ${igual} ${no}`,
     totalCusto: `Total do custo: total da entrada − CBS − IBS − verba. É o custo líquido do quadro. ${no}`,
     margem: `Margem sobre o CMV. Com o ICMS sobre a CBS ligado, soma o ajuste SEF/MG. ${igual} ${no}`,
     icmsSaida: `ICMS da venda, por dentro do CMV. ${igual} ${no}`,

@@ -63,7 +63,7 @@ for (const campo of ["precoRevista", "precoOferta"]) {
 const { COLUNAS_DA_GRADE } = await import("@/lib/colunasDaGrade");
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco").map((c) => [c.id, c.rotulo, c.posicao]),
-  [["st", "ST", 62], ["precoAntes", "Preço antes reforma", 63], ["precoOferta", "Preço oferta", 64], ["precoRevista", "Preço revista", 65], ["precoSugerido", "Preço sugerido sistema", 66]], "as cinco colunas do grupo Preço (o sugerido por último, desde 29/12/2026)");
+  [["st", "ST", 65], ["precoAntes", "Preço antes reforma", 66], ["precoOferta", "Preço oferta", 67], ["precoRevista", "Preço revista", 68], ["precoSugerido", "Preço sugerido sistema", 69]], "as cinco colunas do grupo Preço (o sugerido por último, desde 29/12/2026)");
 eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "preco")?.fica, "ultima", "o grupo Preço encolhido fica com o Preço sugerido sistema, a última (Gabriel, 29/12/2026)");
 const cabecalho = tabela.slice(tabela.indexOf('<th className="celula-descricao largura-codigo-e-produto'), tabela.indexOf("</thead>"));
 const titulos = ["Preço antes\n", "Preço\n              <br />\n              oferta", "Preço\n              <br />\n              revista"].map((t) => cabecalho.indexOf(t));

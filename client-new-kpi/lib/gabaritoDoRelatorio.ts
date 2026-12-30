@@ -123,7 +123,7 @@ export const CAMPOS_DO_GABARITO: readonly CampoDoGabarito[] = [
   col("Qde", 1, "Quantidade negociada (Compra)", "A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes. Em branco quando não há, para escrever à mão."),
   { ...col("Bonif", 2, "Unidades bonificadas (Compra)", "As unidades que vêm de graça, se houver. Na grade é a coluna Un. bonificadas."), apelidos: "Un. bonificadas Quantidade bonificada" },
   col("Preço", null, "Custo de compra negociado (Compra)", "O custo de compra digitado na grade, sem o ST."),
-  col("%", 1, "Verba em percentual", "A verba % digitada."),
+  { ...col("%", 1, "Verba total em percentual", "A soma da Verba %, do Sell in % e do Sell out % digitados. É só a soma: no preço, a verba entra sobre a base escolhida (NET ou GROSS), e o sell in e o sell out, sempre sobre o NET. Na grade é a Verba total %."), apelidos: "Verba % Sell in % Sell out % Verba total %" },
   col("R$", 2, "Verba em reais", "A verba fixa digitada, em reais por unidade."),
   { ...col("Alíquota Efetiva", 1, "CBS e IBS somados, em %", "A alíquota da CBS (Contribuição sobre Bens e Serviços) mais a do IBS (Imposto sobre Bens e Serviços) no cenário da reforma, já com a redução do produto. É a Alíquota efetiva da grade, que mostra também cada uma."), apelidos: "CBS % IBS %" },
   { ...col("CBS+IBS R$", 2, "CBS e IBS somados, em reais", "A CBS e o IBS da venda, em reais por unidade. Não é o crédito da compra, que fica na aba Custo da grade."), apelidos: "CBS R$ IBS R$" },

@@ -59,6 +59,9 @@ export interface ItemDoTermo {
   vlStEntrada: number;
   percFreteFob: number;
   verbaPct: number;
+  /** O sell in e o sell out em % (30/12/2026); zero nos termos gravados antes. A Verba total % não se grava: é a soma. */
+  sellInPct: number;
+  sellOutPct: number;
   baseVerba: "NET" | "GROSS" | null;
   verbaFixa: number;
   verbaUnit: number;

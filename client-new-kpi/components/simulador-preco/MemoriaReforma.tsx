@@ -10,6 +10,7 @@ import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
 import type { NaturezaDoCenario } from "@/lib/cenariosReforma";
 import type { StEntradaDaCascata } from "@/lib/cascataDoPreco";
 import { MOTIVO_SEM_PRECO, dicaSemCbsNaBase, regraDoCst } from "@/lib/precoReforma";
+import { verbaPorParte } from "@/lib/verbaTotal";
 
 /**
  * A memória de cálculo do preço novo no cenário escolhido (spec 2026-11-27-simulador-calculadora-
@@ -111,6 +112,7 @@ function Corpo({
 
   const { resultado: r, parametros: c, aliquota: a, linha, percentuais: pc, campos } = reforma;
   const { entrada, custo, saida } = impostos;
+  const partes = verbaPorParte(campos, r);
   const pctTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${pctTabela(v)}%`);
   const n = (v: number | null | undefined) => v ?? 0;
   const simNao = (b: boolean) => (b ? "sim" : "não");
@@ -198,8 +200,15 @@ function Corpo({
           rotulo: campos.baseVerba ? `− Verba (AC, ${campos.baseVerba})` : "− Verba (AC, base não escolhida)",
           dica: `− Verba (AC, base ${campos.baseVerba ?? "não escolhida"})`,
           aliquota: campos.verbaFixa ? `${pctTexto(n(campos.verbaPct))} + ${formatarValor4(campos.verbaFixa)}` : pctTexto(n(campos.verbaPct)),
-          valor: custo.verba.valor,
+          valor: partes.verba,
         },
+        // O sell in e o sell out (spec 2026-12-30-simulador-sell-in-e-sell-out): só quando digitados, sempre no NET.
+        ...(n(campos.sellInPct) > 0
+          ? [{ rotulo: "− Sell in (AC, NET)", dica: "− Sell in (AC, sempre sobre o custo NET)", aliquota: pctTexto(n(campos.sellInPct)), valor: partes.sellIn }]
+          : []),
+        ...(n(campos.sellOutPct) > 0
+          ? [{ rotulo: "− Sell out (AC, NET)", dica: "− Sell out (AC, sempre sobre o custo NET)", aliquota: pctTexto(n(campos.sellOutPct)), valor: partes.sellOut }]
+          : []),
         { rotulo: "= Custo líquido (AD)", valor: custo.total, forte: true },
       ],
     },

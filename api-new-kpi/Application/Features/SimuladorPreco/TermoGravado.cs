@@ -109,7 +109,10 @@ internal static class TermoGravado
         {
             return "texto do termo comprido demais.";
         }
-        if (i.QtdBonificada < 0 || i.VerbaPct < 0 || i.VerbaFixa < 0) return "bonificação e verba não podem ser negativas.";
+        if (i.QtdBonificada < 0 || i.VerbaPct < 0 || i.SellInPct < 0 || i.SellOutPct < 0 || i.VerbaFixa < 0)
+        {
+            return "bonificação e verba não podem ser negativas.";
+        }
 
         decimal?[] valores =
         [
@@ -119,7 +122,7 @@ internal static class TermoGravado
         var p = i.Escolhas?.Percentuais;
         decimal?[] percentuais =
         [
-            i.PercFreteFob, i.VerbaPct, i.PercIpi, i.PercIcmsEnt, i.PercBaseRedEnt, i.PerPis, i.PerCofins, i.PercIva, i.PercAliqInt,
+            i.PercFreteFob, i.VerbaPct, i.SellInPct, i.SellOutPct, i.PercIpi, i.PercIcmsEnt, i.PercBaseRedEnt, i.PerPis, i.PerCofins, i.PercIva, i.PercAliqInt,
             i.PercAliqExt, i.EfetivaCbs, i.EfetivaIbsUf, i.EfetivaIbsMun,
             p?.PercIpi, p?.PercIcmsEnt, p?.PercBaseRedEnt, p?.PerPis, p?.PerCofins, p?.PercFreteFob, p?.Margem, p?.PercIcmsSaid,
         ];

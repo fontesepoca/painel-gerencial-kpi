@@ -40,19 +40,19 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
   // Com 15 no mesmo dia (as Caixas negociadas, antes da Qtd. negociada): tudo depois delas andou mais 1.
   // Com 17 no mesmo dia (as Camadas e os Paletes negociados, depois das Caixas): tudo depois delas andou mais 2.
-  { id: "compra", titulo: "Compra", primeira: 20, ultima: 36 },
-  { id: "entrada", titulo: "Entrada", primeira: 37, ultima: 42 },
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 39 },
+  { id: "entrada", titulo: "Entrada", primeira: 40, ultima: 45 },
   // Custo com 4 desde 28/12/2026 (saiu a Base CBS, entraram o IBS e a verba): tudo depois dele andou mais 1.
-  { id: "custo", titulo: "Custo", primeira: 43, ultima: 46 },
-  { id: "saida", titulo: "Saída", primeira: 47, ultima: 52 },
+  { id: "custo", titulo: "Custo", primeira: 46, ultima: 49 },
+  { id: "saida", titulo: "Saída", primeira: 50, ultima: 55 },
   // A Reforma antes do Preço desde 29/12/2026 (Gabriel). 9 colunas: saiu o GROSS, que é o Preço sugerido sistema na
   // aba Preço, e entrou a Alíquota efetiva.
-  { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
+  { id: "reforma", titulo: "Reforma", primeira: 56, ultima: 64 },
   // Preço com 5 desde 29/12/2026 (o Preço sugerido sistema, por último).
-  { id: "preco", titulo: "Preço", primeira: 62, ultima: 66 },
+  { id: "preco", titulo: "Preço", primeira: 65, ultima: 69 },
 ];
 
-/** As 65 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 68 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -101,6 +101,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "qtdBonificada", "Un. bonificadas"], // era "Qtd. bonificada" até 29/12/2026 (Gabriel)
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).
     ["compra", "verbaPct", "Verba %"],
+    // O sell in, o sell out e a soma dos três, só leitura (30/12/2026, spec 2026-12-30-simulador-sell-in-e-sell-out).
+    ["compra", "sellInPct", "Sell in %"],
+    ["compra", "sellOutPct", "Sell out %"],
+    ["compra", "verbaTotalPct", "Verba total %"],
     ["compra", "baseVerba", "Base da verba"],
     ["compra", "verba", "Verba (R$/un)"],
     // O 🛒 da linha (Gabriel, 03/12/2026): adiciona a filial ao carrinho sem abrir o quadro.
