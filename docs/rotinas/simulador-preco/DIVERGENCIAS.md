@@ -37,6 +37,7 @@ não estiver aqui é defeito, não escolha.
 | [26](#26-entrada-custo-e-saída-com-a-conta-da-reforma--28122026) | Entrada, Custo e Saída da grade | a grade mostra os números do quadro do produto | 65118 F7: CMV de 7,6550 para 7,5950 | Gabriel, 28/12/2026 |
 | [27](#27-crédito-de-cbs-e-ibs-sem-o-st-e-o-ipi--28122026) | Base do crédito de CBS e IBS | o crédito sai sobre a base da nota do fornecedor | 65118 F25: GROSS depois reforma de 9,0672 para 9,0781 | Ian Barbosa, pelo Gabriel, 28/12/2026 |
 | [28](#28-alterar-o-pré-pedido-devolve-o-que-foi-negociado--30122026) | Alterar o pré-pedido | preço digitado, verba, bonificação e cenário voltam como foram negociados | — | Gabriel, 29/12/2026 |
+| [29](#29-bonificação-e-verba-na-folha-do-pré-pedido--30122026) | Bonificação e verba na folha do pré-pedido | só o papel: BONIFICAÇÃO (un., R$, %) e VERBA no lugar de Din e Merc | 44274: 72 un, R$ 468,00 e verba de R$ 543,60, onde saía 0,00 | Gabriel, 30/12/2026 |
 
 ---
 
@@ -600,3 +601,29 @@ preço dos outros.
 
 **O termo pela consulta:** "Imprimir ▾ › Termo de negociação" imprime o termo gravado, com o número do pré-pedido e da filial
 (`44272-F7`). Se a 9815 mudou os itens depois da gravação, não imprime, e diz por quê. A 9815 não tem esse termo.
+
+## 29. Bonificação e verba na folha do pré-pedido — 30/12/2026
+
+**A 9815:** o grupo BONIFIC tem duas colunas em R$, Din e Merc, de `BNFDIN` e `BNFMERC` da `TAB_PRE_PEDIDO_ITEM`. Não mostra
+unidades nem %.
+
+**A web:** grava essas colunas com 0, porque quem calcula e grava a bonificação é o WinThor, na 220 (D4, 08/12/2026). A folha
+copiava a da 9815 e saía com 0,00 mesmo com bonificação negociada. Agora lê o termo gravado (`TAB_PRE_PEDIDO_TERMO`):
+
+| Grupo | Coluna | Conta |
+|---|---|---|
+| BONIFICAÇÃO | Un. | bonificadas |
+| | R$ | bonificadas × custo de compra |
+| | % | bonificadas ÷ compradas; nos totais, bonificação em R$ ÷ compradas × custo de compra |
+| VERBA | R$ | (compradas + bonificadas) × verba por unidade, como o total de verbas do termo |
+| | % e R$/un | o que foi digitado: `5,00% + R$ 0,0500` |
+
+**Por que fica assim:** Gabriel, 30/12/2026: a bonificação negociada tem de sair na impressão, em unidades, R$ e %, junto da verba.
+
+**Efeito nos números:** nenhum no `Vl.Total`, no `SubTotal` nem no TOTAL R$. Nada muda na gravação nem na exportação.
+
+**Quando sai "—":** no pré-pedido sem termo gravado (da 9815, ou de antes de 30/12/2026) e no que a 9815 mudou depois da gravação.
+A barra da tela diz o motivo. Se a 9815 tiver gravado `BNFMERC` ou `BNFDIN`, o R$ dela aparece. Se a leitura do termo falhar, a
+folha não abre a impressão sozinha.
+
+**O % com IPI:** o `Pr.Unit` da folha é custo + IPI, e a bonificação é só pelo custo. Por isso o % não é R$ ÷ `Vl.Total`.

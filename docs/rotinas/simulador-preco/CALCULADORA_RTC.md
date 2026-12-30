@@ -1574,11 +1574,28 @@ simulação no navegador, como o Dev pediu.
 Na consulta de pré-pedidos, o cabeçalho do pré-pedido selecionado ganhou o "Imprimir ▾"
 (spec `2026-12-17-simulador-imprimir-pre-pedido-design.md`). "Pré-pedido" abre numa aba nova a folha
 no desenho da 9815: cabeçalho com Nro, Fornecedor, Comprador, Prazo e TOTAL; blocos por fornecedor e
-filial com as 13 colunas; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
+filial com as colunas dela; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
 imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm da rota só de leitura
 `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
 e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
-`DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+`DIVERGENCIAS.md`. Desde 30/12/2026, a bonificação e a verba vêm do termo gravado, no lugar de Din e Merc (entrada 29), e
+"Termo de negociação" imprime esse termo (entrada 28); sem termo gravado, fica desligado.
+
+## O pré-pedido em Excel (30/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-30-simulador-exportar-excel-design.md). Na consulta de pré-pedidos, "Imprimir ▾ ›
+Planilha Excel" baixa o pré-pedido selecionado, pelo mesmo `lib/excel.ts` do DRE:
+
+- **Aba "Itens":** uma linha por produto e filial. O `CODPROD` sai como "Código interno", em número, para o PROCV. Sem linha de
+  total: um filtro ou uma tabela dinâmica a somaria em dobro.
+- **Os códigos do fornecedor**, que não conhece o nosso: "Código de fábrica" (`CODFAB`) e "Código de barras" (`CODAUXILIAR`, só
+  com 8 a 14 dígitos). Conferidos na sp114.
+- **Aba "Pré-pedido":** o cabeçalho e os totais por filial.
+
+As contas são as da folha impressa (`folhaDoPrePedido`), com a bonificação e a verba do termo gravado. Sem termo, essas
+colunas saem vazias e a segunda aba diz o motivo; se a leitura do termo falhar, o arquivo não é gerado. **Sem margem e sem
+preço de venda:** o arquivo pode ir para o fornecedor. A Qt unid. cx sai vazia sem cadastro, e não 1 como na grade.
+Fica em `lib/exportarPrePedido.ts`, conferido pela sp115. A grade em Excel foi adiada.
 
 ## Voltar das telas de impressão (22/12/2026)
 

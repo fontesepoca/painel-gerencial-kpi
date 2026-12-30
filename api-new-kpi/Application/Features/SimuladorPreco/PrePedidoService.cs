@@ -701,7 +701,7 @@ public sealed class PrePedidoService
                 .Select(i => new ItemDaImpressaoDto(
                     i.NroItem, i.CodProd, i.Descricao?.Trim(), i.CodFilial.Trim(), i.RazaoFilial?.Trim(), i.CnpjFilial?.Trim(),
                     i.CodFornec, i.Fornecedor?.Trim(), i.QtPedida, i.PrNet, i.PrCompra, i.PesoBruto, i.Volume,
-                    i.BnfDin, i.BnfMerc, i.PrFinal))
+                    i.BnfDin, i.BnfMerc, i.PrFinal, i.QtUnitCx, i.CodFab?.Trim(), i.CodBarras))
                 .ToList(),
             dados.Contatos
                 .Select(k => new ContatoDaFilialDto(

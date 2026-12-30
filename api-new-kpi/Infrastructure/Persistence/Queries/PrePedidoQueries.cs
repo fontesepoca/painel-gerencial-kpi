@@ -522,7 +522,9 @@ public static class PrePedidoQueries
     /// <summary>
     /// Os itens da folha, a consulta de itens do tracer: o peso bruto e o volume já multiplicados pela
     /// quantidade, a razão social e o CNPJ da filial (<c>FILIAIS</c>) e o fornecedor do produto. A ordem é a
-    /// do tracer: fornecedor, filial numérica, descrição. Bind: <c>:pNum</c>.
+    /// do tracer: fornecedor, filial numérica, descrição. As três últimas colunas não estão no tracer: são
+    /// da planilha (spec 2026-12-30-simulador-exportar-excel). A <c>QTUNITCX</c> vem nula quando o cadastro não a
+    /// tem, sem virar 1 como na grade; <c>CODFAB</c> e <c>CODAUXILIAR</c> foram conferidas na sp114. Bind: <c>:pNum</c>.
     /// </summary>
     public const string ImpressaoItens = """
         SELECT it.nroitem                         AS NroItem,
@@ -540,7 +542,10 @@ public static class PrePedidoQueries
                (it.qtpedida * NVL(pr.volume, 0))    AS Volume,
                NVL(it.bnfdin, 0)                  AS BnfDin,
                NVL(it.bnfmerc, 0)                 AS BnfMerc,
-               it.prfinal                         AS PrFinal
+               it.prfinal                         AS PrFinal,
+               pr.qtunitcx                        AS QtUnitCx,
+               pr.codfab                          AS CodFab,
+               pr.codauxiliar                     AS CodBarras
           FROM tab_pre_pedido_item it, pcprodut pr, pcfornec forn, filiais fil
          WHERE it.codprod     = pr.codprod (+)
            AND it.codfilial   = fil.codfil (+)

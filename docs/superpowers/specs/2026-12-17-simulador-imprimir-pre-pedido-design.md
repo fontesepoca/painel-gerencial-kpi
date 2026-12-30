@@ -56,7 +56,8 @@ tracer).
   prazo daquela filial. O cabeçalho mostra o prazo do cabeçalho, como a 9815. Entra no
   `DIVERGENCIAS.md`.
 - **Bonificação.** As colunas Din e Merc ficam, mesmo zeradas nos pré-pedidos da web, para a
-  folha bater com a da 9815.
+  folha bater com a da 9815. *(Mudou em 30/12/2026: no lugar delas, BONIFICAÇÃO e VERBA, lidas do
+  termo gravado; `DIVERGENCIAS.md`, 29.)*
 - **Cancelado.** O pré-pedido cancelado imprime com uma faixa "CANCELADO" no cabeçalho. As outras
   posições imprimem normalmente.
 - **Uma rota de leitura nova.** `GET` da impressão de um pré-pedido, que devolve tudo de que a

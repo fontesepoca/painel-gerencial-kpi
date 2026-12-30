@@ -197,6 +197,12 @@ export interface ItemDaImpressao {
   bnfDin: number;
   bnfMerc: number;
   prFinal: number;
+  /** As unidades por caixa do cadastro (`PCPRODUT.QTUNITCX`). Só a planilha usa; nula sem cadastro. */
+  qtUnitCx: number | null;
+  /** O código do produto no fornecedor (`PCPRODUT.CODFAB`), para a planilha. */
+  codFab: string | null;
+  /** `PCPRODUT.CODAUXILIAR`, como está no cadastro: nem sempre é um código de barras. */
+  codBarras: number | null;
 }
 
 /** Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML. */

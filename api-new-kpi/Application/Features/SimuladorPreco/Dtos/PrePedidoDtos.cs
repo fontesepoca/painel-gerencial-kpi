@@ -175,7 +175,10 @@ public sealed record ItemDaImpressaoDto(
     decimal Volume,
     decimal BnfDin,
     decimal BnfMerc,
-    decimal PrFinal);
+    decimal PrFinal,
+    decimal? QtUnitCx,
+    string? CodFab,
+    decimal? CodBarras);
 
 /// <summary>Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML.</summary>
 public sealed record ContatoDaFilialDto(string CodFilial, string? Fantasia, string? Contato, string? EmailAgendamento, string? EmailXml);

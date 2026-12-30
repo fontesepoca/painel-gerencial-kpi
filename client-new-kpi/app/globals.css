@@ -2726,7 +2726,7 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 
 /* ── A FOLHA DO PRÉ-PEDIDO (spec 2026-12-17-simulador-imprimir-pre-pedido) ──
    O desenho da 9815 (foto do 44272): título com faixa, cabeçalho em caixas, barras "Fornec:" e "FIL:"
-   em cinza, tabela de 13 colunas com grupos COMPRA / BONIFIC / FINAL e totais em negrito. Na tela,
+   em cinza, tabela com grupos COMPRA / BONIFICAÇÃO / VERBA / FINAL e totais em negrito. Na tela,
    as cores do tema; no papel, sempre preto no branco (o bloco @media print logo abaixo). */
 .folha-pp-area {
   padding: 1.25rem;
@@ -2830,6 +2830,10 @@ html[data-leitura="padrao"] .tabela-simulador .campo-custo-compra {
 }
 .folha-pp-tabela .folha-pp-texto {
   text-align: left;
+  white-space: normal;
+}
+/* "5,00% + R$ 0,0500" quebra antes do "+", para não alargar a coluna. */
+.folha-pp-tabela .folha-pp-verba {
   white-space: normal;
 }
 .folha-pp-grupos th:empty {

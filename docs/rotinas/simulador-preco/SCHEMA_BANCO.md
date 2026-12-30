@@ -219,7 +219,7 @@ As junções são externas `(+)`: um cadastro faltando deixa o campo vazio, mas 
 | `TAB_PRE_PEDIDO_ITEM` | leitura | os itens de todas as filiais, com `BNFDIN` e `BNFMERC` |
 | `TAB_PRE_PEDIDO_PRAZO` + `PCPARCELASC` | leitura | o prazo de cada filial e o do cabeçalho |
 | `PCFORNEC` + `PCEMPR` | leitura | o fornecedor dos produtos e o comprador |
-| `PCPRODUT` | leitura | a descrição, o peso bruto e o volume (× quantidade) |
+| `PCPRODUT` | leitura | a descrição, o peso bruto e o volume (× quantidade); `QTUNITCX`, `CODFAB` e `CODAUXILIAR`, só para a planilha (30/12/2026, sp114) |
 | `FILIAIS` | leitura | a razão social e o CNPJ da barra "FIL:" |
 | `PCFILIAL` | leitura | o quadro de agendamento: `FANTASIA`, `NOMEREMETENTE`, `EMAILREMETENTE` e `EMAIL` (conferido na sp72) |
 
@@ -233,6 +233,8 @@ tiver item numa filial do token. Não devolve a margem, os percentuais digitados
 | `TAB_PRE_PEDIDO_CAB` | leitura | a posição e a data de lançamento, que é a emissão do termo |
 | `TAB_PRE_PEDIDO_ITEM` | leitura | conferir se os itens do termo ainda são os do pré-pedido (T13); se a 9815 mudou, não imprime |
 | `TAB_PRE_PEDIDO_TERMO` | leitura | os termos gravados; sem linhas, a resposta diz por quê |
+
+A folha do pré-pedido e a planilha Excel também chamam esta rota, para a bonificação e a verba (DIVERGENCIAS.md, 29).
 
 ### Exportar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/exportar` *(11/12/2026)*
 

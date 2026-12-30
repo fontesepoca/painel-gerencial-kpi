@@ -4,7 +4,8 @@
  *   1. a rota de leitura da API (guarda de código);
  *   2. o agrupamento e as somas da folha, com os números da foto da 9815 do 44272;
  *   3. a página da folha (guarda de código);
- *   4. o botão "Imprimir ▾" na consulta e a divergência (guarda de código).
+ *   4. o botão "Imprimir ▾" na consulta e a divergência (guarda de código);
+ *   6. a bonificação e a verba, que vêm do termo gravado (Gabriel, 30/12/2026: saíam 0,00).
  *
  *   node --experimental-strip-types --no-warnings --import ./docs/rotinas/9815-dre-gerencial/validacao/_alias.mjs \
  *     docs/rotinas/simulador-preco/validacao/sp73_impressao_do_pre_pedido.mjs
@@ -121,7 +122,8 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
     eq([valor2(f.totalFinal.vlTotal), valor2(f.totalFinal.peso), valor2(f.totalFinal.volume), valor2(f.totalFinal.subTotal)],
       ["2.752,11", "72,08", "0,14", "2.752,11"], "TOTAL FINAL");
     eq(valor2(f.total), "2.752,11", "TOTAL R$ do cabeçalho");
-    eq([valor2(f.totalFinal.bnfDin), valor2(f.totalFinal.bnfMerc)], ["0,00", "0,00"], "bonificação zerada");
+    eq([f.totalFinal.bonifUn, f.totalFinal.bonifValor, f.totalFinal.bonifPct, f.totalFinal.verbaValor], [null, null, null, null],
+      "sem termo gravado, bonificação e verba não têm número (saem —, e não 0,00)");
     eq([f7.razao, f7.cnpj], ["EPOCA 7", "084504570001"], "a barra FIL: tem razão social e CNPJ");
 
     // As filiais na ordem numérica do SQL (7, 12, 27) viram um bloco cada, nessa ordem.
@@ -171,8 +173,8 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   ok((pagina.match(/window\.print\(\)/g) ?? []).length >= 1 && /jaImprimiu = useRef\(false\)/.test(pagina), "imprime sozinha uma vez, guardada por useRef");
   ok(!/localStorage|sessionStorage|indexedDB/.test(pagina + hook + folha), "nada guardado no navegador");
   ok(/\/pre-pedidos\/\$\{[^}]+\}\/impressao/.test(hook) && /baseId/.test(hook.match(/queryKey:[^\n]*/)?.[0] ?? ""), "o hook pede /impressao, com a base na chave");
-  for (const rotulo of ["Pré-Pedido", "Nro:", "Fornecedor:", "Comprador:", "Prazo", "TOTAL", "Fornec:", "FIL:", "CNPJ:", "COMPRA", "BONIFIC", "FINAL",
-    "QDE", "Pr.NET", "Pr.Unit", "Vl.Total", "Peso(kg)", "Volume", "Din", "Merc", "Preço", "SubTotal", "TOTAL DA FIL:", "TOTAL FINAL",
+  for (const rotulo of ["Pré-Pedido", "Nro:", "Fornecedor:", "Comprador:", "Prazo", "TOTAL", "Fornec:", "FIL:", "CNPJ:", "COMPRA", "BONIFICAÇÃO", "VERBA", "FINAL",
+    "QDE", "Pr.NET", "Pr.Unit", "Vl.Total", "Peso(kg)", "Volume", "Un.", "R$", "%", "% e R$/un", "Preço", "SubTotal", "TOTAL DA FIL:", "TOTAL FINAL",
     "**Observações:", "Gentileza solicitar agendamento no departamento de RM", "Contato", "Email Agendamento", "Email XML", "CANCELADO"]) {
     ok(folha.includes(rotulo), `a folha tem o rótulo da 9815 "${rotulo}"`);
   }
@@ -229,6 +231,72 @@ const normal = (s) => (s ?? "").replace(/\s+/g, " ").trim();
   // Important 3 (Minor 5 reclassificado): o rodapé fora da faixa que a impressora não imprime.
   const pagina = ler("client-new-kpi/app/simulador-preco/pre-pedidos/imprimir/page.tsx");
   ok(/size: 297mm 210mm; margin: 10mm 12mm 16mm;/.test(pagina), "margem 10/12/16mm: a página x / y não cai na borda do papel");
+}
+
+// ── 6. A bonificação e a verba, do termo gravado (Gabriel, 30/12/2026: "Bonificação e verba") ──
+// A folha lia BNFDIN/BNFMERC, que a web grava 0 (D4): o 44274, com 72 bonificadas e verba de 5% + R$ 0,05, saía 0,00.
+{
+  const { folhaDoPrePedido, bonificacaoDaLinha } = await import("@/lib/impressaoDoPrePedido.ts");
+  const N = "\u00a0";
+  const linha = (nroItem, codFilial, codProd, qtPedida, prCompra, extra = {}) => ({
+    nroItem, codProd, descricao: String(codProd), codFilial, razaoFilial: null, cnpjFilial: null, codFornec: 1, fornecedor: "COLGATE",
+    qtPedida, prNet: prCompra, prCompra, pesoBruto: 0, volume: 0, bnfDin: 0, bnfMerc: 0, prFinal: prCompra, ...extra,
+  });
+  const base = { codPrePedido: 44274, posicao: "L", dtLanc: null, comprador: "", fornecedorDoCabecalho: "", prazo: "", obs: [], prazos: [], contatos: [] };
+  const negociado = (codProd, qtdComprada, qtdBonificada, custoCompra, verba = {}) => ({
+    codProd, descricao: null, regimeSimples: false, qtdComprada, qtdBonificada, bonifGeraCredito: false, custoCompra, custoSemSt: custoCompra,
+    vlStEntrada: 0, percFreteFob: 0, verbaPct: 0, baseVerba: null, verbaFixa: 0, verbaUnit: 0, ncm: null, cst: null, cClassTrib: null, situacaoRfb: null,
+    percIpi: 0, vlIpi: 0, percIcmsEnt: 0, percBaseRedEnt: 0, vlSt: 0, perPis: 0, perCofins: 0, percIva: 0, percAliqInt: 0, percAliqExt: 0,
+    efetivaCbs: 0, efetivaIbsUf: 0, efetivaIbsMun: 0, custoNet: 0, creditoUnit: 0, icmsUnit: null, pisUnit: null, cofinsUnit: null, baseCreditoUnit: null, ...verba,
+  });
+  const termo = (codFilial, itens) => ({ codFilial, cenario: { id: "2027", rotulo: "2027 Ref. TCU", icmsSobreCbs: true, parametros: null, creditoSimples: 20 }, regiao: { numero: 1, nome: "MINAS GERAIS" }, itens });
+  const verba5 = { verbaPct: 5, baseVerba: "GROSS", verbaFixa: 0.05, verbaUnit: 0.3595238095 };
+
+  // O 44274, com os números lidos do banco em 30/12/2026.
+  const f = folhaDoPrePedido({ ...base, itens: [linha(1, "7 ", 65118, 1440, 6.5)] }, [termo("7", [negociado(65118, 1440, 72, 6.5, verba5)])]);
+  const l = f.fornecedores[0].filiais[0].itens[0];
+  eq(bonificacaoDaLinha(l), { un: "72", valor: "468,00", pct: "5,00%", verbaValor: "543,60", verbaDigitada: `5,00% +${N}R$${N}0,0500` }, "44274: 72 un, R$ 468,00, 5,00%, verba R$ 543,60 (5% + R$ 0,05)");
+  eq(bonificacaoDaLinha(f.totalFinal), { un: "72", valor: "468,00", pct: "5,00%", verbaValor: "543,60", verbaDigitada: "" }, "o TOTAL FINAL tem as mesmas somas");
+  eq([f.total, f.totalFinal.vlTotal], [9360, 9360], "o TOTAL R$ e o Vl.Total não mudam: a bonificação e a verba só aparecem");
+
+  // Duas filiais com produtos diferentes; um item sem negociação.
+  const d = folhaDoPrePedido({ ...base, itens: [linha(1, "7", 1, 100, 10), linha(2, "7", 2, 300, 2), linha(3, "12", 1, 50, 10)] }, [
+    termo("7", [negociado(1, 100, 10, 10), negociado(2, 300, 0, 2)]),
+    termo("12", [negociado(1, 50, 0, 10, { verbaFixa: 0.2, verbaUnit: 0.2 })]),
+  ]);
+  const [f7, f12] = d.fornecedores[0].filiais;
+  eq(bonificacaoDaLinha(f7.itens[0]), { un: "10", valor: "100,00", pct: "10,00%", verbaValor: "0,00", verbaDigitada: "0,00%" }, "10 de 100 a R$ 10: R$ 100,00 e 10,00%");
+  eq(bonificacaoDaLinha(f7.itens[1]), { un: "0", valor: "0,00", pct: "0,00%", verbaValor: "0,00", verbaDigitada: "0,00%" }, "item gravado sem negociação: zero mesmo, e não —");
+  eq(bonificacaoDaLinha(f12.itens[0]), { un: "0", valor: "0,00", pct: "0,00%", verbaValor: "10,00", verbaDigitada: `R$${N}0,2000` }, "só a verba por unidade; a filial 12 não pega a bonificação da 7");
+  // No total, o % é R$ sobre R$ (100 ÷ 1.600): somar unidades de embalagens diferentes daria 2,50%, que não quer dizer nada.
+  eq([bonificacaoDaLinha(f7.totais).pct, bonificacaoDaLinha(d.totalFinal).pct], ["6,25%", "4,76%"], "o % dos totais é a bonificação em R$ ÷ a compra em R$");
+  // O Pr.Unit da folha é custo + IPI, e a bonificação do termo é só pelo custo: o % é 10 ÷ 100, e não 100 ÷ 1.100.
+  const ipi = folhaDoPrePedido({ ...base, itens: [linha(1, "7", 1, 100, 11)] }, [termo("7", [negociado(1, 100, 10, 10, { vlIpi: 1 })])]);
+  eq([bonificacaoDaLinha(ipi.fornecedores[0].filiais[0].itens[0]).pct, bonificacaoDaLinha(ipi.totalFinal).pct], ["10,00%", "10,00%"], "com IPI, o % continua sendo bonificadas ÷ compradas");
+  eq(bonificacaoDaLinha(d.totalFinal).verbaValor, "10,00", "a verba soma as duas filiais");
+
+  // Sem termo gravado: "—". O que a 9815 gravou nas colunas dela continua aparecendo (10 itens na história, até 2023).
+  const nada = { un: "—", valor: "—", pct: "—", verbaValor: "—", verbaDigitada: "—" };
+  for (const [termos, caso] of [[[], "sem termo gravado"], [undefined, "sem perguntar pelo termo"]]) {
+    const s = folhaDoPrePedido({ ...base, itens: [linha(1, "7", 1, 100, 10)] }, termos);
+    eq(bonificacaoDaLinha(s.fornecedores[0].filiais[0].itens[0]), nada, `${caso}: —, e não 0,00`);
+    eq(bonificacaoDaLinha(s.totalFinal), { ...nada, verbaDigitada: "" }, `${caso}: o total também`);
+  }
+  const antigo = folhaDoPrePedido({ ...base, itens: [linha(1, "7", 1, 100, 10, { bnfDin: 1.5, bnfMerc: 2.5 })] }, []);
+  eq(bonificacaoDaLinha(antigo.fornecedores[0].filiais[0].itens[0]), { ...nada, valor: "2,50", verbaValor: "1,50" }, "pré-pedido da 9815 com BNFMERC e BNFDIN: mostra os R$ gravados");
+  // Um produto repetido na filial não conta a negociação duas vezes.
+  const repetido = folhaDoPrePedido({ ...base, itens: [linha(1, "7", 1, 100, 10), linha(2, "7", 1, 100, 10)] }, [termo("7", [negociado(1, 100, 10, 10)])]);
+  eq(repetido.totalFinal.bonifUn, 10, "produto repetido: a negociação entra uma vez");
+
+  const pagina = ler("client-new-kpi/app/simulador-preco/pre-pedidos/imprimir/page.tsx");
+  const folha = ler("client-new-kpi/components/simulador-preco/FolhaDoPrePedido.tsx");
+  ok(/useTermoDoPrePedido\(baseId, numero\)/.test(pagina), "a página pede o termo gravado, pela rota que já existe");
+  ok(/const pronto = consulta\.isSuccess && termo\.isSuccess;/.test(pagina) && /if \(!pronto \|\| jaImprimiu\.current\) return;/.test(pagina),
+    "só imprime sozinha com os DOIS lidos: com erro no termo, a folha sairia sem a bonificação e sem aviso");
+  ok(/termo\.isError/.test(pagina), "com erro no termo, a barra avisa");
+  ok(!/bnfDin|bnfMerc/.test(folha), "a folha não mostra mais as colunas zeradas direto");
+  ok((folha.match(/<LarguraDasColunas \/>/g) ?? []).length === 2, "as tabelas da filial e do TOTAL FINAL têm as mesmas larguras");
+  ok(/## 29\. Bonificação e verba na folha do pré-pedido/.test(ler("docs/rotinas/simulador-preco/DIVERGENCIAS.md")), "DIVERGENCIAS.md tem a entrada 29");
 }
 
 console.log(falhas === 0
