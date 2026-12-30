@@ -12,9 +12,9 @@ import type { Classe } from "@/types/simulador-preco";
 export type GrupoRecolhivel = "identificacao" | "estoque" | "vendas" | "compra" | "entrada" | "custo" | "saida" | "reforma" | "preco";
 
 /**
- * `fica`: a coluna que sobra com o grupo encolhido — a PRIMEIRA na Identificação (a Curva ABC) e na
- * Compra (o custo de compra); na Entrada, no Custo, na Saída e no Preço, a ÚLTIMA (o Totalizador, o CMV e o Preço
- * sugerido sistema); nos outros, a POSIÇÃO: o Estoque disp., o mês corrente das Vendas e a Alíquota efetiva da Reforma.
+ * `fica`: a coluna que sobra com o grupo encolhido — a PRIMEIRA na Identificação (a Curva ABC); na Entrada, no
+ * Custo, na Saída e no Preço, a ÚLTIMA (o Totalizador, o CMV e o Preço sugerido sistema); nos outros, a POSIÇÃO: o
+ * Estoque disp., o mês corrente das Vendas, o custo de compra e a Alíquota efetiva da Reforma.
  * `primeira` é a posição (nth-child) — as mesmas de `GRUPOS_DA_GRADE` e das faixas do globals.css.
  */
 export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
@@ -35,28 +35,29 @@ export const GRUPOS_RECOLHIVEIS: ReadonlyArray<{
   // depois andou 3 posições.
   // 8 desde 18/12/2026 (o G. dia depois do G. Mês); encolhido continua no mês corrente (15).
   { id: "vendas", primeira: 12, colunas: 8, fica: 15 },
-  // A Compra também (Gabriel, 03/12/2026): fica o custo de compra, a PRIMEIRA — o campo que o
-  // comprador mais digita; somem as quantidades e a verba.
+  // A Compra também (Gabriel, 03/12/2026, e de novo em 10/12/2026): fica o custo de compra; somem as quantidades e
+  // a verba. Ele é a segunda (21) desde 30/12/2026, quando o custo médio passou para a frente dele.
   // 6 colunas desde 03/12/2026: a verba % e a base entraram entre a bonificada e a verba (R$/un).
   // 7 desde o 🛒 da linha (03/12/2026), a última da Compra: tudo depois andou 1 posição.
   // 9 desde 10/12/2026: o NET (sem ST) e o ST entrada depois do custo. Tudo depois andou mais 2.
-  // 10 desde 18/12/2026: o custo médio, logo depois do custo. Tudo depois andou mais 1.
+  // 10 desde 18/12/2026: o custo médio. Tudo depois andou mais 1.
   // 11 desde 23/12/2026: a Qt unid. cx, antes da Qtd. negociada. Tudo depois andou mais 1.
   // 14 desde 28/12/2026: o palete (caixas, lastro e altura), depois da Qt unid. cx. Tudo depois andou mais 3.
   // 15 no mesmo dia: as Caixas negociadas, antes da Qtd. negociada. Tudo depois andou mais 1.
   // 17 no mesmo dia: as Camadas e os Paletes negociados, depois das Caixas. Tudo depois andou mais 2.
-  { id: "compra", primeira: 20, colunas: 17, fica: "primeira" },
-  { id: "entrada", primeira: 37, colunas: 6, fica: "ultima" },
+  // 20 desde 30/12/2026: o Sell in, o Sell out e a Verba total, depois da Verba %. Tudo depois andou mais 3.
+  { id: "compra", primeira: 20, colunas: 20, fica: 21 },
+  { id: "entrada", primeira: 40, colunas: 6, fica: "ultima" },
   // 4 desde 28/12/2026: a Base CBS saiu, o IBS e a verba entraram. Tudo depois andou mais 1.
-  { id: "custo", primeira: 43, colunas: 4, fica: "ultima" },
-  { id: "saida", primeira: 47, colunas: 6, fica: "ultima" },
+  { id: "custo", primeira: 46, colunas: 4, fica: "ultima" },
+  { id: "saida", primeira: 50, colunas: 6, fica: "ultima" },
   // A Reforma antes do Preço desde 29/12/2026 (Gabriel). Encolhida, fica a Alíquota efetiva (CBS % + IBS %), no
   // meio do grupo: Situação RFB, CBS %, CBS, IBS %, IBS, Alíquota efetiva, NET, Dif. R$ e Dif. %. Antes ficava o
   // GROSS depois reforma, que hoje é o Preço sugerido sistema, na aba Preço.
-  { id: "reforma", primeira: 53, colunas: 9, fica: 58 },
+  { id: "reforma", primeira: 56, colunas: 9, fica: 61 },
   // 5 desde 29/12/2026: ST, Preço antes reforma, Preço oferta, Preço revista e Preço sugerido sistema. Encolhido, fica
   // o sugerido, a última (Gabriel, 29/12/2026; antes era o Preço antes reforma).
-  { id: "preco", primeira: 62, colunas: 5, fica: "ultima" },
+  { id: "preco", primeira: 65, colunas: 5, fica: "ultima" },
 ];
 
 /**

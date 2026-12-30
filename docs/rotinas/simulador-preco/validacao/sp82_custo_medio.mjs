@@ -110,8 +110,20 @@ ok(/CUSTOFIN/.test(cm.dicaDoCustoMedio(linha, "WINTHOR")), "o hover do Winthor c
 eq(cm.FONTES_DO_CUSTO_MEDIO.map((f) => f.id), ["WINTHOR", "TRES_ENTRADAS"], "as duas opções da flag, Winthor primeiro");
 
 const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade");
-eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 21)?.id, "custoMedio", "a coluna fica logo à direita do custo de compra (21, desde o Próx. venc. no Estoque)");
-eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 20, ultima: 36 },
+// O custo com ST e o sem ST logo após o custo médio (Gabriel, 30/12/2026; antes, o custo médio vinha depois do com ST).
+eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 20 && c.posicao <= 23).map((c) => c.id), ["custoMedio", "custoCompra", "custoNet", "stEntrada"],
+  "a Compra começa por: custo médio, custo com ST, NET sem ST e ST entrada");
+{
+  // O título e a célula de cada coluna têm de estar na mesma ordem do catálogo: trocados, o número sai debaixo do nome errado.
+  const emOrdem = (trechos) => trechos.map((t) => tabela.indexOf(t)).every((p, i, ps) => p > 0 && (i === 0 || p > ps[i - 1]));
+  ok(emOrdem(["{tituloDoCustoMedio(fonteDoCustoMedio)}", "com ST ult. ent.</span>", "NET (sem ST)\n", "ST entrada\n"]), "os títulos, nessa ordem");
+  ok(emOrdem(["<CelulaDoCustoMedio produto={p}", "{formatarValor4(compra.custo)}", "aria-label={`Custo NET (sem ST) do produto", "{formatarValor4(compra.stEntrada)}"]), "e as células, na mesma");
+  const celula = tabela.slice(tabela.indexOf("function CelulaDoCustoMedio"));
+  ok(/<td className=\{cn\(TD_NUM, "col-bloco /.test(celula.slice(0, 500)), "a divisória do grupo passa para o custo médio, a primeira");
+  eq((tabela.match(/className=\{cn\(TD, "col-bloco"\)\} style=\{TD_FUNDO_COMPRA\}/g) ?? []).length, 0, "e sai do custo com ST");
+  ok(/"Encolher Compra: ficar só com o custo de compra"/.test(tabela), "encolhida, a Compra segue com o custo de compra");
+}
+eq(GRUPOS_DA_GRADE.find((g) => g.id === "compra"), { id: "compra", titulo: "Compra", primeira: 20, ultima: 39 },
   "a Compra com 11 colunas (10 com o custo médio, 11 com a Qt unid. cx de 23/12/2026)");
 ok(/custoMedioDaLinha\(/.test(tabela) && /tituloDoCustoMedio\(/.test(tabela), "a grade usa as funções da lib");
 ok(/custoMedio\?: FonteDoCustoMedio \| null/.test(tipos), "o pedido leva a fonte (nula = padrão da base)");

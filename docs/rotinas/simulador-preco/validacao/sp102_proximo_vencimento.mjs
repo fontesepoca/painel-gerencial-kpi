@@ -105,7 +105,7 @@ for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
   eq(css.split(`:nth-child(n + ${g.primeira}):nth-child(-n + ${g.ultima})`).length - 1, 4, `${id}: a faixa ${g.primeira}–${g.ultima}, no cabeçalho e no corpo, nos dois temas`);
 }
-ok(!/proxVencimento/.test(ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx")), "o papel não mostra a data (V6)");
+ok(!/proxVencimento/.test(ler("client-new-kpi/components/simulador-preco/relatorio/celulasDoPapel.ts")), "o papel não mostra a data (V6)");
 
 console.log(`sp102: ${conferencias} conferências, ${falhas} falha(s).`);
 if (falhas > 0) process.exit(1);

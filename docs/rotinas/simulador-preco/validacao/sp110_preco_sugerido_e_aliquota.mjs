@@ -79,7 +79,7 @@ const soPreco = posicoesEscondidas(new Set(), new Set(["preco"]));
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "preco" && !soPreco.has(c.posicao)).map((c) => c.id), ["precoSugerido"], "recolhida, a aba Preço mostra só o Preço sugerido sistema");
 ok(tabela.includes('"Encolher Preço: ficar só com o Preço sugerido sistema"'), "a dica do botão diz isso");
 // Sozinha, a coluna verde perde a sombra dela para a da divisória do grupo: a linha branca entre os produtos tem de vir junto.
-ok(/tbody > tr > td:nth-child\(66\) \{ box-shadow: [^;]*inset 0 -1px 0 var\(--linha-da-celula, transparent\);/.test(catalogo.cssDasColunas(soPreco)), "a divisória do grupo leva também a linha de baixo da célula");
+ok(/tbody > tr > td:nth-child\(69\) \{ box-shadow: [^;]*inset 0 -1px 0 var\(--linha-da-celula, transparent\);/.test(catalogo.cssDasColunas(soPreco)), "a divisória do grupo leva também a linha de baixo da célula");
 ok(/tbody td\.col-gross-reforma \{[^}]*--linha-da-celula: rgb\(255 255 255 \/ 0\.35\);/.test(ler("app/globals.css")), "e a coluna verde diz qual é a linha dela");
 
 // ── 4. A Situação RFB começa desmarcada no painel ──

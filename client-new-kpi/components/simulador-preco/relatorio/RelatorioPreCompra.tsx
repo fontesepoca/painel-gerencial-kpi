@@ -37,13 +37,7 @@ export function RelatorioPreCompra({
     <div className="relatorio-pre-compra">
       <style>{`@media print { @page { size: 297mm 210mm; margin: 8mm ${MARGEM_LATERAL_MM}mm; } }`}</style>
       {folhas.map((folha) => (
-        <section
-          key={folha.numero}
-          className="rpc-folha"
-          // O respiro desta folha (os mm a mais por linha dupla) e o vão acima de cada produto (a
-          // sobra depois do respiro): os produtos ocupam a altura.
-          style={{ "--rpc-respiro": `${folha.respiro}mm`, "--rpc-vao": `${folha.vao}mm`, "--rpc-aperto": String(folha.aperto) } as React.CSSProperties}
-        >
+        <section key={folha.numero} className="rpc-folha">
           <CabecalhoDoRelatorio folha={folha} cenario={cenario} emissao={emissao} regiao={regiao} />
           {folha.produtos.map((produto, i) => (
             <BlocoDoProduto
@@ -52,6 +46,8 @@ export function RelatorioPreCompra({
               meses={rotulosDosMeses(emissao)}
               cenario={cenario.rotulo}
               forte={i % 2 === 1}
+              linha={folha.linha}
+              altura={folha.alturas[i] ?? 0}
             />
           ))}
           {folha.pedacosDoResumo.map((pedaco) => (

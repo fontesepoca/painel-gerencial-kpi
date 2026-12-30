@@ -50,6 +50,12 @@ public record ItemDoTermoDto
     public decimal PercFreteFob { get; init; }
     public decimal VerbaPct { get; init; }
 
+    /// <summary>Sell in em %, sempre sobre o NET (30/12/2026). Zero nos termos gravados antes.</summary>
+    public decimal SellInPct { get; init; }
+
+    /// <summary>Sell out em %, sempre sobre o NET. Zero nos termos gravados antes.</summary>
+    public decimal SellOutPct { get; init; }
+
     /// <summary>"NET", "GROSS" ou nula.</summary>
     public string? BaseVerba { get; init; }
 

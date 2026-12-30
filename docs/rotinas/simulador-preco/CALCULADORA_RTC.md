@@ -27,7 +27,7 @@ e o plano, [2026-11-27-simulador-calculadora-rtc.md](../../superpowers/plans/202
 | D10 | **Seletor com os 5 cenários** da planilha v3 (2026 Oficial RFB, 2027 Ref. TCU, 2029 Transição, 2033 Pleno, Personalizado), no papel da célula D6 do painel. A grade inteira se recalcula para o cenário escolhido. **O 2026 não é editável** (as alíquotas vêm da calculadora). Os outros 4 são editáveis por comprador (D9), com os valores do painel da v3 como ponto de partida, e cada um tem alíquotas, "PIS/COFINS ativo?" e "Fator ICMS/ST". A visão lado a lado da `Comparativo_Transicao` fica para depois. Substitui o "switch 2026/2027" da D8. | Gabriel, 26/11/2026 |
 | D11 | **Destino = o município da filial consultada.** O código IBGE vem do cadastro da filial (tabela e coluna a confirmar no banco). | Gabriel, 26/11/2026 |
 | D12 | **Regime do fornecedor vem do Winthor**, pela coluna `PCFORNEC.SIMPLESNACIONAL` (`VARCHAR2(1)`), encontrada pelo Gabriel em 26/11/2026. Valores na base da Época: `N` = 10.086, `S` = 3.420, nulo = 4. `S` = Simples (crédito de CBS/IBS × % aproveitável, crédito de ICMS zerado), `N` = Regime Regular. **Nulo: a tela avisa na linha** ("regime do fornecedor não informado no cadastro"), porque a categoria pode crescer (Gabriel, 26/11/2026). **Nulo é calculado como Regime Regular** (decisão do Gabriel, 27/11/2026), e o aviso diz isso: "regime do fornecedor não informado no cadastro; calculado como Regime Regular". O fornecedor considerado é o do produto (`CODFORNEC` do SQL v3). | Gabriel, 26/11/2026 |
-| D13 | **Base da verba NET / GROSS**: seletor no modal de edição, junto com o % e o valor fixo da verba, por produto, ~~com **NET como padrão**~~ (coluna Z da planilha v3). **Sem padrão** (Gabriel, 01/12/2026): o seletor começa vazio ("Escolha…") e obriga o comprador a escolher NET ou GROSS **quando há verba %** — sem a base, o campo mostra "escolha NET ou GROSS", o Confirmar trava e o preço novo vira "—" ("escolha NET ou GROSS para a verba"), inclusive nos ajustes guardados antes com verba % e sem base (nada de NET silencioso). Só com verba fixa (ou a parte da verba total), a base não importa e não é pedida. | Proposta, Gabriel entendeu a regra; sem padrão: Gabriel, 01/12/2026 |
+| D13 | **Base da verba NET / GROSS**: seletor no modal de edição, junto com o % e o valor fixo da verba, por produto, ~~com **NET como padrão**~~ (coluna Z da planilha v3). **Sem padrão** (Gabriel, 01/12/2026): o seletor começa vazio ("Escolha…") e obriga o comprador a escolher NET ou GROSS **quando há verba %** — sem a base, o campo mostra "escolha NET ou GROSS", o Confirmar trava e o preço novo vira "—" ("escolha NET ou GROSS para a verba"), inclusive nos ajustes guardados antes com verba % e sem base (nada de NET silencioso). Só com verba fixa (ou a parte da verba total), a base não importa e não é pedida. **Desde 30/12/2026** há também o sell in e o sell out, que são sempre sobre o NET e não pedem a base ([Sell in, Sell out e Verba total](#sell-in-sell-out-e-verba-total-30122026)). | Proposta, Gabriel entendeu a regra; sem padrão: Gabriel, 01/12/2026; sell in e sell out: Gabriel, 30/12/2026 |
 | D14 | **O gestor aprovou** as tabelas "De onde vem cada dado" e "Onde cada cálculo acontece" (enviadas pelo Gabriel como planilha, abas Dados, Cálculos e Legenda). | Gestor, via Gabriel, 27/11/2026 |
 | D15 | **ICMS vem do cadastro**, e não da tabela de CST ICMS da planilha: ICMS de entrada (`PCPRODFILIAL.PERCICMS_ENT`), redução de base (`PERC_BASE_RED`), ICMS de saída (`PERCICMS_SAID`) e ST (`PCTABPR.VLST`), todos já no SQL v3. O "Fator ICMS/ST" do cenário multiplica cada um. | Gabriel, 27/11/2026 |
 | D16 | **"Bonificação gera crédito?"**: opção no modal de edição, por produto, com **padrão NÃO**, digitada pelo comprador. Vale **só para o crédito de ICMS e de PIS/COFINS** (colunas R da v3 e o crédito de PIS/COFINS). SIM quando a nota de bonificação do fornecedor vem com o imposto destacado: o crédito por unidade usa o preço cheio. NÃO: o crédito da compra é diluído por `qtd comprada ÷ (comprada + bonificada)`. Exemplo: 100 un a R$ 10,00 + 20 bonificadas, ICMS 12% → NÃO = R$ 1,00/un (R$ 120 no total); SIM = R$ 1,20/un (R$ 144). Padrão NÃO porque não promete crédito que talvez não exista (o preço não sai mais baixo do que deveria). **CBS e IBS não usam essa opção**: a bonificação que consta da nota não tem CBS/IBS, logo não gera crédito (a confirmar com o fiscal). O crédito de CBS/IBS da compra depende do produto (CST e classe), item em aberto. Com bonificação zero, a opção não muda nada. | Gabriel, 27/11/2026 |
@@ -223,7 +223,8 @@ preço base (AJ), base de saída (AK), CBS e IBS por fora (AL–AO), preço fina
    comprada.
 3. **Verba NET / GROSS** (Z): `GROSS: N·%verba + fixa` (sobre o preço médio pós-bonificação) e
    `NET: Y·%verba + fixa` (sobre o custo NET antes da verba). A verba nunca altera a base de
-   crédito.
+   crédito. O sell in e o sell out entram à parte, `+ Y·(%sell in + %sell out)`, nas duas bases
+   (30/12/2026; a planilha v3 não os tem).
 4. **Fator ICMS/ST** e **PIS/COFINS ativo** do cenário entram em R, V, AI, AK e AR.
 5. **Status RFB** (AQ): "CALCULADO" ou "CALCULO_SIMULADO", que corresponde ao `calculoSimulado`
    da calculadora.
@@ -274,7 +275,7 @@ acrescentar.
 | Município e UF de destino | **Banco** | `PCFILIAL.CIDADE` + `UF` → `PCCIDADE.CODIBGE` (D11, sp20) | **não**: consulta pequena à parte, uma vez por filial, como a da região |
 | Qtd comprada e qtd bonificada | **Digitado** | D7 |
 | Bonificação gera crédito? | **Digitado** | D16: padrão NÃO; só ICMS e PIS/COFINS |
-| Verba (%), verba fixa (R$/un), base NET/GROSS | **Digitado** | D7, D13 |
+| Verba (%), sell in (%), sell out (%), verba fixa (R$/un), base NET/GROSS | **Digitado** | D7, D13; sell in e sell out: 30/12/2026 |
 | Alíquotas dos cenários estimados | **Digitado** | por comprador (D9), com os valores da v3 como ponto de partida |
 | Alíquota cheia de CBS, IBS UF e IBS Mun (2026) | **Calculadora** | `pCBS`, `pIBSUF`, `pIBSMun` |
 | Redução e alíquota efetiva | **Calculadora** | `gRed.pRedAliq`, `gRed.pAliqEfet` (Teste 3) |
@@ -681,6 +682,29 @@ quadro do produto. A base não tem padrão: com verba % e sem base, a célula fi
 sem preço novo. A verba total da negociação continua só no quadro e trava só a verba fixa. As colunas
 depois da Compra andaram 2 posições (Entrada 21–26, Custo 27–29, Saída 30–35, Preço 36–37, Reforma
 38–44; o GROSS depois reforma é a 42). Testes sp30, sp31 e sp32.
+
+### Sell in, Sell out e Verba total (30/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-30-simulador-sell-in-e-sell-out-design.md). A grade e o quadro do produto ganharam **Sell in %** e
+**Sell out %**, para digitar, e **Verba total %**, a soma dos três percentuais, só leitura.
+
+```
+Verba total %  = Verba % + Sell in % + Sell out %                        (só para ver)
+Verba em R$    = Verba % × base escolhida (NET ou GROSS) + (Sell in % + Sell out %) × custo NET + Verba (R$/un)
+```
+
+- **O sell in e o sell out são sempre sobre o NET** (Gabriel): o custo depois dos créditos, e não a coluna "NET (sem ST)". A Base da
+  verba vale só para a Verba %, e só ela torna a base obrigatória.
+- **O preço não sai da Verba total %**: com a base em GROSS, ela junta percentuais de bases diferentes. Não é a "Verba tot. (R$)" da
+  negociação, que continua mexendo só na Verba (R$/un).
+- **Um lugar só:** a soma, a regra da base e os textos moram em `lib/verbaTotal.ts`; o R$, em `calcularReforma`.
+- **A conta do quadro** (cascata e memória) mostra uma linha para cada parte digitada, com a base dela.
+- **Carrinho, termo e folha do pré-pedido:** `5,00% (verba 3,00% + sell in 2,00%)`. O Excel tem uma coluna para cada parte e a do total.
+- **Gravação:** `sellInPct` e `sellOutPct` vão no JSON do termo (`TAB_PRE_PEDIDO_TERMO`), sem coluna nova, e voltam em "Alterar". Termo
+  gravado antes: zero. A soma não é gravada.
+- **A Compra tem 20 colunas**, e o que vem depois andou 3: Entrada 40–45, Custo 46–49, Saída 50–55, Reforma 56–64 e Preço 65–69.
+
+Sem sell in e sem sell out, todo número é o de antes. Teste: `sp116_sell_in_e_sell_out.mjs`.
 
 ### Pré-compra: carrinho e Termo de Negociação (03/12/2026)
 
@@ -1337,6 +1361,9 @@ igual ao bruto.
 
 **Decisões do Gabriel depois da conferência (10/12/2026):**
 - com a Compra encolhida, fica o custo, como está, "ao menos por enquanto";
+- desde 30/12/2026 a Compra começa pelo **custo médio**, e depois vêm o custo de compra (com ST), o NET (sem ST) e o ST
+  entrada (Gabriel: o custo com ST e o sem ST "logo após custo médio"). Só a ordem mudou: encolhida, continua ficando o
+  custo de compra;
 - a carga "Impostos na nota" continua sem o ST de entrada, como está;
 - "quando o ST não é destacado, é importante o comprador visualizar o percentual dele assim mesmo,
   ele tem que saber de tudo". Por isso o **% do ST de entrada** (`percentualStEntrada`,

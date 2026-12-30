@@ -1,5 +1,6 @@
 import { textoDaVerba, totaisDoTermo } from "@/lib/carrinho";
 import { itemParaOPapel } from "@/lib/termoGravado";
+import { verbaTotalPct } from "@/lib/verbaTotal";
 import type { ImpressaoDoPrePedido, ItemDaImpressao } from "@/types/pre-pedido";
 import type { TermoImpresso } from "@/types/termo";
 
@@ -41,10 +42,13 @@ export type LinhaDaFolha = ItemDaImpressao &
   Negociacao & {
     vlTotal: number;
     subTotal: number;
-    /** A verba como foi digitada: "5,00% + R$ 0,0500". */
+    /** A verba como foi digitada: "5,00% + R$ 0,0500", com as partes quando há sell in ou sell out. */
     verbaDigitada: string | null;
-    /** As duas partes dela, em número, para a planilha. */
+    /** As partes dela, em número, para a planilha. */
     verbaPct: number | null;
+    sellInPct: number | null;
+    sellOutPct: number | null;
+    verbaTotalPct: number | null;
     verbaFixa: number | null;
   };
 
@@ -113,6 +117,9 @@ function negociados(termos: readonly TermoImpresso[]): Map<string, NegociacaoDaL
             verbaValor: totais.verbas,
             verbaDigitada: textoDaVerba(i, { pct: pct2, fixa: (n) => `R$\u00a0${QUATRO.format(n)}`, nenhuma: pct2(0) }),
             verbaPct: i.verbaPct,
+            sellInPct: i.sellInPct ?? 0,
+            sellOutPct: i.sellOutPct ?? 0,
+            verbaTotalPct: verbaTotalPct(i),
             verbaFixa: i.verbaFixa,
           },
         ] as const;
@@ -130,6 +137,9 @@ const semTermo = (i: ItemDaImpressao): NegociacaoDaLinha => ({
   verbaValor: i.bnfDin > 0 ? i.bnfDin : null,
   verbaDigitada: null,
   verbaPct: null,
+  sellInPct: null,
+  sellOutPct: null,
+  verbaTotalPct: null,
   verbaFixa: null,
 });
 

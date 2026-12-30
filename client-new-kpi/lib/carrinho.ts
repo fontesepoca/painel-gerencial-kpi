@@ -1,6 +1,7 @@
 import { dicaDaCaixa, fechaCaixa } from "@/lib/caixasNegociadas";
 import { ZERO, de, dividirArredondando, multiplicar, paraNumero, porCento, somar, subtrair, type Decimal } from "@/lib/decimalExato";
 import type { ReformaDaLinha } from "@/lib/reformaDaLinha";
+import { percentuaisDaVerbaEmTexto } from "@/lib/verbaTotal";
 import type { CompraDaLinha } from "@/lib/stEntrada";
 import type { LinhaCalculada, PercentuaisDaLinha } from "@/lib/simuladorPreco";
 import type { AjusteDaLinha, CamposDaReforma, ParametrosDoCenario, PercentualTrocavel, ProdutoSimulado } from "@/types/simulador-preco";
@@ -66,6 +67,9 @@ export interface ItemDoCarrinho {
   custoCompra: number;
   percFreteFob: number;
   verbaPct: number;
+  /** O sell in e o sell out em % (spec 2026-12-30-simulador-sell-in-e-sell-out). Ausentes nos itens de antes: zero. */
+  sellInPct?: number;
+  sellOutPct?: number;
   baseVerba: "NET" | "GROSS" | null;
   verbaFixa: number;
   /** A verba que resultou, em R$ por unidade média (o `verba` da Reforma). */
@@ -232,6 +236,8 @@ export function congelarItem(e: EntradaDoItem): ItemDoCarrinho {
     custoCompra: n0(linha.vlUltPCompra),
     percFreteFob: n0(pc.percFreteFob),
     verbaPct: n0(c?.verbaPct),
+    sellInPct: n0(c?.sellInPct),
+    sellOutPct: n0(c?.sellOutPct),
     baseVerba: c?.baseVerba ?? null,
     verbaFixa: n0(c?.verbaFixa),
     verbaUnit: n0(r.verba),
@@ -465,14 +471,15 @@ export interface TotaisDoTermo {
 
 /**
  * A verba DIGITADA de um item, para o carrinho e o termo: o %, os R$ por unidade ou OS DOIS, "5,00% + R$ 0,0500"
- * (Gabriel, 30/12/2026: "Mostrar as duas"; antes, com os dois, só aparecia o %, e o total não se explicava).
- * Cada tela escreve o número no formato dela. O único espaço que quebra linha é o de antes do "+".
+ * (Gabriel, 30/12/2026: "Mostrar as duas"; antes, com os dois, só aparecia o %, e o total não se explicava). O % é a
+ * verba total, com as partes entre parênteses quando há sell in ou sell out: "5,00% (verba 3,00% + sell in 2,00%)".
+ * Cada tela escreve o número no formato dela. A linha só quebra antes do "+" e do parêntese.
  */
 export function textoDaVerba(
-  i: Pick<ItemDoCarrinho, "verbaPct" | "verbaFixa">,
+  i: Pick<ItemDoCarrinho, "verbaPct" | "sellInPct" | "sellOutPct" | "verbaFixa">,
   escrever: { pct: (n: number) => string; fixa: (n: number) => string; nenhuma: string },
 ): string {
-  const partes = [i.verbaPct > 0 ? escrever.pct(i.verbaPct) : null, i.verbaFixa > 0 ? escrever.fixa(i.verbaFixa) : null];
+  const partes = [percentuaisDaVerbaEmTexto(i, escrever.pct), i.verbaFixa > 0 ? escrever.fixa(i.verbaFixa) : null];
   return partes.filter((p) => p !== null).join(" +\u00a0") || escrever.nenhuma;
 }
 
@@ -657,7 +664,7 @@ const CAMPOS_NUMERICOS = [
   "efetivaIbsUf", "efetivaIbsMun", "custoNet", "creditoUnit",
 ] as const;
 /** Numéricos que um item de antes pode não ter; quando há, têm de ser número. */
-const CAMPOS_NUMERICOS_OPCIONAIS = ["custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem", "baseCreditoUnit"] as const;
+const CAMPOS_NUMERICOS_OPCIONAIS = ["sellInPct", "sellOutPct", "custoSemSt", "vlStEntrada", "percIva", "percAliqInt", "percAliqExt", "margem", "baseCreditoUnit"] as const;
 const CAMPOS_DE_TEXTO = ["chave", "descricao", "codFilial", "nomeRegiao", "fornecedor", "ncm", "cst", "cClassTrib", "situacaoRfb"] as const;
 
 const ehNumero = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);

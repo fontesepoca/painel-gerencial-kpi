@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 
 const ler = (c) => readFileSync(c, "utf8");
 const tabela = ler("client-new-kpi/components/simulador-preco/TabelaSimulador.tsx");
-const bloco = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx");
+const bloco = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx") + ler("client-new-kpi/components/simulador-preco/relatorio/formatoDoPapel.ts");
 const painel = ler("client-new-kpi/components/simulador-preco/PainelDoGabarito.tsx");
 const relatorioMd = ler("docs/rotinas/simulador-preco/RELATORIO_PRE_COMPRA.md");
 
@@ -43,7 +43,8 @@ ok(TEXTO_DA_COBERTURA_NO_RITMO.startsWith("Meses de estoque pela venda deste mê
 ok(/projetada/.test(TEXTO_DA_COBERTURA_NO_RITMO), "e diz que a venda do mês é projetada");
 
 // ── O papel ──
-ok(/<th>Cobe<\/th>/.test(bloco) && /<th>Cobe\.R<\/th>/.test(bloco), "o papel: Cobe (linha 1) e Cobe.R (linha 2)");
+const { COLUNAS_DO_PAPEL } = await import("@/components/simulador-preco/relatorio/formatoDoPapel");
+ok(COLUNAS_DO_PAPEL.some((c) => c.cima === "Cobe") && COLUNAS_DO_PAPEL.some((c) => c.baixo === "Cobe.R"), "o papel: Cobe (linha 1) e Cobe.R (linha 2)");
 
 // ── A Tabela gabarito ──
 const g = await import("@/lib/gabaritoDoRelatorio");

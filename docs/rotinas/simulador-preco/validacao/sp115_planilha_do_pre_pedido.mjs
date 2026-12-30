@@ -68,7 +68,7 @@ const perto = (a, b) => typeof a === "number" && Math.abs(a - b) < 1e-6;
 
 const COLUNAS = [
   "Filial", "Item", "Código interno", "Código de fábrica", "Código de barras", "Produto", "Qt unid. cx", "Caixas", "Qtde comprada", "NET (sem ST)", "Preço unit.", "Vl. total",
-  "Un. bonificadas", "Bonificação (R$)", "Bonificação (%)", "Verba (R$)", "Verba (%)", "Verba (R$/un)", "Peso (kg)", "Volume",
+  "Un. bonificadas", "Bonificação (R$)", "Bonificação (%)", "Verba (R$)", "Verba (%)", "Sell in (%)", "Sell out (%)", "Verba total (%)", "Verba (R$/un)", "Peso (kg)", "Volume",
 ];
 
 // ── 1. o 44274 ──
@@ -87,7 +87,11 @@ const COLUNAS = [
   eq([v("NET (sem ST)"), v("Preço unit."), v("Vl. total")], [6.5, 6.5, 9360], "os preços e o total");
   eq([v("Un. bonificadas"), v("Bonificação (R$)"), v("Bonificação (%)")], [72, 468, 5], "a bonificação do termo");
   ok(perto(v("Verba (R$)"), 543.6) || Math.abs(v("Verba (R$)") - 543.6) < 0.005, "a verba em R$", String(v("Verba (R$)")));
-  eq([v("Verba (%)"), v("Verba (R$/un)")], [5, 0.05], "a verba digitada, em duas colunas de número");
+  eq([v("Verba (%)"), v("Sell in (%)"), v("Sell out (%)"), v("Verba total (%)"), v("Verba (R$/un)")], [5, 0, 0, 5, 0.05], "a verba digitada, em colunas de número; sem sell in e sell out, a total é a verba");
+  const partes = await abrir(dados, { motivo: null, termos: [termo("7", [negociado(65118, 1440, 72, 6.5, { ...verba5, verbaPct: 3, sellInPct: 2, sellOutPct: 1.5 })])] });
+  const p = (t) => celula(partes.Sheets["Itens"], t, 1);
+  eq(["Verba (%)", "Sell in (%)", "Sell out (%)", "Verba total (%)"].map((t) => p(t).v), [3, 2, 1.5, 6.5], "sell in, sell out e a verba total, cada um na sua coluna");
+  eq(["Sell in (%)", "Sell out (%)", "Verba total (%)"].map((t) => p(t).z), [p("Verba (%)").z, p("Verba (%)").z, p("Verba (%)").z], "no formato da Verba (%)");
   eq([v("Peso (kg)"), v("Volume")], [286.8, 0.5285], "peso e volume com o valor cru, sem arredondar");
   for (const t of COLUNAS.filter((c) => !["Filial", "Produto", "Código de fábrica"].includes(c))) eq(celula(itens, t, 1)?.t, "n", `${t} é número`);
   eq([celula(itens, "NET (sem ST)", 1).z, celula(itens, "Verba (R$/un)", 1).z], ["#,##0.000000", "#,##0.0000"], "preço com 6 casas, verba por unidade com 4");
@@ -161,7 +165,7 @@ const COLUNAS = [
     itens: [linha(1, "7", 1, 100, 10, { descricao: "=1+1" }), linha(2, "7", 2, 50, 10, { codFornec: 9, fornecedor: "ZETA", descricao: null })] };
   const livro = await abrir(dados, { motivo, termos: [] });
   const itens = livro.Sheets["Itens"];
-  for (const t of ["Un. bonificadas", "Bonificação (R$)", "Bonificação (%)", "Verba (R$)", "Verba (%)", "Verba (R$/un)"]) {
+  for (const t of ["Un. bonificadas", "Bonificação (R$)", "Bonificação (%)", "Verba (R$)", "Verba (%)", "Sell in (%)", "Sell out (%)", "Verba total (%)", "Verba (R$/un)"]) {
     eq(celula(itens, t, 1)?.v ?? null, null, `sem termo, ${t} sai vazia, e não zero nem "—"`);
   }
   eq([celula(itens, "Produto", 1).v, celula(itens, "Produto", 1).f ?? null], ["=1+1", null], "descrição começando com = é texto, não fórmula");

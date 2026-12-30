@@ -34,25 +34,25 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
   // Com 9 desde 10/12/2026 (o NET sem ST e o ST entrada depois do custo; spec 2026-12-10): tudo
   // depois dela andou mais 2.
-  // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
-  // depois dela andou mais 1.
+  // Com 10 desde 18/12/2026 (o custo médio; spec 2026-12-18): tudo depois dela andou mais 1. Ele é o primeiro
+  // desde 30/12/2026 (Gabriel): o custo com ST e o sem ST logo depois dele.
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
   // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
   // Com 15 no mesmo dia (as Caixas negociadas, antes da Qtd. negociada): tudo depois delas andou mais 1.
   // Com 17 no mesmo dia (as Camadas e os Paletes negociados, depois das Caixas): tudo depois delas andou mais 2.
-  { id: "compra", titulo: "Compra", primeira: 20, ultima: 36 },
-  { id: "entrada", titulo: "Entrada", primeira: 37, ultima: 42 },
+  { id: "compra", titulo: "Compra", primeira: 20, ultima: 39 },
+  { id: "entrada", titulo: "Entrada", primeira: 40, ultima: 45 },
   // Custo com 4 desde 28/12/2026 (saiu a Base CBS, entraram o IBS e a verba): tudo depois dele andou mais 1.
-  { id: "custo", titulo: "Custo", primeira: 43, ultima: 46 },
-  { id: "saida", titulo: "Saída", primeira: 47, ultima: 52 },
+  { id: "custo", titulo: "Custo", primeira: 46, ultima: 49 },
+  { id: "saida", titulo: "Saída", primeira: 50, ultima: 55 },
   // A Reforma antes do Preço desde 29/12/2026 (Gabriel). 9 colunas: saiu o GROSS, que é o Preço sugerido sistema na
   // aba Preço, e entrou a Alíquota efetiva.
-  { id: "reforma", titulo: "Reforma", primeira: 53, ultima: 61 },
+  { id: "reforma", titulo: "Reforma", primeira: 56, ultima: 64 },
   // Preço com 5 desde 29/12/2026 (o Preço sugerido sistema, por último).
-  { id: "preco", titulo: "Preço", primeira: 62, ultima: 66 },
+  { id: "preco", titulo: "Preço", primeira: 65, ultima: 69 },
 ];
 
-/** As 65 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
+/** As 68 colunas depois da do produto, na ordem da grade. Os nomes são os do cabeçalho. */
 export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo: GrupoDaGrade; posicao: number }> = (
   [
     ["identificacao", "curvaAbc", "Curva ABC"],
@@ -79,9 +79,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     // "Meses de estoque" (Gabriel, 30/12/2026): a cobertura dos 3 meses fechados e a do ritmo do mês. No papel segue "Cobe".
     ["vendas", "cobertura", "Meses de estoque pela média de 3 meses"],
     ["vendas", "coberturaRitmo", "Meses de estoque pela venda deste mês"],
-    ["compra", "custoCompra", "Custo de compra"],
-    // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio).
+    // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio). Antes do custo
+    // com ST e do sem ST desde 30/12/2026 (Gabriel).
     ["compra", "custoMedio", "Custo médio"],
+    ["compra", "custoCompra", "Custo de compra"],
     // O NET digitável e o ST de entrada, só leitura (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada).
     ["compra", "custoNet", "NET (sem ST)"],
     ["compra", "stEntrada", "ST entrada"],
@@ -100,6 +101,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["compra", "qtdBonificada", "Un. bonificadas"], // era "Qtd. bonificada" até 29/12/2026 (Gabriel)
     // Verba % e a base dela (NET/GROSS), 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade).
     ["compra", "verbaPct", "Verba %"],
+    // O sell in, o sell out e a soma dos três, só leitura (30/12/2026, spec 2026-12-30-simulador-sell-in-e-sell-out).
+    ["compra", "sellInPct", "Sell in %"],
+    ["compra", "sellOutPct", "Sell out %"],
+    ["compra", "verbaTotalPct", "Verba total %"],
     ["compra", "baseVerba", "Base da verba"],
     ["compra", "verba", "Verba (R$/un)"],
     // O 🛒 da linha (Gabriel, 03/12/2026): adiciona a filial ao carrinho sem abrir o quadro.

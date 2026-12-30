@@ -75,13 +75,14 @@ ok(/>\s*G. dia\s*</.test(tabela), "o título G. dia na grade");
 
 // ── 5. Os nomes (Gabriel, 18/12/2026): "G. dia" e "G. Mês", na grade, no papel e no gabarito ──
 const velhos = new RegExp(["G" + "Mês", "G" + "Dia"].join("|"));
-const papel = ler("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx");
+const papel = ler("client-new-kpi/components/simulador-preco/relatorio/formatoDoPapel.ts");
 const gabarito = ler("client-new-kpi/lib/gabaritoDoRelatorio.ts");
 for (const [nome, texto] of [["grade", tabela], ["papel", papel], ["gabarito", gabarito], ["colunas", ler("client-new-kpi/lib/colunasDaGrade.ts")]]) {
   ok(!velhos.test(texto), `${nome}: sem o nome antigo`);
 }
 eq(COLUNAS_DA_GRADE.find((x) => x.id === "giroMes")?.rotulo, "G. Mês", "o rótulo do giro do mês é G. Mês");
-ok(/<th>G\. Mês<\/th>/.test(papel), "o papel mostra G. Mês");
+const { COLUNAS_DO_PAPEL } = await import("@/components/simulador-preco/relatorio/formatoDoPapel");
+ok(COLUNAS_DO_PAPEL.some((c) => c.baixo === "G. Mês"), "o papel mostra G. Mês");
 
 console.log(falhas === 0
   ? `sp84: ${conferencias} conferências, todas passaram.`

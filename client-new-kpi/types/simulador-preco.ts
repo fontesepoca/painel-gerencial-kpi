@@ -227,13 +227,17 @@ export interface CamposDaReforma {
   qtdBonificada?: number;
   /** D16: a bonificação gera crédito? Padrão NÃO. */
   bonifGeraCredito?: boolean;
-  /** Verba em % (5 = 5%). */
+  /** Verba em % (5 = 5%), sobre a `baseVerba`. */
   verbaPct?: number;
+  /** Sell in em %, SEMPRE sobre o NET (spec 2026-12-30-simulador-sell-in-e-sell-out). A soma das partes: `lib/verbaTotal.ts`. */
+  sellInPct?: number;
+  /** Sell out em %, SEMPRE sobre o NET, como o sell in. */
+  sellOutPct?: number;
   /** Verba fixa, em R$ por unidade. */
   verbaFixa?: number;
   /**
-   * D13: sobre o que a verba % incide. SEM padrão (Gabriel, 01/12/2026): obrigatória quando há
-   * verba %, e sem ela não há preço novo. Com verba % 0 não importa.
+   * D13: sobre o que a verba % incide. SEM padrão (Gabriel, 01/12/2026): obrigatória quando há verba %, e
+   * sem ela não há preço novo. Com verba % 0 não importa (o sell in e o sell out são sempre no NET).
    */
   baseVerba?: "NET" | "GROSS";
   /**

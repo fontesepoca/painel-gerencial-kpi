@@ -4,17 +4,24 @@ O relatório sai em **Exportar ▸ Imprimir** no Simulador de Preço. Ao abrir o
 relatório e mostra "contando as folhas…" por alguns segundos; depois, o número exato de folhas, o mesmo do
 diálogo de impressão (Gabriel, 21/12/2026; antes o quadro mostrava uma estimativa, que errava com várias
 filiais). Imprimir usa essas folhas, sem pedir de novo. Ele leva todos os produtos da consulta,
-de todas as páginas: até 2 produtos por folha A4 deitada (Gabriel, 23/12/2026; eram 3). Cada produto traz o seu título, a **faixa dos
-grupos** (Última compra e entrada, Estoque, Compra, Reforma…), **4 linhas por filial** e uma linha de **TOTAL**.
-As 4 linhas da filial (Gabriel, 21/12/2026) são: os **rótulos da linha 1** (preto, 6,75pt, em negrito),
-os **números da linha 1**, os **rótulos da linha 2** e os **números da linha 2** — o olho lê o nome da
-coluna logo acima do número. O TOTAL vem logo abaixo da última filial, com os seus rótulos. Os números saem
-em 9pt (Gabriel, 23/12/2026; eram 8pt). Spec:
-[2026-12-23-simulador-papel-cor-por-filial-design.md](../../superpowers/specs/2026-12-23-simulador-papel-cor-por-filial-design.md).
+de todas as páginas: até 2 produtos por folha A4 deitada (Gabriel, 23/12/2026; eram 3).
 
-**Nenhum número sai cortado** (23/12/2026). O texto que não cabe na coluna diminui só o bastante para caber, até 5pt. Na
-prática, são o ICMS comprido ("TRIB-E18%/S18%"), a cobertura de 100 meses ou mais e os totais de seis dígitos. Antes
-ele perdia o fim: a 8pt, na consulta do fornecedor 234, cerca de 700 células saíam cortadas, a maioria o "%" da Dif %.
+**O desenho de cada produto** (Gabriel, 30/12/2026: "mais fluida, letras menores e padronizadas", mesclando o papel da 9815 com
+o nosso). À esquerda fica o **painel do produto**: código, nome, os oito dados da 9815 e espaço em branco. À direita, as
+colunas: no topo, só os **grupos** (Estoque, Compra, Verba…); em cada filial, **o nome em cima do seu valor**, em quatro linhas
+(nomes, valores, nomes, valores); o **TOTAL**, do mesmo jeito; e, embaixo, as **Anotações**, com linhas para escrever à mão. A
+letra é uma só, Arial: 7pt nos valores, 5,8pt nos nomes e 6,5pt nos grupos. Até 30/12/2026 eram 9pt, sem o painel e sem o NET.
+Spec:
+[2026-12-30-simulador-impressao-da-grade-mais-fluida-design.md](../../superpowers/specs/2026-12-30-simulador-impressao-da-grade-mais-fluida-design.md).
+
+**O nome em cima de cada valor** (Gabriel, 30/12/2026: "Pode alterar para a versão com titulos - valores - titulos - valores").
+No mesmo dia o papel chegou a ter os títulos uma vez, no topo de cada produto. Os dois nomes, a largura e o grupo de cada
+coluna moram numa lista só (`COLUNAS_DO_PAPEL`, em `relatorio/formatoDoPapel.ts`), e o que vai escrito em cada célula, em
+`relatorio/celulasDoPapel.ts`. Mudar o nome de lugar mexe no desenho (`BlocoDoProduto.tsx`) e nas alturas.
+
+**Nenhum número sai cortado** (23/12/2026). O texto que não cabe na coluna diminui só o bastante para caber, até 55% da
+letra. Na prática, são os valores de quatro dígitos com 4 casas e os totais de sete dígitos. O ICMS comprido
+("TRIB-E18%/S18%") também diminui, para 5,5pt. Os nomes não diminuem: a coluna cabe o seu.
 
 **De onde vêm os dados, e por quanto tempo ficam** (Gabriel, 23/12/2026). O relatório só é buscado no clique em
 Imprimir: ele leva custo, margem, faturamento e contatos do fornecedor, e só quem vai imprimir recebe. A API lê todos os
@@ -23,34 +30,28 @@ produtos da consulta numa vez só, até 1.000 (antes eram páginas de 100, uma d
 medições e a referência de como era: [2026-12-23-simulador-relatorio-mais-rapido-design.md](../../superpowers/specs/2026-12-23-simulador-relatorio-mais-rapido-design.md).
 Por que a tela continua contando as folhas ao abrir o quadro: [POR_QUE_A_IMPRESSAO_NAO_MUDOU.md](POR_QUE_A_IMPRESSAO_NAO_MUDOU.md).
 
-**Quantos produtos por folha.** No máximo 2 (Gabriel, 23/12/2026). Medido na mesma data, a 9pt: um produto leva 23mm mais
-13,45mm por filial, e a folha tem 180mm para os produtos. Quando o segundo produto quase cabe, a folha leva um
-**aperto**: a entrelinha encolhe de 1,15 até 0,95, de 5 em 5%, só o necessário para ele entrar (Gabriel, 21/12/2026:
-"reduzir aos poucos, sem alterar a visualização"). A letra, as cores e as larguras não mudam. Com isso:
+**Quantos produtos por folha.** No máximo 2 (Gabriel, 23/12/2026). Medido em 30/12/2026, a 7pt: a folha tem 179,5mm para os
+produtos. Cada um leva 14,6mm (os grupos, o TOTAL e os fios) mais a altura das filiais e, no mínimo, 7mm de anotações.
 
-| Filiais do produto | Produtos por folha |
-|---|---|
-| 1 a 4 | 2 |
-| 5 e 6 | 2 (com 5, aperto de 5%; com 6, de 95%) |
-| 7 ou mais | 1 |
+| Filiais de cada produto | Produtos por folha | Altura de cada filial | Anotações de cada produto |
+|---|---|---|---|
+| 1 a 5 | 2 | 12,4mm | 12mm ou mais |
+| 6 | 2 | 10,3mm | 12mm |
+| 7 | 2 | 9,4mm | 8mm |
+| 8 ou mais | 1 | até 12,4mm | metade do que sobra |
 
-Os 23mm incluem o TOTAL com os títulos de cada soma (Gabriel, 21/12/2026), que tem a altura de uma
-filial.
-
-Com produtos de filiais diferentes na mesma folha, a conta é a soma das alturas. Até 18/12/2026 a conta
-não tinha os rótulos em cada filial: com 6 filiais ela punha 3 produtos por folha e o terceiro saía
-sozinho na página seguinte (2, 1, 2, 1…). A sobra de
-altura de cada folha (Gabriel, 17/12/2026, rascunho com 3 retângulos) vai primeiro para um vão
-pequeno e igual acima de cada produto (até 3mm), e o resto para as linhas das filiais (até 15mm por
-filial; era 2,5): cada produto ocupa o seu pedaço da folha. Uma folga de 6mm fica sempre embaixo,
-para nada encostar na margem. Spec: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
+A altura da filial é a mesma nos dois produtos da folha, de 9,4 a 12,4mm. A filial com "#2" conta duas vezes. O que sobra vira anotações, dividido por igual;
+um produto sozinho fica com metade da sobra. Quando o resumo do fornecedor entra na folha, ele ocupa parte das anotações, mas
+cada produto fica com pelo menos 7mm. Com produtos de filiais diferentes, a conta é a soma das alturas (`montarFolhas`, em
+`lib/relatorioPreCompra.ts`). O aperto da entrelinha, o respiro e o vão, que existiam até 30/12/2026, não existem mais. A
+primeira spec do relatório: [2026-12-15-simulador-relatorio-pre-compra-design.md](../../superpowers/specs/2026-12-15-simulador-relatorio-pre-compra-design.md).
 
 **De onde vem cada número.** O que a grade do simulador já mostra sai no papel com o **mesmo valor da
 tela** (regra do Gabriel, 15/12/2026). O que a grade não tem vem do SQL da 9815 (tracer de 15/12/2026).
 Nas tabelas abaixo, **"da grade"** e **"da 9815"** dizem qual é qual.
 
-**Linha dupla.** Cada coluna da linha da filial tem dois campos: o de cima (linha 1) e o de baixo
-(linha 2). Na tabela das colunas, cada um tem a sua linha, com o nome que sai no papel.
+**Dois valores por coluna.** Cada coluna da filial tem dois campos: o de cima (linha 1) e o de baixo (linha 2), cada um com o
+seu nome em cima. Na tabela das colunas, cada um tem a sua linha, com o nome que sai no papel.
 
 **Para o comprador (17/12/2026).** Este documento é a versão técnica. A mesma explicação, sem nome de
 tabela, está no simulador: **⋯ ▸ Tabela gabarito**, com busca por campo. O texto mora em
@@ -77,42 +78,41 @@ papel (os tons são os do `globals.css`, e a sp78 confere).
 | Com / Sem ICMS sobre a CBS | Qual conta da Reforma foi usada | No fim da linha do cenário (`TEXTO_ICMS_SOBRE_CBS`). "Com ICMS sobre a CBS (lei MG)": a CBS entra na base do ICMS e do ST. "Sem": não entra. Cada cenário tem a sua marca no quadro Parâmetros; no de 2026 sai sempre "Sem", porque a lei começa em 2027. |
 | Região | Região de preço | A região de preço da consulta. Uma só quando todas as filiais usam a mesma; senão, por filial ("F7: 1 · F27: 83"). |
 
-## 2. O título de cada produto
+## 2. O painel do produto
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| (código e descrição) | Código e descrição do produto | Em destaque, no começo do bloco do produto. |
+| (código e descrição) | Código e descrição do produto | Em destaque, no alto do painel. |
 | PesoBr | Peso bruto | Peso bruto da unidade, em quilos (`PCPRODUT.PESOBRUTO`). Da 9815. |
 | Repos | Tempo de reposição | Dias que o fornecedor leva para repor (`PCPRODUT.TEMREPOS`). Da 9815. |
-| Cx | Unidades por caixa | Quantas unidades vêm na caixa de compra (`PCPRODUT.QTUNITCX`). É a do cadastro, mesmo com a Qt unid. cx trocada na tela. Da 9815. |
+| Cx | Unidades por caixa | Quantas unidades vêm na caixa de compra (`PCPRODUT.QTUNITCX`). É a do cadastro, a mesma Qt unid. cx da grade. Da 9815. |
 | Palet | Caixas por palete | Normalmente, o total de caixas num palete (`PCPRODFILIAL.QTTOTPAL`). **Em revisão** (28/12/2026): em alguns produtos não é igual a lastro × altura. Da 9815. |
 | Alt | Altura do palete | Quantas camadas o palete tem (`PCPRODFILIAL.ALTURAPAL`). Da 9815. |
 | Las | Lastro do palete | Quantas caixas cabem numa camada (`PCPRODFILIAL.LASTROPAL`). Da 9815. |
 | Pick | Capacidade do picking | Quanto cabe no endereço de separação. Filial com WMS: a soma das capacidades em `PCPRODUTPICKING`; sem WMS: `PCPRODUT.CAPACIDADEPICKING`. Da 9815. |
 | Pis/Cof | Situação do PIS e da COFINS na entrada | RET = retido; D/C = débito e crédito; ND = não definido na tributação de entrada (`PCTABTRIBENT.PISCOFINSRETIDO`). Da 9815. |
 
-Os campos do título saem logo depois do nome, na mesma linha, e vêm da primeira filial do produto que
-tiver esses dados.
+O painel fica à esquerda das colunas, como na 9815, com o espaço de baixo em branco para escrever. Os dados vêm da primeira
+filial do produto que tiver esses dados.
 
 ## 3. As colunas de cada filial
 
 As colunas estão na ordem do papel, da esquerda para a direita. O fundo é a cor da filial (ver a seção 5), e um
-fio mais grosso separa as etapas: hoje, simulado, tributação, negociação e reforma. Desde 23/12/2026 são 24 colunas, e
-não 26: Cla, a Verba em R$ e o GROSS dep. desceram para a linha 2, que estava vazia, e a largura deles é o que deixou a
-letra crescer. No mesmo dia entrou uma coluna nova, a do P.Revista e P.Oferta. Ela usa a folga das outras: o Ult.Pr de
-1.000,00 para cima, o Fut, o Fin e o Preço negociado de 100,00 para cima e a Verba R$ de 10,00 para cima saem um
-pouco menores.
-
-Desde 29/12/2026 (Gabriel) são 23: a CBS e o IBS, que tinham uma coluna cada, viraram uma só, a **Alíquota Efetiva**. Ela
-ficou com a largura das duas, e as outras colunas não mudaram. O valor de cada imposto continua na grade.
+fio mais grosso separa as etapas: hoje, simulado, tributação, negociação e reforma. São 24 colunas, com dois números cada (o
+de cima e o de baixo). Cla, a Verba em R$ e o GROSS dep. ficam embaixo desde 23/12/2026, quando entrou também a coluna do
+P.Revista e P.Oferta. A CBS e o IBS viraram uma coluna só, a **Alíquota Efetiva**, em 29/12/2026. Em 30/12/2026 (Gabriel) entrou
+o **NET**, ao lado do Ult.Pr, com o **ST ult ent** embaixo dele: antes o ST ficava embaixo do %IVA, longe do custo a que pertence.
+A largura de cada coluna cabe o seu conteúdo comum em Arial 7pt.
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| **Fil** | Filial | Código da filial, em negrito e 11pt, numa célula que ocupa as 4 linhas da filial, rótulos e números (Gabriel, 18 e 21/12/2026; antes ficava só na linha 1). **#2, #3…** embaixo do número, menor, marca a mesma filial de novo com outra tributação, como na grade; o TOTAL conta a filial uma vez. |
+| **Fil** | Filial | Código da filial, em negrito e 9pt, numa célula que ocupa as duas linhas da filial (Gabriel, 18/12/2026). **#2, #3…** embaixo do número, menor, marca a mesma filial de novo com outra tributação, como na grade; o TOTAL conta a filial uma vez. |
 | **ICMS** (linha 1) | Situação do ICMS | A chave natural do produto na filial (`PCPRODFILIAL.CHAVENATURAL`), por exemplo ST. Da 9815. |
 | **%CKT** (linha 2) | Percentual CKT | `PCPRODFILIAL.PERC_CKT`, o mesmo percentual que a 9815 mostra. Da 9815. |
 | **Ult.Pr** (linha 1) | Último preço de compra | O último preço de compra da filial (`PCEST.VLULTPCOMPRA`). Da grade. |
 | **Cla** (linha 2) | Classe do produto | A classe do produto na filial; se a filial não tiver, a classe geral do produto (`NVL(PCPRODFILIAL.CLASSE, PCPRODUT.CLASSE)`). Da 9815. |
+| **NET** (linha 1) | Custo de compra sem o ST | O **NET (sem ST)** da grade (Gabriel, 30/12/2026): Ult.Pr − ST ult ent, com 4 casas (`compraDaLinha(...).net`, em `lib/stEntrada.ts`). Com o NET digitado na grade, sai o digitado, que aparece também em Compra › Preço. Sem custo no cadastro, fica vazio. |
+| **ST ult ent** (linha 2) | Valor da substituição tributária de entrada | O ST em R$ por unidade: a coluna **ST entrada** da grade (Gabriel, 23/12/2026). Sem edição, `VLULTPCOMPRA × %ST`; com o NET digitado, o ST desse NET. Já está dentro do custo de compra. Não é o ST de saída, que soma no Fin. Não é o `PCEST.VLSTULTENT`. |
 | **Valor** (linha 1) | Valor da última entrada | Preço unitário da última nota de entrada (`PCEST.VALORULTENT`). Da 9815. |
 | **Data** (linha 2) | Data da última entrada | Data da última nota de entrada (`PCEST.DTULTENT`). Da 9815. |
 | **Qde** (linha 1) | Quantidade da última entrada | Quantas unidades entraram na última nota (`PCEST.QTULTENT`). Da 9815. |
@@ -139,11 +139,10 @@ ficou com a largura das duas, e as outras colunas não mudaram. O valor de cada 
 | **%IPI** (linha 1) | Percentual do IPI | Alíquota do IPI na entrada. Da grade. |
 | **%ST** (linha 2) | Percentual da substituição tributária de entrada | (1 + IVA) × alíquota interna − alíquota externa, com os percentuais da última entrada (`PCEST`): o % embaixo da ST entrada da grade. Até 23/12/2026 era o `PERCST` do cadastro, como na 9815 ([DIVERGENCIAS.md](DIVERGENCIAS.md), entrada 23). |
 | **%IVA** (linha 1) | Percentual do IVA (margem de valor agregado) | O IVA do ST da última entrada (`PCEST`). Da grade. |
-| **ST ult ent** (linha 2) | Valor da substituição tributária de entrada | O ST em R$ por unidade: a coluna **ST entrada** da grade (Gabriel, 23/12/2026). Sem edição, `VLULTPCOMPRA × %ST`; com o NET digitado, o ST desse NET. Já está dentro do custo de compra. Não é o ST de saída, que soma no Fin. Não é o `PCEST.VLSTULTENT`. |
-| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes (28/12/2026). Com "-" quando não há (Gabriel, 21/12/2026). |
+| **Qde** (linha 1, Compra) | Quantidade negociada | A quantidade negociada, sempre em unidades, mesmo quando foi digitada em caixas, camadas ou paletes (28/12/2026). Em branco quando não há, para escrever à mão (Gabriel, 30/12/2026). |
 | **Bonif** (linha 2, Compra) | Unidades bonificadas | A bonificação digitada, se houver. Na grade é a coluna **Un. bonificadas** (até 29/12/2026, Qtd. bonificada). |
 | **Preço** (Compra) | Custo de compra negociado | O custo de compra digitado na grade (o NET, sem ST). |
-| **%** (linha 1, Verba) | Verba em percentual | A verba % digitada. |
+| **%** (linha 1, Verba) | Verba total em percentual | A soma da Verba %, do Sell in % e do Sell out % digitados (`verbaTotalPct`, em `lib/verbaTotal.ts`; 30/12/2026). É só a soma: no preço, a verba entra sobre a base escolhida (NET ou GROSS), e o sell in e o sell out, sempre sobre o NET. |
 | **R$** (linha 2, Verba) | Verba em reais por unidade | A verba fixa digitada, em R$ por unidade. |
 | **Alíquota Efetiva** (linha 1) | CBS e IBS somados, em % | A alíquota da CBS (Contribuição sobre Bens e Serviços) mais a do IBS (Imposto sobre Bens e Serviços), já com a redução, no cenário da reforma (`aliquotaEfetiva`, em `lib/reformaDaLinha.ts`). É a **Alíquota efetiva** da grade. |
 | **CBS+IBS R$** (linha 2) | CBS e IBS somados, em reais | A CBS e o IBS da venda, em reais por unidade (`valorDaCbsEDoIbs`). Não é o crédito da compra (a aba Custo da grade). |
@@ -155,15 +154,16 @@ ficou com a largura das duas, e as outras colunas não mudaram. O valor de cada 
 
 ## 4. A linha TOTAL
 
-**O "T." marca a soma** (Gabriel, 23/12/2026): o título de toda célula somada leva o "T." na frente (T.Disp, T.G.Mês). Cobe e
-Cobe.R não levam, porque não são a soma das coberturas: são uma divisão feita com as somas. Vale também no TOTAL FORNECEDOR.
+O nome de cada soma sai em cima dela, com "T." na frente (Gabriel, 23/12/2026): T.Disp é a soma do Disp. Cobe e Cobe.R são
+divisão, e não soma, e saem sem o "T.". O **TOTAL FORNECEDOR** usa o mesmo desenho, com as colunas alinhadas às dos produtos,
+só os grupos do que ele soma e sem as coberturas.
 
 | Nome da coluna | Significado sem abreviação | Explicação |
 |---|---|---|
-| Vendas (T.Atual e os três meses, como T.Nov), T.P.Pend, T.Tr:, T.G.Mês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
-| T.Res, T.Disp, T.Avar, T.Venc | Soma das filiais | Idem: uma vez por filial. |
+| Vendas (Atual e os três meses), P.Pend, Tr:, G. Mês | Soma das filiais | Cada filial entra **uma vez**, mesmo quando aparece em duas linhas (#2). |
+| Res, Disp, Avar, Venc | Soma das filiais | Idem: uma vez por filial. |
 | Cobe e Cobe.R | As duas coberturas do produto | Cobe = Σ Disp ÷ Σ G. Mês; Cobe.R = Σ Disp ÷ Σ Ritmo, só das filiais que já têm ritmo ("—" se nenhuma tem). Cada filial uma vez. |
-| T.Qde e T.Bonif (Compra) | Soma do que foi negociado | Somam **todas** as linhas, inclusive as #2. |
+| Qde e Bonif (Compra) | Soma do que foi negociado | Somam **todas** as linhas, inclusive as #2. |
 
 ## 5. As cores
 
@@ -179,8 +179,10 @@ A cor sai só do código da filial: é o resto da divisão por 8, um `MOD(codfil
 restos que as seis do simulador não usam. Duas filiais só têm a mesma cor quando os códigos diferem por um múltiplo de 8 (a
 12 e a 28, por exemplo), o que não acontece entre as seis. A "#2" usa a cor da filial.
 
-O primeiro produto da folha sai no **tom claro** e o segundo no **tom forte**. O TOTAL, o TOTAL FORNECEDOR e as Anotações
-não têm cor de filial, e os títulos dos grupos são todos cinza.
+**Bem mais suave desde 30/12/2026** (Gabriel: "deixe elas bem mais suaves, bastante"). A cor cheia fica só na célula da Fil. O
+resto da linha leva a mesma cor misturada com branco: 28% no primeiro produto da folha e 60% no segundo, para um não se
+confundir com o outro. Compra e Verba são brancas, para escrever à mão. O TOTAL, o TOTAL FORNECEDOR, os grupos e as Anotações não têm
+cor.
 
 **O fundo não se confunde com o número.** Os números coloridos são vermelhos, verdes, âmbar e azuis, então nenhuma filial
 tem o fundo de uma dessas cores: azul, verde e laranja puros saíram da paleta. A sp67 mede, lendo o CSS: contraste mínimo
@@ -197,29 +199,18 @@ sobre a cor mais forte da paleta (contraste mínimo de 5, conferido pela sp67).
 | Dif % e Dif R$ | verde / vermelho | a reforma barateia / encarece |
 | Compra e Verba | azul | o que o comprador digitou |
 
-**O TOTAL (Gabriel, 21/12/2026).** Como cada filial, o TOTAL tem 4 linhas: os títulos da linha 1, as
-somas da linha 1, os títulos da linha 2 e as somas da linha 2. Os títulos aparecem só nas colunas que o
-TOTAL preenche: os meses, T.Res, T.Disp, Cobe e a T.Qde da Compra; T.P.Pend, T.Tr:, T.G.Mês, Cobe.R, T.Avar,
-T.Venc e a T.Bonif. O rótulo "TOTAL" ocupa as 5 primeiras colunas, centralizado. O que o TOTAL não preenche vira duas
-caixas de "Anotações:" para escrever à mão: dos preços de venda até Tributação e do Preço da Compra até o fim da
-Reforma. O TOTAL FORNECEDOR, no fim, segue o mesmo desenho.
+**Nome cinza, valor preto (Gabriel, 30/12/2026).** O nome sai pequeno e cinza, encostado no valor dele, que é preto nas duas
+linhas. O fundo mais escuro da linha 1, de 18/12/2026, saiu.
 
-**Tudo centralizado (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, os dados ficam no meio da célula,
-debaixo do título da coluna. O resumo do fornecedor, no fim, continua com os números à direita.
+**Números à direita.** Nomes e números ficam à direita da coluna, como na 9815, com as casas decimais uma embaixo da outra (de
+21 a 30/12/2026 ficavam no meio).
 
-**Zero sai como "-" (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, a célula que sairia zerada ("0",
-"0,00", "0,0000", "0,00%") sai com um traço no meio da célula, para o olho achar logo o que tem número. Compra e Verba sem nada
-digitado também saem com o traço. As outras células vazias continuam vazias (não há o dado), e a
-cobertura, a data e os textos ficam como estão.
+**Zero sai como um traço claro (Gabriel, 21/12/2026).** Nos produtos e no TOTAL, a célula que sairia zerada ("0", "0,00",
+"0,0000", "0,00%") sai com um traço, para o olho achar logo o que tem número. **Compra e Verba** sem nada digitado saem em
+branco, para escrever à mão (Gabriel, 30/12/2026). As outras células vazias continuam vazias (não há o dado).
 
-**Linha 1 mais escura (Gabriel, 18/12/2026).** A
-linha 1 de cada coluna — no título e nos números de cada filial e do TOTAL — leva um fundo mais escuro
-(cinza semitransparente, `rgb(0 0 0 / 0.07)`, que deixa a cor da filial aparecer); a linha 2 fica sem fundo.
-O olho liga o título ao número pela cor: "Cobe" (escuro) com o número da Cobe, "Venc" (claro) com o seu.
-
-**Linhas.** Fio fino entre as colunas. Fio fino entre a linha 1 e a linha 2, no título e em cada filial.
-Fio mais forte (0,3mm, cinza escuro) entre uma filial e outra. Fio mais grosso entre uma etapa e outra. Fio
-preto em cima de cada produto.
+**Linhas.** Fio fino entre os grupos de colunas e entre uma filial e outra; fio mais grosso entre uma etapa e outra. Não há fio
+entre as colunas do mesmo grupo. Fio preto em cima e embaixo de cada produto e embaixo dos grupos.
 
 ## 6. Giro e cobertura: as contas e por que são as certas
 

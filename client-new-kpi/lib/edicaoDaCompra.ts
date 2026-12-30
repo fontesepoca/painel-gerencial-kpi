@@ -8,8 +8,11 @@ import type { AjusteDaLinha, TotaisPorFamilia } from "@/types/simulador-preco";
  * Reforma que o quadro do produto (`ajuste.reforma`): editar num aparece no outro. Teste: sp30.
  */
 
-/** `verbaPct` desde 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade): nunca trava. */
-export type CampoDaCompra = "qtdComprada" | "qtdBonificada" | "verbaPct" | "verbaFixa";
+/**
+ * `verbaPct` desde 03/12/2026 (spec 2026-12-03-simulador-verba-percentual-na-grade) e `sellInPct` e `sellOutPct` desde
+ * 30/12/2026 (spec 2026-12-30-simulador-sell-in-e-sell-out): nunca travam.
+ */
+export type CampoDaCompra = "qtdComprada" | "qtdBonificada" | "verbaPct" | "sellInPct" | "sellOutPct" | "verbaFixa";
 
 /**
  * As células da Compra bloqueadas pelos totais (só bonificada e verba podem bloquear). Veio do

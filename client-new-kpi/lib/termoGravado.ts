@@ -23,6 +23,8 @@ function itemDoTermo(i: ItemDoCarrinho): ItemDoTermo {
     vlStEntrada: i.vlStEntrada ?? 0,
     percFreteFob: i.percFreteFob,
     verbaPct: i.verbaPct,
+    sellInPct: i.sellInPct ?? 0,
+    sellOutPct: i.sellOutPct ?? 0,
     baseVerba: i.baseVerba,
     verbaFixa: i.verbaFixa,
     verbaUnit: i.verbaUnit,

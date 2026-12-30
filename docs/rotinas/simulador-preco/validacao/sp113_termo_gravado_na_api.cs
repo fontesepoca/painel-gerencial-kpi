@@ -35,7 +35,7 @@ static ItemNegociadoDto Negociado(int produto, bool netDigitado = false) => new(
 {
     CodProd = produto, Descricao = "CREME DENTAL ÇÃO 90G", QtdComprada = 10, QtdBonificada = 2.5m, BonifGeraCredito = true,
     CustoCompra = 5, CustoSemSt = 4, VlStEntrada = 1, PercIpi = 5, VlIpi = 0.25m, PercFreteFob = 1.5m,
-    VerbaPct = 3, BaseVerba = "NET", VerbaFixa = 0.1234567891m, VerbaUnit = 0.2434m, RegimeSimples = false,
+    VerbaPct = 3, SellInPct = 2, SellOutPct = 1.5m, BaseVerba = "NET", VerbaFixa = 0.1234567891m, VerbaUnit = 0.2434m, RegimeSimples = false,
     Ncm = "33061000", Cst = "000", CClassTrib = "000001", SituacaoRfb = "Tributação integral",
     PercIcmsEnt = 12, PercBaseRedEnt = 0, VlSt = 0.9876m, PerPis = -1.65m, PerCofins = 7.6m,
     PercIva = 45.5m, PercAliqInt = 18, PercAliqExt = 12, EfetivaCbs = 11.2m, EfetivaIbsUf = 0.05m, EfetivaIbsMun = 0.05m,
@@ -87,6 +87,8 @@ Console.WriteLine("A — grava");
         raiz.GetProperty("itens").EnumerateArray().Select(i => i.GetProperty("codProd").GetInt32()).SequenceEqual([65118, 65119])
         && raiz.GetProperty("itens")[0].GetProperty("qtdBonificada").GetDecimal() == 2.5m
         && raiz.GetProperty("itens")[0].GetProperty("verbaUnit").GetDecimal() == 0.2434m);
+    Conferir("o sell in e o sell out vão no JSON, cada um no seu campo",
+        raiz.GetProperty("itens")[0].GetProperty("sellInPct").GetDecimal() == 2 && raiz.GetProperty("itens")[0].GetProperty("sellOutPct").GetDecimal() == 1.5m);
     var partes = raiz.GetProperty("partes");
     Conferir("as partes vêm do cadastro: a filial do termo, o fornecedor do pré-pedido e quem gravou",
         partes.GetProperty("comprador").GetProperty("razaoSocial").GetString() == "EPOCA 7"
@@ -143,6 +145,10 @@ Console.WriteLine("B — recusa sem gravar");
     await Recusa("crédito do Simples fora da faixa", "Simples", um, t with { Cenario = t.Cenario! with { CreditoSimples = 101 } });
     await Recusa("base da verba desconhecida", "base da verba", um, Termo("7", Negociado(1) with { BaseVerba = "OUTRA" }));
     await Recusa("bonificada negativa", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { QtdBonificada = -1 }));
+    await Recusa("sell in negativo", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { SellInPct = -1 }));
+    await Recusa("sell out negativo", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { SellOutPct = -1 }));
+    await Recusa("sell in absurdo", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { SellInPct = 1001 }));
+    await Recusa("sell out absurdo", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { SellOutPct = 1001 }));
     await Recusa("percentual absurdo", "Produto 1, filial 7", um, Termo("7", Negociado(1) with { PercIcmsEnt = 1001 }));
     await Recusa("percentual trocado absurdo", "Produto 1, filial 7", um,
         Termo("7", Negociado(1) with { Escolhas = new EscolhasDoItemDto(false, new PercentuaisTrocadosDto { Margem = 5000 }, null) }));

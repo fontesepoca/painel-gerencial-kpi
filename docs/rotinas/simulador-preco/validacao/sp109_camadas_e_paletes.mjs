@@ -83,10 +83,10 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 28 && c.posicao <= 31).map((c) =>
   [30, "paletesNegociados", "Paletes negociados", "compra"], [31, "qtdNegociada", "Qtd. negociada", "compra"],
 ], "posições 28 a 31, na ordem da planilha");
 eq(GRUPOS_DA_GRADE.slice(3).map((g) => [g.id, g.primeira, g.ultima]),
-  [["compra", 20, 36], ["entrada", 37, 42], ["custo", 43, 46], ["saida", 47, 52], ["reforma", 53, 61], ["preco", 62, 66]], "os grupos depois da Compra andam duas casas");
+  [["compra", 20, 39], ["entrada", 40, 45], ["custo", 46, 49], ["saida", 50, 55], ["reforma", 56, 64], ["preco", 65, 69]], "os grupos depois da Compra (andaram duas casas aqui, e mais três na sp116)");
 eq(GRUPOS_RECOLHIVEIS.slice(3).map((g) => [g.id, g.primeira, g.colunas, g.fica]),
-  [["compra", 20, 17, "primeira"], ["entrada", 37, 6, "ultima"], ["custo", 43, 4, "ultima"], ["saida", 47, 6, "ultima"], ["reforma", 53, 9, 58], ["preco", 62, 5, "ultima"]], "encolhidos, fica uma coluna de cada (Reforma e Preço mudaram em 29/12/2026, sp110)");
-eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 58)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 66)?.id], ["aliquotaEfetiva", "precoSugerido"], "a 58 é a Alíquota efetiva, e a 66, a última, o Preço sugerido sistema");
+  [["compra", 20, 20, 21], ["entrada", 40, 6, "ultima"], ["custo", 46, 4, "ultima"], ["saida", 50, 6, "ultima"], ["reforma", 56, 9, 61], ["preco", 65, 5, "ultima"]], "encolhidos, fica uma coluna de cada (Reforma e Preço mudaram em 29/12/2026, sp110)");
+eq([COLUNAS_DA_GRADE.find((c) => c.posicao === 61)?.id, COLUNAS_DA_GRADE.find((c) => c.posicao === 69)?.id], ["aliquotaEfetiva", "precoSugerido"], "a 61 é a Alíquota efetiva, e a 69, a última, o Preço sugerido sistema");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);

@@ -24,6 +24,7 @@ import {
 } from "@/lib/carrinho";
 import { formatarPercentual, formatarValor, formatarValor4 } from "@/lib/formato";
 import { AVISO_VERBA_PASSA_DO_CUSTO } from "@/lib/precoReforma";
+import { baseDaVerbaEmTexto } from "@/lib/verbaTotal";
 import { IconeAviso } from "@/components/simulador-preco/CelulasReforma";
 import { ConfirmarRemocao, type AlvoDaRemocao } from "@/components/simulador-preco/ConfirmarRemocao";
 import { QuadroPrePedido } from "@/components/simulador-preco/QuadroPrePedido";
@@ -682,7 +683,7 @@ function LinhaDoItem({ item: i, onRemover }: { item: ItemDoCarrinho; onRemover: 
       <td className={TD_NUM}>{formatarValor4(i.custoCompra)}</td>
       {/* Sem o `nowrap` do TD_NUM: com % e R$ juntos, quebra antes do "+" se faltar largura. */}
       <td className={cn(TD, "tabular text-right")}>{verba}</td>
-      <td className={cn(TD, "text-center")}>{i.verbaPct > 0 ? (i.baseVerba ?? "—") : "—"}</td>
+      <td className={cn(TD, "text-center")}>{baseDaVerbaEmTexto(i)}</td>
       <td className={TD_NUM}>{reais(bruto)}</td>
       <CelulaDoSt
         valor={st.entrada}

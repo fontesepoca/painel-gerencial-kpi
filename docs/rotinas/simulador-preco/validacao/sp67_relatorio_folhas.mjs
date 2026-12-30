@@ -1,8 +1,8 @@
 /**
  * sp67: o Relatório Pré-Compra no front (plano 2026-12-15, Tasks 3 a 6). Sem banco e sem rede.
  *
- *   Task 3 — a linha do papel (digitado, preço simulado, Reforma) e as folhas (4 por folha, nenhum
- *            produto partido, fornecedor novo = folha nova).
+ *   Task 3 — a linha do papel (digitado, NET, preço simulado, Reforma) e as folhas (2 por folha, nenhum produto partido,
+ *            fornecedor novo = folha nova, a sobra da folha vira espaço para anotar).
  *   Task 4 — as alíquotas de TODAS as linhas, em lotes de 100 combinações (o máximo por chamada), e o
  *            hook do relatório (só leitura, nada guardado no navegador).
  *   Task 5 — a folha: A4 deitada, sempre clara, cabeçalho da 9815 com o cenário, as colunas na ordem
@@ -40,18 +40,16 @@ const { percentuaisEfetivos, stEfetivo } = await import("@/lib/simuladorPreco.ts
 
 if (rel) {
   const {
-    ALTURA_UTIL_DA_FOLHA_MM, ALTURA_DO_TOTAL_MM, ALTURA_FIXA_DO_PRODUTO_MM, PRODUTOS_POR_FOLHA, linhaDoRelatorio, agruparProdutos, totalDoProduto,
-    ALTURA_DA_FILIAL_MM, ALTURA_FIXA_APERTADA_MM, ALTURA_DA_FILIAL_APERTADA_MM, PASSO_DO_APERTO,
-    montarFolhas, RESPIRO_MAXIMO_MM, VAO_MAXIMO_MM, FOLGA_DA_FOLHA_MM,
+    ALTURA_UTIL_DA_FOLHA_MM, ALTURA_FIXA_DO_PRODUTO_MM, ALTURA_MINIMA_DA_FILIAL_MM, ALTURA_MAXIMA_DA_FILIAL_MM, VAO_ENTRE_PRODUTOS_MM,
+    ANOTACOES_MINIMAS_MM, PRODUTOS_POR_FOLHA, linhaDoRelatorio, agruparProdutos, totalDoProduto, montarFolhas,
   } = rel;
 
   // ── Constantes ──
-  // Medido no navegador a 9pt (23/12/2026): por produto, o fio, o título, a faixa dos grupos e o
-  // TOTAL = 22,95mm; por filial (rótulos + números) = 13,42mm. Com o aperto máximo (entrelinha 0,95 e
-  // sem a folga dos rótulos): 20,85 e 11,32. O TOTAL tem a altura de uma filial. A 8pt eram 20,97 e 12,06.
-  eq([ALTURA_UTIL_DA_FOLHA_MM, ALTURA_FIXA_DO_PRODUTO_MM, ALTURA_DA_FILIAL_MM, ALTURA_FIXA_APERTADA_MM, ALTURA_DA_FILIAL_APERTADA_MM, ALTURA_DO_TOTAL_MM, PRODUTOS_POR_FOLHA, PASSO_DO_APERTO],
-    [180, 23, 13.45, 20.9, 11.35, 13.45, 2, 0.05],
-    "180mm para os produtos; produto = 23 + filiais × 13,45 (apertado: 20,9 + filiais × 11,35); TOTAL 13,45; até 2 por folha; aperto de 5 em 5%");
+  // A 7pt, com o nome em cima de cada valor (Gabriel, 30/12/2026), medido no navegador: cabeçalho da folha 13,3mm; por
+  // produto, os grupos (3,8), o TOTAL (10) e os fios (0,8); cada filial, de 9,4 a 12,4mm. O resto da folha é espaço para
+  // anotar, pelo menos 7mm por produto.
+  eq([ALTURA_UTIL_DA_FOLHA_MM, ALTURA_FIXA_DO_PRODUTO_MM, ALTURA_MINIMA_DA_FILIAL_MM, ALTURA_MAXIMA_DA_FILIAL_MM, VAO_ENTRE_PRODUTOS_MM, ANOTACOES_MINIMAS_MM, PRODUTOS_POR_FOLHA],
+    [179.5, 14.6, 9.4, 12.4, 2.4, 7, 2], "as alturas da folha a 7pt; até 2 produtos por folha");
 
   // ── A linha ──
   const produto = (troca = {}) => ({
@@ -179,9 +177,10 @@ if (rel) {
     { codFornec: 500, fornecedor: "OUTRO", contato: null, telRep: null, telFab: null, prazoPagamento: null },
   ];
   const folhas = (n, filiais) => montarFolhas(Array.from({ length: n }, (_, k) => prod(k + 1, 234, filiais)), fornecedores);
-  // 2 PRODUTOS POR FOLHA (Gabriel, 23/12/2026; eram até 3 desde 16/12), mesmo quando caberiam mais.
-  for (const n of [1, 2, 3, 4, 5, 6]) eq(folhas(5, n).map((f) => f.produtos.length), [2, 2, 1], `${n} filial(is): 2 produtos por folha`);
-  for (const n of [7, 8, 10]) eq(folhas(2, n).map((f) => f.produtos.length), [1, 1], `${n} filiais: 1 por folha, porque 2 não cabem a 9pt`);
+  // 2 PRODUTOS POR FOLHA (Gabriel, 23/12/2026; eram até 3 desde 16/12), mesmo quando caberiam mais. Desde 30/12/2026,
+  // com o nome em cima de cada valor, dois produtos cabem juntos até 7 filiais cada: a empresa inteira tem 6.
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) eq(folhas(5, n).map((f) => f.produtos.length), [2, 2, 1], `${n} filial(is): 2 produtos por folha`);
+  for (const n of [8, 12]) eq(folhas(2, n).map((f) => f.produtos.length), [1, 1], `${n} filiais: 1 por folha, porque 2 não deixariam espaço para anotar`);
 
   // A COR PADRÃO DA FILIAL (Gabriel, 23/12/2026: "independente da ordem"): sai só do código dela.
   const { corDaFilial } = rel;
@@ -195,37 +194,33 @@ if (rel) {
   } else {
     ok(false, "existe corDaFilial");
   }
+
+  // A ALTURA DE CADA PRODUTO (Gabriel, 30/12/2026: "2 produtos por página, para aproveitar melhor o espaço", com espaços em
+  // branco para anotações). A filial tem de 9,4 a 12,4mm, a mesma nos dois produtos da folha; o que sobra vira
+  // anotações, dividido igual. Não há mais aperto, respiro nem vão.
   const nove = Array.from({ length: 9 }, (_, i) => prod(i + 1, 234, 4));
   const f9 = montarFolhas(nove, fornecedores);
-  // O APERTO (Gabriel, 21/12/2026: "reduzir aos poucos o espaço ao inserir mais filiais, sem alterar a
-  // visualização"): a letra não muda; a entrelinha encolhe só o necessário para o próximo produto
-  // entrar, de 5 em 5%, até 0,95 (até 1,0 antes de 23/12/2026).
+  const perto = (a, b) => Array.isArray(a) && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.02);
+  const alturas = (f, esperado, texto) => ok(perto([f.linha, ...(f.alturas ?? [])], esperado), texto, JSON.stringify([f.linha, f.alturas]));
   eq(f9.map((f) => f.produtos.length), [2, 2, 2, 2, 1], "9 produtos de 4 filiais: 2 por folha");
-  eq(f9.map((f) => f.aperto), [0, 0, 0, 0, 0], "4 filiais, 2 por folha (2 × 76,8 = 153,6mm): sem aperto");
-  eq(f9.map((f) => [f.respiro, f.vao]), [[1.4, 3], [1.4, 3], [1.4, 3], [1.4, 3], [15, 3]], "a sobra vira vão e respiro ((174 − 153,6 − 6) ÷ 10 linhas duplas)");
-  // 6 filiais é o caso da empresa inteira. 2 × 103,7 = 207,4mm; apertados, 2 × 89 = 178 → aperto de
-  // (207,4 − 180) ÷ 29,4 = 0,93 → 95%.
-  eq(folhas(7, 6).map((f) => f.produtos.length), [2, 2, 2, 1], "6 filiais: 2 produtos por folha, nenhum sozinho no meio");
-  eq(folhas(4, 6).map((f) => f.aperto), [0.95, 0.95], "6 filiais, 2 por folha: com aperto de 95%");
-  eq(folhas(4, 6).map((f) => [f.respiro, f.vao]), [[0, 0], [0, 0]], "folha apertada: sem respiro e sem vão");
-  eq(folhas(4, 5).map((f) => [f.produtos.length, f.aperto]), [[2, 0.05], [2, 0.05]], "5 filiais: 2 por folha, com 5% de aperto (2 × 90,25 = 180,5mm)");
-  eq(folhas(3, 7).map((f) => [f.produtos.length, f.aperto]), [[1, 0], [1, 0], [1, 0]],
-    "7 filiais: 1 por folha (2 apertados dariam 2 × 100,35 = 200,7mm)");
-  eq(folhas(1, 40).map((f) => [f.aperto, f.respiro, f.vao]), [[1, 0, 0]], "maior que a folha: sozinho, aperto máximo, sem respiro e sem vão");
+  alturas(f9[0], [12.4, 88.55, 88.55], "2 × 4 filiais: 12,4mm por filial e meia folha para cada produto");
+  alturas(f9[4], [12.4, 121.85], "sozinho, o produto fica com metade da sobra para anotar: 14,6 + 49,6 + 57,65");
+  alturas(folhas(2, 6)[0], [10.32, 88.55, 88.55], "2 × 6 filiais, a empresa inteira: 10,32mm por filial e 12mm de anotações em cada");
+  alturas(folhas(2, 7)[0], [9.4, 88.55, 88.55], "2 × 7 filiais: a filial no mínimo de 9,4mm, e ainda 8mm de anotações");
+  alturas(montarFolhas([prod(1, 234, 1), prod(2, 234, 6)], fornecedores)[0], [12.4, 57.55, 119.55], "1 e 6 filiais: a mesma altura de filial, e a mesma área de anotações, nos dois");
+  alturas(folhas(1, 40)[0], [9.4, 390.6], "maior que a folha: sozinho, no mínimo, sem anotações");
+  for (const f of [f9[0], folhas(2, 6)[0], folhas(2, 7)[0]]) {
+    const usada = (f.alturas ?? []).reduce((s, h) => s + h, 0) + 2.4;
+    ok(usada <= ALTURA_UTIL_DA_FOLHA_MM + 1e-9 && usada > ALTURA_UTIL_DA_FOLHA_MM - 0.1, "a folha de 2 produtos fica cheia, sem passar", String(usada));
+    ok(Math.abs(f.alturaUsada - usada) < 0.02, "a altura usada conta os produtos e o espaço entre eles", String(f.alturaUsada));
+  }
+  ok(!("respiro" in f9[0]) && !("vao" in f9[0]) && !("aperto" in f9[0]), "acabaram o respiro, o vão e o aperto");
   eq(f9.map((f) => [f.numero, f.total]), [[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]], "numeração: Página X de 5");
-  // Gabriel, 16 e 17/12/2026: a sobra (até 180 − a folga de 6mm) vira primeiro o vão acima de cada
-  // produto (até 3mm) e depois o respiro em cada linha dupla (até 15mm), em décimos para baixo.
-  eq([RESPIRO_MAXIMO_MM, VAO_MAXIMO_MM, FOLGA_DA_FOLHA_MM], [15, 3, 6], "respiro até 15mm, vão até 3mm, folga de 6mm embaixo");
-  eq(folhas(3, 2).map((f) => [f.aperto, f.vao, f.respiro]), [[0, 3, 11.3], [0, 3, 15]],
-    "3 produtos de 2 filiais: 2 com respiro 11,3 ((174 − 2 × 49,9 − 2 × 3) ÷ 6 linhas duplas) e 1 no máximo");
-  eq(folhas(3, 1).map((f) => [f.vao, f.respiro]), [[3, 15], [3, 15]], "3 produtos de 1 filial: vão e respiro no máximo");
-  eq(folhas(1, 4).map((f) => [f.vao, f.respiro]), [[3, 15]], "um produto sozinho: vão e respiro no máximo");
-  eq(folhas(2, 6).map((f) => [f.vao, f.respiro]), [[0, 0]], "2 produtos de 6 filiais: apertados, sem vão nem respiro");
   eq(f9[0].fornecedor.contato, "JOSE EUCLIDES", "a folha leva o cabeçalho do fornecedor");
   eq(f9.flatMap((f) => f.produtos.map((x) => x.codProd)), [1, 2, 3, 4, 5, 6, 7, 8, 9], "a ordem é a de entrada");
 
   const dez = montarFolhas(Array.from({ length: 5 }, (_, i) => prod(i + 1, 234, 10)), fornecedores);
-  eq(dez.map((f) => f.produtos.length), [1, 1, 1, 1, 1], "10 filiais: 1 produto por folha (23 + 10 × 13,45 = 157,5mm)");
+  eq(dez.map((f) => f.produtos.length), [1, 1, 1, 1, 1], "10 filiais: 1 produto por folha");
 
   const grande = montarFolhas([prod(1, 234, 2), prod(2, 234, 31), prod(3, 234, 2)], fornecedores);
   eq(grande.map((f) => f.produtos.map((x) => x.codProd)), [[1], [2], [3]],
@@ -286,18 +281,12 @@ if (rel) {
   ok(cabecalho.includes("CIF") && cabecalho.includes("FOB"), "as caixas CIF e FOB, em branco");
   ok(cabecalho.includes("Contato") && cabecalho.includes("Pz Pgto") && cabecalho.includes("Emissão"), "contato, prazo e emissão");
   ok(cabecalho.includes("cenario.selo"), "o cenário com o selo");
-  const ordem = ["Fil", "ICMS", "Última compra e entrada", "Qt. fat. mês", "Estoque", "Preço de venda", "Simulado", "Tributação", "Compra", "Verba", "Reforma"];
-  const posicoes = ordem.map((r) => bloco.indexOf(`>${r}`));
-  ok(posicoes.every((p) => p >= 0), "o cabeçalho das colunas tem todos os grupos", ordem.filter((_, i) => posicoes[i] < 0).join(", "));
-  ok(posicoes.every((p, i) => i === 0 || p > posicoes[i - 1]), "os grupos na ordem da spec");
-  // Gabriel, 16/12/2026: o cabeçalho das colunas acima de CADA produto (ninguém se perde), e não
-  // uma vez por folha; o peso e os dados do produto colados ao nome.
-  ok(/<CabecalhoDasColunas[^>]*\/>/.test(bloco.slice(bloco.indexOf("export function BlocoDoProduto"))), "cada produto tem o seu cabeçalho das colunas");
-  ok(!folha.includes("<CabecalhoDasColunas"), "a folha não repete o cabeçalho das colunas em cima");
-  ok(/\.rpc-titulo \{[^}]*justify-content: flex-start;/.test(css), "PesoBr, Repos… logo depois do nome, não na ponta direita");
-  ok(bloco.includes("PesoBr") && bloco.includes("Repos") && bloco.includes("Pick") && bloco.includes("Pis/Cof"), "o cabeçalho do produto");
+  // Os grupos e os nomes saem da lista (formatoDoPapel), conferida na seção das colunas. Cada produto tem os seus grupos
+  // no topo (Gabriel, 16/12/2026: ninguém se perde), e não uma vez por folha.
+  ok(/<CabecalhoDosGrupos[^>]*\/>/.test(bloco.slice(bloco.indexOf("export function BlocoDoProduto"))), "cada produto tem os seus grupos no topo");
+  ok(!folha.includes("<CabecalhoDosGrupos"), "a folha não repete os grupos em cima");
   ok(bloco.includes("TOTAL"), "a linha de TOTAL");
-  ok(bloco.includes("#{l.produto.ocorrencia}"), 'a linha "#2" marcada ao lado da filial');
+  ok(bloco.includes("#{l.produto.ocorrencia}"), 'a linha "#2" marcada embaixo da filial');
   ok(css.includes(".relatorio-pre-compra"), "o CSS do relatório existe");
   ok(css.includes("html.imprimindo-relatorio"), "imprimindo o relatório, só ele vai ao papel");
   ok(/\.rpc-produto\s*\{[^}]*break-inside:\s*avoid/.test(css), "o produto não quebra entre folhas");
@@ -378,117 +367,129 @@ if (rel) {
   }
 }
 
-// ── As colunas, a cor por filial, as linhas e os rótulos (Gabriel, 15 e 23/12/2026) ──
+// ── As colunas, a letra, a cor por filial e as linhas (Gabriel, 15 e 23/12/2026; o modelo é o de 30/12/2026) ──
 {
   const { readFileSync } = await import("node:fs");
   const papel = await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts");
-  if (papel) {
-    const { LARGURAS_MM, ETAPAS_DAS_COLUNAS, rotulosDosMeses, MARGEM_LATERAL_MM } = papel;
-    // 23/12/2026 (spec 2026-12-23-simulador-papel-cor-por-filial): eram 26. Cla, Verba R$ e GROSS dep.
-    // desceram para a linha 2, que estava vazia: é a largura que levou a letra de 8pt a 9pt.
-    // 24 no mesmo dia: a dos preços revista e oferta, com a largura vinda da folga das outras.
-    // 23 desde 29/12/2026 (Gabriel): CBS e IBS viraram uma, a Alíquota Efetiva, com a largura das duas.
-    eq([LARGURAS_MM?.length, ETAPAS_DAS_COLUNAS?.length], [23, 23], "23 colunas, cada uma com a sua etapa");
-    // O maior conteúdo COMUM de cada coluna, medido na Geist a 9pt no navegador com o fornecedor 234 (147
-    // produtos, 6 filiais; mm, negrito onde a célula pode sair colorida ou digitada). A coluna tem de
-    // caber ele entre os fios (0,2mm; 0,4 no Fut, que tem o fio grosso dos dois lados). O raro, maior que
-    // isto, diminui (escalaNoPapel, abaixo).
-    const ALIQUOTA_EFETIVA_MM = 18.61 + 0.5; // 6,75pt em negrito, medido no navegador em 29/12/2026, com respiro
-    const MAIOR = [
-      7.4, 15.1, 10.17, // Fil "123" · ICMS "ST-ME/PR" · Ult.Pr "999,99" (de 1.000 para cima, diminui)
-      14.48, 12.07, // Data "10/10/26" · Qde "123.456"
-      10.85, 10.85, 12.71, 10.85, 10.85, // meses e Res "12.345" (negrito, no TOTAL) · G. Mês "1.526,33"
-      12.87, 10.39, 10.17 + 0.5, 10.73 + 0.15, // (o PV com respiro: a MC "100,00" não encosta na P.Oferta) Disp "164.110" no TOTAL · Cobe "18,4 m" · PV "100,00" · o rótulo "P.Revista"
-      12.87 + 0.2, 8.26, 11.03 + 0.4, // Fut "99,9999" (de 100 para cima, diminui) · %IPI "99,99" · o rótulo "ST ult ent" (23/12/2026), com respiro do %ST ao lado
-      10.85, 12.87, 10.85, // Qde "12.345" · Preço "12,3456" · Verba R$ "9,1234" (maiores que isso diminuem)
-      ALIQUOTA_EFETIVA_MM, 13.99, 15.19, // o rótulo "Alíquota Efetiva" numa linha só · o rótulo "GROSS dep." · Dif "−0,3604%"
-    ];
-    const apertadas = (LARGURAS_MM ?? []).flatMap((mm, i) => (mm < MAIOR[i] + 0.2 - 1e-9 ? [i] : []));
-    eq(apertadas, [], "a 9pt, toda coluna cabe o seu maior conteúdo comum");
-    ok((LARGURAS_MM ?? []).reduce((s, mm) => s + mm, 0) <= 284.8 + 1e-9, "as colunas somam até 284,8mm: mais que a folha, e o Chrome encolhe a página inteira");
-
-    // NENHUM NÚMERO SAI CORTADO (23/12/2026): o que não cabe diminui. A 8pt, na consulta do 234, cerca de
-    // 700 células saíam cortadas (Dif % sem o "%", ICMS "TRIB-E", cobertura sem o "m").
-    const { escalaNoPapel, larguraNoPapel } = (await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts")) ?? {};
-    if (typeof escalaNoPapel === "function") {
-      // [texto, negrito, mm medidos no navegador]
-      const medidos = [["1.234,56", false, 12.71], ["12.345", true, 10.85], ["164.110", true, 12.87], ["18,4 m", true, 10.39], ["s/giro", true, 9.36],
-        ["−0,3604%", true, 15.19], ["114,7487", true, 14.89], ["60.903,62", true, 15.64], ["TRIB-E18%/S18%", false, 26.16], ["ST-E12%/S12%", false, 23], ["ST-ME/PR", false, 15.1]];
-      eq(medidos.filter(([t, n, mm]) => Math.abs(larguraNoPapel(t, n) - mm) > mm * 0.05).map(([t]) => t), [], "a largura calculada fica a menos de 5% da medida");
-      const cabe = (t, n, mm, c) => mm * escalaNoPapel(t, c, n) <= LARGURAS_MM[c] - 0.2;
-      ok([["TRIB-E18%/S18%", false, 26.16, 1], ["ST-E12%/S12%", false, 23, 1], ["60.903,62", true, 15.64, 7], ["177,0 m", true, 12.41, 11], ["−0,3604%", true, 15.19, 22], ["164.110", true, 12.87, 5], ["1.234,56", false, 12.71, 2], ["123,4567", true, 14.89, 18], ["12,3456", true, 12.87, 19], ["114,7487", true, 14.89, 14]]
-        .every((x) => cabe(...x)), "os maiores textos reais do 234 cabem na sua coluna, sem cortar");
-      eq([["12.345", 5], ["19,83", 15], ["1.526,33", 7], ["105,8672", 21], ["10/10/26", 3], ["706,10", 13], ["999,99", 2]].map(([t, c]) => escalaNoPapel(t, c, false)), [1, 1, 1, 1, 1, 1, 1], "o que cabe fica no tamanho normal");
-      ok(escalaNoPapel("TRIB-E18%/S18%", 1, false) >= 0.55, "e nada fica menor que 55% (5pt)");
-      eq(escalaNoPapel("X".repeat(80), 1, false), 0.55, "o piso: 55%");
-      eq(escalaNoPapel("", 1, false), 1, "célula vazia: normal");
-    } else {
-      ok(false, "existe escalaNoPapel");
-    }
-    const fonteDoBloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
-    const linhasDeNumero = [...fonteDoBloco.matchAll(/<tr className=\{?(?:cn\()?"rpc-(?:total )?(?:rpc-)?l[12]"[\s\S]*?<\/tr>/g)].map((m) => m[0]);
-    eq(linhasDeNumero.length, 4, "achou as 4 linhas de número (filial e TOTAL)");
-    ok(linhasDeNumero.every((l) => !/<td className=/.test(l)), "todo número do papel sai pela célula que diminui (Cel)");
-    // Cada Cel diz a sua coluna: na ordem, sem pular nem repetir.
-    const colunasDa = (l) => [...l.matchAll(/<(?:Cel|CelulaDaCobertura|CelulaDoRitmo)\b[^>]*?\bc=\{(\d+)\}|<td( \/)?>/g)].map((m) => (m[1] === undefined ? null : Number(m[1])));
-    eq(linhasDeNumero.slice(0, 2).map((l) => colunasDa(l).map((c, i) => (c === null ? i + 1 : c)).join()), Array(2).fill(Array.from({ length: 22 }, (_, i) => i + 1).join()),
-      "as células da filial apontam para as colunas 1 a 22, em ordem");
-    eq(linhasDeNumero.slice(2).map((l) => colunasDa(l).map((c, i) => (c === null ? 5 + i : c)).join()), Array(2).fill("5,6,7,8,9,10,11,17"),
-      "as do TOTAL, para as colunas 5 a 11 e a 17");
-    const soma = Math.round((LARGURAS_MM ?? []).reduce((a, b) => a + b, 0) * 10) / 10;
-    ok(MARGEM_LATERAL_MM === 6 && soma <= 297 - 2 * 6, `as larguras (${soma}mm) cabem nos 285mm da A4 deitada com margem lateral de 6mm`);
-    const faixa = (etapa) => ETAPAS_DAS_COLUNAS?.flatMap((e, i) => (e === etapa ? [i] : []));
-    eq(faixa("hoje"), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "Hoje: Fil até os preços de venda");
-    eq(faixa("simulado"), [14], "Simulado: Fut/Fin");
-    eq(faixa("tributacao"), [15, 16], "Tributação: %IPI/%ST e %IVA");
-    eq(faixa("negociacao"), [17, 18, 19], "Negociação: Compra e Verba");
-    eq(faixa("reforma"), [20, 21, 22], "Reforma: Alíquota Efetiva, NET/GROSS e Dif");
-    // Gabriel, 15/12/2026: "Atual" e os três anteriores pelo NOME do mês da emissão.
-    eq(rotulosDosMeses?.(new Date(2026, 11, 15)), ["Atual", "Nov", "Out", "Set"], "dezembro: Atual · Nov · Out · Set");
-    eq(rotulosDosMeses?.(new Date(2027, 0, 5)), ["Atual", "Dez", "Nov", "Out"], "janeiro volta ao ano anterior");
+  const { COLUNAS_DO_PAPEL: COLUNAS = [], TITULO_DO_GRUPO = {}, LARGURA_DO_PAINEL_MM, titulosDoPapel, rotulosDosMeses, MARGEM_LATERAL_MM, escalaNoPapel, larguraNoPapel, tituloDaSoma, LETRA_DO_PAPEL_PT, LETRA_DO_RESUMO_PT } = papel ?? {};
+  // UMA LISTA SÓ (Gabriel, 30/12/2026): os dois nomes, a largura e o grupo de cada coluna. O lugar do nome é do desenho, e
+  // não daqui.
+  eq(COLUNAS.map((c) => [c.cima, c.baixo]), [
+    ["Fil", ""], ["ICMS", "%CKT"],
+    ["Ult.Pr", "Cla"], ["NET", "ST ult ent"], ["Valor", "Data"], ["Qde", "C.Méd.F"],
+    ["Atual", "P.Pend"], ["(mês −1)", "Tr:"], ["(mês −2)", "G. Mês"], ["(mês −3)", ""],
+    ["Res", "Cobe.R"], ["Disp", "Avar"], ["Cobe", "Venc"],
+    ["PV", "MC"], ["P.Revista", "P.Oferta"], ["Fut", "Fin"],
+    ["%IPI", "%ST"], ["%IVA", ""],
+    ["Qde", "Bonif"], ["Preço", ""], ["%", "R$"],
+    ["Alíquota Efetiva", "CBS+IBS R$"], ["NET dep.", "GROSS dep."], ["Dif %", "Dif R$"],
+  ], "as 24 colunas do modelo escolhido, com os títulos de cima e de baixo");
+  eq(new Set(COLUNAS.map((c) => c.id)).size, 24, "cada coluna com o seu id");
+  const grupos = COLUNAS.map((c) => c.grupo).filter((g, i, t) => g !== t[i - 1]);
+  eq(grupos.map((g) => TITULO_DO_GRUPO[g]), ["", "", "Última compra e entrada", "Qt. fat. mês", "Estoque", "Preço de venda", "Simulado", "Tributação", "Compra", "Verba", "Reforma"], "os grupos, na ordem da 9815");
+  eq(COLUNAS.filter((c) => c.escrever).map((c) => [c.grupo, c.cima]), [["compra", "Qde"], ["compra", "Preço"], ["verba", "%"]], "Compra e Verba são para escrever à mão");
+  const soma = Math.round(COLUNAS.reduce((s, c) => s + c.mm, 0) * 10) / 10;
+  eq([soma, LARGURA_DO_PAINEL_MM, MARGEM_LATERAL_MM], [253.2, 31.6, 6], "colunas 253,2mm e painel do produto 31,6mm");
+  ok(soma + LARGURA_DO_PAINEL_MM <= 284.8 + 1e-9, "somam até 284,8mm: mais que a folha, e o Chrome encolhe a página inteira");
+  if (typeof titulosDoPapel === "function") {
+    const t = titulosDoPapel(["Atual", "Nov", "Out", "Set"]);
+    eq(t.slice(6, 10), [["Atual", "P.Pend"], ["Nov", "Tr:"], ["Out", "G. Mês"], ["Set", ""]], "no papel, os meses saem pelo nome");
+    eq([t.length, t[0], t[3]], [24, ["Fil", ""], ["NET", "ST ult ent"]], "e os outros títulos ficam como na lista");
+  } else {
+    ok(false, "existe titulosDoPapel");
   }
-  const css = readFileSync("client-new-kpi/app/globals.css", "utf8");
-  const cssDoPapel = css.slice(css.indexOf("O RELATÓRIO PRÉ-COMPRA"));
-  ok(/\.relatorio-pre-compra \{[^}]*font-size: 9pt;/.test(cssDoPapel), "os números do papel em 9pt (Gabriel, 23/12/2026; eram 8pt)");
-  ok(/\.rpc-colunas th \{[^}]*font-size: 7\.5pt;/.test(cssDoPapel), "os títulos dos grupos em 7,5pt: 'Preço de venda' cabe nas duas colunas");
-  ok(/tr\.rpc-rotulos th \{[^}]*font-size: 6\.75pt;/.test(cssDoPapel), "os rótulos de cada filial em 6,75pt (eram 6)");
-  ok(/\.rpc-resumo \{[^}]*font-size: 7pt;/.test(cssDoPapel), "o resumo do fornecedor continua em 7pt (25 colunas)");
+  // No TOTAL, o nome da soma leva "T." (Gabriel, 23/12/2026); as coberturas são divisão, e não soma.
+  eq(["Disp", "G. Mês", "P.Pend", "Out", "Bonif", "Cobe", "Cobe.R", ""].map((t) => tituloDaSoma?.(t)), ["T.Disp", "T.G. Mês", "T.P.Pend", "T.Out", "T.Bonif", "Cobe", "Cobe.R", ""], "no TOTAL, o nome de cada soma leva T.; Cobe e Cobe.R, não");
+  // Gabriel, 15/12/2026: "Atual" e os três anteriores pelo NOME do mês da emissão.
+  eq(rotulosDosMeses?.(new Date(2026, 11, 15)), ["Atual", "Nov", "Out", "Set"], "dezembro: Atual · Nov · Out · Set");
+  eq(rotulosDosMeses?.(new Date(2027, 0, 5)), ["Atual", "Dez", "Nov", "Out"], "janeiro volta ao ano anterior");
+
+  // NENHUM NÚMERO SAI CORTADO (23/12/2026): o que não cabe diminui. A letra é uma só, Arial 7pt (Gabriel, 30/12/2026: "letras
+  // menores e padronizadas"), e a largura de cada caractere é a da própria Arial.
+  eq([LETRA_DO_PAPEL_PT, LETRA_DO_RESUMO_PT], [7, 7], "produto e resumo do fornecedor na mesma letra, 7pt");
+  if (typeof escalaNoPapel === "function") {
+    // [texto, negrito, mm medidos no navegador em 30/12/2026]
+    const medidos = [["1.234,56", false, 9.61], ["12.345", true, 7.55], ["164.110", true, 8.79], ["1.234.567", true, 10.98], ["18,4 m", true, 7.69], ["s/giro", false, 6.04], ["s/vnd", false, 5.9],
+      ["−0,3604%", false, 11.19], ["+10,3604%", false, 12.56], ["114,7487", false, 10.12], ["TRIB-E18%/S18%", false, 20.31], ["ST-E12%/S12%", false, 17.7], ["ST-IMPORTADO", false, 18.56], ["10/10/26", false, 9.61]];
+    eq(medidos.filter(([t, n, mm]) => Math.abs(larguraNoPapel(t, n) - mm) > mm * 0.03).map(([t]) => t), [], "a largura calculada fica a menos de 3% da medida");
+    const mm = Object.fromEntries(COLUNAS.map((c) => [c.id, c.mm]));
+    // O conteúdo comum de cada coluna, no tamanho normal.
+    const comuns = [["99,99", "ultPr"], ["99,9999", "net"], ["10/10/26", "ultEnt"], ["12.345", "qtUltEnt"], ["12.345", "mes0"], ["12.345", "mes1"], ["1.526,33", "mes2"], ["12.345", "res"], ["164.110", "disp"], ["18,4 m", "cobe"], ["100,00", "pv"], ["99,99", "revista"],
+      ["99,9999", "fut"], ["99,99", "ipi"], ["58,72", "iva"], ["123.456", "compraQde"], ["99,9999", "compraPreco"], ["9,1234", "verba"], ["105,8672", "netDep"], ["−0,3604%", "dif"]];
+    eq(comuns.filter(([t, c]) => escalaNoPapel(t, mm[c], false) !== 1).map(([t, c]) => `${c} ${t}`), [], "o conteúdo comum fica no tamanho normal");
+    const cabe = ([t, c, n]) => larguraNoPapel(t, n) * escalaNoPapel(t, mm[c], n) <= mm[c] - 0.7 + 1e-9;
+    eq([["1.234,56", "ultPr", false], ["1.234,5678", "net", false], ["1.234.567", "mes0", true], ["1.234.567", "disp", true], ["177,0 m", "cobe", true], ["1.234,5678", "fut", false], ["+110,3604%", "dif", false]].filter((x) => !cabe(x)), [], "o raro diminui e cabe na sua coluna, sem cortar");
+    eq([escalaNoPapel("X".repeat(80), mm.icms, false), escalaNoPapel("", mm.icms, false)], [0.55, 1], "o piso é 55%; célula vazia, normal");
+    // O ICMS comprido diminui, numa linha só: o nome em cima do valor não deixa altura para ele quebrar em duas.
+    const doIcms = (t) => 7 * escalaNoPapel(t, mm.icms, false);
+    eq(["ST", "ST-ME/PR"].map(doIcms), [7, 7], "ICMS curto: tamanho normal");
+    ok(doIcms("ST-E12%/S12%") >= 6.3 && doIcms("TRIB-E18%/S18%") >= 5.5, "o ICMS comprido ainda se lê: perto do tamanho do nome", [doIcms("ST-E12%/S12%"), doIcms("TRIB-E18%/S18%")].map((v) => v.toFixed(2)).join());
+    ok(papel.icmsNoPapel === undefined, "acabou a quebra do ICMS em duas linhas");
+    // NENHUM NOME SAI CORTADO: eles não diminuem, então a coluna tem de caber o seu, inclusive com o "T." do TOTAL.
+    const css = readFileSync("client-new-kpi/app/globals.css", "utf8").replace(/\r\n/g, "\n");
+    const letraDosNomes = Number((css.match(/\.rpc-produto \.rpc-nomes td \{[^}]*font-size: ([\d.]+)pt/) ?? [])[1] ?? 7);
+    const SOMADAS = ["mes0", "mes1", "mes2", "mes3", "res", "disp", "cobe", "compraQde"];
+    const nomes = titulosDoPapel(["Atual", "Nov", "Out", "Mar"]).flatMap((par, i) => par.flatMap((t) => [[t, i], ...(SOMADAS.includes(COLUNAS[i].id) ? [[tituloDaSoma?.(t) ?? t, i]] : [])]));
+    eq(nomes.filter(([t, i]) => (larguraNoPapel(t, false) * letraDosNomes) / 7 > COLUNAS[i].mm - 0.7).map(([t]) => t), [], "todo nome cabe em cima do seu valor, sem cortar");
+  } else {
+    ok(false, "existe escalaNoPapel");
+  }
+
+  const css = readFileSync("client-new-kpi/app/globals.css", "utf8").replace(/\r\n/g, "\n");
+  const cssDoPapel = css.slice(css.indexOf("O RELATÓRIO PRÉ-COMPRA"), css.indexOf("A TABELA GABARITO IMPRESSA"));
+  const regra = (seletor) => (cssDoPapel.match(new RegExp("\\n" + seletor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{[^}]*\\}")) ?? [""])[0];
+  ok(/font-family: Arial, /.test(regra(".relatorio-pre-compra")) && /font-size: 7pt;/.test(regra(".relatorio-pre-compra")), "Arial 7pt no papel inteiro");
+  ok(/font-size: 6\.5pt;/.test(regra(".rpc-produto th")) && /font-weight: 700;/.test(regra(".rpc-produto th")), "os grupos em 6,5pt, em negrito");
+  ok(/font-size: 5\.8pt;/.test(regra(".rpc-produto .rpc-nomes td")), "os nomes em 5,8pt: menores que os valores");
+  ok(/font-size: 7pt;/.test(regra(".rpc-resumo")), "o resumo do fornecedor em 7pt");
+  const soltos = [...cssDoPapel.matchAll(/font-size: ([\d.]+)pt/g)].map((m) => Number(m[1]));
+  ok(soltos.length > 0 && Math.max(...soltos) <= 9.5, "nenhuma letra acima de 9,5pt (só o código do produto)", String(Math.max(...soltos)));
   const rel = readFileSync("client-new-kpi/components/simulador-preco/relatorio/RelatorioPreCompra.tsx", "utf8");
+  const bloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8").replace(/\r\n/g, "\n");
   ok(rel.includes("MARGEM_LATERAL_MM"), "a margem lateral do @page vem da mesma constante das larguras");
-  ok(/"--rpc-respiro": `\$\{folha\.respiro\}mm`/.test(rel), "cada folha passa o seu respiro ao CSS");
-  ok(/"--rpc-vao": `\$\{folha\.vao\}mm`/.test(rel), "cada folha passa o seu vão ao CSS");
-  ok(/"--rpc-aperto": String\(folha\.aperto\)/.test(rel), "cada folha passa o seu aperto ao CSS");
-  ok(/\.rpc-produto tbody td \{[^}]*line-height: calc\(1\.15 - 0\.2 \* var\(--rpc-aperto, 0\)\)/.test(cssDoPapel), "o aperto encolhe a entrelinha dos números de 1,15 até 0,95 (até 1,0 antes de 23/12/2026)");
-  ok(/\.rpc-produto tbody tr\.rpc-rotulos th \{[^}]*line-height: calc\(1\.05 - 0\.05 \* var\(--rpc-aperto, 0\)\)[^}]*padding-top: calc\(0\.3mm \* \(1 - var\(--rpc-aperto, 0\)\)\)/.test(cssDoPapel),
-    "o aperto encolhe a entrelinha dos rótulos até 1,0 e tira a folga de cima");
-  ok(/\.rpc-produto \{[^}]*margin-top: calc\(1\.4mm \+ var\(--rpc-vao/.test(cssDoPapel), "o vão abre acima de cada produto");
-  // COR POR LINHA (Gabriel, 18/12/2026; substitui as filiais alternadas de 16/12): a linha 1 — no título
-  // e nos números — leva um fundo mais escuro; a linha 2, nenhum. Um fio fino separa as duas linhas; um
-  // fio mais forte separa as filiais.
-  const blocoLinhas = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
-  ok(!/rpc-cinza/.test(cssDoPapel), "não voltou a alternância de branco e cinza por filial (16/12)");
-  const ESCURO = /background: rgb\(0 0 0 \/ 0\.0\d\)/;
-  const regra = (seletor) => (cssDoPapel.match(new RegExp(seletor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\{[^}]*\\}")) ?? [""])[0];
-  ok(ESCURO.test(regra(".rpc-produto tbody tr.rpc-l1 td")), "linha 1 dos números: fundo mais escuro, semitransparente");
-  ok(ESCURO.test(regra(".rpc-produto tbody tr.rpc-r1 th")), "rótulos da linha 1: o mesmo fundo mais escuro");
-  ok(!/background/.test(regra(".rpc-produto tbody tr.rpc-l2 td")), "linha 2 dos números: sem fundo");
-  ok(/border-bottom: 0\.2mm solid #b8bec6/.test(regra(".rpc-produto tbody tr.rpc-l1 td")), "fio fino entre a linha 1 e a 2 dos números");
-  ok(/border-bottom: 0\.3mm solid #6b7280/.test(regra(".rpc-produto tbody tr.rpc-l2 td")), "fio mais forte entre as filiais");
-  ok(regra(".rpc-produto tbody tr.rpc-l1 td").match(ESCURO)?.[0] === regra(".rpc-produto tbody tr.rpc-r1 th").match(ESCURO)?.[0], "rótulos e números da linha 1 com o MESMO tom");
-  ok(/\.rpc-produto tbody td \{[^}]*var\(--rpc-respiro/.test(cssDoPapel), "as linhas das filiais abrem o respiro da folha");
-  const bloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
-  // ── A COR É DA FILIAL (Gabriel, 23/12/2026; substitui a cor por etapa de 15/12) ──
-  ok(!/rpc-e-/.test(cssDoPapel) && !/rpc-e-/.test(bloco), "acabou a cor por etapa, na coluna e no título do grupo");
-  const paleta = [...cssDoPapel.matchAll(/\.rpc-produto tr\.rpc-cor-(\d) \{\s*--rpc-claro: (#[0-9a-f]{6});\s*--rpc-forte: (#[0-9a-f]{6});\s*\}/g)]
-    .map(([, n, claro, forte]) => ({ n: Number(n), claro, forte }));
-  eq(paleta.map((p) => p.n), [0, 1, 2, 3, 4, 5, 6, 7], "8 cores de filial, cada uma com o tom claro e o forte");
-  eq(new Set(paleta.flatMap((p) => [p.claro, p.forte])).size, 16, "nenhum tom repetido");
-  ok(/tr\[class\*="rpc-cor-"\] \{\s*background: var\(--rpc-claro\)/.test(cssDoPapel) && /\.rpc-tom-forte tr\[class\*="rpc-cor-"\] \{\s*background: var\(--rpc-forte\)/.test(cssDoPapel),
-    "a filial pinta a linha inteira: tom claro, e o forte no produto marcado");
-  ok(/\.rpc-colunas \.rpc-grupos th \{[^}]*background: #e6e9ed;/.test(cssDoPapel), "os títulos dos grupos no mesmo cinza");
-  // O contraste, lido do próprio CSS: cada cor de número sobre os 16 fundos com a linha 1 (7% de preto) por cima.
+  ok(/linha=\{folha\.linha\}/.test(rel) && /altura=\{folha\.alturas\[i\]/.test(rel), "cada produto recebe a altura da filial e a dele");
+  ok(!/--rpc-(?:respiro|vao|aperto)/.test(cssDoPapel + rel + bloco), "o respiro, o vão e o aperto saíram do desenho");
+  ok(/minHeight: `\$\{altura\}mm`/.test(bloco), "a altura do produto é um mínimo: nada é cortado se passar");
+  ok(/flex: 1 1 0/.test(regra(".rpc-notas")) && />Anotações</.test(bloco), "as Anotações ocupam o que sobra embaixo da tabela");
+  ok(/\.rpc-produto \+ \.rpc-produto \{[^}]*margin-top: 2\.4mm/.test(cssDoPapel), "2,4mm entre os dois produtos, como na conta das folhas");
+  // O PAINEL DO PRODUTO, à esquerda, como na 9815: nome, dados e o resto em branco para escrever.
+  ok(/className="rpc-painel" style=\{\{ width: `\$\{LARGURA_DO_PAINEL_MM\}mm` \}\}/.test(bloco), "o painel do produto, com a largura da lista");
+
+  // TÍTULO, VALOR, TÍTULO, VALOR (Gabriel, 30/12/2026: "Pode alterar para a versão com titulos - valores - titulos -
+  // valores"): em cada filial, o nome em cinza e pequeno em cima do valor em preto. No topo do produto, só os grupos.
+  ok(/text-align: right/.test(regra(".rpc-produto th,\n.rpc-produto td")), "nomes e números à direita");
+  const cinzaDosNomes = (regra(".rpc-produto .rpc-nomes td").match(/color: (#[0-9a-f]{6})/) ?? [])[1];
+  ok(cinzaDosNomes === "#5b636d", "os nomes em cinza", cinzaDosNomes);
+  ok(!/color:/.test(regra(".rpc-produto .rpc-l1 td") + regra(".rpc-produto .rpc-l2 td")) && regra(".rpc-produto .rpc-l2 td") !== "", "os números das duas linhas em preto");
+  const linhasDe = (funcao) => [...bloco.slice(bloco.indexOf("function " + funcao)).split("\n}\n")[0].matchAll(/<tr className=(?:\{cn\()?"([^"]+)"/g)].map((m) => m[1].replace("rpc-total ", ""));
+  eq(linhasDe("LinhasDaFilial"), ["rpc-nomes", "rpc-l1", "rpc-nomes", "rpc-l2"], "a filial: nomes, valores, nomes, valores");
+  eq(linhasDe("LinhasDoTotal"), ["rpc-nomes", "rpc-l1", "rpc-nomes", "rpc-l2"], "o TOTAL também");
+  ok(/tituloDaSoma\(/.test(bloco), "no TOTAL, os nomes com o T. das somas");
+  ok(!/rpc-titulos-[12]/.test(cssDoPapel + bloco), "no topo do produto, só os grupos");
+  ok(!/rgb\(0 0 0 \/ 0\.0\d\)/.test(cssDoPapel), "a linha 1 não tem mais o fundo escurecido");
+  // As quatro linhas somam a altura da filial, qualquer que seja ela.
+  const emMm = (seletor, linha) => {
+    const [, base, vezes = "0"] = regra(seletor).match(/height: (?:calc\()?([\d.]+)mm(?: \+ \(var\(--rpc-linha\) - 9\.4mm\) \* ([\d.]+)\))?/) ?? [];
+    return Number(base) + (linha - 9.4) * Number(vezes);
+  };
+  for (const l of [9.4, 10.32, 12.4]) {
+    const soma4 = 2 * emMm(".rpc-produto .rpc-nomes td", l) + emMm(".rpc-produto .rpc-l1 td", l) + emMm(".rpc-produto .rpc-l2 td", l);
+    ok(Math.abs(soma4 - l) < 0.011, `as quatro linhas somam os ${l}mm da filial`, String(soma4));
+  }
+
+  // ── A COR É DA FILIAL (Gabriel, 23/12/2026), bem mais suave (30/12/2026): cheia na Fil, 28% e 60% nas linhas ──
+  const paleta = [...cssDoPapel.matchAll(/\.rpc-produto tr\.rpc-cor-(\d) \{\s*--rpc-fil: (#[0-9a-f]{6});\s*--rpc-claro: (#[0-9a-f]{6});\s*--rpc-forte: (#[0-9a-f]{6});\s*\}/g)]
+    .map(([, n, fil, claro, forte]) => ({ n: Number(n), fil, claro, forte }));
+  eq(paleta.map((p) => p.n), [0, 1, 2, 3, 4, 5, 6, 7], "8 cores de filial, cada uma com os três tons");
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mistura = (h, q) => rgb(h).map((c) => 255 - (255 - c) * q);
+  const longe = (h, q, tom) => Math.max(...mistura(h, q).map((c, i) => Math.abs(c - rgb(tom)[i])));
+  eq(paleta.filter((p) => longe(p.fil, 0.28, p.claro) > 1.01 || longe(p.fil, 0.6, p.forte) > 1.01).map((p) => p.n), [], "o tom da linha é 28% da cor no 1º produto e 60% no 2º");
+  ok(/tr\[class\*="rpc-cor-"\] > td \{\s*background: var\(--rpc-claro\)/.test(cssDoPapel) && /\.rpc-tom-forte tr\[class\*="rpc-cor-"\] > td \{\s*background: var\(--rpc-forte\)/.test(cssDoPapel), "a filial pinta a linha: claro, e o forte no 2º produto");
+  ok(/tr\[class\*="rpc-cor-"\] > td\.rpc-fil \{\s*background: var\(--rpc-fil\)/.test(cssDoPapel), "a cor cheia só na Fil");
+  ok(/tr\[class\*="rpc-cor-"\] > td\.rpc-escrever \{\s*background: #fff/.test(cssDoPapel), "Compra e Verba brancas, para escrever à mão");
+  // O contraste, lido do próprio CSS: cada cor de número sobre todos os fundos onde ele sai.
   {
-    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const lin = (c) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const luz = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     const contraste = (a, b) => (Math.max(luz(a), luz(b)) + 0.05) / (Math.min(luz(a), luz(b)) + 0.05);
@@ -502,43 +503,19 @@ if (rel) {
     const croma = (h) => Math.hypot(...ab(h));
     const matiz = (h) => (Math.atan2(ab(h)[1], ab(h)[0]) * 180) / Math.PI;
     const distancia = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-    for (const [nome, classe] of [["vermelho", "encarece"], ["verde", "barateia"], ["âmbar", "parado"], ["azul", "digitado"]]) {
-      const cor = (cssDoPapel.match(new RegExp("\\.rpc-" + classe + " \\{\\s*color: (#[0-9a-f]{6})")) ?? [])[1];
-      const pior = Math.min(...paleta.flatMap((p) => [p.claro, p.forte]).map((f) => contraste(rgb(cor ?? "#ffffff"), rgb(f).map((c) => c * 0.93))));
+    const doCss = (classe) => (cssDoPapel.match(new RegExp("\\.rpc-" + classe + " \\{\\s*color: (#[0-9a-f]{6})")) ?? [])[1];
+    for (const [nome, cor] of [["vermelho", doCss("encarece")], ["verde", doCss("barateia")], ["âmbar", doCss("parado")], ["azul", doCss("digitado")], ["cinza dos nomes", cinzaDosNomes]]) {
+      const pior = Math.min(...paleta.flatMap((p) => [p.claro, p.forte]).map((f) => contraste(rgb(cor ?? "#ffffff"), rgb(f))));
       ok(paleta.length === 8 && pior >= 5, `o ${nome} (${cor}) se lê em toda filial`, "pior contraste " + pior.toFixed(2));
-      // E NÃO SE CONFUNDE COM O FUNDO (Gabriel, 23/12/2026): nada de verde no verde. O fundo fica a 28°
-      // ou mais do número no círculo das cores, ou é neutro (quase sem cor: o cinza e o areia).
-      const iguais = paleta.filter((p) => croma(p.forte) > 0.025 && distancia(matiz(p.forte), matiz(cor ?? "#ffffff")) < 28);
+    }
+    // E NÃO SE CONFUNDE COM O FUNDO (Gabriel, 23/12/2026): nada de verde no verde. A cor cheia fica a 28° ou mais do
+    // número no círculo das cores, ou é neutra (quase sem cor: o cinza e o areia).
+    for (const [nome, classe] of [["vermelho", "encarece"], ["verde", "barateia"], ["âmbar", "parado"], ["azul", "digitado"]]) {
+      const iguais = paleta.filter((p) => croma(p.fil) > 0.025 && distancia(matiz(p.fil), matiz(doCss(classe) ?? "#ffffff")) < 28);
       eq(iguais.map((p) => p.n), [], `nenhuma filial tem o fundo da cor do número ${nome}`);
     }
   }
-  ok((bloco.match(/rpc-cor-\$\{/g) ?? []).length >= 1 && /rpc-tom-forte/.test(bloco), "o bloco leva a cor da filial e o tom do produto");
-  ok(/rpc-cor-\$\{corDaFilial\(/.test(bloco) && /forte=\{i % 2 === 1\}/.test(rel), "a cor sai do código da filial; o 2º produto da folha sai no tom forte");
-  ok(css.includes("col.rpc-inicio-etapa") && css.includes("0.4mm"), "fio de 0,4mm entre etapas");
-  ok(css.includes("0.2mm solid #b8bec6"), "fio fino de 0,2mm entre colunas");
-  ok(css.includes(".rpc-produto {") && css.includes("border-top: 0.5mm solid #000"), "fio preto de 0,5mm entre produtos");
-  // Os títulos não quebram linha (o cabeçalho em cada produto tem de ser baixo). Desde 23/12/2026 a Ult.Pr
-  // é estreita, e "Últ. compra" (14,5mm) não cabe sozinha: o grupo se junta ao da última entrada.
-  ok(/<th colSpan=\{3\}>Última compra e entrada<\/th>/.test(bloco) && !bloco.includes(">Últ. compra<"), "um grupo só: Última compra e entrada");
-  ok(bloco.includes(">P.Pend<") && !bloco.includes(">P:<"), "o pedido pendente se chama P.Pend (Gabriel, 16/12/2026; era P:)");
-  // NADA SAI DO PAPEL (Gabriel, 23/12/2026: "9 pt, com tudo"): três campos descem para a linha 2.
-  const rotulosDaLinha = (n) => {
-    const f = bloco.slice(bloco.indexOf("function RotulosDasColunas"), bloco.indexOf("A COR NO NÚMERO"));
-    const corte = f.indexOf("rpc-rotulos rpc-r2");
-    return n === 1 ? f.slice(0, corte) : f.slice(corte);
-  };
-  for (const [cima, baixo] of [["Ult.Pr", "Cla"], ["%", "R$"], ["Alíquota Efetiva", "CBS+IBS R$"], ["NET dep.", "GROSS dep."]]) {
-    ok(rotulosDaLinha(1).includes(`>${cima}</th>`) && rotulosDaLinha(2).includes(`>${baixo}</th>`), `${cima} na linha 1 e ${baixo} embaixo`);
-  }
-  ok(!/>(?:CBS|IBS) (?:%|R\$)<\/th>/.test(bloco), "não há mais coluna só da CBS nem só do IBS");
-  // Toda linha do papel fecha as 23 colunas, contando as mescladas (senão as colunas escorregam).
-  const colunasDe = (inicio, fim) => {
-    const t = bloco.slice(bloco.indexOf(inicio), bloco.indexOf(fim, bloco.indexOf(inicio)));
-    return [...t.matchAll(/<th\b([^>]*?)\/?>/g)].reduce((s, m) => s + Number((m[1].match(/colSpan=\{(\d+)\}/) ?? [0, 1])[1]), 0);
-  };
-  eq(colunasDe('<tr className="rpc-grupos">', "</thead>"), 23, "a faixa dos grupos fecha 23 colunas");
-  ok(/<td colSpan=\{3\} rowSpan=\{4\} className="rpc-reforma rpc-motivo">/.test(bloco), "sem Reforma, o motivo ocupa as 3 colunas dela");
-  ok(css.includes("white-space: normal") && css.includes(".rpc-colunas th"), "o título da coluna quebra linha em vez de cortar");
+  ok(/rpc-cor-\$\{corDaFilial\(/.test(bloco) && /forte=\{i % 2 === 1\}/.test(rel) && /rpc-tom-forte/.test(bloco), "a cor sai do código da filial; o 2º produto da folha sai no tom forte");
 }
 
 // ── Cor no número (Gabriel, 15/12/2026): cobertura, simulado × PV, Dif da Reforma, o digitado ──
@@ -563,77 +540,91 @@ if (rel) {
     ok(false, "existem coberturaEmMeses e os sinais");
   }
   const css = readFileSync("client-new-kpi/app/globals.css", "utf8");
-  const bloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
+  const fonteDasCelulas = readFileSync("client-new-kpi/components/simulador-preco/relatorio/celulasDoPapel.ts", "utf8");
   for (const classe of ["rpc-falta", "rpc-parado", "rpc-desce", "rpc-sobe", "rpc-barateia", "rpc-encarece", "rpc-digitado"]) {
-    ok(css.includes(`.${classe}`) && bloco.includes(classe.replace("rpc-", "")), `a cor ${classe} existe e é usada`);
+    ok(css.includes(`.${classe}`), `a cor ${classe} existe`);
   }
-  ok(bloco.includes(">Cobe<"), "a coluna Estoque ganha o rótulo Cobe");
-  // As duas coberturas (Gabriel, 17/12/2026): a dos 3 meses na Cobe (linha 1); a do ritmo na linha 2
-  // da coluna Res, no lugar do Furo (sempre 0 na 9815). "6,5 m · 4,3 m" não cabia nos 9,8mm da Cobe
-  ok(!bloco.includes(">Furo<") && bloco.includes(">Cobe.R<"), "a linha 2 da coluna Res troca Furo por Cobe.R");
-  ok(!/qtFuro/.test(bloco), "o Furo não sai mais no papel");
-  ok(!bloco.includes('{" · "}'), "nenhuma célula junta duas contas com ' · '");
-  ok(/textoDoRitmo\(l\.ritmo, noRitmo, "papel"\)/.test(bloco), "a linha mostra a cobertura no ritmo com o texto curto do papel");
-  ok(/t\.coberturaRitmo/.test(bloco), "o TOTAL também tem a cobertura no ritmo");
-  ok((bloco.match(/cor\(sinalDaCobertura\(/g) ?? []).length >= 2, "cada cobertura com a sua cor");
-  {
-    const l2 = (bloco.match(/<tr className=\{cn\("rpc-l2", classeDaCor\)\}>[\s\S]*?<\/tr>/) ?? [""])[0];
-    const celulas = l2.match(/<td\b|<Cel\b|<CelulaDoRitmo\b/g) ?? [];
-    // A Fil ocupa as 4 linhas: a linha 2 começa no %CKT, uma célula a menos. 9ª desde 23/12/2026 (a Cla desceu).
-    ok(celulas[8] === "<CelulaDoRitmo", "na linha 2 da filial, a Cobe.R é a 9ª célula (a coluna Res; a Fil vem da linha 1)", String(celulas[8]));
-    ok(/<RotulosDasColunas linha=\{1\}[^>]*>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<td rowSpan=\{4\} className="rpc-fil">/.test(bloco), "a Fil é a 1ª célula da filial e ocupa as 4 linhas (rótulos e números)");
-    ok(/<small>#\{/.test(bloco), "o '#2' vai embaixo do número, menor");
-    const cssFil = (css.match(/\.rpc-produto td\.rpc-fil \{[^}]*\}/) ?? [""])[0];
-    ok(/font-size: 11pt/.test(cssFil) && /font-weight: 700/.test(cssFil) && /vertical-align: middle/.test(cssFil) && /text-align: center/.test(cssFil),
-      "a Fil em destaque: 11pt, negrito, no meio das linhas");
-    ok(/\.rpc-produto tbody tr\.rpc-r1 td\.rpc-fil \{[^}]*background: inherit/.test(css), "a Fil leva a cor da filial, sem o fundo escuro da linha 1 (é das 4 linhas)");
-    // RÓTULO EM CADA FILIAL (Gabriel, 21/12/2026): rótulo da linha 1, números da linha 1, rótulo da
-    // linha 2, números da linha 2. O cabeçalho do produto fica só com os grupos; o TOTAL, sem rótulos.
-    const fonteN = bloco.replace(/\r\n/g, "\n");
-    const cabecalho = (fonteN.match(/function CabecalhoDasColunas[\s\S]*?<\/thead>/) ?? [""])[0];
-    ok(cabecalho.includes("rpc-grupos") && !cabecalho.includes("rpc-rotulos"), "o cabeçalho do produto tem só a faixa dos grupos");
-    const filial = (fonteN.match(/function LinhasDaFilial[\s\S]*?\n\}\n/) ?? [""])[0];
-    const ordem = ["<RotulosDasColunas linha={1}", '<tr className={cn("rpc-l1", classeDaCor)}>', "<RotulosDasColunas linha={2}", '<tr className={cn("rpc-l2", classeDaCor)}>'].map((x) => filial.indexOf(x));
-    ok(ordem.every((p, i) => p >= 0 && (i === 0 || p > ordem[i - 1])), "cada filial: rótulos 1, números 1, rótulos 2, números 2", ordem.join(","));
-    const rot = (fonteN.match(/function RotulosDasColunas[\s\S]*?\n\}\n/) ?? [""])[0];
-    ok(rot.includes('<tr className={cn("rpc-rotulos rpc-r1", classeDaCor)}>') && rot.includes('<tr className={cn("rpc-rotulos rpc-r2", classeDaCor)}>'), "as duas linhas de rótulos com as classes rpc-r1 e rpc-r2 e a cor da filial");
-    ok(/rowSpan=\{4\} className="rpc-reforma rpc-motivo"/.test(rot), "sem Reforma, o motivo ocupa as 4 linhas da filial");
-    // A ST ult ent (Gabriel, 23/12/2026) embaixo da %IVA, na célula que estava vazia, ao lado do %ST.
-    ok(/<th>%ST<\/th>\s*<th>ST ult ent<\/th>\s*<th>Bonif<\/th>/.test(rot), "linha 2: %ST e ST ult ent lado a lado");
-    ok(/<Cel c=\{15\}>\{num\(l\.stEntrada\.pct, 2\)\}<\/Cel>\s*<Cel c=\{16\}>\{v4\(l\.stEntrada\.valor\)\}<\/Cel>/.test(fonteN), "o % e o valor saem da mesma conta");
-    ok(!/percSt/.test(fonteN), "o papel não usa mais o PERCST do cadastro");
-    // O TOTAL COM TÍTULOS (Gabriel, 21/12/2026): como as filiais — rótulos 1, somas 1, rótulos 2, somas 2.
-    const total = (fonteN.match(/function LinhasDoTotal[\s\S]*?\n\}\n/) ?? [""])[0];
-    const ordemT = ["<RotulosDoTotal linha={1}", '<tr className="rpc-total rpc-l1">', "<RotulosDoTotal linha={2}", '<tr className="rpc-total rpc-l2">'].map((x) => total.indexOf(x));
-    ok(ordemT.every((p, i) => p >= 0 && (i === 0 || p > ordemT[i - 1])), "o TOTAL: rótulos 1, somas 1, rótulos 2, somas 2", ordemT.join(","));
-    const rotT = (fonteN.match(/function RotulosDoTotal[\s\S]*?\n\}\n/) ?? [""])[0];
-    const titulos = (trecho) => [...trecho.matchAll(/<th[^>]*>([^<{]*)<\/th>|<th[^>]*\/>/g)].map((m) => (m[1] ?? "").trim());
-    const r1T = (rotT.match(/<tr className="rpc-total rpc-rotulos rpc-r1">[\s\S]*?<\/tr>/) ?? [""])[0];
-    const r2T = (rotT.match(/<tr className="rpc-total rpc-rotulos rpc-r2">[\s\S]*?<\/tr>/) ?? [""])[0];
-    // O "T." NAS SOMAS (Gabriel, 23/12/2026): T.Disp é a soma dos Disp. Cobe e Cobe.R não levam: são divisão, não soma.
-    ok(/\{meses\.map\(\(m\) => \(\s*<th key=\{m\}>T\.\{m\}<\/th>/.test(r1T), "linha 1: os 4 meses com o T. e o nome de cada um");
-    eq(titulos(r1T), ["T.Res", "T.Disp", "Cobe", "T.Qde"], "linha 1: T.Res, T.Disp, Cobe e a T.Qde da Compra");
-    eq(titulos(r2T), ["T.P.Pend", "T.Tr:", "T.G.Mês", "", "Cobe.R", "T.Avar", "T.Venc", "T.Bonif"], "linha 2: o T. em cada soma, a T.Bonif no fim");
-    ok(!/>T\./.test(rot), "os títulos das filiais continuam sem o T.: não são soma");
-    ok(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/.test(r1T), "Anotações dos preços de venda até Tributação, nas 4 linhas do TOTAL");
-    eq((r1T.match(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">/g) ?? []).length, 2, "as duas caixas, de 5 colunas cada");
-    ok(/<td colSpan=\{5\} rowSpan=\{4\} className="rpc-anotacoes">\s*<small>Anotações:<\/small>\s*<\/td>/.test(r1T), "Anotações do Preço da Compra ao fim da Reforma, nas 4 linhas");
-    ok(/<RotulosDoTotal linha=\{1\} meses=\{meses\}>\s*<td colSpan=\{5\} rowSpan=\{4\} className="rpc-total-rotulo">\{rotulo\}<\/td>/.test(total), "o TOTAL ocupa 5 colunas e as 4 linhas");
-    const t1 = (total.match(/<tr className="rpc-total rpc-l1">[\s\S]*?<\/tr>/) ?? [""])[0];
-    const t2 = (total.match(/<tr className="rpc-total rpc-l2">[\s\S]*?<\/tr>/) ?? [""])[0];
-    ok(t1 !== "" && t2 !== "" && !/colSpan/.test(t1 + t2), "as linhas das somas não repetem o TOTAL nem as caixas");
-    ok(/<CelulaDoRitmo/.test(t2), "na linha 2 do TOTAL também");
-    ok(!bloco.includes("rpc-total-legenda") && !css.includes("rpc-total-legenda"), "os rótulos da %IVA saíram: os títulos estão nas linhas cinza");
-    ok(/\.rpc-produto tr\.rpc-total\.rpc-r1 > \* \{[^}]*border-top: 0\.2mm solid #000/.test(css), "o fio preto em cima do TOTAL, agora na linha dos rótulos");
-    const resumoF = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/relatorio/ResumoDoFornecedor.tsx", import.meta.url), "utf8");
-    ok(/<LinhasDoTotal [^>]*meses=\{/.test(resumoF), "o TOTAL FORNECEDOR também com os títulos");
-    const cinza = (css.match(/\.rpc-produto tbody tr\.rpc-rotulos th \{[^}]*\}/) ?? [""])[0];
-    ok(/color: #000/.test(cinza) && /font-size: 6\.75pt/.test(cinza) && /font-weight: 700/.test(cinza), "rótulos em preto, 6,75pt, em negrito (Gabriel, 21 e 23/12/2026)");
-    const anot = (css.match(/\.rpc-produto \.rpc-total td\.rpc-anotacoes \{[^}]*\}/) ?? [""])[0];
-    ok(/vertical-align: top/.test(anot) && /text-align: left/.test(anot) && /background: #fff/.test(anot), "a caixa: em branco, com o texto no canto de cima à esquerda");
-    ok(/\.rpc-produto \.rpc-total td\.rpc-anotacoes small \{[^}]*font-size: 6pt/.test(css), '"Anotações:" pequeno (6pt)');
-    ok(/\.rpc-produto \.rpc-total td\.rpc-total-rotulo \{[^}]*text-align: center;[^}]*vertical-align: middle;/.test(css), "o TOTAL centralizado, na horizontal e na vertical");
+  ok(/sinalDaCobertura\(/.test(fonteDasCelulas) && /sinalDoPreco\(/.test(fonteDasCelulas) && /sinalDaDiferenca\(/.test(fonteDasCelulas), "as células usam os sinais da lib");
+
+  // ── AS CÉLULAS (30/12/2026): o que vai escrito em cada coluna, em cima e embaixo ──
+  const cel = await importar("@/components/simulador-preco/relatorio/celulasDoPapel.ts");
+  if (cel && rel) {
+    const { celulasDaFilial, celulasDoTotal, painelDoProduto } = cel;
+    const p = {
+      codFilial: "25", codProd: 65120, descricao: "CD", codFornec: 1, ocorrencia: 1, vlUltPCompra: 4.420719, vlSt: 1.5974, percIpi: 0, percIcmsEnt: 12, percBaseRedEnt: 0,
+      perPisEnt: 0, perCofinsEnt: 0, percFreteFobEnt: 0, percCbs: 0, margem: 20, percIcmsSaid: 0, percIva: 58.72, percAliqInt: 25, percAliqExt: 12, ncm: null, cst: null, cClassTrib: null,
+      simplesNacional: "N", prFuturo: 7.4837, prFinal: 9.0812, qtVendMes: 0, qtVendMes1: 23748, qtVendMes2: 44904, qtVendMes3: 2868, qtReserv: 0, estoqueDisponivel: 128235,
+      precoRevista: 9.51, precoOferta: 0, diasUteisPassados: 12, diasUteisMes: 21,
+    };
+    const x = {
+      codFilial: "25", codProd: 65120, pesoBruto: 0.199, qtUnitCx: 72, qtTotPal: 40, alturaPal: 5, lastroPal: 8, capacidadePicking: 24, repos: 0, pisCofins: "RET", icms: "ST", percCkt: 4.07, classe: "A",
+      valorUltEnt: 7.92, qtUltEnt: 37440, dtUltEnt: "2026-09-21T00:00:00", custoFin: 7.75, pendente: 0, transito: 12, qtAvaria: 3, qtFuro: 9, qtVencido: 0, prVenda: 10.79, margem: 28.21, precoSugFornec: null, prConcorrente: null,
+    };
+    const reforma = { aliquotaEfetiva: 0.4, cbsIbs: 0.0298, net: 7.4507, gross: 9.0781, difValor: -0.0031, difPct: -0.0345 };
+    const ctx = { cenario: "2026", mudancas: {}, creditoSimples: 0, porChave: new Map(), carregando: false, disponivel: true };
+    const linha = { ...rel.linhaDoRelatorio(p, undefined, undefined, ctx, x), simulado: { futuro: 7.4837, final: 9.0812 }, reforma };
+    const c = celulasDaFilial(linha);
+    const textos = Object.fromEntries(Object.entries(c).map(([id, par]) => [id, [par.cima.texto, par.baixo.texto]]));
+    eq(textos, {
+      fil: ["25", ""], icms: ["ST", "4,07"], ultPr: ["4,42", "A"], net: ["3,1971", "1,2237"], ultEnt: ["7,92", "21/09/26"], qtUltEnt: ["37.440", "7,75"],
+      mes0: ["-", "-"], mes1: ["23.748", "12"], mes2: ["44.904", "23.840"], mes3: ["2.868", ""], res: ["-", "s/vnd"], disp: ["128.235", "3"], cobe: ["5,4 m", "-"],
+      pv: ["10,79", "28,21"], revista: ["9,51", "-"], fut: ["7,4837", "9,0812"], ipi: ["-", "27,68"], iva: ["58,72", ""],
+      compraQde: ["", ""], compraPreco: ["", ""], verba: ["", ""], aliquota: ["0,40%", "0,0298"], netDep: ["7,4507", "9,0781"], dif: ["−0,0345%", "−0,0031"],
+    }, "a filial, coluna a coluna: o NET com o ST ult ent embaixo, Compra e Verba vazias, zero com traço");
+    const { COLUNAS_DO_PAPEL = [] } = (await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts")) ?? {};
+    eq(Object.keys(c), COLUNAS_DO_PAPEL.map((k) => k.id), "uma célula para cada coluna da lista, na mesma ordem");
+    // O NET (Gabriel, 30/12/2026: "trazer nela o preço net como coluna"): a coluna NET (sem ST) da grade.
+    const { compraDaLinha } = await import("@/lib/stEntrada.ts");
+    eq(linha.net, compraDaLinha(p, undefined).net, "o NET é o da grade");
+    ok(Math.abs(linha.net + linha.stEntrada.valor - p.vlUltPCompra) < 1e-6, "NET + ST ult ent = Ult.Pr");
+    const digitada = rel.linhaDoRelatorio(p, { preco: "3,05", precoNet: true }, { qtdComprada: 720, qtdBonificada: 72, verbaPct: 2, verbaFixa: 0.18 }, ctx, x);
+    const d = celulasDaFilial(digitada);
+    eq([d.net.cima.texto, d.compraPreco.cima.texto, d.compraQde.cima.texto, d.compraQde.baixo.texto, d.verba.cima.texto, d.verba.baixo.texto], ["3,0500", "3,0500", "720", "72", "2,00", "0,1800"], "com o NET digitado, ele sai no NET e na Compra; a quantidade e a verba também");
+    eq([d.compraPreco, d.compraQde, d.verba].map((k) => k.cima.cor), ["digitado", "digitado", "digitado"], "o digitado em azul");
+    eq([linha.reforma && c.fut.cima.cor, c.dif.cima.cor, c.cobe.cima.cor, c.net.cima.cor], ["desce", "barateia", "parado", undefined], "a cor só no que pede ação");
+    const semCusto = celulasDaFilial(rel.linhaDoRelatorio({ ...p, vlUltPCompra: null }, undefined, undefined, ctx, null));
+    eq([semCusto.ultPr.cima.texto, semCusto.net.cima.texto, semCusto.icms.cima.texto], ["", "", ""], "sem custo e sem os dados da 9815: vazio, e não zero");
+    eq(celulasDaFilial(rel.linhaDoRelatorio({ ...p, vlUltPCompra: 0 }, undefined, undefined, ctx, x)).net.cima.texto, "-", "custo zero: o traço, como no Ult.Pr");
+    eq([d.aliquota.cima.texto, d.dif.baixo.texto, cel.motivoDaReforma(digitada), cel.motivoDaReforma(linha)], ["", "", "Sem tributação RTC", null], "sem Reforma, as três colunas dão lugar ao motivo");
+    eq(celulasDaFilial(rel.linhaDoRelatorio({ ...p, diasUteisMes: null, diasUteisPassados: null }, undefined, undefined, ctx, x)).res.baixo.texto, "", "sem calendário: a Cobe.R em branco");
+    ok(!/percSt\b|qtFuro/.test((await import("node:fs")).readFileSync("client-new-kpi/components/simulador-preco/relatorio/celulasDoPapel.ts", "utf8")), "nem o PERCST do cadastro nem o Furo saem no papel");
+
+    // O TOTAL: só as somas e as duas coberturas.
+    const t = rel.totalDoProduto([linha, { ...digitada, produto: { ...p, codFilial: "27" } }]);
+    const tot = celulasDoTotal(t);
+    eq(Object.fromEntries(Object.entries(tot).map(([id, par]) => [id, [par.cima.texto, par.baixo.texto]])), {
+      mes0: ["-", "-"], mes1: ["47.496", "24"], mes2: ["89.808", "47.680"], mes3: ["5.736", ""], res: ["-", "—"], disp: ["256.470", "6"], cobe: ["5,4 m", "-"], compraQde: ["720", "72"],
+    }, "o TOTAL, coluna a coluna");
+    eq(celulasDoTotal(rel.totalDoProduto([linha])).compraQde, { cima: { texto: "", cor: "digitado" }, baixo: { texto: "", cor: "digitado" } }, "sem nada negociado, a Compra do TOTAL também fica vazia, para escrever");
+
+    // O TOTAL FORNECEDOR não tem as coberturas (não faz sentido somar o fornecedor inteiro): nem o número, nem o título.
+    const { totalDoFornecedor } = await import("@/lib/resumoDoFornecedor.ts");
+    const doFornecedor = celulasDoTotal(totalDoFornecedor([{ codProd: 1, descricao: "CD", codFornec: 1, linhas: [linha], total: rel.totalDoProduto([linha]) }]), { coberturas: false });
+    eq([doFornecedor.cobe.cima.texto, doFornecedor.res.baixo.texto, doFornecedor.disp.cima.texto], ["", "", "128.235"], "TOTAL FORNECEDOR: Cobe e Cobe.R em branco, e não um traço");
+
+    // O PAINEL DO PRODUTO.
+    {
+      const css = (await import("node:fs")).readFileSync("client-new-kpi/app/globals.css", "utf8").replace(/\r\n/g, "\n");
+      const doPainel = css.slice(css.indexOf(".rpc-painel dl {"), css.indexOf(".rpc-notas {"));
+      const [, a, b] = doPainel.match(/grid-template-columns: ([\d.]+)fr ([\d.]+)fr/) ?? [];
+      const letraDoRotulo = Number((doPainel.match(/dt \{[^}]*font-size: ([\d.]+)pt/) ?? [])[1] ?? 7);
+      const { larguraNoPapel, LARGURA_DO_PAINEL_MM } = await importar("@/components/simulador-preco/relatorio/formatoDoPapel.ts");
+      // Sem o recuo dos lados (1,5), o fio (0,3) e o espaço entre as duas colunas do painel (1,1).
+      const cabe = (fr) => ((LARGURA_DO_PAINEL_MM - 2.9) * Number(fr)) / (Number(a) + Number(b));
+      const usa = (rotulo, valor) => (larguraNoPapel(rotulo, false) * letraDoRotulo) / 7 + larguraNoPapel(valor, false) + 0.6;
+      ok(usa("PesoBr", "12,500") <= cabe(a), "painel: um peso de 12,500 kg cabe ao lado do rótulo, sem colar", `${usa("PesoBr", "12,500").toFixed(2)} em ${cabe(a).toFixed(2)}mm`);
+      ok(usa("Pis/Cof", "RET") <= cabe(b), "painel: o RET cabe ao lado do Pis/Cof", `${usa("Pis/Cof", "RET").toFixed(2)} em ${cabe(b).toFixed(2)}mm`);
+    }
+    eq(painelDoProduto(x), [["PesoBr", "0,199"], ["Repos", "-"], ["Cx", "72"], ["Palet", "40"], ["Alt", "5"], ["Las", "8"], ["Pick", "24"], ["Pis/Cof", "RET"]], "os oito dados do produto, na ordem da 9815");
+    eq(painelDoProduto(null).map(([, v]) => v), Array(8).fill(""), "sem os dados da 9815: os campos em branco");
   }
+  const { readFileSync: lerArquivo } = await import("node:fs");
+  const bloco = lerArquivo("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8").replace(/\r\n/g, "\n");
+  const resumoF = lerArquivo("client-new-kpi/components/simulador-preco/relatorio/ResumoDoFornecedor.tsx", "utf8");
+  ok(/<td rowSpan=\{4\} className="rpc-fil">/.test(bloco) && /<small>#\{/.test(bloco), "a Fil ocupa as quatro linhas da filial, com o '#2' embaixo, menor");
+  ok(/<TotalDoFornecedor /.test(resumoF) && /soAsSomadas/.test(bloco), "o TOTAL FORNECEDOR no mesmo desenho, só com os grupos do que soma");
+  ok(/coberturas=\{false\}/.test(bloco) && /!coberturas && /.test(bloco), "  e sem os nomes das coberturas, que ele não tem");
+  ok(/colSpan=\{3\} rowSpan=\{4\} className="rpc-motivo/.test(bloco), "sem Reforma, o motivo ocupa as 3 colunas dela, na filial inteira");
 }
 
 // ── O TRAÇO NO ZERO (Gabriel, 21/12/2026): a célula que sairia zerada sai com "-"; a vazia continua vazia ──
@@ -647,29 +638,8 @@ if (rel) {
     eq([ouTraco(num(0.001, 2)), ouTraco(qtd(0)), ouTraco(num(null, 2))], ["-", "-", ""], "zero depois de arredondar também; nulo continua vazio");
   }
   const { readFileSync } = await import("node:fs");
-  const bloco = readFileSync(new URL("../../../../client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", import.meta.url), "utf8");
-  ok(/const num = \([^)]*\)[^\n]*ouTraco\(/.test(bloco) && /const qtd = \([^)]*\)[^\n]*ouTraco\(/.test(bloco), "no produto, num e qtd passam pelo traço");
-  ok(/const pct = [^\n]*ouTraco\(/.test(bloco) && /const v4 = [^\n]*ouTraco\(/.test(bloco), "no produto, pct e v4 passam pelo traço");
-  ok((bloco.match(/ouTraco\(textoDiferenca\(/g) ?? []).length === 2, "a Dif % e a Dif R$ zeradas também");
-  // O traço CENTRALIZADO (Gabriel, 21/12/2026): numa célula de número, alinhado à direita, o "-" ficava colado na borda.
-  ok(/const TRACO = <span className="rpc-traco">-<\/span>/.test(bloco), "o traço sai num span próprio");
-  const cssTraco = readFileSync(new URL("../../../../client-new-kpi/app/globals.css", import.meta.url), "utf8").match(/\.rpc-produto td \.rpc-traco \{[^}]*\}/)?.[0] ?? "";
-  ok(/display: block/.test(cssTraco) && /text-align: center/.test(cssTraco), "o traço fica no meio da célula");
-  // COMPRA E VERBA sem nada digitado também com o traço (Gabriel, 21/12/2026: antes, em branco).
-  for (const campo of ["l.compra.qde", "l.compra.preco", "l.verba.pct", "l.verba.valor", "l.compra.bonif"]) {
-    ok(new RegExp(`semDado\\([^)]*${campo.replace(/\./g, "\\.")}`).test(bloco), `${campo} sem valor sai com o traço`);
-  }
-  ok(!bloco.includes("t.compraQde || null") && !bloco.includes("t.compraBonif || null"), "no TOTAL, a Compra zerada também sai com o traço");
-}
-// ── TUDO CENTRALIZADO (Gabriel, 21/12/2026): os dados das células do produto e do TOTAL no meio ──
-{
-  const { readFileSync } = await import("node:fs");
-  const css = readFileSync(new URL("../../../../client-new-kpi/app/globals.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const regra = css.match(/\n\.relatorio-pre-compra \.rpc-produto td \{[^}]*\}/)?.[0] ?? "";
-  ok(/text-align: center/.test(regra), "as células do produto ficam centralizadas");
-  // Mais forte que o .relatorio-pre-compra .rpc-num (à direita), que segue valendo no resumo do fornecedor.
-  ok(/\.relatorio-pre-compra \.rpc-num \{\s*text-align: right;/.test(css), "o resumo do fornecedor continua com os números à direita");
-  ok(/\.rpc-produto \.rpc-total td\.rpc-anotacoes \{[^}]*text-align: left/.test(css), "as Anotações continuam no canto esquerdo");
+  const bloco = readFileSync("client-new-kpi/components/simulador-preco/relatorio/BlocoDoProduto.tsx", "utf8");
+  ok(/<i className="rpc-traco">–<\/i>/.test(bloco), "o traço sai claro, num elemento próprio");
 }
 console.log(`sp67: ${conferencias - falhas}/${conferencias} conferências OK`);
 process.exit(falhas === 0 ? 0 : 1);

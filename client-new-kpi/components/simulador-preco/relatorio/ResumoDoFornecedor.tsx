@@ -8,7 +8,7 @@ import {
   type Meses,
 } from "@/lib/resumoDoFornecedor";
 import type { ResumoDoFornecedor as Resumo } from "@/types/simulador-preco";
-import { ColunasDoRelatorio, LinhasDoTotal } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
+import { TotalDoFornecedor } from "@/components/simulador-preco/relatorio/BlocoDoProduto";
 import {
   escalaNoResumo,
   LARGURAS_DO_FATURAMENTO_MM,
@@ -92,14 +92,7 @@ export function ResumoDoFornecedor({
 }) {
   if (pedaco.bloco === "total") {
     return pedaco.totalDoFornecedor ? (
-      <div className="rpc-produto rpc-total-fornecedor">
-        <table className="rpc-colunas">
-          <ColunasDoRelatorio />
-          <tbody>
-            <LinhasDoTotal t={pedaco.totalDoFornecedor} rotulo="TOTAL FORNECEDOR:" meses={rotulosDosMeses(emissao)} />
-          </tbody>
-        </table>
-      </div>
+      <TotalDoFornecedor t={pedaco.totalDoFornecedor} rotulo="TOTAL FORNECEDOR:" meses={rotulosDosMeses(emissao)} />
     ) : null;
   }
   if (!resumo) return null;

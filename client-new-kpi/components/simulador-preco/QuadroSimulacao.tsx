@@ -31,6 +31,7 @@ import {
 } from "@/lib/totaisDaNegociacao";
 import { compraDaLinha, percentualStEntrada } from "@/lib/stEntrada";
 import { erroDaMargem } from "@/lib/travaDaMargem";
+import { explicacaoDaVerba, faltaBaseDaVerba, verbaTotalPct } from "@/lib/verbaTotal";
 import { MemoriaReforma } from "@/components/simulador-preco/MemoriaReforma";
 import { CascataDoPreco } from "@/components/simulador-preco/CascataDoPreco";
 import { FaixaNetGross } from "@/components/simulador-preco/FaixaNetGross";
@@ -277,8 +278,10 @@ export function QuadroSimulacao(props: Props) {
   // D13 sem padrão (Gabriel, 01/12/2026): verba % > 0 sem base escolhida trava o Confirmar.
   const faltaBaseVerba =
     props.modo === "existente" &&
-    (lerCampoDaReforma("verbaPct", reformaTexto.verbaPct) ?? 0) > 0 &&
-    reformaTexto.baseVerba === "";
+    faltaBaseDaVerba({
+      verbaPct: lerCampoDaReforma("verbaPct", reformaTexto.verbaPct) ?? 0,
+      baseVerba: reformaTexto.baseVerba === "" ? null : reformaTexto.baseVerba,
+    });
 
   // Os totais lidos: vazio = ausente; inválido = NaN, e trava o Confirmar. Fracionado vale.
   const totalBonificacao = lerNaoNegativo(totaisTexto.bonificacao);
@@ -580,7 +583,7 @@ export function QuadroSimulacao(props: Props) {
     }),
   ) as Record<CampoPercentual, React.ReactNode>;
 
-  // Os 4 campos numéricos da Reforma (só no produto do cadastro).
+  // Os 6 campos numéricos da Reforma (só no produto do cadastro).
   const camposReformaNum = Object.fromEntries(
     CAMPOS_DA_REFORMA.map(({ campo: c, rotulo, rotuloCompleto, info }) => {
       const lido = lerCampoDaReforma(c, reformaTexto[c]);
@@ -637,7 +640,7 @@ export function QuadroSimulacao(props: Props) {
           info={info}
           erro={
             invalido
-              ? c === "verbaPct"
+              ? EM_PERCENTUAL.has(c)
                 ? "Percentual entre 0 e 100."
                 : "Valor inválido."
               : recusada
@@ -913,12 +916,28 @@ export function QuadroSimulacao(props: Props) {
                     )}
                   </Campo>
                   {camposReformaNum.verbaPct}
+                  {/* O sell in, o sell out e a soma dos três (spec 2026-12-30-simulador-sell-in-e-sell-out). */}
+                  {camposReformaNum.sellInPct}
+                  {camposReformaNum.sellOutPct}
+                  {/* Sem o ⓘ, que cortaria o nome ao lado da "Verba tot. (R$)": a explicação está na dica do campo. */}
+                  <Campo rotulo="Verba total %" rotuloCompleto="Verba total (%): verba + sell in + sell out">
+                    {(id) => (
+                      <input
+                        id={id}
+                        readOnly
+                        tabIndex={-1}
+                        value={camposReforma === null ? "—" : paraCampo(verbaTotalPct(camposReforma))}
+                        title={`É só a soma: no preço, a verba entra sobre a Base da verba, e o sell in e o sell out, sobre o NET.\n${explicacaoDaVerba({ ...camposReforma, verbaFixa: 0 }) ?? ""}`.trim()}
+                        className={cn(campo(false, false), "tabular bg-[var(--surface-3)] text-right text-[var(--text-secondary)]")}
+                      />
+                    )}
+                  </Campo>
                   {/* D13 sem padrão (Gabriel, 01/12/2026): começa vazio, e com verba % o comprador
                       TEM de escolher — sem a base, o Confirmar fica travado. */}
                   <Campo
                     rotulo="Base verba"
                     rotuloCompleto="Base da verba"
-                    info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio. Sem padrão: obrigatória quando há verba %."
+                    info="D13. NET: sobre o custo NET; GROSS: sobre o preço médio. Sem padrão: obrigatória quando há verba %. O sell in e o sell out são sempre sobre o NET."
                     erro={faltaBaseVerba ? "escolha NET ou GROSS" : undefined}
                   >
                     {(id) => (
@@ -1451,7 +1470,10 @@ function Resultado({
 
 // ── Os campos da Reforma no quadro ──────────────────────────────────────────────
 
-type CampoNumericoDaReforma = "qtdComprada" | "qtdBonificada" | "verbaPct" | "verbaFixa";
+type CampoNumericoDaReforma = "qtdComprada" | "qtdBonificada" | "verbaPct" | "sellInPct" | "sellOutPct" | "verbaFixa";
+
+/** Os que vão de 0 a 100. */
+const EM_PERCENTUAL: ReadonlySet<CampoNumericoDaReforma> = new Set(["verbaPct", "sellInPct", "sellOutPct"]);
 
 /** Os campos da Reforma como o quadro os guarda: os números em texto (o que volta ao campo). */
 type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
@@ -1460,13 +1482,15 @@ type CamposDaReformaEmTexto = Record<CampoNumericoDaReforma, string> & {
   baseVerba: "" | "NET" | "GROSS";
 };
 
-/** Os 4 campos de número, na ordem do quadro. Padrão de todos: 0 (vazio). */
+/** Os 6 campos de número, na ordem do quadro. Padrão de todos: 0 (vazio). */
 
 const CAMPOS_DA_REFORMA: ReadonlyArray<{ campo: CampoNumericoDaReforma; rotulo: string; rotuloCompleto?: string; info?: string }> = [
   // "Qtd. negociada", e não "comprada" (Gabriel, 01/12/2026). O campo interno segue `qtdComprada`.
   { campo: "qtdComprada", rotulo: "Qtd. negociada", info: "As unidades pagas na negociação. Sem quantidades: sem rateio." },
   { campo: "qtdBonificada", rotulo: "Un. bonificadas" },
-  { campo: "verbaPct", rotulo: "Verba (%)" },
+  { campo: "verbaPct", rotulo: "Verba (%)", info: "Sobre a Base da verba, NET ou GROSS." },
+  { campo: "sellInPct", rotulo: "Sell in (%)", info: "Sempre sobre o custo NET, qualquer que seja a Base da verba." },
+  { campo: "sellOutPct", rotulo: "Sell out (%)", info: "Sempre sobre o custo NET, qualquer que seja a Base da verba." },
   { campo: "verbaFixa", rotulo: "Verba R$/un", rotuloCompleto: "Verba fixa (R$/un)" },
 ];
 
@@ -1476,6 +1500,8 @@ function paraTextoDaReforma(r: CamposDaReforma | undefined): CamposDaReformaEmTe
     qtdComprada: texto(r?.qtdComprada),
     qtdBonificada: texto(r?.qtdBonificada),
     verbaPct: texto(r?.verbaPct),
+    sellInPct: texto(r?.sellInPct),
+    sellOutPct: texto(r?.sellOutPct),
     verbaFixa: texto(r?.verbaFixa),
     bonifGeraCredito: r?.bonifGeraCredito ?? false,
     // Sem base guardada, o campo abre vazio — inclusive nos ajustes de antes de 01/12/2026.
@@ -1487,7 +1513,7 @@ function paraTextoDaReforma(r: CamposDaReforma | undefined): CamposDaReformaEmTe
 const lerNaoNegativo = (texto: string): number | null => lerPreco(texto.replace(/%/g, ""));
 
 /**
- * Um campo da Reforma lido: vazio = `null`, inválido = `NaN`. A verba em % vai de 0 a 100 —
+ * Um campo da Reforma lido: vazio = `null`, inválido = `NaN`. A verba, o sell in e o sell out em % vão de 0 a 100 —
  * acima disso a verba passa do custo e o preço novo não existe (sairia negativo).
  */
 /** Há qtd. bonificada e não há a comprada: o preço médio fica sem rateio, e o quadro avisa. */
@@ -1500,7 +1526,7 @@ function faltaQtdComprada(t: CamposDaReformaEmTexto): boolean {
 function lerCampoDaReforma(campo: CampoNumericoDaReforma, texto: string): number | null {
   // Nas unidades, "1.200" é mil e duzentos, como na grade (lib/caixasNegociadas.ts).
   const v = campo === "qtdComprada" ? lerQuantidade(texto) : lerNaoNegativo(texto);
-  return campo === "verbaPct" && v !== null && v > 100 ? Number.NaN : v;
+  return EM_PERCENTUAL.has(campo) && v !== null && v > 100 ? Number.NaN : v;
 }
 
 /** Os campos lidos, ou `null` se algum número estiver inválido. Vazio = ausente (padrão). */
@@ -1523,6 +1549,8 @@ function semPadroes(r: CamposDaReforma): CamposDaReforma {
   if ((r.qtdBonificada ?? 0) !== 0) fora.qtdBonificada = r.qtdBonificada;
   if (r.bonifGeraCredito === true) fora.bonifGeraCredito = true;
   if ((r.verbaPct ?? 0) !== 0) fora.verbaPct = r.verbaPct;
+  if ((r.sellInPct ?? 0) !== 0) fora.sellInPct = r.sellInPct;
+  if ((r.sellOutPct ?? 0) !== 0) fora.sellOutPct = r.sellOutPct;
   if ((r.verbaFixa ?? 0) !== 0) fora.verbaFixa = r.verbaFixa;
   // A base (NET ou GROSS, sem padrão) só importa com verba %: sem ela, não se guarda.
   if ((r.verbaPct ?? 0) !== 0 && r.baseVerba !== undefined) fora.baseVerba = r.baseVerba;

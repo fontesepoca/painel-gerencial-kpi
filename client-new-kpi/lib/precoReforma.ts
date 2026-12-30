@@ -11,6 +11,7 @@ import {
   subtrair,
 } from "@/lib/decimalExato";
 import { CASAS_DO_CALCULO, calcular, type LinhaCalculada, type PercentuaisDaLinha } from "@/lib/simuladorPreco";
+import { faltaBaseDaVerba } from "@/lib/verbaTotal";
 import type {
   AliquotaRtc,
   CamposDaReforma,
@@ -434,10 +435,11 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
   const custoNet = menos(menos(baseEntrada, creditoCbs), creditoIbs);
 
   // (AC) Verba (D13): NET = Y × verba% + fixa; GROSS = N × verba% + fixa. Nunca muda a base de crédito.
+  // Desde 30/12/2026 (spec 2026-12-30-simulador-sell-in-e-sell-out) ela tem mais duas partes, o SELL IN e o SELL OUT,
+  // SEMPRE sobre o NET (Y), qualquer que seja a base escolhida para a verba %.
   // A base NÃO tem padrão (Gabriel, 01/12/2026): com verba % e sem base escolhida, não há verba
-  // nem preço novo — o quadro pede a escolha. A verba fixa não depende da base.
-  const verbaPct = deNumero(campos.verbaPct ?? 0);
-  if (verbaPct.n > 0n && campos.baseVerba !== "NET" && campos.baseVerba !== "GROSS") {
+  // nem preço novo — o quadro pede a escolha. A verba fixa, o sell in e o sell out não dependem dela.
+  if (faltaBaseDaVerba(campos)) {
     return {
       ...inicio,
       ...semAliquota,
@@ -455,7 +457,9 @@ export function calcularReforma(e: EntradaReforma): ResultadoReforma {
     };
   }
   const baseDaVerba = campos.baseVerba === "GROSS" ? precoMedio : custoNet;
-  const verba = mais(vezes(baseDaVerba, pct(verbaPct)), deNumero(campos.verbaFixa ?? 0));
+  const daVerba = vezes(baseDaVerba, pct(deNumero(campos.verbaPct ?? 0)));
+  const doSell = vezes(custoNet, pct(mais(deNumero(campos.sellInPct ?? 0), deNumero(campos.sellOutPct ?? 0))));
+  const verba = mais(mais(daVerba, doSell), deNumero(campos.verbaFixa ?? 0));
 
   // (AD) Custo líquido: Y − AC. A VERBA PODE PASSAR DO CUSTO (Gabriel, 04/12/2026): com verba e
   // custo líquido ≤ 0, a conta segue com o piso de R$ 0,01 — sem ele o preço sairia zero ou
