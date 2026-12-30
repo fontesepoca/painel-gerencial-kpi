@@ -2164,8 +2164,8 @@ some, muda de valor, muda de bloco ou sai do lugar.
 dc34 — a dc122 já confere o `LUCRO LIQUIDO` contra outra análise. A dc23 ainda espera a tela de
 11/09/2026, anterior a várias mudanças aprovadas: rever antes de usar.
 
-**A dc86 acusa até o commit:** ela compara o SQL da Época com o do `COMMIT_BASE`, e este mudou de
-propósito. No commit seguinte, apontar o `COMMIT_BASE` para o desta correção.
+**A dc86 mudou de referência:** ela compara o SQL da Época com o do `COMMIT_BASE`, e este mudou de
+propósito. O `COMMIT_BASE` aponta para o commit desta correção, o `3dc8f26`.
 
 ### Como reverter
 
