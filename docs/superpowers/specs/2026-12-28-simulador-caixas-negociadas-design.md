@@ -3,6 +3,9 @@
 **Data:** 28/12/2026. **Pedido de:** Gabriel. **Tamanho:** mudança média, só no front. **Branch:**
 `feat/calculadora-preco-rtc`. **Situação:** aprovada pelo Gabriel em 28/12/2026 e implementada no mesmo dia.
 
+> **Mudou em 30/12/2026:** o Gabriel pediu a Qt unid. cx **fixa**. Saíram a C3, a C4, a C5, a C15, a C18 e, na C14 e na C16, a parte
+> da Qt unid. cx. A C6 vale para o pré-pedido reaberto. O aviso da C12 passou a ser "A caixa tem 24: use 24 ou 48."
+
 ## Para quê
 
 A compra é negociada em caixa fechada. Com caixa de 24, a quantidade é 24 ou 48, nunca 25. Hoje a grade mostra a caixa

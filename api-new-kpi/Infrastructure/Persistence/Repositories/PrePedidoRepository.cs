@@ -139,6 +139,7 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
         IReadOnlyList<PrazoPrePedidoNovo> prazos,
+        IReadOnlyList<TermoPrePedidoNovo> termos,
         CancellationToken cancellationToken = default)
     {
         using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
@@ -212,6 +213,20 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
                     if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirPrazo, p, transacao, cancellationToken)) != 1)
                     {
                         throw new InvalidOperationException($"O prazo da filial {prazo.CodFilial} do pré-pedido não foi gravado.");
+                    }
+                }
+
+                // O termo de negociação (spec 2026-12-29): se um falhar, o pré-pedido inteiro não fica.
+                foreach (var termo in termos)
+                {
+                    var p = new DynamicParameters();
+                    p.Add("pNum", numero);
+                    p.Add("pNroTermo", termo.NroTermo);
+                    p.Add("pFilial", termo.CodFilial);
+                    p.Add("pDados", new ParametroClob(termo.Dados));
+                    if (await conexao.ExecuteAsync(Comando(PrePedidoQueries.InserirTermo, p, transacao, cancellationToken)) != 1)
+                    {
+                        throw new InvalidOperationException($"O termo {termo.NroTermo} do pré-pedido não foi gravado.");
                     }
                 }
 
@@ -647,6 +662,22 @@ public sealed class PrePedidoRepository : IPrePedidoRepository
             cancellationToken: cancellationToken));
 
         return prazos.ToList();
+    }
+
+    public async Task<IReadOnlyList<TermoDoPrePedido>> TermosAsync(long numero, CancellationToken cancellationToken = default)
+    {
+        using var conexao = await _conexoes.CriarConexaoAsync(cancellationToken);
+
+        var parametros = new DynamicParameters();
+        parametros.Add("pNum", numero);
+
+        var termos = await conexao.QueryAsync<TermoDoPrePedido>(new CommandDefinition(
+            PrePedidoQueries.TermosDoPrePedido,
+            parametros,
+            commandTimeout: TempoLimiteSegundos,
+            cancellationToken: cancellationToken));
+
+        return termos.ToList();
     }
 
     public async Task<DadosDaImpressao?> ImpressaoAsync(long numero, CancellationToken cancellationToken = default)

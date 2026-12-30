@@ -58,7 +58,7 @@ export function trocarAjuste(
 }
 
 /** JSON com as chaves em ordem, para comparar ajustes pelo conteúdo e não pela ordem. */
-function textoEstavel(valor: unknown): string {
+export function textoEstavel(valor: unknown): string {
   return JSON.stringify(valor, (_, v: unknown) =>
     v !== null && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))

@@ -38,13 +38,15 @@ public sealed record PrazoDaFilialDto(string? CodFilial, int CodPlPag);
 /// cabeçalho é calculado pela API: o da menor filial (P3).</param>
 /// <param name="Base">O id da base do carrinho. Diferente da base da sessão (trocada em outra aba) = recusa:
 /// o carrinho de uma base nunca é gravado na outra.</param>
+/// <param name="Termos">Os termos de negociação (spec 2026-12-29): cada item em um, e só um. Obrigatório.</param>
 public sealed record GravarPrePedidoRequest(
     int CodFornec,
     IReadOnlyList<PrazoDaFilialDto>? Prazos,
     IReadOnlyList<string?>? Obs,
     IReadOnlyList<ItemDoPrePedidoDto>? Itens,
     string? Base = null,
-    long? Substitui = null);
+    long? Substitui = null,
+    IReadOnlyList<TermoDoPedidoDto?>? Termos = null);
 
 /// <summary>Um campo que mudou entre o carrinho e o banco de hoje.</summary>
 public sealed record DiferencaDoItemDto(int CodProd, string CodFilial, string Campo, decimal Carrinho, decimal Hoje);
@@ -83,7 +85,8 @@ public sealed record FuncionarioEDataDto(int? Matricula, string? Nome, DateTime 
 /// </summary>
 /// <summary>
 /// Um pré-pedido pelo número (etapa 4, spec 7.1): cabeçalho, itens e o que impede alterar (D6, D17,
-/// D18; vazio = pode alterar). <c>Obs</c> são OBS1..OBS3, vazias como "".
+/// D18; vazio = pode alterar). <c>Obs</c> são OBS1..OBS3, vazias como "". <c>Termos</c> é a negociação gravada
+/// (spec 2026-12-29); vazia no pré-pedido da 9815 e no de antes dela.
 /// </summary>
 public sealed record PrePedidoCompletoDto(
     long CodPrePedido,
@@ -94,7 +97,8 @@ public sealed record PrePedidoCompletoDto(
     IReadOnlyList<string> Obs,
     IReadOnlyList<ItemDaListaDto> Itens,
     IReadOnlyList<string> ImpedimentosDeAlterar,
-    IReadOnlyList<PrazoDaFilialLidoDto> Prazos);
+    IReadOnlyList<PrazoDaFilialLidoDto> Prazos,
+    IReadOnlyList<TermoDoPedidoDto> Termos);
 
 /// <summary>O corpo do <c>POST pre-pedidos/{numero}/cancelar</c> (etapa 4, spec 7.2).</summary>
 public sealed record CancelarPrePedidoRequest(string? Motivo);
@@ -171,7 +175,10 @@ public sealed record ItemDaImpressaoDto(
     decimal Volume,
     decimal BnfDin,
     decimal BnfMerc,
-    decimal PrFinal);
+    decimal PrFinal,
+    decimal? QtUnitCx,
+    string? CodFab,
+    decimal? CodBarras);
 
 /// <summary>Uma linha do quadro de agendamento: Fil, Contato, Email Agendamento e Email XML.</summary>
 public sealed record ContatoDaFilialDto(string CodFilial, string? Fantasia, string? Contato, string? EmailAgendamento, string? EmailXml);

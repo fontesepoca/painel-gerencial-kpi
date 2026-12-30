@@ -39,6 +39,15 @@ public sealed class ItemDaImpressao
     public decimal BnfDin { get; init; }
     public decimal BnfMerc { get; init; }
     public decimal PrFinal { get; init; }
+
+    /// <summary>As unidades por caixa do cadastro. Nula sem cadastro: só a planilha a usa.</summary>
+    public decimal? QtUnitCx { get; init; }
+
+    /// <summary>O código do produto no fornecedor. Texto: tem letra e zero na frente.</summary>
+    public string? CodFab { get; init; }
+
+    /// <summary>O código de barras. No banco é NUMBER, e há cadastros que não são um código de barras.</summary>
+    public decimal? CodBarras { get; init; }
 }
 
 /// <summary>Os contatos de uma filial para o quadro de agendamento (<c>PCFILIAL</c>).</summary>

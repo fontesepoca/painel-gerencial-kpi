@@ -165,7 +165,7 @@ const etapa4 = queries.split("// ── Etapa 4").slice(1).join("\n");
     const acaoGravar = ctrl.slice(ctrl.indexOf('[HttpPost("pre-pedidos")]'));
     ok(/ResultErrorType\.NaoEncontrado => NotFound\(/.test(acaoGravar.slice(0, acaoGravar.indexOf("\n    }\n"))), "gravar: substituído fora das filiais dá 404");
   }
-  ok(/record GravarPrePedidoRequest\([\s\S]*?long\? Substitui = null\)/.test(ler("api-new-kpi/Application/Features/SimuladorPreco/Dtos/PrePedidoDtos.cs")), "o corpo ganha Substitui (opcional, no fim)");
+  ok(/record GravarPrePedidoRequest\([\s\S]*?long\? Substitui = null[,)]/.test(ler("api-new-kpi/Application/Features/SimuladorPreco/Dtos/PrePedidoDtos.cs")), "o corpo ganha Substitui (opcional)");
 }
 
 // ── Escritas da etapa 4: só UPDATE no TAB_PRE_PEDIDO_CAB, sem DELETE nem DDL (spec 7.4) ──

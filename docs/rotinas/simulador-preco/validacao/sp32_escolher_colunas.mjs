@@ -40,8 +40,8 @@ eq(COLUNAS_DA_GRADE.map((c) => c.posicao), Array.from({ length: 65 }, (_, i) => 
 eq(new Set(COLUNAS_DA_GRADE.map((c) => c.id)).size, 65, "ids sem repetição");
 // O giro e as duas coberturas no fim das Vendas (spec 2026-12-17-simulador-giro-e-cobertura).
 eq(COLUNAS_DA_GRADE.filter((c) => c.posicao >= 16 && c.posicao <= 19).map((c) => [c.posicao, c.id, c.rotulo]),
-  [[16, "giroMes", "G. Mês"], [17, "giroDia", "G. dia"], [18, "cobertura", "Cobertura 3 m fechados"], [19, "coberturaRitmo", "Cobertura ritmo"]],
-  "G. Mês (16), G. dia (17), Cobertura 3 m fechados (18) e Cobertura ritmo (19) fecham o grupo Vendas");
+  [[16, "giroMes", "G. Mês"], [17, "giroDia", "G. dia"], [18, "cobertura", "Meses de estoque pela média de 3 meses"], [19, "coberturaRitmo", "Meses de estoque pela venda deste mês"]],
+  "G. Mês (16), G. dia (17), Meses de estoque pela média de 3 meses (18) e pela venda deste mês (19) fecham o grupo Vendas");
 // A alíquota efetiva antes do valor de cada tributo (Gabriel, 14/12/2026).
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "reforma").map((c) => [c.id, c.rotulo]),
   [["situacaoRfb", "Situação RFB"], ["cbsPct", "CBS %"], ["cbsReforma", "CBS (R$)"], ["ibsPct", "IBS %"], ["ibs", "IBS (R$)"],

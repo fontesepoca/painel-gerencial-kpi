@@ -191,6 +191,9 @@ export type CampoPercentual =
   | "margem"
   | "percIcmsSaid";
 
+/** Os que o termo gravado guarda quando o comprador os troca: o CBS % não entra mais na conta (quem manda é a Reforma). */
+export type PercentualTrocavel = Exclude<CampoPercentual, "percCbs">;
+
 /**
  * O que a pessoa alterou numa linha da tabela — e SÓ o que alterou (spec §3.6). O resto da
  * linha segue o banco: se o cadastro mudar, a linha mostra o novo, com a alteração por cima.

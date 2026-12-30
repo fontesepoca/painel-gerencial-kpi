@@ -1439,6 +1439,10 @@ Spec `docs/superpowers/specs/2026-12-14-simulador-alterar-cancelar-pre-pedido-de
   memória. A simulação salva não é carregada e o "Salvar simulação" fica desligado; o carrinho normal
   não muda. O botão do carrinho diz "Gravar alteração do N", e o quadro vem com o plano e as
   observações do pré-pedido. Gravar põe o novo e troca o antigo para `'D'` na mesma transação.
+- **O preço negociado volta (29/12/2026):** o NET que o comprador digitou abre digitado na grade e no
+  carrinho; o que veio do sistema é o de hoje. Uma faixa mostra cada preço diferente do de hoje e qual
+  ficou. A regra é `origemDoPreco` (lib/alteracaoDoPrePedido.ts); teste sp61, bloco 10. Verba,
+  bonificação, cenário e região ainda abrem no padrão, até a etapa B da spec de 29/12/2026.
 - **Sair sem gravar:** [Desistir] vermelho com confirmação; um link interno com alteração não gravada
   abre "Continuar editando" (azul) / "Sair mesmo assim" (vermelho); fechar a aba ou F5 mostra o aviso do
   navegador. Produto do pré-pedido que não voltou na consulta aparece numa faixa, com o motivo.
@@ -1570,11 +1574,28 @@ simulação no navegador, como o Dev pediu.
 Na consulta de pré-pedidos, o cabeçalho do pré-pedido selecionado ganhou o "Imprimir ▾"
 (spec `2026-12-17-simulador-imprimir-pre-pedido-design.md`). "Pré-pedido" abre numa aba nova a folha
 no desenho da 9815: cabeçalho com Nro, Fornecedor, Comprador, Prazo e TOTAL; blocos por fornecedor e
-filial com as 13 colunas; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
+filial com as colunas dela; TOTAL DA FIL, TOTAL FINAL, observações e o quadro de agendamento. A folha
 imprime sozinha, em A4 deitada, sempre preto no branco no papel. Os dados vêm da rota só de leitura
 `GET /api/simulador-preco/pre-pedidos/{n}/impressao`. As contas ficam em `lib/impressaoDoPrePedido.ts`
 e são conferidas pela sp73 com a foto do 44272. A diferença do prazo por filial está na entrada 18 do
-`DIVERGENCIAS.md`. "Termo de negociação" fica desligado até a spec do termo gravado com o pré-pedido.
+`DIVERGENCIAS.md`. Desde 30/12/2026, a bonificação e a verba vêm do termo gravado, no lugar de Din e Merc (entrada 29), e
+"Termo de negociação" imprime esse termo (entrada 28); sem termo gravado, fica desligado.
+
+## O pré-pedido em Excel (30/12/2026)
+
+[Spec](../../superpowers/specs/2026-12-30-simulador-exportar-excel-design.md). Na consulta de pré-pedidos, "Imprimir ▾ ›
+Planilha Excel" baixa o pré-pedido selecionado, pelo mesmo `lib/excel.ts` do DRE:
+
+- **Aba "Itens":** uma linha por produto e filial. O `CODPROD` sai como "Código interno", em número, para o PROCV. Sem linha de
+  total: um filtro ou uma tabela dinâmica a somaria em dobro.
+- **Os códigos do fornecedor**, que não conhece o nosso: "Código de fábrica" (`CODFAB`) e "Código de barras" (`CODAUXILIAR`, só
+  com 8 a 14 dígitos). Conferidos na sp114.
+- **Aba "Pré-pedido":** o cabeçalho e os totais por filial.
+
+As contas são as da folha impressa (`folhaDoPrePedido`), com a bonificação e a verba do termo gravado. Sem termo, essas
+colunas saem vazias e a segunda aba diz o motivo; se a leitura do termo falhar, o arquivo não é gerado. **Sem margem e sem
+preço de venda:** o arquivo pode ir para o fornecedor. A Qt unid. cx sai vazia sem cadastro, e não 1 como na grade.
+Fica em `lib/exportarPrePedido.ts`, conferido pela sp115. A grade em Excel foi adiada.
 
 ## Voltar das telas de impressão (22/12/2026)
 
@@ -1615,9 +1636,9 @@ Código: `lib/travaDaMargem.ts`, `PrePedidoService.ConferirMargensAsync`, `Permi
 
 ## Qt unid. cx na grade (23/12/2026)
 
-O grupo Compra tem a coluna **Qt unid. cx**, antes da Qtd. negociada (Gabriel, 23/12/2026; editável só na tela desde
-28/12/2026, ver [Caixas negociadas](#caixas-negociadas-28122026)):
-as unidades por caixa do cadastro do produto (`PCPRODUT.QTUNITCX`).
+O grupo Compra tem a coluna **Qt unid. cx**, antes da Qtd. negociada (Gabriel, 23/12/2026): as unidades por caixa do
+cadastro do produto (`PCPRODUT.QTUNITCX`). **É fixa, só leitura** (Gabriel, 30/12/2026): de 28 a 30/12/2026 dava para trocá-la na
+tela. Se a caixa mudou, quem muda é o cadastro.
 
 - **Por que ali:** a Qtd. negociada e a bonificada são digitadas em **unidades**, e a coluna mostra quantas
   fecham uma caixa. Desde 28/12/2026, a quantidade negociada tem de fechar essa caixa.
@@ -1656,11 +1677,9 @@ A compra é negociada em caixa fechada: com caixa de 24, a quantidade é 24 ou 4
 - **Coluna Caixas negociadas**, à esquerda da Qtd. negociada. Digitar um lado preenche o outro. O que se guarda é sempre a
   quantidade em **unidades** (`reforma.qtdComprada`), como a 9815; as caixas são calculadas.
 - **Não fecha, não grava:** campo vermelho e "24 ou 48" embaixo. Ao sair, volta o valor de quando a pessoa entrou.
-- **A Qt unid. cx se troca na tela** quando o vendedor informa outra. É do produto: vale em todas as filiais. As unidades
-  ficam e as caixas são recalculadas. Apagar o campo volta ao cadastro. Vive na memória da página: some no F5, no "Descartar
-  edições" e no "Desfazer".
-- **A caixa trocada deixou a quantidade quebrada:** aviso em âmbar, e a linha não entra no carrinho. Nada é arredondado
-  sozinho. O pré-pedido reaberto volta ao carrinho com a quantidade gravada, só com o aviso na grade.
+- **A caixa é sempre a do cadastro** (Gabriel, 30/12/2026: "deixe o QTUNITCX como fixo"). A troca na tela, de 28/12/2026, saiu.
+- **Pré-pedido reaberto com quantidade que não fecha** (da 9815, ou gravado antes de o cadastro mudar): volta ao carrinho como
+  foi gravado, com o aviso em âmbar na grade. Nada é arredondado sozinho.
 - **O quadro do produto (F2)** segue a mesma regra e mostra "2 cx de 24" embaixo da quantidade. A bonificada é livre.
 - **Não mudam:** preço, verba, totais, carrinho, termo, pré-pedido, papel e API. Todos usam as unidades.
 

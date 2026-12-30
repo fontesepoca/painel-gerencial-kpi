@@ -6,8 +6,8 @@ import { lerPreco } from "@/lib/simuladorPreco";
  * adicionar 25 unidades, pois a caixa tem 24").
  *
  * O que se guarda é sempre a quantidade em UNIDADES, como a 9815 grava a `QTPEDIDA`: as caixas são calculadas para
- * mostrar. A caixa trocada na tela é do PRODUTO, como a `PCPRODUT.QTUNITCX`, e vive só na memória da página. Trocar a
- * caixa não muda as unidades (C4): se deixam de fechar, a linha avisa e não entra no carrinho (C6).
+ * mostrar. A caixa é SEMPRE a do cadastro (`PCPRODUT.QTUNITCX`): trocá-la na tela saiu em 30/12/2026, a pedido do
+ * Gabriel. Num pré-pedido reaberto, as unidades podem não fechar a caixa: a linha avisa.
  *
  * Em SQL: `MOD(qtd, caixa) = 0`. Teste: sp105.
  *
@@ -16,14 +16,9 @@ import { lerPreco } from "@/lib/simuladorPreco";
  * Teste: sp109.
  */
 
-/** As caixas trocadas na tela, por código do produto. Ausente = a do cadastro. */
-export type CaixasTrocadas = Readonly<Record<string, number>>;
-export const SEM_CAIXAS: CaixasTrocadas = Object.freeze({});
-
-/** A caixa da conta: a trocada na tela, senão a do cadastro. Vazia ou menor que 1 conta 1, como na 9815. */
-export function caixaQueVale(doCadastro: number | null, trocada: number | undefined): number {
-  const caixa = trocada ?? doCadastro ?? 1;
-  return caixa >= 1 ? caixa : 1;
+/** A caixa da conta: a do cadastro. Vazia ou menor que 1 conta 1, como na 9815. */
+export function caixaQueVale(doCadastro: number | null): number {
+  return doCadastro !== null && doCadastro >= 1 ? doCadastro : 1;
 }
 
 /** Quantas caixas cabem inteiras e o que sobra, sem a imprecisão do `%` do JavaScript. */
@@ -94,7 +89,7 @@ export function textoDasSugestoes(unidades: number, caixa: number): string {
 
 /** A frase inteira: a dica do campo e o motivo de a linha não entrar no carrinho. */
 export function dicaDaCaixa(unidades: number, caixa: number): string {
-  return `A caixa tem ${String(caixa).replace(".", ",")}: use ${textoDasSugestoes(unidades, caixa)}, ou troque a Qt unid. cx.`;
+  return `A caixa tem ${String(caixa).replace(".", ",")}: use ${textoDasSugestoes(unidades, caixa)}.`;
 }
 
 /**
@@ -128,25 +123,10 @@ export function lerCaixasNegociadas(texto: string, caixa: number): number | null
   return lerEmbalagens(texto, 1, caixa);
 }
 
-/** O campo Qt unid. cx: inteiro de 1 para cima. Vazio = volta ao cadastro. */
-export function lerCaixa(texto: string): number | null {
-  const v = lerQuantidade(texto);
-  if (v === null || Number.isNaN(v)) return v;
-  return Number.isInteger(v) && v >= 1 ? v : Number.NaN;
-}
-
 /**
  * O que gravar ao SAIR de um campo; `undefined` = nada. O que se digita grava na hora, e quem digita 245 passa pelo 24,
  * que fecha: sem isto, ficariam 24 unidades que ninguém pediu. O valor recusado volta ao de quando a pessoa entrou.
  */
 export function aoSairDoCampo(lido: number | null, gravado: number | null, naEntrada: number | null): number | null | undefined {
   return lido !== null && Number.isNaN(lido) && gravado !== naEntrada ? naEntrada : undefined;
-}
-
-/** Uma cópia com a caixa do produto trocada. Nulo, ou a mesma do cadastro, tira a troca. */
-export function trocarCaixa(atuais: CaixasTrocadas, codProd: number, caixa: number | null, doCadastro: number | null): CaixasTrocadas {
-  const copia: Record<string, number> = { ...atuais };
-  if (caixa === null || caixa === caixaQueVale(doCadastro, undefined)) delete copia[codProd];
-  else copia[codProd] = caixa;
-  return copia;
 }

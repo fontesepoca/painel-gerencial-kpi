@@ -1,13 +1,16 @@
-import { folhaDoPrePedido, preco6, qtd, valor2, type Totais } from "@/lib/impressaoDoPrePedido";
+import { bonificacaoDaLinha, folhaDoPrePedido, preco6, qtd, valor2, type LinhaDaFolha, type Totais } from "@/lib/impressaoDoPrePedido";
 import type { ImpressaoDoPrePedido } from "@/types/pre-pedido";
+import type { TermoImpresso } from "@/types/termo";
 
 /**
  * A folha do pré-pedido no desenho da 9815 (spec 2026-12-17-simulador-imprimir-pre-pedido; modelo: a foto
  * do 44272). Na tela, as cores do tema; no papel, preto no branco com o cinza e o vermelho da 9815 (o CSS
  * `.folha-pp` do globals.css). As contas vêm de `folhaDoPrePedido`, conferida pela sp73.
+ *
+ * No lugar do BONIFIC da 9815, os grupos BONIFICAÇÃO e VERBA, do termo gravado (DIVERGENCIAS.md, 29). Sem termo, "—".
  */
-export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
-  const folha = folhaDoPrePedido(dados);
+export function FolhaDoPrePedido({ dados, termos }: { dados: ImpressaoDoPrePedido; termos: readonly TermoImpresso[] }) {
+  const folha = folhaDoPrePedido(dados, termos);
 
   return (
     <article className="folha-pp" aria-label={`Pré-pedido ${dados.codPrePedido}`}>
@@ -61,12 +64,14 @@ export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
               </div>
 
               <table className="folha-pp-tabela">
+                <LarguraDasColunas />
                 <thead>
                   <tr className="folha-pp-grupos">
                     <th colSpan={3} />
                     <th colSpan={4}>COMPRA</th>
                     <th colSpan={2} />
-                    <th colSpan={2}>BONIFIC</th>
+                    <th colSpan={3}>BONIFICAÇÃO</th>
+                    <th colSpan={2}>VERBA</th>
                     <th colSpan={2}>FINAL</th>
                   </tr>
                   <tr>
@@ -79,8 +84,11 @@ export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
                     <th>Vl.Total</th>
                     <th>Peso(kg)</th>
                     <th>Volume</th>
-                    <th>Din</th>
-                    <th>Merc</th>
+                    <th>Un.</th>
+                    <th>R$</th>
+                    <th>%</th>
+                    <th>R$</th>
+                    <th>% e R$/un</th>
                     <th>Preço</th>
                     <th>SubTotal</th>
                   </tr>
@@ -97,8 +105,7 @@ export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
                       <td>{valor2(i.vlTotal)}</td>
                       <td>{valor2(i.pesoBruto)}</td>
                       <td>{valor2(i.volume)}</td>
-                      <td>{valor2(i.bnfDin)}</td>
-                      <td>{valor2(i.bnfMerc)}</td>
+                      <CelulasDaNegociacao de={i} />
                       <td>{preco6(i.prFinal)}</td>
                       <td>{valor2(i.subTotal)}</td>
                     </tr>
@@ -114,6 +121,7 @@ export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
       ))}
 
       <table className="folha-pp-tabela folha-pp-final">
+        <LarguraDasColunas />
         <tfoot>
           <LinhaDeTotais rotulo="TOTAL FINAL" totais={folha.totalFinal} />
         </tfoot>
@@ -157,7 +165,37 @@ export function FolhaDoPrePedido({ dados }: { dados: ImpressaoDoPrePedido }) {
   );
 }
 
-/** A linha de totais: as 3 primeiras colunas viram o rótulo; Pr.NET e Pr.Unit e o Preço ficam vazios. */
+/**
+ * As larguras das 16 colunas, em %: as tabelas das filiais e a do TOTAL FINAL ficam alinhadas entre si. Cada uma cabe o
+ * maior conteúdo medido (total de 1.256.517,48; preço de 138,991234), no papel e na leitura ampliada.
+ */
+const LARGURAS = [3.2, 4.5, 17.4, 4.5, 6.1, 6.1, 6.8, 5.6, 4.7, 4.6, 6.1, 4.6, 6.1, 6.8, 6.1, 6.8];
+
+function LarguraDasColunas() {
+  return (
+    <colgroup>
+      {LARGURAS.map((l, n) => (
+        <col key={n} style={{ width: `${l}%` }} />
+      ))}
+    </colgroup>
+  );
+}
+
+/** Bonificação (un., R$ e %) e verba (R$ e o que foi digitado), de um item ou de um total. */
+function CelulasDaNegociacao({ de }: { de: LinhaDaFolha | Totais }) {
+  const n = bonificacaoDaLinha(de);
+  return (
+    <>
+      <td>{n.un}</td>
+      <td>{n.valor}</td>
+      <td>{n.pct}</td>
+      <td>{n.verbaValor}</td>
+      <td className="folha-pp-verba">{n.verbaDigitada}</td>
+    </>
+  );
+}
+
+/** A linha de totais: as 6 primeiras colunas viram o rótulo; a verba digitada e o Preço ficam vazios. */
 function LinhaDeTotais({ rotulo, totais }: { rotulo: string; totais: Totais }) {
   return (
     <tr>
@@ -167,8 +205,7 @@ function LinhaDeTotais({ rotulo, totais }: { rotulo: string; totais: Totais }) {
       <td>{valor2(totais.vlTotal)}</td>
       <td>{valor2(totais.peso)}</td>
       <td>{valor2(totais.volume)}</td>
-      <td>{valor2(totais.bnfDin)}</td>
-      <td>{valor2(totais.bnfMerc)}</td>
+      <CelulasDaNegociacao de={totais} />
       <td />
       <td>{valor2(totais.subTotal)}</td>
     </tr>

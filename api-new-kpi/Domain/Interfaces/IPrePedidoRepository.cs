@@ -37,7 +37,7 @@ public interface IPrePedidoRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Grava cabeçalho e itens numa transação só, chama a STP e devolve o número e a posição. Com
+    /// Grava cabeçalho, itens, prazos e termos numa transação só, chama a STP e devolve o número e a posição. Com
     /// <c>Substitui</c> (etapa 4): trava o antigo antes, e o antigo vira 'D' depois da STP, na mesma transação.
     /// Escreve só nas <c>TAB_PRE_PEDIDO_*</c>. Devolve <c>null</c> quando o banco está ocupado
     /// (a 3ª <c>ORA-00001</c> seguida ou o tempo limite do comando): nada foi gravado e dá para
@@ -47,6 +47,7 @@ public interface IPrePedidoRepository
         CabecalhoPrePedidoNovo cabecalho,
         IReadOnlyList<ItemPrePedidoNovo> itens,
         IReadOnlyList<PrazoPrePedidoNovo> prazos,
+        IReadOnlyList<TermoPrePedidoNovo> termos,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -98,6 +99,12 @@ public interface IPrePedidoRepository
     /// filial. Lista vazia devolve vazio sem ir ao banco. Só leitura.
     /// </summary>
     Task<IReadOnlyList<PrazoDoPrePedido>> PrazosAsync(IReadOnlyList<long> numeros, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Os termos de negociação gravados com o pré-pedido (spec 2026-12-29), na ordem do <c>NROTERMO</c>. Vazio no
+    /// pré-pedido da 9815 e no da web de antes desta função. Só leitura.
+    /// </summary>
+    Task<IReadOnlyList<TermoDoPrePedido>> TermosAsync(long numero, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// O que a folha do pré-pedido precisa (spec 2026-12-17-simulador-imprimir-pre-pedido): cabeçalho,

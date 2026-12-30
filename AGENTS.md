@@ -23,6 +23,9 @@ Leia [CLAUDE.md](CLAUDE.md) para o contexto. Aqui estão as regras. São imperat
     **Prazo por filial (16/12/2026):** `INSERT` na `TAB_PRE_PEDIDO_PRAZO` (do EPCTI, criada pelo
     DBA), uma linha por filial, na transação da gravação; sem `UPDATE` nem `DELETE`. Guardas:
     `sp54_guarda_do_pre_pedido.mjs` e `sp70_prazo_por_filial.mjs`.
+    **Termo gravado (spec aprovada em 29/12/2026):** `INSERT` na `TAB_PRE_PEDIDO_TERMO` (do EPCTI, criada com a
+    sp112), uma linha por termo, na transação da gravação; sem `UPDATE` nem `DELETE`. Guardas:
+    `sp54_guarda_do_pre_pedido.mjs` e `sp113_termo_gravado.mjs`.
   - **Sem chave por base (14/12/2026, decisão do Gabriel):** gravar, exportar, alterar e cancelar estão
     sempre ligados. Não existe mais `GravaPrePedido` nem `ExportaPrePedido`. **O que separa homologação
     de produção é só a string de conexão do ambiente** (`appsettings.{Ambiente}.json` ou a variável de

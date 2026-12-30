@@ -23,7 +23,7 @@ montar o carrinho e o termo. O DRE tem o seu levantamento em
 | **Leitura** | 30 tabelas — todas as listadas abaixo, exceto as da próxima linha |
 | **Escrita, hoje** | `TAB_WEB_PREFERENCIA_TELA` — `SELECT, INSERT, UPDATE` (os parâmetros dos cenários e o menu Exibição) |
 | **Execução** | `EPCTI.DECRYPT` — confere a senha no login |
-| **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026; sem chave por base desde 14/12/2026: grava no banco da string de conexão)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO` (o plano por filial, 16/12/2026) e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
+| **Escrita, na pré-compra** *(gravar o pré-pedido: implementado em 11/12/2026; sem chave por base desde 14/12/2026: grava no banco da string de conexão)* | `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO` (o plano por filial, 16/12/2026), `TAB_PRE_PEDIDO_TERMO` (a negociação e o termo, 30/12/2026) e a procedure `STP_VALIDA_CAB_PEDIDO_COMPRA` — ver o fim deste documento |
 
 **Como a API escreve o nome das tabelas:** sem o dono na frente (`FROM PCEST`, e não
 `FROM EPOCA.PCEST`). O Oracle acha a tabela, nesta ordem:
@@ -43,7 +43,7 @@ assim com o `EDI` (sp7, sp19, sp20), e é o primeiro suspeito com o `EPCTI`.
 | Dono | Objetos | Como o `EPCTI` chega |
 |---|---|---|
 | `EPOCA` | todas as `PC*` da lista (inclusive a `PCFILIAL`) | sinônimo privado do `EPCTI` + grant |
-| `EPCTI` | `FILIAIS`, `EMPRESA`, `TAB_REG_PR_FILIAL`, `TAB_WEB_PREFERENCIA_TELA`, `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO`, `STP_VALIDA_CAB_PEDIDO_COMPRA`, `DECRYPT` e as do DRE (`EPCPARDRE*`, `CLIENTE_ESPECIAL`) | é o dono: resolve sozinho e pode tudo nelas |
+| `EPCTI` | `FILIAIS`, `EMPRESA`, `TAB_REG_PR_FILIAL`, `TAB_WEB_PREFERENCIA_TELA`, `TAB_PRE_PEDIDO_CAB`, `TAB_PRE_PEDIDO_ITEM`, `TAB_PRE_PEDIDO_PRAZO`, `TAB_PRE_PEDIDO_TERMO`, `STP_VALIDA_CAB_PEDIDO_COMPRA`, `DECRYPT` e as do DRE (`EPCPARDRE*`, `CLIENTE_ESPECIAL`) | é o dono: resolve sozinho e pode tudo nelas |
 
 **Faltavam duas:** `PCEXPISCOFINSITEM` e `PCFORNECFILIAL` saíram "FALTA SINONIMO". As duas estão no
 `FROM` da consulta do simulador, e foi esse o erro de tabela não encontrada. A correção é a
@@ -178,9 +178,11 @@ chamada por fornecedor, numa transação só, com um `Commit` no fim.
 | `TAB_PRE_PEDIDO_CAB` | `SELECT` (`MAX + 1`, a `POSICAO`) e `INSERT` | o número e o cabeçalho; até 3 tentativas no `ORA-00001` |
 | `TAB_PRE_PEDIDO_ITEM` | `INSERT` | os itens, `NROITEM` de 1 a n |
 | `TAB_PRE_PEDIDO_PRAZO` *(16/12/2026)* | `INSERT` | um plano por filial dos itens, sempre (P4), depois dos itens e antes da STP; cada `INSERT` confere 1 linha. O `CODPLPAG` do cabeçalho é o da menor filial (P3) |
+| `PCFILIAL`, `PCFORNEC`, `PCPARCELASC` e `PCPARCELASI` *(30/12/2026)* | leitura | as partes do termo, como estão no cadastro na hora de gravar (T8): a mesma consulta do termo do carrinho |
+| `TAB_PRE_PEDIDO_TERMO` *(30/12/2026)* | `INSERT` | uma linha por termo (filial, região e cenário), com a negociação em JSON, depois dos prazos e antes da STP; cada `INSERT` confere 1 linha. Nunca `UPDATE` nem `DELETE` (guarda sp113) |
 | `STP_VALIDA_CAB_PEDIDO_COMPRA` | execução | depois dos itens, como a 9815 (D9). Hoje só conta; não grava nada |
 
-Nenhum `PC*` é alterado. Usuário: `EPCTI`, dono das três (sp55) e da `TAB_PRE_PEDIDO_PRAZO` (sp69, bloco 4). Conferência do gravado: sp53
+Nenhum `PC*` é alterado. Usuário: `EPCTI`, dono das três (sp55), da `TAB_PRE_PEDIDO_PRAZO` (sp69, bloco 4) e da `TAB_PRE_PEDIDO_TERMO` (sp112). Conferência do gravado: sp53
 (primeiro pré-pedido da web: 44266, homologação, 11/12/2026). As diferenças para a 9815 estão no
 [DIVERGENCIAS.md](DIVERGENCIAS.md), 1 a 7.
 
@@ -217,9 +219,22 @@ As junções são externas `(+)`: um cadastro faltando deixa o campo vazio, mas 
 | `TAB_PRE_PEDIDO_ITEM` | leitura | os itens de todas as filiais, com `BNFDIN` e `BNFMERC` |
 | `TAB_PRE_PEDIDO_PRAZO` + `PCPARCELASC` | leitura | o prazo de cada filial e o do cabeçalho |
 | `PCFORNEC` + `PCEMPR` | leitura | o fornecedor dos produtos e o comprador |
-| `PCPRODUT` | leitura | a descrição, o peso bruto e o volume (× quantidade) |
+| `PCPRODUT` | leitura | a descrição, o peso bruto e o volume (× quantidade); `QTUNITCX`, `CODFAB` e `CODAUXILIAR`, só para a planilha (30/12/2026, sp114) |
 | `FILIAIS` | leitura | a razão social e o CNPJ da barra "FIL:" |
 | `PCFILIAL` | leitura | o quadro de agendamento: `FANTASIA`, `NOMEREMETENTE`, `EMAILREMETENTE` e `EMAIL` (conferido na sp72) |
+
+### Imprimir o termo — `GET /api/simulador-preco/pre-pedidos/{n}/termo` *(30/12/2026)*
+
+Só leitura (spec `2026-12-29-simulador-alterar-com-as-escolhas-e-termo-gravado`, seção 9). 404 se o pré-pedido não
+tiver item numa filial do token. Não devolve a margem, os percentuais digitados nem os parâmetros (T12).
+
+| Objeto | Acesso | Para quê |
+|---|---|---|
+| `TAB_PRE_PEDIDO_CAB` | leitura | a posição e a data de lançamento, que é a emissão do termo |
+| `TAB_PRE_PEDIDO_ITEM` | leitura | conferir se os itens do termo ainda são os do pré-pedido (T13); se a 9815 mudou, não imprime |
+| `TAB_PRE_PEDIDO_TERMO` | leitura | os termos gravados; sem linhas, a resposta diz por quê |
+
+A folha do pré-pedido e a planilha Excel também chamam esta rota, para a bonificação e a verba (DIVERGENCIAS.md, 29).
 
 ### Exportar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/exportar` *(11/12/2026)*
 
@@ -248,6 +263,7 @@ os impedimentos de alterar (D6, D17, D18), que desligam o botão "Alterar" e abr
 | `TAB_PRE_PEDIDO_ITEM` | leitura | os itens; as filiais deles; extras da 9815 (`NVL(…, 0) <> 0` em 14 colunas ou `NVL(TIPOCALCST, 'N') <> 'N'`) e produto repetido na filial (`GROUP BY … HAVING COUNT(*) > 1`) |
 | `TAB_REG_PR_FILIAL` | leitura | a filial do item tem região vinculada ao comprador (a mesma consulta do simulador) |
 | `TAB_PRE_PEDIDO_PRAZO` + `PCPARCELASC` *(16/12/2026)* | leitura | os planos por filial, que o quadro da alteração usa para começar cada seletor (P7) |
+| `TAB_PRE_PEDIDO_TERMO` *(30/12/2026)* | leitura | o que o comprador negociou, para a alteração trazer de volta; sem linhas, só o preço volta (T4) |
 
 ### Cancelar o pré-pedido — `POST /api/simulador-preco/pre-pedidos/{n}/cancelar` *(etapa 4, 14/12/2026)*
 
@@ -270,7 +286,7 @@ visível (404), do mesmo fornecedor (400) e sem impedimento (400). Na transaçã
 | Objeto | Acesso | Para quê |
 |---|---|---|
 | `TAB_PRE_PEDIDO_CAB` (o antigo) | `SELECT … FOR UPDATE` antes de numerar o novo | trava o antigo e confere `'L'`; senão 409 "não está mais liberado", nada gravado |
-| `TAB_PRE_PEDIDO_CAB` + `TAB_PRE_PEDIDO_ITEM` + `TAB_PRE_PEDIDO_PRAZO` (o novo) | os mesmos `INSERT` e a mesma STP da gravação | o novo pré-pedido; as linhas de prazo do antigo ficam como estão (sem `DELETE`, P9) |
+| `TAB_PRE_PEDIDO_CAB` + `TAB_PRE_PEDIDO_ITEM` + `TAB_PRE_PEDIDO_PRAZO` + `TAB_PRE_PEDIDO_TERMO` (o novo) | os mesmos `INSERT` e a mesma STP da gravação | o novo pré-pedido; as linhas de prazo e de termo do antigo ficam como estão (sem `DELETE`, P9) |
 | `TAB_PRE_PEDIDO_CAB` (o antigo) | `UPDATE … SET POSICAO = 'D' WHERE … AND POSICAO = 'L'` depois da STP, antes do `Commit` | o antigo vira `'D'` com o novo (D9); confere 1 linha, senão desfaz tudo |
 
 Nenhum `DELETE`, nenhum `PC*` (guarda sp62). Conferência: sp63, bloco 2. Divergências 12, 14 e 15.
@@ -306,10 +322,16 @@ depende da spec e das decisões do Gabriel. A proibição de escrita do
 | Triggers | nenhum | o `INSERT` não dispara nada escondido |
 | Sequence | nenhuma | a 9815 numera por `max+1`; a API faz o mesmo e tenta de novo no `ORA-00001` |
 | `TAB_PRE_PEDIDO_PRAZO` *(sp69, blocos 1 e 4, 16/12/2026)* | `CODPREPEDIDO NUMBER(12)`, `CODFILIAL VARCHAR2(3)`, `CODPLPAG NUMBER(4)`, as três `NOT NULL`; `PK_TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL)`; dona `EPCTI`, sem FK | uma filial com dois planos dá `ORA-00001`; a API recusa antes, na validação. Criada pelo DBA só na homologação até agora |
+| `TAB_PRE_PEDIDO_TERMO` *(sp112, 30/12/2026: criada e conferida na homologação; falta na produção)* | `CODPREPEDIDO NUMBER(12)`, `NROTERMO NUMBER(4)`, `CODFILIAL VARCHAR2(3)`, `DADOS CLOB` com `CHECK (DADOS IS JSON)`, as quatro `NOT NULL`; `PK_TAB_PRE_PEDIDO_TERMO (CODPREPEDIDO, NROTERMO)`; dona `EPCTI`, sem FK | o JSON leva `versao: 1`; o documento inteiro é lido e gravado de uma vez, nunca consultado por campo |
 
 > **Preço oferta, acesso na produção (23/12/2026): conferido.** O usuário da API lê a `PCPRECOPROM` da Época: a
 > [sp98](validacao/sp98_preco_oferta.sql) rodou lá com ele. **Falta o mesmo no Minas Rural**, antes de ligar o
 > simulador naquela base: sem o grant ou o sinônimo (`ORA-00942`), **a grade inteira para de abrir**, não só a coluna.
+>
+> **Antes de publicar em produção (termo gravado, 30/12/2026):** criar a `TAB_PRE_PEDIDO_TERMO` com a
+> [sp112](validacao/sp112_termo_do_pre_pedido.sql). Sem ela, **gravar, alterar e imprimir o termo dão `ORA-00942`**; a
+> lista, os itens, a folha do pré-pedido, o exportar e o cancelar não a usam. **API e front vão juntos:** a API nova
+> recusa o corpo sem os termos ("O pré-pedido chegou sem o termo de negociação. Recarregue a tela e tente de novo.").
 >
 > **Antes de publicar em produção (prazo por filial, 17/12/2026):** criar a `TAB_PRE_PEDIDO_PRAZO` na produção
 > e conferir com a sp69, bloco 4. **A lista e a alteração passam a ler a tabela:** sem ela, dão `ORA-00942`

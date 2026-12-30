@@ -200,6 +200,6 @@ export const TEXTO_DO_GDIA =
   "Giro médio diário, a conta da 9815: a venda líquida dos 3 meses fechados e deste mês até ontem ÷ os dias úteis da filial no período, até hoje.";
 export const TEXTO_DO_GMES = "Giro do mês: média da venda líquida dos 3 meses fechados (sem o mês atual).";
 export const TEXTO_DA_COBERTURA =
-  "Cobertura: quantos meses o disponível dura no giro dos 3 meses fechados. Disponível ÷ G. Mês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado.";
+  "Meses de estoque pela média de 3 meses: quanto tempo o disponível dura no giro dos 3 meses fechados. Disponível ÷ G. Mês. Vermelho abaixo de 1 mês; âmbar acima de 3 ou parado.";
 export const TEXTO_DA_COBERTURA_NO_RITMO =
-  "Cobertura no ritmo deste mês: a venda do mês até ontem projetada pelos dias úteis da filial. Disponível ÷ ritmo. Aparece a partir do 5º dia útil.";
+  "Meses de estoque pela venda deste mês: a venda até ontem projetada pelos dias úteis da filial até o fim do mês (o ritmo). Disponível ÷ ritmo. Aparece a partir do 5º dia útil.";

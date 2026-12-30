@@ -3,11 +3,9 @@
 import { useState } from "react";
 import {
   aoSairDoCampo,
-  caixaQueVale,
   dicaDaCaixa,
   embalagensDasUnidades,
   fechaCaixa,
-  lerCaixa,
   lerEmbalagens,
   lerQuantidade,
   lerUnidades,
@@ -16,10 +14,10 @@ import {
 import { cn } from "@/lib/cn";
 
 /**
- * Os campos da caixa na grade (specs 2026-12-28-simulador-caixas-negociadas-design e -camadas-e-paletes-design): a Qt
- * unid. cx, que é do produto, e as Caixas, as Camadas, os Paletes e a Qtd. negociada, que são quatro jeitos de digitar a
- * MESMA quantidade em unidades. A conta mora em `lib/caixasNegociadas.ts`. Como as outras células da Compra: grava
- * enquanto se digita, vazio e Esc apagam.
+ * Os campos da caixa na grade (specs 2026-12-28-simulador-caixas-negociadas-design e -camadas-e-paletes-design): as
+ * Caixas, as Camadas, os Paletes e a Qtd. negociada, que são quatro jeitos de digitar a MESMA quantidade em unidades. A
+ * Qt unid. cx é a do cadastro e não se digita (30/12/2026). A conta mora em `lib/caixasNegociadas.ts`. Como as outras
+ * células da Compra: grava enquanto se digita, vazio e Esc apagam.
  */
 
 const NUMERO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4, useGrouping: false });
@@ -44,11 +42,10 @@ function CampoDaCaixa({
   dica,
   recado,
   largura,
-  foraDoTab = false,
   onGravar,
 }: {
-  /** O `data-campo`, por onde as setas andam. Ausente = fora das setas. */
-  campo?: string;
+  /** O `data-campo`, por onde as setas andam. */
+  campo: string;
   rotulo: string;
   gravado: number | null;
   exibido: string;
@@ -59,7 +56,6 @@ function CampoDaCaixa({
   /** O texto curto embaixo do campo. */
   recado?: (texto: string | null) => string | undefined;
   largura: string;
-  foraDoTab?: boolean;
   onGravar: (valor: number | null) => void;
 }) {
   const [edicao, setEdicao] = useState<{ texto: string; textoInicial: string; naEntrada: number | null } | null>(null);
@@ -76,7 +72,6 @@ function CampoDaCaixa({
         aria-invalid={recusado}
         inputMode="numeric"
         data-campo={campo}
-        tabIndex={foraDoTab ? -1 : undefined}
         title={dica(digitado)}
         value={edicao?.texto ?? exibido}
         placeholder="0"
@@ -115,38 +110,6 @@ function CampoDaCaixa({
         </span>
       )}
     </>
-  );
-}
-
-/** A Qt unid. cx (C3, C5): trocada, vale em todas as filiais do produto, só nesta tela. Fora do Tab (C16). */
-export function CelulaDaCaixa({
-  codProd,
-  doCadastro,
-  trocada,
-  onGravar,
-}: {
-  codProd: number;
-  doCadastro: number | null;
-  trocada: number | undefined;
-  onGravar: (caixa: number | null) => void;
-}) {
-  const cadastro = caixaQueVale(doCadastro, undefined);
-  return (
-    <CampoDaCaixa
-      rotulo={`Unidades por caixa do produto ${codProd}`}
-      gravado={trocada ?? null}
-      exibido={noCampo(trocada ?? cadastro)}
-      ler={lerCaixa}
-      tom={trocada === undefined ? "normal" : "alterado"}
-      dica={() =>
-        trocada === undefined
-          ? "Do cadastro. Troque se o vendedor informou outra caixa: vale nas filiais deste produto, só nesta tela."
-          : `Cadastro: ${noCampo(cadastro)}. Trocada só nesta tela, em todas as filiais deste produto. Apague para voltar.`
-      }
-      largura="w-[4.5em]"
-      foraDoTab
-      onGravar={onGravar}
-    />
   );
 }
 

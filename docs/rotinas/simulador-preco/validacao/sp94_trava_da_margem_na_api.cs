@@ -36,8 +36,12 @@ async Task<(Result<RespostaDaGravacaoDto> R, PrePedidoFalso Repo)> Gravar(
     var repo = new PrePedidoFalso { Piso = piso };
     var servico = new PrePedidoService(repo, new SimuladorFalso());
     var prazos = itens.Select(i => i.CodFilial).Distinct().Select(f => new PrazoDaFilialDto(f, 156)).ToList();
+    // O termo de negociação é obrigatório desde 30/12/2026 (spec 2026-12-29); aqui, só o mínimo que bate com o item.
+    var termos = itens.GroupBy(i => i.CodFilial).Select(g => new TermoDoPedidoDto(
+        g.Key, new CenarioDoTermoDto("2026", "2026 Oficial RFB", false, null, null), null, null,
+        g.Select(i => new ItemNegociadoDto { CodProd = i.CodProd, QtdComprada = i.Qtd, CustoCompra = 5, CustoSemSt = 5 }).ToList())).ToList();
     var r = await servico.GravarAsync(
-        new GravarPrePedidoRequest(Fornecedor, prazos, null, itens, "Epoca"), 5476, new HashSet<string> { "7", "27" }, pode);
+        new GravarPrePedidoRequest(Fornecedor, prazos, null, itens, "Epoca", Termos: termos), 5476, "PEDRO VB", new HashSet<string> { "7", "27" }, pode);
     return (r, repo);
 }
 
@@ -128,7 +132,8 @@ sealed class PrePedidoFalso : IPrePedidoRepository
             .ToList());
 
     public Task<ResultadoDaGravacao?> GravarAsync(
-        CabecalhoPrePedidoNovo cabecalho, IReadOnlyList<ItemPrePedidoNovo> itens, IReadOnlyList<PrazoPrePedidoNovo> prazos, CancellationToken cancellationToken = default)
+        CabecalhoPrePedidoNovo cabecalho, IReadOnlyList<ItemPrePedidoNovo> itens, IReadOnlyList<PrazoPrePedidoNovo> prazos,
+        IReadOnlyList<TermoPrePedidoNovo> termos, CancellationToken cancellationToken = default)
     {
         Gravacoes++;
         return Task.FromResult<ResultadoDaGravacao?>(new ResultadoDaGravacao(ResultadoDaGravacao.Gravado, 1, "L"));
@@ -147,6 +152,7 @@ sealed class PrePedidoFalso : IPrePedidoRepository
     public Task<ResultadoDoCancelamento?> CancelarAsync(long numero, int matricula, string motivo, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<IReadOnlyList<string>> FiliaisDosItensAsync(long numero, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<IReadOnlyList<PrazoDoPrePedido>> PrazosAsync(IReadOnlyList<long> numeros, CancellationToken cancellationToken = default) => throw NaoUsa();
+    public Task<IReadOnlyList<TermoDoPrePedido>> TermosAsync(long numero, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<DadosDaImpressao?> ImpressaoAsync(long numero, CancellationToken cancellationToken = default) => throw NaoUsa();
 }
 
@@ -170,6 +176,9 @@ sealed class SimuladorFalso : ISimuladorPrecoRepository
     public Task<ResumoLido> ObterResumoDoFornecedorAsync(int codFornec, IReadOnlyList<FilialRegiao> pares, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<IReadOnlyList<FornecedorDoRelatorio>> ObterFornecedoresDoRelatorioAsync(IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<(IReadOnlyList<ParteDoTermo> Filiais, IReadOnlyList<ParteDoTermo> Fornecedores)> ObterPartesDoTermoAsync(
-        IReadOnlyList<string> filiais, IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) => throw NaoUsa();
+        IReadOnlyList<string> filiais, IReadOnlyList<int> fornecedores, CancellationToken cancellationToken = default) =>
+        Task.FromResult<(IReadOnlyList<ParteDoTermo>, IReadOnlyList<ParteDoTermo>)>(([], []));
+    public Task<IReadOnlyList<VencimentoDoProduto>> ObterProximosVencimentosAsync(
+        IReadOnlyList<string> filiais, IReadOnlyList<decimal> produtos, CancellationToken cancellationToken = default) => throw NaoUsa();
     public Task<IReadOnlyList<MunicipioDaFilial>> ObterMunicipioDaFilialAsync(string codFilial, CancellationToken cancellationToken = default) => throw NaoUsa();
 }

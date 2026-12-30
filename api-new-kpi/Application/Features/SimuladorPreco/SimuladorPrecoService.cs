@@ -515,7 +515,7 @@ public sealed class SimuladorPrecoService
     }
 
     /// <summary>Texto aparado, vazio vira nulo; uma parte por código, na ordem do número.</summary>
-    private static IReadOnlyList<ParteDto> ParaDtos(IReadOnlyList<ParteDoTermo> partes)
+    internal static IReadOnlyList<ParteDto> ParaDtos(IReadOnlyList<ParteDoTermo> partes)
     {
         static string? Limpo(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         return partes

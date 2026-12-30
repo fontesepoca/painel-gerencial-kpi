@@ -154,5 +154,78 @@ eq(alteracaoMudou(carregado, carregado, true), true, "quadro mexido");
   eq(pagina.split('addEventListener("beforeunload", pedirAvisoDeSaida)').length - 1, 2, "os dois avisos (alteração e simulação) usam pedirAvisoDeSaida");
 }
 
+// ── 10. O preço negociado volta (Gabriel, 29/12/2026: "volte ao que o usuario escolheu"; spec
+//       2026-12-29-simulador-alterar-com-as-escolhas-e-termo-gravado, etapa A). O pré-pedido não diz se o NET
+//       foi digitado: a conta do ST diz. No preço do sistema ele é sobre o custo; no digitado, sobre o NET. ──
+{
+  const { readFileSync } = await import("node:fs");
+  const { comPrecoGravado, origemDoPreco, precosDiferentes, textoDoPreco } = await import("@/lib/alteracaoDoPrePedido.ts");
+  const { compraDaLinha } = await import("@/lib/stEntrada.ts");
+  const semSt = { percIva: 0, percAliqInt: 0, percAliqExt: 0 };
+  // 27,68% de ST, o exemplo do gestor (65120 F25, sp49): (1 + 0,4705) × 18% − 0%… com ext 12%.
+  const comSt = { percIva: 120.444444444, percAliqInt: 18, percAliqExt: 12 };
+  const gravado = (prNet, vlSt, figura, vlIpi = 0) => ({ prNet, vlSt, vlIpi, ...figura });
+
+  // Os dois pré-pedidos do Gabriel de 29/12/2026: o 44268 na F7 (NET 20 digitado, sem ST) e na F34.
+  eq(origemDoPreco(gravado(20, 0, semSt), 19.182043), "digitado", "44268 F7: sem ST e diferente de hoje, volta o gravado");
+  eq(origemDoPreco(gravado(16.48154, 2.7005, { percIva: 0, percAliqInt: 14.0784, percAliqExt: 0 }), 16.48154), "igual", "44268 F34: igual ao de hoje");
+  // Com ST, as duas contas dão valores diferentes para o mesmo NET.
+  eq(origemDoPreco(gravado(3.197064, 1.2237, comSt), 3.25), "sistema", "65120 F25 com ST de 1,2237: veio do sistema, e vale o de hoje (T2)");
+  eq(origemDoPreco(gravado(3.197064, 0.8849, comSt), 3.25), "digitado", "o mesmo NET com ST de 0,8849: foi digitado (T3)");
+  // Com IPI de 10%, o ST do digitado é sobre NET + IPI: (3 + 0,3) × 39,68% − 3 × 12% = 0,949440.
+  eq(origemDoPreco(gravado(3, 0.9494, comSt, 0.3), 3.25), "digitado", "digitado com IPI");
+  eq(origemDoPreco(gravado(3, 5, comSt), 3.25), "digitado", "não bate com nenhuma conta (9815): na dúvida, volta o gravado (T4)");
+  eq(origemDoPreco(gravado(3.197064, 1.2237, comSt), 3.1970640001), "igual", "a 6ª casa decide: igual");
+
+  // O ajuste da linha: o NET digitado como a pessoa digitaria, e a conta da linha com ele.
+  const base = { reforma: { qtdComprada: 324, familia: 29 } };
+  eq(comPrecoGravado(base, gravado(20, 0, semSt), 19.182043), { ...base, preco: "20", precoNet: true }, "o gravado entra como NET digitado, com a quantidade");
+  eq(comPrecoGravado(base, gravado(3.197064, 0.8849, comSt), 3.25).preco, "3,197064", "com vírgula, sem perder casa");
+  eq(comPrecoGravado(base, gravado(3.197064, 1.2237, comSt), 3.25), base, "o do sistema não vira edição: vale o de hoje");
+  eq(comPrecoGravado(base, gravado(19.182043, 0, semSt), 19.182043), base, "igual ao de hoje: a linha abre sem preço editado");
+  const produto = { vlUltPCompra: 19.182043, percIpi: 0, ...semSt };
+  const linha = compraDaLinha(produto, comPrecoGravado(base, gravado(20, 0, semSt), 19.182043));
+  eq([linha.net, linha.custo, linha.netDigitado], [20, 20, true], "44268 F7 alterado: NET 20 e custo 20, e vai à API como digitado");
+  const comIcms = compraDaLinha({ vlUltPCompra: 4.6, percIpi: 0, ...comSt }, comPrecoGravado(base, gravado(3.197064, 0.8849, comSt), 3.326720));
+  eq([comIcms.net, comIcms.custo], [3.197064, 4.082011], "com ST: o mesmo NET e o mesmo custo de quando foi gravado");
+
+  // O aviso: só o que difere, na ordem do pré-pedido, dizendo qual ficou.
+  const itens = [
+    { ...itemDaLista(55044, "7", 324, "AMAC DOWNY"), ...gravado(20, 0, semSt) },
+    { ...itemDaLista(55044, "34", 648, "AMAC DOWNY"), ...gravado(16.48154, 0, semSt) },
+    { ...itemDaLista(65120, "25 ", 10, "SAB"), ...gravado(3.197064, 1.2237, comSt) },
+    { ...itemDaLista(9, "7", 1, null), ...gravado(5, 0, semSt) },
+  ];
+  const hoje = { "55044|7": 19.182043, "55044|34": 16.48154, "65120|25": 3.25 };
+  const lista = precosDiferentes(itens, (codProd, codFilial) => hoje[`${codProd}|${codFilial}`]);
+  eq(lista, [
+    { codProd: 55044, codFilial: "7", descricao: "AMAC DOWNY", gravado: 20, hoje: 19.182043, ficou: "gravado" },
+    { codProd: 65120, codFilial: "25", descricao: "SAB", gravado: 3.197064, hoje: 3.25, ficou: "hoje" },
+  ], "o aviso: só os diferentes; o que não voltou na consulta já tem o aviso dele");
+  eq(textoDoPreco(lista[0]), "ficou o do pré-pedido, 20,0000 (hoje é 19,182043).", "o texto do que ficou com o gravado");
+  eq(textoDoPreco(lista[1]), "o preço do sistema mudou de 3,197064 para 3,2500. Ficou o de hoje.", "o texto do que veio de hoje");
+  eq(textoDoPreco({ ...lista[0], hoje: 0 }), "ficou o do pré-pedido, 20,0000 (hoje não há preço no cadastro).", "produto sem última compra");
+
+  // Abrir e desistir sem mexer não pergunta nada: o preço que voltou já faz parte do carregado.
+  const iniciais = { "7|1@29": { "7|55044": comPrecoGravado(base, gravado(20, 0, semSt), 19.182043) } };
+  eq(gradeDaAlteracaoMudou(iniciais, structuredClone(iniciais), {}), false, "o preço que voltou não é alteração não gravada");
+  eq(gradeDaAlteracaoMudou(iniciais, { "7|1@29": { "7|55044": base } }, {}), true, "apagar o NET para usar o de hoje é");
+
+  // A ligação: o hook usa a regra e a página mostra o aviso.
+  const ler = (f) => readFileSync(new URL(`../../../../client-new-kpi/${f}`, import.meta.url), "utf8");
+  // A montagem saiu do hook para lib/montagemDaAlteracao.ts (30/12/2026), testada na sp113.
+  const montagem = ler("lib/montagemDaAlteracao.ts");
+  eq(/montarDaConsulta\(/.test(ler("hooks/useAlteracaoDoPrePedido.ts")) && /comPrecoGravado\(/.test(montagem) && /precosDiferentes\(/.test(montagem), true,
+    "a montagem traz o preço gravado e a lista do aviso");
+  eq(/precos=\{alteracao\.precos\}/.test(ler("app/simulador-preco/page.tsx")), true, "a página passa os preços diferentes à faixa");
+  const faixa = ler("components/simulador-preco/FaixaDaAlteracao.tsx");
+  eq(/textoDoPreco\(/.test(faixa) && /Ver todos/.test(faixa), true, "a faixa mostra o texto, e os demais atrás de Ver todos");
+  // Numa janela baixa o aviso tirava as linhas da grade: recolhido, fica só o título, que nunca some.
+  eq(/aberto \? "Recolher" : "Ver preços"/.test(faixa) && !/setAberto\(null\)|onFechar/.test(faixa), true, "o aviso recolhe até o título, e não some");
+  eq(/alteracao\.precos\.length > 0 \? "min-h-\[28rem\] flex-1" : "min-h-0 flex-1"/.test(ler("app/simulador-preco/page.tsx")), true,
+    "com o aviso aberto em janela baixa, a grade não encolhe até sumir: a página rola");
+  eq(/apague o Custo NET da linha e adicione de novo ao carrinho/.test(faixa.replace(/\s+/g, " ")), true, "a faixa diz como usar o de hoje");
+}
+
 console.log(`${conferencias - falhas}/${conferencias} conferências ${falhas ? `— ${falhas} FALHA(S)` : "OK"}`);
 process.exit(falhas ? 1 : 0);

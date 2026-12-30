@@ -55,6 +55,7 @@ export function QuadroDeCenarios({
   mudancas,
   creditoSimples,
   lembra,
+  naAlteracao = false,
   aliquotas,
   onAlterar,
   onAlterarCreditoSimples,
@@ -68,6 +69,8 @@ export function QuadroDeCenarios({
   creditoSimples: number;
   /** `false`: a base não guarda preferências (ou a leitura falhou) — o quadro avisa. */
   lembra: boolean;
+  /** Na alteração do pré-pedido nada daqui é salvo: o quadro diz (spec 2026-12-29, T10). */
+  naAlteracao?: boolean;
   /** As alíquotas da página: de onde vêm as do 2026. */
   aliquotas: ReadonlyMap<string, AliquotaRtc>;
   onAlterar: (id: IdCenarioEditavel, parcial: MudancasDoCenario) => void;
@@ -123,6 +126,11 @@ export function QuadroDeCenarios({
       </header>
 
       <div className="flex flex-col gap-4 p-5">
+        {naAlteracao && (
+          <p className="rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--surface-2)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--text-secondary)]">
+            Na alteração do pré-pedido, o que você mudar aqui vale só até gravar ou desistir. Os seus Parâmetros salvos não mudam.
+          </p>
+        )}
         {!lembra && (
           <p className="rounded-[var(--radius-md)] border border-[var(--warning)] bg-[var(--warning-glow)] px-3 py-2 text-[length:var(--fs-apoio)] text-[var(--warning)]">
             Esta base não guarda preferências: o que você mudar aqui vale só enquanto a tela estiver

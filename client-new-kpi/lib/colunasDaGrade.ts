@@ -76,9 +76,9 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     ["vendas", "giroMes", "G. Mês"],
     // O giro médio diário, a conta da 9815 (18/12/2026, spec 2026-12-18-simulador-giro-diario).
     ["vendas", "giroDia", "G. dia"],
-    // "Cobertura" (Gabriel, 29/12/2026; era "Cobe"): a dos 3 meses fechados e a do ritmo do mês. No papel segue "Cobe".
-    ["vendas", "cobertura", "Cobertura 3 m fechados"],
-    ["vendas", "coberturaRitmo", "Cobertura ritmo"],
+    // "Meses de estoque" (Gabriel, 30/12/2026): a cobertura dos 3 meses fechados e a do ritmo do mês. No papel segue "Cobe".
+    ["vendas", "cobertura", "Meses de estoque pela média de 3 meses"],
+    ["vendas", "coberturaRitmo", "Meses de estoque pela venda deste mês"],
     ["compra", "custoCompra", "Custo de compra"],
     // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio).
     ["compra", "custoMedio", "Custo médio"],

@@ -67,7 +67,7 @@ regras da 9815, e com isso a 9815 deixa de ser necessária para a pré-compra (f
 | D4 | Depois de cancelar, o aviso da 9815: "Pré pedido N cancelado com sucesso. LEMBRE-SE DE CANCELAR NO WINTHOR" [OK] | Gabriel, 09/12 |
 | D5 | **Motivo**: texto livre, **obrigatório**, até 200 caracteres (o tamanho da coluna) | Gabriel (texto livre), 14/12; obrigatório: proposta minha, 14/12, pela sp60 |
 | D6 | **Alterar só o Liberado.** Exportado é editado na 220 | Gabriel, 14/12 |
-| D7 | Alterar **reconsulta, como a 9815**: simulador filtrado pelo fornecedor e pelas filiais do pré-pedido, preços de **hoje**, quantidades gravadas no carrinho. Cenário, verba, bonificada, região e NET digitado voltam no padrão (não são gravados) | Gabriel, 09/12 |
+| D7 | Alterar **reconsulta, como a 9815**: simulador filtrado pelo fornecedor e pelas filiais do pré-pedido, preços de **hoje**, quantidades gravadas no carrinho. Cenário, verba, bonificada, região e NET digitado voltam no padrão (não são gravados). **Substituída em 29/12/2026** pela spec `2026-12-29-simulador-alterar-com-as-escolhas-e-termo-gravado-design.md`: volta o que o comprador escolheu | Gabriel, 09/12; 29/12 |
 | D8 | Produto do pré-pedido que não volta na consulta: **aviso com a lista**, nunca descartado calado | Gabriel, 09/12 |
 | D9 | O antigo só vira `D` **quando o novo é gravado**, na mesma transação; desistir não mexe no antigo. Diverge da 9815 | Gabriel, 09/12 |
 | D10 | **Modo alteração com carrinho próprio** (abordagem A): `/simulador-preco?alterar=N`, carrinho só em memória, refeito do banco pela URL; o carrinho normal não é tocado | Gabriel, 14/12 |

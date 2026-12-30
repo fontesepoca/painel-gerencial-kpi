@@ -198,7 +198,8 @@ só no preço novo, como hoje. O item congela os dois (cru e o do cenário não 
 Cabeçalho: nº, data de emissão, filial/região, cenário tributário, validade. **1. Qualificação** do
 comprador e do fornecedor (razão social, CNPJ, IE, endereço, regime do fornecedor, representante).
 **2. Objeto** (texto fixo). **3. Itens**: cód., descrição, qtd. comprada, qtd. bonif., bonif. gera
-crédito?, custo unit. bruto, frete FOB %, verba (% / R$), base verba, total bruto; linha TOTAL. **4.
+crédito?, custo unit. bruto, frete FOB %, verba (% / R$; com os dois digitados,
+"5,00% + R$ 0,0500", Gabriel, 30/12/2026), base verba, total bruto; linha TOTAL. **4.
 Detalhamento fiscal**: cód., NCM, CST/cClassTrib, regra reforma, IPI %, ICMS ent. %, red. base ICMS %,
 ST R$/un, PIS/COFINS %, CBS efetiva %, IBS est. + mun. %, custo líq. NET R$/un; dois parágrafos fixos.
 **5. Resumo financeiro** (tabela 6.3, prazo de pagamento, frete e entrega). **6. Conformidade fiscal**

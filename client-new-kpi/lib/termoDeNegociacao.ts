@@ -1,8 +1,11 @@
-import { agruparEmTermos, numeroProvisorio, prazoDoCadastro, totalBrutoDoItem, totaisDoTermo, type Carrinho, type ItemDoCarrinho } from "@/lib/carrinho";
+import {
+  agruparEmTermos, numeroProvisorio, prazoDoCadastro, textoDaVerba, totalBrutoDoItem, totaisDoTermo, type Carrinho, type ItemDoCarrinho, type TermoAgrupado,
+} from "@/lib/carrinho";
+import { itemParaOPapel } from "@/lib/termoGravado";
 import { percentualStEntrada } from "@/lib/stEntrada";
 import { TEXTO_ICMS_SOBRE_CBS } from "@/lib/precoReforma";
 import { arredondar, de, paraNumero } from "@/lib/decimalExato";
-import type { ParteDoTermo, PartesDoTermo } from "@/types/termo";
+import type { ParteDoTermo, PartesDoTermo, TermosDoPrePedido } from "@/types/termo";
 
 /**
  * O TERMO DE NEGOCIAÇÃO montado a partir do carrinho (spec 2026-12-03-pre-compra-carrinho-e-termo,
@@ -189,8 +192,8 @@ function linhaDoItem(i: ItemDoCarrinho): LinhaDoItem {
     geraCredito: i.bonifGeraCredito ? "Sim" : "Não",
     custo: num(i.custoCompra, 4),
     freteFob: pct(i.percFreteFob),
-    // A verba digitada: o % quando há, senão os R$/un fixos; nenhuma = 0,00%, como no modelo.
-    verba: i.verbaPct > 0 ? pct(i.verbaPct) : i.verbaFixa > 0 ? `R$ ${num(i.verbaFixa, 4)}` : pct(0),
+    // Nenhuma verba = 0,00%, como no modelo.
+    verba: textoDaVerba(i, { pct, fixa: (n) => `R$\u00a0${num(n, 4)}`, nenhuma: pct(0) }),
     baseVerba: i.verbaPct > 0 && i.baseVerba ? i.baseVerba : "—",
     totalBruto: num(totalBrutoDoItem(i), 2),
   };
@@ -220,79 +223,123 @@ function linhaFiscal(i: ItemDoCarrinho): LinhaFiscal {
  * `agruparEmTermos`. `partes` nulo (API fora): as partes saem `[ ]`. `comprador` vazio: `[ ]`.
  */
 export function montarTermos(c: Carrinho, partes: PartesDoTermo | null, comprador: string, agora: Date): TermoMontado[] {
-  const usados = new Map<string, number>();
+  const semRepetir = numerador();
   return agruparEmTermos(c, agora).map((g) => {
     const i0 = g.itens[0]!;
-    const filial = partes?.filiais.find((p) => mesmoCodigo(p.codigo, i0.codFilial));
-    const fornec = i0.codFornec === null ? undefined : partes?.fornecedores.find((p) => mesmoCodigo(p.codigo, String(i0.codFornec)));
-    const totais = totaisDoTermo(g.itens);
-    const cond = g.condicoes;
+    return montarTermo(g, {
+      filial: partes?.filiais.find((p) => mesmoCodigo(p.codigo, i0.codFilial)),
+      fornec: i0.codFornec === null ? undefined : partes?.fornecedores.find((p) => mesmoCodigo(p.codigo, String(i0.codFornec))),
+      comprador,
+      numero: semRepetir(numeroProvisorio(agora, i0.codFilial, i0.codFornec)),
+      data: agora,
+    });
+  });
+}
 
-    // O número provisório repete com o mesmo fornecedor e filial em outra região ou cenário: sufixo.
-    const base = numeroProvisorio(agora, i0.codFilial, i0.codFornec);
+/**
+ * Os termos GRAVADOS com o pré-pedido (spec 2026-12-29, seção 9): o mesmo papel, com as partes, as condições e o nome
+ * de quando ele foi gravado. O número é pré-pedido + filial (T7), e a emissão, a data de lançamento do pré-pedido.
+ */
+export function montarTermosGravados(p: Pick<TermosDoPrePedido, "codPrePedido" | "dtLanc" | "termos">): TermoMontado[] {
+  const semRepetir = numerador();
+  return p.termos.map((t) => {
+    const numero = semRepetir(`${p.codPrePedido}-F${t.codFilial}`);
+    return montarTermo(
+      { chave: numero, itens: t.itens.map((i) => itemParaOPapel(i, t)), condicoes: t.condicoes },
+      {
+        filial: t.partes.comprador ?? undefined,
+        fornec: t.partes.fornecedor ?? undefined,
+        comprador: t.partes.nome ?? "",
+        numero,
+        data: p.dtLanc ? new Date(p.dtLanc) : null,
+      },
+    );
+  });
+}
+
+/** A faixa do termo que não vale como acordo (T14): o pré-pedido está cancelado ou voltou para a digitação na 9815. */
+export function faixaDoTermo(posicao: string): string | null {
+  return posicao === "C" ? "PRÉ-PEDIDO CANCELADO" : posicao === "D" ? "PRÉ-PEDIDO EM DIGITAÇÃO" : null;
+}
+
+/** O número repete com o mesmo fornecedor e filial em outra região ou cenário: o segundo leva "-2". */
+function numerador(): (base: string) => string {
+  const usados = new Map<string, number>();
+  return (base) => {
     const vez = (usados.get(base) ?? 0) + 1;
     usados.set(base, vez);
-    const numero = vez === 1 ? base : `${base}-${vez}`;
+    return vez === 1 ? base : `${base}-${vez}`;
+  };
+}
 
-    const cidade = filial?.cidade?.trim() ?? "";
-    const uf = filial?.uf?.trim() ?? "";
-    const cidadeUf = cidade && uf ? `${cidade}/${uf}` : cidade || EM_BRANCO;
-    const dataPorExtenso = `${dd(agora.getDate())} de ${MESES[agora.getMonth()]} de ${agora.getFullYear()}`;
+/** Um termo, com as partes e o número já resolvidos. `data` nula = sem data de lançamento: `[ ]`. */
+function montarTermo(
+  g: TermoAgrupado,
+  e: { filial: ParteDoTermo | undefined; fornec: ParteDoTermo | undefined; comprador: string; numero: string; data: Date | null },
+): TermoMontado {
+  const { filial, fornec, comprador, numero, data } = e;
+  const i0 = g.itens[0]!;
+  const totais = totaisDoTermo(g.itens);
+  const cond = g.condicoes;
 
-    const regiao = [i0.numRegiao !== null ? String(i0.numRegiao) : "", i0.nomeRegiao.trim()].filter(Boolean).join(" - ");
+  const cidade = filial?.cidade?.trim() ?? "";
+  const uf = filial?.uf?.trim() ?? "";
+  const cidadeUf = cidade && uf ? `${cidade}/${uf}` : cidade || EM_BRANCO;
+  const dataPorExtenso = data ? `${dd(data.getDate())} de ${MESES[data.getMonth()]} de ${data.getFullYear()}` : EM_BRANCO;
 
-    return {
-      chave: g.chave,
-      numero,
-      dataEmissao: dataCurta(agora),
-      filialRegiao: regiao ? `Filial ${i0.codFilial} – ${regiao}` : `Filial ${i0.codFilial}`,
-      codFilial: i0.codFilial,
-      cenario: i0.cenario.rotulo,
-      icmsSobreCbs: i0.cenario.icmsSobreCbs ? TEXTO_ICMS_SOBRE_CBS.com : TEXTO_ICMS_SOBRE_CBS.sem,
-      validade: `${dataIsoCurta(cond.validadeInicio)} a ${dataIsoCurta(cond.validadeFim)}`,
-      comprador: {
-        razaoSocial: ouBranco(filial?.razaoSocial),
-        cnpj: formatarDocumento(filial?.cnpj),
-        ie: ouBranco(filial?.ie),
-        endereco: enderecoCompleto(filial),
-        nome: ouBranco(comprador),
+  const regiao = [i0.numRegiao !== null ? String(i0.numRegiao) : "", i0.nomeRegiao.trim()].filter(Boolean).join(" - ");
+
+  return {
+    chave: g.chave,
+    numero,
+    dataEmissao: data ? dataCurta(data) : EM_BRANCO,
+    filialRegiao: regiao ? `Filial ${i0.codFilial} – ${regiao}` : `Filial ${i0.codFilial}`,
+    codFilial: i0.codFilial,
+    cenario: i0.cenario.rotulo,
+    icmsSobreCbs: i0.cenario.icmsSobreCbs ? TEXTO_ICMS_SOBRE_CBS.com : TEXTO_ICMS_SOBRE_CBS.sem,
+    validade: `${dataIsoCurta(cond.validadeInicio)} a ${dataIsoCurta(cond.validadeFim)}`,
+    comprador: {
+      razaoSocial: ouBranco(filial?.razaoSocial),
+      cnpj: formatarDocumento(filial?.cnpj),
+      ie: ouBranco(filial?.ie),
+      endereco: enderecoCompleto(filial),
+      nome: ouBranco(comprador),
+    },
+    fornecedor: {
+      razaoSocial: ouBranco(fornec?.razaoSocial),
+      cnpj: formatarDocumento(fornec?.cnpj),
+      ie: ouBranco(fornec?.ie),
+      endereco: enderecoCompleto(fornec),
+      regime: i0.regimeSimples ? "Simples Nacional" : "Regime Regular",
+      representante: ouBranco(cond.representante),
+    },
+    itens: g.itens.map(linhaDoItem),
+    linhaTotal: {
+      skus: `${totais.skus} ${totais.skus === 1 ? "SKU negociado" : "SKUs negociados"}`,
+      qtd: qtd(totais.qtdComprada),
+      bonif: qtd(totais.qtdBonificada),
+      verba: reais(totais.verbas),
+      totalBruto: num(totais.totalBruto, 2),
+    },
+    fiscal: g.itens.map(linhaFiscal),
+    ufDestino: uf || EM_BRANCO,
+    resumo: [
+      { indicador: "Valor Total Bruto dos Produtos", valor: reais(totais.totalBruto) },
+      { indicador: "Total de ST de Saída Estimada no Pedido", valor: reais(totais.totalSt) },
+      // O ST de entrada (spec 2026-12-10): detalhado no termo; já está no custo, e não soma na NF-e.
+      { indicador: "Total de ST de Entrada Estimada no Pedido", valor: reais(totais.totalStEntrada) },
+      { indicador: "Total Geral da NF-e (Produtos + ST + IPI)", valor: reais(totais.totalNfe) },
+      {
+        indicador: "Total de Bonificação (em unidades / valor equivalente)",
+        valor: `${qtd(totais.qtdBonificada)} un / ${reais(totais.bonificacaoValor)}`,
       },
-      fornecedor: {
-        razaoSocial: ouBranco(fornec?.razaoSocial),
-        cnpj: formatarDocumento(fornec?.cnpj),
-        ie: ouBranco(fornec?.ie),
-        endereco: enderecoCompleto(fornec),
-        regime: i0.regimeSimples ? "Simples Nacional" : "Regime Regular",
-        representante: ouBranco(cond.representante),
-      },
-      itens: g.itens.map(linhaDoItem),
-      linhaTotal: {
-        skus: `${totais.skus} ${totais.skus === 1 ? "SKU negociado" : "SKUs negociados"}`,
-        qtd: qtd(totais.qtdComprada),
-        bonif: qtd(totais.qtdBonificada),
-        verba: reais(totais.verbas),
-        totalBruto: num(totais.totalBruto, 2),
-      },
-      fiscal: g.itens.map(linhaFiscal),
-      ufDestino: uf || EM_BRANCO,
-      resumo: [
-        { indicador: "Valor Total Bruto dos Produtos", valor: reais(totais.totalBruto) },
-        { indicador: "Total de ST de Saída Estimada no Pedido", valor: reais(totais.totalSt) },
-        // O ST de entrada (spec 2026-12-10): detalhado no termo; já está no custo, e não soma na NF-e.
-        { indicador: "Total de ST de Entrada Estimada no Pedido", valor: reais(totais.totalStEntrada) },
-        { indicador: "Total Geral da NF-e (Produtos + ST + IPI)", valor: reais(totais.totalNfe) },
-        {
-          indicador: "Total de Bonificação (em unidades / valor equivalente)",
-          valor: `${qtd(totais.qtdBonificada)} un / ${reais(totais.bonificacaoValor)}`,
-        },
-        { indicador: "Total de Verbas Comerciais Acordadas", valor: `${reais(totais.verbas)} (Desconto em boleto / NF de débito)` },
-        { indicador: "Total de Créditos Fiscais Previstos (ICMS + PIS/COFINS + CBS/IBS)", valor: reais(totais.creditos) },
-        // O que o comprador escreveu; vazio, o do cadastro do fornecedor (04/12/2026).
-        { indicador: "Prazo de Pagamento", valor: ouBranco(cond.prazo.trim() || prazoDoCadastro(fornec?.prazoPagamento)) },
-        { indicador: "Tipo de Frete e Entrega", valor: ouBranco(cond.freteEntrega) },
-      ],
-      localData: `${cidadeUf}, ${dataPorExtenso}.`,
-      foro: cidadeUf,
-    };
-  });
+      { indicador: "Total de Verbas Comerciais Acordadas", valor: `${reais(totais.verbas)} (Desconto em boleto / NF de débito)` },
+      { indicador: "Total de Créditos Fiscais Previstos (ICMS + PIS/COFINS + CBS/IBS)", valor: reais(totais.creditos) },
+      // O que o comprador escreveu; vazio, o do cadastro do fornecedor (04/12/2026).
+      { indicador: "Prazo de Pagamento", valor: ouBranco(cond.prazo.trim() || prazoDoCadastro(fornec?.prazoPagamento)) },
+      { indicador: "Tipo de Frete e Entrega", valor: ouBranco(cond.freteEntrega) },
+    ],
+    localData: `${cidadeUf}, ${dataPorExtenso}.`,
+    foro: cidadeUf,
+  };
 }

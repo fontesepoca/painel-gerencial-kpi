@@ -227,7 +227,7 @@ if (g) {
     ok(acha(rotulo).includes(doPapel), `a busca por "${rotulo}" acha ${doPapel}`, JSON.stringify(acha(rotulo)));
   }
   const caixaDaGrade = COLUNAS_DA_GRADE.find((c) => c.id === "qtUnitCx")?.rotulo ?? "(sumiu da grade)";
-  ok(texto("Cx").includes(caixaDaGrade) && /cadastro/.test(texto("Cx")), "Cx: a do cadastro, mesmo com a Qt unid. cx trocada na tela", texto("Cx"));
+  ok(texto("Cx").includes(caixaDaGrade) && /cadastro/.test(texto("Cx")) && !/trocada/.test(texto("Cx")), "Cx: a do cadastro, a mesma da grade", texto("Cx"));
   ok(/extra\?\.qtUnitCx|x\?\.qtUnitCx/.test(bloco), "  e o papel lê mesmo a do cadastro");
   ok(/em revisão/i.test(texto("Palet")), "Palet: em revisão, como a grade avisa", texto("Palet"));
 

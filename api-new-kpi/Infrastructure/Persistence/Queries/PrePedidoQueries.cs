@@ -2,7 +2,7 @@ namespace Epoca.Kpi.Api.Infrastructure.Persistence.Queries;
 
 /// <summary>
 /// O pré-pedido da pré-compra (spec <c>docs/superpowers/specs/2026-12-11-simulador-gravar-pre-pedido-design.md</c>).
-/// Escreve SÓ em <c>TAB_PRE_PEDIDO_CAB</c> e <c>TAB_PRE_PEDIDO_ITEM</c> e chama a
+/// Escreve SÓ em <c>TAB_PRE_PEDIDO_CAB</c>, <c>_ITEM</c>, <c>_PRAZO</c> e <c>_TERMO</c> e chama a
 /// <c>STP_VALIDA_CAB_PEDIDO_COMPRA</c>; nenhuma <c>PC*</c> (o guarda sp54 confere). Binds posicionais
 /// (<c>BindByName = false</c>): a ordem dos parâmetros é a dos placeholders.
 /// </summary>
@@ -163,6 +163,16 @@ public static class PrePedidoQueries
     public const string InserirPrazo = """
         INSERT INTO TAB_PRE_PEDIDO_PRAZO (CODPREPEDIDO, CODFILIAL, CODPLPAG)
         VALUES (:pNum, :pFilial, :pPlPag)
+        """;
+
+    /// <summary>
+    /// Um termo de negociação (spec 2026-12-29, T5 e T6): uma linha por termo, com o JSON no CLOB, na transação da
+    /// gravação. Só INSERT: nada a altera nem apaga.
+    /// Binds, nesta ordem: <c>:pNum, :pNroTermo, :pFilial, :pDados</c>.
+    /// </summary>
+    public const string InserirTermo = """
+        INSERT INTO TAB_PRE_PEDIDO_TERMO (CODPREPEDIDO, NROTERMO, CODFILIAL, DADOS)
+        VALUES (:pNum, :pNroTermo, :pFilial, :pDados)
         """;
 
     /// <summary>
@@ -382,6 +392,7 @@ public static class PrePedidoQueries
                C.CODFORNEC    AS CodFornec,
                F.FORNECEDOR   AS Fornecedor,
                C.CODPLPAG     AS CodPlPag,
+               C.DTLANC       AS DtLanc,
                C.OBS1         AS Obs1,
                C.OBS2         AS Obs2,
                C.OBS3         AS Obs3
@@ -472,6 +483,16 @@ public static class PrePedidoQueries
          ORDER BY P.CODPREPEDIDO, TO_NUMBER(P.CODFILIAL)
         """;
 
+    /// <summary>Os termos de negociação do pré-pedido (spec 2026-12-29). Só lê. Bind: <c>:pNum</c>.</summary>
+    public const string TermosDoPrePedido = """
+        SELECT T.NROTERMO         AS NroTermo,
+               TRIM(T.CODFILIAL)  AS CodFilial,
+               T.DADOS            AS Dados
+          FROM TAB_PRE_PEDIDO_TERMO T
+         WHERE T.CODPREPEDIDO = :pNum
+         ORDER BY T.NROTERMO
+        """;
+
     // ── A impressão do pré-pedido (spec 2026-12-17-simulador-imprimir-pre-pedido). Só leitura: as
     // consultas do tracer da 9815 de 17/12/2026, com junções externas para a folha sair mesmo com um
     // cadastro faltando (Review Focus 2). ──
@@ -501,7 +522,9 @@ public static class PrePedidoQueries
     /// <summary>
     /// Os itens da folha, a consulta de itens do tracer: o peso bruto e o volume já multiplicados pela
     /// quantidade, a razão social e o CNPJ da filial (<c>FILIAIS</c>) e o fornecedor do produto. A ordem é a
-    /// do tracer: fornecedor, filial numérica, descrição. Bind: <c>:pNum</c>.
+    /// do tracer: fornecedor, filial numérica, descrição. As três últimas colunas não estão no tracer: são
+    /// da planilha (spec 2026-12-30-simulador-exportar-excel). A <c>QTUNITCX</c> vem nula quando o cadastro não a
+    /// tem, sem virar 1 como na grade; <c>CODFAB</c> e <c>CODAUXILIAR</c> foram conferidas na sp114. Bind: <c>:pNum</c>.
     /// </summary>
     public const string ImpressaoItens = """
         SELECT it.nroitem                         AS NroItem,
@@ -519,7 +542,10 @@ public static class PrePedidoQueries
                (it.qtpedida * NVL(pr.volume, 0))    AS Volume,
                NVL(it.bnfdin, 0)                  AS BnfDin,
                NVL(it.bnfmerc, 0)                 AS BnfMerc,
-               it.prfinal                         AS PrFinal
+               it.prfinal                         AS PrFinal,
+               pr.qtunitcx                        AS QtUnitCx,
+               pr.codfab                          AS CodFab,
+               pr.codauxiliar                     AS CodBarras
           FROM tab_pre_pedido_item it, pcprodut pr, pcfornec forn, filiais fil
          WHERE it.codprod     = pr.codprod (+)
            AND it.codfilial   = fil.codfil (+)
