@@ -1337,6 +1337,9 @@ igual ao bruto.
 
 **Decisões do Gabriel depois da conferência (10/12/2026):**
 - com a Compra encolhida, fica o custo, como está, "ao menos por enquanto";
+- desde 30/12/2026 a Compra começa pelo **custo médio**, e depois vêm o custo de compra (com ST), o NET (sem ST) e o ST
+  entrada (Gabriel: o custo com ST e o sem ST "logo após custo médio"). Só a ordem mudou: encolhida, continua ficando o
+  custo de compra;
 - a carga "Impostos na nota" continua sem o ST de entrada, como está;
 - "quando o ST não é destacado, é importante o comprador visualizar o percentual dele assim mesmo,
   ele tem que saber de tudo". Por isso o **% do ST de entrada** (`percentualStEntrada`,

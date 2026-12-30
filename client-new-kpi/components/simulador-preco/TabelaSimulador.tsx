@@ -552,21 +552,11 @@ export function TabelaSimulador({
               estoque
               <span className="block font-normal normal-case tracking-normal">pela venda deste mês</span>
             </th>
-            {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
-                no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
-                digitado: só a célula sem edição mostra a última compra (VLULTPCOMPRA). */}
-            <th
-              className={cn(TH, "col-bloco text-center")}
-              style={TH_FUNDO_COMPRA}
-              title="O custo que entra na conta do preço, com o ST da última entrada. Sem edição, é o da última compra (VLULTPCOMPRA); com o NET digitado, é NET + ST entrada."
-            >
-              Custo de compra
-              <span className="block font-normal normal-case tracking-normal">com ST ult. ent.</span>
-            </th>
             {/* O custo médio (spec 2026-12-18-simulador-custo-medio; Gabriel, 18/12/2026): só leitura, da
-                fonte da flag do formulário. O título diz a fonte; nenhuma conta da grade o usa. */}
+                fonte da flag do formulário. O título diz a fonte; nenhuma conta da grade o usa. O primeiro da Compra
+                desde 30/12/2026 (Gabriel): o custo com ST e o sem ST vêm logo depois dele. */}
             <th
-              className={cn(TH_NUM, "col-interna")}
+              className={cn(TH_NUM, "col-bloco")}
               style={TH_FUNDO_COMPRA}
               title={
                 fonteDoCustoMedio === "WINTHOR"
@@ -575,6 +565,17 @@ export function TabelaSimulador({
               }
             >
               {tituloDoCustoMedio(fonteDoCustoMedio)}
+            </th>
+            {/* A legenda diz de onde vem o número (Gabriel, 24/11/2026). "Preço de última compra"
+                no título seria falso nas linhas editadas e nos produtos novos, onde o preço é o
+                digitado: só a célula sem edição mostra a última compra (VLULTPCOMPRA). */}
+            <th
+              className={cn(TH, "col-interna text-center")}
+              style={TH_FUNDO_COMPRA}
+              title="O custo que entra na conta do preço, com o ST da última entrada. Sem edição, é o da última compra (VLULTPCOMPRA); com o NET digitado, é NET + ST entrada."
+            >
+              Custo de compra
+              <span className="block font-normal normal-case tracking-normal">com ST ult. ent.</span>
             </th>
             {/* O NET e o ST de entrada (spec 2026-12-10-simulador-custo-net-e-st-entrada; Gabriel, 10/12/2026):
                 o comprador digita o custo NET, sem ST, e o ST de entrada vem da conta da 9815 com o IVA e
@@ -1151,8 +1152,10 @@ const Linha = memo(function Linha({
       <td className={cn(TD_NUM, "col-interna text-[var(--text-primary)]")}>{quantidade(p.qtVendMes)}</td>
       <CelulasDaCobertura produto={p} />
 
-      {/* ── Compra: o custo com ST (só leitura desde 10/12/2026) e o ↺ da linha ── */}
-      <td className={cn(TD, "col-bloco")} style={TD_FUNDO_COMPRA}>
+      {/* ── Compra: o custo médio (18/12/2026), só leitura, da fonte da consulta; vazio = "—" ── */}
+      <CelulaDoCustoMedio produto={p} fonte={fonteDoCustoMedio} />
+      {/* ── O custo com ST (só leitura desde 10/12/2026) e o ↺ da linha ── */}
+      <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-end gap-1">
           <span
             className={cn(
@@ -1186,8 +1189,6 @@ const Linha = memo(function Linha({
           <div className="mt-0.5 text-center text-[length:var(--fs-apoio)] text-[var(--warning)]">sem última compra</div>
         )}
       </td>
-      {/* ── O custo médio (18/12/2026): só leitura, da fonte da consulta; vazio = "—" ── */}
-      <CelulaDoCustoMedio produto={p} fonte={fonteDoCustoMedio} />
       {/* ── O NET sem ST: o campo editável do custo (D10; NET desde 10/12/2026) ── */}
       <td className={cn(TD, "col-interna")} style={TD_FUNDO_COMPRA}>
         <div className="flex items-center justify-center gap-1">
@@ -1651,11 +1652,11 @@ const COR_DA_COBERTURA = {
  * célula é a conta com os números da linha (Gabriel, 17/12/2026: "faz com hover as explicações").
  * Produto novo (sem dias úteis lidos do banco): em branco.
  */
-/** O custo médio da linha (18/12/2026), com o hover que diz a conta. */
+/** O custo médio da linha (18/12/2026), com o hover que diz a conta. É a primeira da Compra: leva a divisória. */
 function CelulaDoCustoMedio({ produto: p, fonte }: { produto: ProdutoSimulado; fonte: FonteDoCustoMedio }) {
   const valor = custoMedioDaLinha(p, fonte);
   return (
-    <td className={cn(TD_NUM, "col-interna text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA} title={dicaDoCustoMedio(p, fonte)}>
+    <td className={cn(TD_NUM, "col-bloco text-[var(--text-secondary)]")} style={TD_FUNDO_COMPRA} title={dicaDoCustoMedio(p, fonte)}>
       {valor === null ? "—" : formatarValor4(valor)}
     </td>
   );
@@ -1782,10 +1783,10 @@ function LinhaDeTotal({
       >
         {coberturas.coberturaRitmo === null ? "—" : textoDaCobertura(coberturas.coberturaRitmo)}
       </td>
-      {/* Compra (17): custo, custo médio (18/12/2026), NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
+      {/* Compra (17): custo médio (18/12/2026), custo, NET e ST entrada (10/12/2026), Qt unid. cx (23/12/2026) e palete (28/12/2026) vazios,
           caixas; camadas e paletes vazios; negociada, bonificada; verba %, base, verba (R$/un) e o 🛒 vazios */}
-      {vazia(true, TD_FUNDO_COMPRA)}
       {/* O custo médio (18/12/2026): por filial, sem soma. */}
+      {vazia(true, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}
       {vazia(false, TD_FUNDO_COMPRA)}

@@ -49,11 +49,11 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "reforma").map((c) => [c.id, c.rot
   "Reforma: a CBS % antes da CBS (R$), o IBS % antes do IBS (R$) e a soma das duas depois (29/12/2026)");
 eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 36)?.id, "carrinho", "o 🛒 é a última da Compra (36), depois da verba (R$/un)");
 eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "compra").map((c) => [c.id, c.rotulo]),
-  [["custoCompra", "Custo de compra"], ["custoMedio", "Custo médio"], ["custoNet", "NET (sem ST)"], ["stEntrada", "ST entrada"], ["qtUnitCx", "Qt unid. cx"],
+  [["custoMedio", "Custo médio"], ["custoCompra", "Custo de compra"], ["custoNet", "NET (sem ST)"], ["stEntrada", "ST entrada"], ["qtUnitCx", "Qt unid. cx"],
    ["qtTotPal", "Cx por palete"], ["lastroPal", "Lastro"], ["alturaPal", "Altura"], ["caixasNegociadas", "Caixas negociadas"],
    ["camadasNegociadas", "Camadas negociadas"], ["paletesNegociados", "Paletes negociados"], ["qtdNegociada", "Qtd. negociada"],
    ["qtdBonificada", "Un. bonificadas"], ["verbaPct", "Verba %"], ["baseVerba", "Base da verba"], ["verba", "Verba (R$/un)"], ["carrinho", "Carrinho (🛒)"]],
-  "Compra: o custo médio logo depois do custo (18/12/2026); o NET (sem ST) e o ST entrada depois do custo (10/12/2026); a Qt unid. cx (23/12/2026) o palete, as Caixas, as Camadas e os Paletes (28/12/2026) antes da negociada; verba % e base entre a bonificada e a verba (R$/un); o 🛒 por último");
+  "Compra: o custo médio primeiro, e o custo com ST, o NET (sem ST) e o ST entrada logo depois dele (30/12/2026); a Qt unid. cx (23/12/2026) o palete, as Caixas, as Camadas e os Paletes (28/12/2026) antes da negociada; verba % e base entre a bonificada e a verba (R$/un); o 🛒 por último");
 eq(GRUPOS_DA_GRADE.map((g) => [g.id, g.primeira, g.ultima]), [
   ["identificacao", 2, 6], ["estoque", 7, 11], ["vendas", 12, 19], ["compra", 20, 36], ["entrada", 37, 42],
   ["custo", 43, 46], ["saida", 47, 52], ["reforma", 53, 61], ["preco", 62, 66],
@@ -73,7 +73,7 @@ eq(COLUNAS_DA_GRADE.filter((c) => c.grupo === "vendas").map((c) => c.id),
   "Vendas do mais antigo ao corrente (Gabriel, 03/12/2026), depois o G. Mês, o G. dia (18/12) e as duas coberturas (17/12/2026)");
 eq(ordenado(posicoesEscondidas(nada, new Set(["identificacao"]))), [3, 4, 5, 6], "Identificação encolhida: fica a Curva ABC (2)");
 eq(ordenado(posicoesEscondidas(nada, new Set(["estoque"]))), [7, 8, 9, 11], "Estoque encolhido: fica o Estoque disp. (10); o Próx. venc. some junto");
-eq(ordenado(posicoesEscondidas(nada, new Set(["compra"]))), [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], "Compra encolhida: fica o custo de compra (20); o custo médio, o NET, o ST entrada, a Qt unid. cx e o 🛒 somem junto");
+eq(ordenado(posicoesEscondidas(nada, new Set(["compra"]))), [20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36], "Compra encolhida: fica o custo de compra (21); o custo médio, o NET, o ST entrada, a Qt unid. cx e o 🛒 somem junto");
 eq(ordenado(posicoesEscondidas(nada, new Set(["reforma"]))), [53, 54, 55, 56, 57, 59, 60, 61], "Reforma encolhida: fica a Alíquota efetiva (58)");
 eq(COLUNAS_DA_GRADE.find((c) => c.posicao === 58)?.id, "aliquotaEfetiva", "a posição 58 é a Alíquota efetiva");
 ok(cssDasColunas(posicoesEscondidas(nada, new Set(["reforma"]))).includes("td:nth-child(58) { box-shadow"),

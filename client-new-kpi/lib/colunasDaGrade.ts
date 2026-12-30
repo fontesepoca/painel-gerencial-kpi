@@ -34,8 +34,8 @@ export const GRUPOS_DA_GRADE: ReadonlyArray<{ id: GrupoDaGrade; titulo: string; 
   // mesmo dia (o 🛒 da linha, depois da verba R$/un): tudo depois dela andou mais 1.
   // Com 9 desde 10/12/2026 (o NET sem ST e o ST entrada depois do custo; spec 2026-12-10): tudo
   // depois dela andou mais 2.
-  // Com 10 desde 18/12/2026 (o custo médio, logo depois do custo de compra; spec 2026-12-18): tudo
-  // depois dela andou mais 1.
+  // Com 10 desde 18/12/2026 (o custo médio; spec 2026-12-18): tudo depois dela andou mais 1. Ele é o primeiro
+  // desde 30/12/2026 (Gabriel): o custo com ST e o sem ST logo depois dele.
   // Com 11 desde 23/12/2026 (a Qt unid. cx, antes da Qtd. negociada): tudo depois dela andou mais 1.
   // Com 14 desde 28/12/2026 (o palete, depois da Qt unid. cx): tudo depois dela andou mais 3.
   // Com 15 no mesmo dia (as Caixas negociadas, antes da Qtd. negociada): tudo depois delas andou mais 1.
@@ -79,9 +79,10 @@ export const COLUNAS_DA_GRADE: ReadonlyArray<{ id: string; rotulo: string; grupo
     // "Meses de estoque" (Gabriel, 30/12/2026): a cobertura dos 3 meses fechados e a do ritmo do mês. No papel segue "Cobe".
     ["vendas", "cobertura", "Meses de estoque pela média de 3 meses"],
     ["vendas", "coberturaRitmo", "Meses de estoque pela venda deste mês"],
-    ["compra", "custoCompra", "Custo de compra"],
-    // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio).
+    // O custo médio, só leitura, da fonte da flag (18/12/2026, spec 2026-12-18-simulador-custo-medio). Antes do custo
+    // com ST e do sem ST desde 30/12/2026 (Gabriel).
     ["compra", "custoMedio", "Custo médio"],
+    ["compra", "custoCompra", "Custo de compra"],
     // O NET digitável e o ST de entrada, só leitura (10/12/2026, spec 2026-12-10-simulador-custo-net-e-st-entrada).
     ["compra", "custoNet", "NET (sem ST)"],
     ["compra", "stEntrada", "ST entrada"],

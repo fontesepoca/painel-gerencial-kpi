@@ -90,7 +90,7 @@ const { COLUNAS_DA_GRADE, GRUPOS_DA_GRADE } = await import("@/lib/colunasDaGrade
 const { GRUPOS_RECOLHIVEIS } = await import("@/lib/gruposRecolhiveis");
 eq(COLUNAS_DA_GRADE.filter((c) => [27, 28, 31].includes(c.posicao)).map((c) => [c.id, c.rotulo, c.grupo]),
   [["alturaPal", "Altura", "compra"], ["caixasNegociadas", "Caixas negociadas", "compra"], ["qtdNegociada", "Qtd. negociada", "compra"]], "posições 27, 28 e 31 (na 29 e na 30, as Camadas e os Paletes, sp109)");
-eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 17, fica: "primeira" }, "encolhida, a Compra continua só com o custo de compra");
+eq(GRUPOS_RECOLHIVEIS.find((g) => g.id === "compra"), { id: "compra", primeira: 20, colunas: 17, fica: 21 }, "encolhida, a Compra continua só com o custo de compra");
 const css = ler("client-new-kpi/app/globals.css");
 for (const id of ["entrada", "custo", "saida"]) {
   const g = GRUPOS_DA_GRADE.find((x) => x.id === id);
