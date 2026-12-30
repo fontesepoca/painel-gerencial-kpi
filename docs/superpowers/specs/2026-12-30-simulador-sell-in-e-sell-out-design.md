@@ -51,7 +51,7 @@ Exemplo com compra a 10,00 e custo NET de 7,8056 (depois dos créditos), 3% de v
 |---|---|---|
 | S1 | Sell in e Sell out são percentuais digitados, e começam em zero | Gabriel |
 | S2 | Coluna nova e calculada, **Verba total %**: verba + sell in + sell out, sempre em porcentagem | Gabriel |
-| S3 | O **Sell in é sempre sobre o NET**, o mesmo NET da Base da verba: o custo depois dos créditos (não a coluna "NET (sem ST)") | Gabriel |
+| S3 | O **Sell in é sempre sobre o NET**, o mesmo NET da Base da verba: o custo depois dos créditos (não a coluna "NET (sem ST)"). Nos produtos com ST de entrada, esse custo leva o ST junto (65118 F25: 6,1841, contra 4,4838 da coluna). Reconfirmado em 30/12/2026, sabendo disso: fica como a verba atual | Gabriel |
 | S4 | O **Sell out é sempre sobre o NET**, como o sell in. A Base da verba vale só para a Verba %. Até a 2ª versão, ele seguia a base escolhida | Gabriel (pedido 3) |
 | S5 | Termo, folha do pré-pedido e Excel mostram as partes separadas | Gabriel |
 | S6 | Só com sell in ou sell out, a base não é pedida: eles não dependem dela | consequência de S3 e S4 |
